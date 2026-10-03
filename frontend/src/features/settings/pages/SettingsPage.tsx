@@ -3,7 +3,7 @@ import { useTheme } from '../../../app/providers/ThemeProvider';
 import { useBusinessBranding } from '../../../app/providers/BusinessBrandingProvider';
 import { useNotifications } from '../../../app/providers/NotificationProvider';
 import { businessInitials, BUSINESS_LOGO_CONTENT_TYPES, DEFAULT_BUSINESS_DISPLAY_NAME } from '../../../shared/constants/branding';
-import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, SurfaceCard, Checkbox, Input, Select, SegmentedControl } from '../../../shared/components/ui';
+import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, SurfaceCard, Checkbox, Input, Label, Select, SegmentedControl } from '../../../shared/components/ui';
 import { InlineAlert } from '../../../shared/components/feedback/InlineAlert';
 import { exportApi } from '../api/exportApi';
 
@@ -148,7 +148,7 @@ export default function Settings() {
         <CardContent className="grid gap-4 pt-4 lg:grid-cols-[minmax(0,1fr)_minmax(280px,0.45fr)]">
           <div className="space-y-5">
             <label className="block space-y-1.5" htmlFor="company-display-name">
-              <span className="text-2xs font-bold text-app-text-muted dark:text-zinc-500">Company name</span>
+              <Label as="span">Company name</Label>
               <Input
                 id="company-display-name"
                 type="text"
@@ -158,9 +158,9 @@ export default function Settings() {
               />
             </label>
             <label className="block space-y-1.5" htmlFor="company-display-address">
-              <span className="text-2xs font-bold text-app-text-muted dark:text-zinc-500">
+              <Label as="span">
                 Address <span className="font-normal">— printed on receipts</span>
-              </span>
+              </Label>
               {/* A textarea, not an input: a Philippine street address with a
                   barangay and a landmark naturally wraps, and a single-line box
                   would hide the second line rather than let it be reviewed. */}
@@ -241,7 +241,7 @@ export default function Settings() {
           <CardContent className="grid gap-5 pt-5 md:grid-cols-2">
             <div className="space-y-5">
               <label className="block space-y-1.5" htmlFor="vat-rate">
-                <span className="text-2xs font-bold text-app-text-muted dark:text-zinc-500">Default VAT Rate (%)</span>
+                <Label as="span">Default VAT Rate (%)</Label>
                 <Input
                   id="vat-rate"
                   type="number"
@@ -253,7 +253,7 @@ export default function Settings() {
                 />
               </label>
               <label className="block space-y-1.5" htmlFor="currency-symbol">
-                <span className="text-2xs font-bold text-app-text-muted dark:text-zinc-500">Currency Symbol</span>
+                <Label as="span">Currency Symbol</Label>
                 <Select
                   id="currency-symbol"
                   value={currencyDraft}

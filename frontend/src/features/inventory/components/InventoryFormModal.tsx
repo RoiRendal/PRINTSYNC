@@ -4,6 +4,7 @@ import { InlineAlert } from '../../../shared/components/feedback/InlineAlert';
 import {
   Button,
   Input,
+  Label,
   Modal,
   Select,
 } from '../../../shared/components/ui';
@@ -164,7 +165,7 @@ export function InventoryFormModal({
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
           <div className="space-y-3">
-            <label className="text-2xs font-bold text-app-text-muted dark:text-zinc-500">Item Image</label>
+            <Label>Item Image</Label>
             <div className="flex aspect-square max-h-[min(42vh,380px)] w-full items-center justify-center overflow-hidden rounded-[var(--radius-card)] border">
               {previewUrl ?? formData.imageUrl ? (
                 <img src={previewUrl ?? formData.imageUrl} alt={formData.name || 'Item preview'} className="h-full w-full object-contain" />
@@ -184,11 +185,11 @@ export function InventoryFormModal({
 
           <div className="space-y-4">
             <label className="block space-y-1.5">
-              <span className="text-2xs font-bold text-app-text-muted dark:text-zinc-500">Material Name</span>
+              <Label as="span">Material Name</Label>
               <Input required type="text" placeholder="Premium Cotton T-shirt (Black)" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} />
             </label>
             <label className="block space-y-1.5">
-              <span className="text-2xs font-bold text-app-text-muted dark:text-zinc-500">Category</span>
+              <Label as="span">Category</Label>
               <Select required value={formData.category} onChange={(e) => setFormData({ ...formData, category: e.target.value })}>
                 <option value="">Select Category</option>
                 {categories.map((category) => <option key={category} value={category}>{category}</option>)}
@@ -200,7 +201,7 @@ export function InventoryFormModal({
              * submitted a blank SKU (see `toCreatePayload`).
              */}
             <label className="block space-y-1.5">
-              <span className="text-2xs font-bold text-app-text-muted dark:text-zinc-500">SKU <span className="font-normal normal-case">(optional)</span></span>
+              <Label as="span">SKU <span className="font-normal normal-case">(optional)</span></Label>
               <Input
                 data-testid="inventory-sku-input"
                 type="text"
@@ -211,16 +212,16 @@ export function InventoryFormModal({
             </label>
             <div className="grid grid-cols-2 gap-4">
               <label className="block space-y-1.5">
-                <span className="text-2xs font-bold text-app-text-muted dark:text-zinc-500">Current Stock</span>
+                <Label as="span">Current Stock</Label>
                 <Input required type="number" min="0" value={formData.stock} onChange={(e) => setFormData({ ...formData, stock: parseInt(e.target.value) || 0 })} />
               </label>
               <label className="block space-y-1.5">
-                <span className="text-2xs font-bold text-app-text-muted dark:text-zinc-500">Reorder Level</span>
+                <Label as="span">Reorder Level</Label>
                 <Input required type="number" min="0" value={formData.reorderLevel} onChange={(e) => setFormData({ ...formData, reorderLevel: parseInt(e.target.value) || 0 })} />
               </label>
             </div>
             <label className="block space-y-1.5">
-              <span className="text-2xs font-bold text-app-text-muted dark:text-zinc-500">Unit Price (₱)</span>
+              <Label as="span">Unit Price (₱)</Label>
               <Input required type="number" step="0.01" min="0" value={formData.price} onChange={(e) => setFormData({ ...formData, price: parseFloat(e.target.value) || 0 })} />
             </label>
           </div>

@@ -1,7 +1,7 @@
 import { CheckCircle2, ChevronLeft, Edit, Minus, Plus, RotateCw, Trash2 } from '../../../../shared/components/ui/icons';
 import type { Design } from '../../../designs/types';
 import type { CartItem } from '../../types';
-import { Button, Input } from '../../../../shared/components/ui';
+import { Button, Input, Label } from '../../../../shared/components/ui';
 
 export interface POSItemDetailsProps {
   /** The line being inspected. Owned by `POSCart`. */
@@ -203,7 +203,7 @@ export function POSItemDetails({
       </label>
 
       <div className="flex items-center justify-between border-t pt-3">
-        <span className="text-2xs font-bold text-app-text-muted dark:text-zinc-400">Line total</span>
+        <Label as="span">Line total</Label>
         <span className="tabular-nums text-sm font-bold text-app-ink dark:text-zinc-100">
           {currencySymbol}{lineTotal.toFixed(2)}
         </span>

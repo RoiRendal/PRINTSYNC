@@ -14,6 +14,7 @@ import {
   DeleteConfirmModal,
   SurfaceCard,
   Input,
+  Label,
   Modal,
   Pagination,
   SearchInput,
@@ -450,9 +451,9 @@ export default function UserManagement() {
           </div>
 
           <SurfaceCard className="space-y-3 p-3">
-            <p className="text-2xs font-bold text-app-text-muted dark:text-zinc-500">
+            <Label as="span">
               {isAdminTier(form.role) ? 'Admin Page Access' : 'Staff Page Access'}
-            </p>
+            </Label>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {roleAccessOptions.map((key) => {
                 const item = NAV_ITEMS.find((nav) => nav.key === key);

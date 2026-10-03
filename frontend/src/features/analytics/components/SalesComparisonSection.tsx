@@ -12,7 +12,7 @@ import {
 import type { SalesTimeline } from '../api/analyticsApi';
 import { ErrorState } from '../../../shared/components/feedback/ErrorState';
 import { AnalyticsSectionSkeleton } from './AnalyticsSectionSkeleton';
-import { Select, StatTile, StatTileRow } from '../../../shared/components/ui';
+import { Label, Select, StatTile, StatTileRow } from '../../../shared/components/ui';
 import {
   chartTooltipStyle,
   createEmptyInsightState,
@@ -83,8 +83,8 @@ export function SalesComparisonSection({
         {isLoading ? <AnalyticsSectionSkeleton chartHeight={340} /> : error ? <ErrorState message={error} /> : salesBucketLabels.length === 0 ? <p className="text-xs text-app-text-muted dark:text-zinc-400">No transaction data available for this period.</p> : (
           <>
             <div className="grid gap-3 md:grid-cols-2">
-              <label className="block space-y-1.5"><span className="text-2xs font-bold text-app-text-muted dark:text-zinc-500">Timeline A</span><Select value={safeSelectionA} onChange={(event) => setSelectionA(event.target.value)}>{salesBucketLabels.map((option) => <option key={option} value={option}>{option}</option>)}</Select></label>
-              <label className="block space-y-1.5"><span className="text-2xs font-bold text-app-text-muted dark:text-zinc-500">Timeline B</span><Select value={safeSelectionB} onChange={(event) => setSelectionB(event.target.value)}>{salesBucketLabels.map((option) => <option key={option} value={option}>{option}</option>)}</Select></label>
+              <label className="block space-y-1.5"><Label as="span">Timeline A</Label><Select value={safeSelectionA} onChange={(event) => setSelectionA(event.target.value)}>{salesBucketLabels.map((option) => <option key={option} value={option}>{option}</option>)}</Select></label>
+              <label className="block space-y-1.5"><Label as="span">Timeline B</Label><Select value={safeSelectionB} onChange={(event) => setSelectionB(event.target.value)}>{salesBucketLabels.map((option) => <option key={option} value={option}>{option}</option>)}</Select></label>
             </div>
             <InsightPanel state={salesInsight} onGenerate={generateSalesInsight} />
           </>

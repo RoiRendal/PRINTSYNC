@@ -22,6 +22,11 @@
  *   - "all three checks pass" is trustworthy, because each target has margin.
  *   - "the weight share improved by 2 points" is NOT. Do not quote small deltas.
  *
+ * It also walks the nine LIST ROUTES ONLY, and never opens a dialog. Work that lives
+ * inside dialogs therefore barely moves it: when the 31 form labels moved from 10px/700
+ * to 13px/420 (2026-10-03, phase 2), only 8 of them rendered on these routes. For any
+ * change inside a dialog, measure the dialog directly instead.
+ *
  * For a precise before/after on one component, measure that component directly
  * (its computed font-size/weight/tracking/height) rather than reading the share.
  * ---------------------------------------------------------------------------

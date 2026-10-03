@@ -132,6 +132,18 @@
      in a UI ramp, and its metrics are asserted by printStyles.test.ts. */
   --text-3xs: 0.5rem;     /* 8px  — absorbed the old 7px and 8px */
   --text-2xs: 0.625rem;   /* 10px — absorbed the old 9px and 10px */
+
+  /* 13px — ERPNext's `--text-sm`, and the size of its `.control-label`.
+
+     Added because ERPNext's ramp has a step ours did not: ours jumps 12 -> 14, theirs
+     goes 12 -> 13 -> 14. Without it there is no correct size for a form label, which is
+     why every screen in this app had been hand-rolling one at 10px bold instead.
+
+     This is a NEW step, not a redefinition of `text-sm`. Redefining `text-sm` to 13px
+     would rescale every existing use of it (42 in source, ~600 elements rendered) — a
+     far wider change, and not what this is for. */
+  --text-md: 0.8125rem;   /* 13px — form labels, ERPNext's `.control-label` */
+
   --text-title: 1.75rem;  /* 28px — page titles at the lg breakpoint */
 
   /* Every `--color-*` here is a Tailwind theme key, so it generates the
