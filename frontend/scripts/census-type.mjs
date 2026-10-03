@@ -11,6 +11,21 @@
  * matters: 42 `text-sm` in source produced 429 elements at 14px, because a
  * wrapper's `text-sm` styles every descendant. Source-token counts are not evidence.
  *
+ * ---------------------------------------------------------------------------
+ * ⚠ READ THIS BEFORE COMPARING TWO RUNS
+ *
+ * This is a THRESHOLD test, not a delta test. The number of text-bearing elements
+ * varies ~4% run to run even with the settle-wait below (measured 1201 vs 1247 on
+ * two consecutive runs of identical code), because rows and charts arrive
+ * asynchronously. So:
+ *
+ *   - "all three checks pass" is trustworthy, because each target has margin.
+ *   - "the weight share improved by 2 points" is NOT. Do not quote small deltas.
+ *
+ * For a precise before/after on one component, measure that component directly
+ * (its computed font-size/weight/tracking/height) rather than reading the share.
+ * ---------------------------------------------------------------------------
+ *
  * NOT a CI gate — it needs a running stack. Run it manually:
  *
  *   1. start the API on :4000 and the app on :3000
@@ -76,7 +91,28 @@ const bump = (bag, k) => { bag[k] = (bag[k] || 0) + 1; };
 
 for (const route of ROUTES) {
   await page.goto(`${BASE}${route}`, { waitUntil: 'load' });
-  await page.waitForTimeout(1800);
+
+  /*
+   * Wait for the count of text-bearing elements to SETTLE rather than sleeping a fixed
+   * time. Rows and charts arrive asynchronously, so a fixed wait catches a different
+   * number of them run to run: the first version of this script measured 919, 931 and
+   * 1026 elements on three runs of the same code, which is enough noise to hide a real
+   * improvement and to make a small regression look like progress.
+   */
+  let prev = -1;
+  for (let i = 0; i < 10; i++) {
+    await page.waitForTimeout(700);
+    const n = await page.evaluate(() => {
+      let c = 0;
+      for (const el of document.querySelectorAll('*')) {
+        if ([...el.childNodes].some((x) => x.nodeType === 3 && x.textContent.trim().length > 1)) c++;
+      }
+      return c;
+    });
+    if (n === prev && n > 0) break;
+    prev = n;
+  }
+
   const d = await page.evaluate(() => {
     const out = { size: {}, weight: {}, heights: {} };
     const b = (bag, k) => { bag[k] = (bag[k] || 0) + 1; };

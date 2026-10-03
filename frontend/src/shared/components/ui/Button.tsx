@@ -57,9 +57,34 @@ const variantClasses: Record<ButtonVariant, string> = {
     'bg-app-danger text-white hover:bg-red-500 active:bg-red-600',
 };
 
+/*
+  The type, matched to ERPNext. Measured off the stylesheet the live demo serves:
+
+    font-size      14px          (`--text-base`)
+    font-weight    420           (`--font-weight-regular`)
+    letter-spacing +0.02em
+    height         29px          (4 + 4 padding + 14px x 1.5 line-height)
+
+  Two classes in the base string were making every button in the app read heavier and
+  denser than the reference: `font-semibold` (600, against ERPNext's 420) and
+  `tracking-tight` (-0.025em, against ERPNext's +0.02em). Both are fixed here.
+
+  The height is an arbitrary value on purpose. ERPNext sets no height at all — 29px is
+  simply what its padding and line-height produce. `h-7` is 28px, and that single pixel
+  is visible in the dialog footer, which measures 59px against ERPNext's 60px for
+  exactly this reason.
+
+  `active:scale-[0.98]` is kept even though ERPNext does not do it. It is PrintSync's own
+  sink-on-press, and it is the one piece of the interface the manager has singled out as
+  good. Matching the reference does not require giving that up.
+
+  `font-bold` appears 154 times elsewhere in the app, but that is a separate job: ERPNext
+  reserves the heavy weights BY ROLE (600 section heads, 700 page titles), and most of
+  those 154 are neither.
+*/
 const sizeClasses: Record<ButtonSize, string> = {
   sm: 'h-6 px-2 text-xs',
-  md: 'h-7 px-2 text-xs',
+  md: 'h-[29px] px-2 text-sm',
   lg: 'h-9 px-3 text-sm',
   icon: 'h-7 w-7 p-0',
 };
@@ -87,7 +112,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         type={type}
         disabled={disabled || isLoading}
         className={cn(
-          'inline-flex cursor-pointer items-center justify-center gap-2 rounded-[var(--radius-button)] font-semibold tracking-tight',
+          'inline-flex cursor-pointer items-center justify-center gap-2 rounded-[var(--radius-button)] font-regular tracking-[0.02em]',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-border-control)] focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-zinc-950',
           'disabled:cursor-not-allowed disabled:opacity-55',
           'active:scale-[0.98]',

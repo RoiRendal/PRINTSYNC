@@ -92,6 +92,24 @@
      overrode the earlier till-roll / one-character-at-a-time rationale. */
   --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
+  /* ERPNext's interface weight — the one number that makes its UI read lighter than
+     ours, and the reason our text looks "bolded" next to it.
+
+     ERPNext runs its interface at **420, not 400**: `--font-weight-regular: 420` in
+     `espresso/typography.css`, applied to body text, `.form-control`, `.control-label`
+     and `.btn` alike. Geist is a variable font, so 420 is a real interpolation rather
+     than a rounding to the nearest available face.
+
+     ERPNext's other three weights are 500 for emphasis, 600 for section heads and 700
+     for page titles only. Tailwind's defaults already match those three, so only 420 is
+     added here. Measured 2026-10-03: our app rendered weight 600/700 on 305 of 931 text
+     elements, against a reference that reserves them for headings.
+
+     Tailwind's own `--font-weight-normal` (400) is deliberately NOT redefined. It is a
+     different, legitimate value, and overriding a default would silently change every
+     existing `font-normal` in the app. Reach for `font-regular` when matching ERPNext. */
+  --font-weight-regular: 420;
+
   /* The size ramp, added so a screen can no longer invent a text size.
 
      Until now the app carried nine literal sizes — 7, 8, 9, 10, 11, 12, 13 and
