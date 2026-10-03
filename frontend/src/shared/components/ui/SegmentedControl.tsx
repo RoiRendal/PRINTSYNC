@@ -125,7 +125,18 @@ export function SegmentedControl<T extends string>({
             tabIndex={isSelected && !disabled ? 0 : -1}
             onClick={() => onChange(option.value)}
             className={cn(
-              'cursor-pointer rounded-full px-3 text-2xs font-bold',
+              /*
+                ERPNext's equivalent is `.es-pill` (espresso/components/tab_buttons.css):
+                13px at `--text-sm`, and it sets NO weight at all — the active state is
+                carried by colour and background, never by making the text heavier. So
+                `font-bold` here was doing a heading's job at 10px, which is why these
+                chips read as the boldest thing on the page.
+
+                13px is `text-md` in this app's ramp. Only the type changes: the radius,
+                the padding and the fixed height are this component's own shape and are
+                deliberately left alone.
+              */
+              'cursor-pointer rounded-full px-3 text-md font-regular',
               'disabled:cursor-not-allowed disabled:opacity-55',
               sizeClasses[size],
               option.icon && 'flex items-center gap-2',
