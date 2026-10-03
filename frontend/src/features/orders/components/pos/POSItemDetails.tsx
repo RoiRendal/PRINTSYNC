@@ -214,7 +214,6 @@ export function POSItemDetails({
           <Button
             type="button"
             variant="secondary"
-            size="sm"
             fullWidth
             onClick={() => onOpenDesignSelector(index)}
             leftIcon={item.designId ? <CheckCircle2 className="h-3 w-3" aria-hidden="true" /> : <Edit className="h-3 w-3" aria-hidden="true" />}
@@ -225,7 +224,6 @@ export function POSItemDetails({
         <Button
           type="button"
           variant="secondary"
-          size="sm"
           fullWidth
           onClick={() => onRemove(index)}
           leftIcon={<Trash2 className="h-3 w-3" aria-hidden="true" />}

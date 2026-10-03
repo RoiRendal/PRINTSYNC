@@ -275,7 +275,7 @@ export function POSCart({
                     reason, and the row already names the design that is set
                     beside the button.
                   */}
-                  <Button type="button" variant="secondary" size="sm" fullWidth onClick={() => onOpenDesignSelector(idx)}>
+                  <Button type="button" variant="secondary" fullWidth onClick={() => onOpenDesignSelector(idx)}>
                     {item.designId ? 'Change Design' : 'Select Design'}
                   </Button>
                   {item.designId && <div className="max-w-[100px] truncate rounded-full bg-[var(--app-state-hover)] px-2 py-2 text-3xs dark:bg-[var(--app-tint-neutral)]">{designs.find(d => d.id === item.designId)?.name}</div>}

@@ -4,7 +4,7 @@ import { LoaderCircle } from './icons';
 import { cn } from '../../lib/cn';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
-export type ButtonSize = 'sm' | 'md' | 'lg' | 'icon';
+export type ButtonSize = 'md' | 'icon';
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   /**
@@ -82,10 +82,23 @@ const variantClasses: Record<ButtonVariant, string> = {
   reserves the heavy weights BY ROLE (600 section heads, 700 page titles), and most of
   those 154 are neither.
 */
+/*
+  ONE button size, because ERPNext has one.
+
+  This used to offer `sm` (24px/12px), `md`, `lg` (36px) and `icon`. ERPNext has a single
+  `.btn` — `padding: 4px 8px`, `font-size: var(--text-base)`, no height of its own — and the
+  app was using three heights for the same object with no rule about which was correct.
+  Collapsed on the manager's instruction, 2026-10-03.
+
+  `sm` and `lg` were removed from the TYPE rather than aliased to `md`, so TypeScript finds
+  every call site instead of letting a size prop quietly do nothing. That is exactly the bug
+  `Badge` had: `sm` and `md` there were byte-identical for who knows how long.
+
+  `icon` survives because it is a different object, not a smaller button — square, no label,
+  and at 28px it matches ERPNext's icon buttons.
+*/
 const sizeClasses: Record<ButtonSize, string> = {
-  sm: 'h-6 px-2 text-xs',
   md: 'h-[29px] px-2 text-sm',
-  lg: 'h-9 px-3 text-sm',
   icon: 'h-7 w-7 p-0',
 };
 

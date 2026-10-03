@@ -333,7 +333,7 @@ export function OrderDetailModal({ order, onClose, onEditOrder, onAdvancePhase, 
                   </Select>
                 </div>
                 <Input fieldSize="sm" className="text-xs" placeholder="Notes (optional)" value={paymentNotes} onChange={(e) => setPaymentNotes(e.target.value)} />
-                <Button type="submit" size="sm" fullWidth>Record Payment</Button>
+                <Button type="submit" fullWidth>Record Payment</Button>
               </form>
             </Card>
           )}

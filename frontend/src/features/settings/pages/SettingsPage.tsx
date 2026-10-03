@@ -221,7 +221,7 @@ export default function Settings() {
                 </p>
                 <input ref={logoFileInputRef} type="file" accept={BUSINESS_LOGO_CONTENT_TYPES.join(',')} className="sr-only" onChange={handleBusinessLogoFile} />
                 <div className="flex flex-wrap gap-2">
-                  <Button type="button" size="sm" disabled={isUploadingLogo} onClick={() => logoFileInputRef.current?.click()}>
+                  <Button type="button" disabled={isUploadingLogo} onClick={() => logoFileInputRef.current?.click()}>
                     {isUploadingLogo ? 'Uploading…' : 'Upload image'}
                   </Button>
                 </div>

@@ -286,7 +286,7 @@ export default function Orders() {
                     placeholder="To"
                   />
                   {(dateFrom || dateTo) && (
-                    <Button type="button" variant="ghost" size="sm" onClick={() => { setDateFrom(''); setDateTo(''); }}>
+                    <Button type="button" variant="ghost" onClick={() => { setDateFrom(''); setDateTo(''); }}>
                       Clear dates
                     </Button>
                   )}
