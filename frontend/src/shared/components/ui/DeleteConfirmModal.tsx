@@ -70,7 +70,7 @@ export function DeleteConfirmModal({
               // of the key rather than the label alone.
               <li
                 key={`${label}-${index}`}
-                className="text-sm font-bold text-app-ink dark:text-zinc-100"
+                className="text-sm font-medium text-app-ink dark:text-zinc-100"
               >
                 {label}
               </li>
