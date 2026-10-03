@@ -71,7 +71,7 @@ export function POSCatalog({
               type="button"
               onClick={() => onCategoryChange(cat)}
               className={cn(
-                'whitespace-nowrap rounded-full border px-3 py-1.5 text-md font-regular',
+                'whitespace-nowrap rounded-full border px-3 py-[5px] text-md leading-4 font-regular',
                 // Active category: the grey "selected" step, matching the
                 // status chips and the segmented control. Border keeps its 1px
                 // box but takes the fill's colour, so only the hue changes.

@@ -251,7 +251,7 @@ export default function Orders() {
                         type="button"
                         onClick={() => setStatusParam(filter.value)}
                         className={cn(
-                          'cursor-pointer rounded-full px-3 py-1.5 text-md font-regular',
+                          'cursor-pointer rounded-full px-3 py-[5px] text-md leading-4 font-regular',
                           /*
                             The active chip is a grey step, not the accent. ERPNext's own
                             active filter chip (`.btn-primary-light`) is `#e2e2e2` with

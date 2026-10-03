@@ -220,7 +220,7 @@ export default function Inventory() {
               onClick={() => setLowStockParam(lowStockOnly ? '' : '1')}
               aria-pressed={lowStockOnly}
               className={cn(
-                'cursor-pointer rounded-full px-3 py-1.5 text-md font-regular',
+                'cursor-pointer rounded-full px-3 py-[5px] text-md leading-4 font-regular',
                 lowStockOnly
                   ? 'bg-[var(--app-state-hover-sub)] text-app-ink dark:text-zinc-100'
                   : 'border text-app-text-muted hover:bg-[var(--app-state-hover)] hover:text-app-ink dark:text-zinc-400 dark:hover:bg-[var(--app-tint-neutral)] dark:hover:text-zinc-200',

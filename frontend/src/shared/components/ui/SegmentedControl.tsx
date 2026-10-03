@@ -35,9 +35,20 @@ export interface SegmentedControlProps<T extends string> {
   className?: string;
 }
 
+/*
+  ERPNext's `.es-pill` heights. Its own comment is explicit that "sizing comes from padding +
+  line-height only, never a fixed height": `sm` is 5px + 5px + a 16px line, and `md` is
+  6px + 6px + the same 16px line — 26px and 28px.
+
+  This component keeps its fixed heights (that is its existing shape, and the manager fenced
+  off restructuring it), but the VALUES now match those two. Before: `sm` was 28px, which is
+  ERPNext's *md*, and `md` was 32px, which is not a pill height at all.
+
+  The two must differ, or the `size` prop is decorative — the exact bug `Badge` had.
+*/
 const sizeClasses: Record<'sm' | 'md', string> = {
-  sm: 'h-7',
-  md: 'h-8',
+  sm: 'h-[26px]',
+  md: 'h-[28px]',
 };
 
 /*

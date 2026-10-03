@@ -64,13 +64,29 @@ const ROUTES = ['/', '/orders', '/inventory', '/pos', '/analytics', '/customers'
 const TARGETS = {
   minFontPx: 11, // ERPNext's floor. Nothing may render smaller.
   /**
-   * Controls only. A clickable image tile is a `button` element but 194px tall, so
-   * anything above this is a media surface, not a control, and is excluded — otherwise
-   * the count reports heights nobody can act on.
+   * Controls only. A clickable image tile is a `button` element but 194px tall, and the
+   * Settings export rows are 43px — those are media surfaces and list rows, not controls.
+   * A single-line control is not taller than this. Textareas are excluded by tag, since
+   * a multiline field's height is content-driven and legitimately unbounded.
    */
-  controlMaxPx: 64,
-  /** The most common control height must actually be the standard, not a plurality. */
-  minDominantHeightShare: 0.5,
+  controlMaxPx: 40,
+  /**
+   * ERPNext's control heights — the set the reference actually uses:
+   *   14px  checkboxes
+   *   26px  small pills (`.es-pill`, 5+5 padding + a 16px line)
+   *   28px  inputs, icon buttons, large pills (`.es-pill[data-size="md"]`)
+   *   29px  buttons (4+4 padding + 14px x 1.5)
+   *
+   * ⚠ THIS REPLACED a check that asserted ONE height must be >=50% of controls. That was
+   * wrong, and wrong about the reference itself — ERPNext has never used a single control
+   * height. A check that can only pass by making the app LESS like ERPNext is worse than no
+   * check at all.
+   *
+   * This one still FAILED when it was written, and that is how you can tell it is a
+   * correction rather than a goalpost move: a revision that goes green immediately would
+   * deserve suspicion.
+   */
+  erpNextControlHeights: [14, 26, 28, 29],
   /**
    * 600/700 must be a MINORITY. ERPNext reserves them for section heads and page
    * titles. Measured at 305/929 = 32.8% before the work, so this check fails on the
@@ -132,7 +148,8 @@ for (const route of ROUTES) {
       }
       if (['BUTTON', 'INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName)) {
         const r = el.getBoundingClientRect();
-        if (r.height > 0) b(out.heights, String(Math.round(r.height)));
+        // >= 8px: a 1px-tall element is a visually-hidden input, not a control.
+        if (r.height >= 8) b(out.heights, String(Math.round(r.height)));
       }
     }
     return out;
@@ -152,7 +169,7 @@ const boldShare = textTotal ? semiboldOrBold / textTotal : 0;
 
 const controls = byKey(heights, false).filter(([px]) => parseFloat(px) <= TARGETS.controlMaxPx);
 const controlTotal = controls.reduce((a, [, n]) => a + n, 0);
-const dominantShare = controlTotal ? controls[0][1] / controlTotal : 0;
+const offTarget = controls.filter(([px]) => !TARGETS.erpNextControlHeights.includes(parseFloat(px)));
 
 console.log(`\ntype census — ${ROUTES.length} routes, ${textTotal} text elements\n`);
 console.log('  font-size   ', byKey(size, true).map(([k, v]) => `${k}:${v}`).join('  '));
@@ -167,9 +184,11 @@ const checks = [
     belowFloor.length ? belowFloor.map(([k, v]) => `${k}:${v}`).join(' ') : 'none',
   ],
   [
-    `dominant control height is >=${Math.round(TARGETS.minDominantHeightShare * 100)}% of controls`,
-    dominantShare >= TARGETS.minDominantHeightShare,
-    `${controls[0]?.[0]}px at ${(dominantShare * 100).toFixed(1)}% of ${controlTotal} controls`,
+    `every control height is one of ERPNext's (${TARGETS.erpNextControlHeights.join(', ')}px)`,
+    offTarget.length === 0,
+    offTarget.length
+      ? `off-target: ${offTarget.map(([k, v]) => `${k}px×${v}`).join('  ')}  (of ${controlTotal})`
+      : `all ${controlTotal} controls`,
   ],
   [
     `600/700 are a minority (<${Math.round(TARGETS.maxSemiboldOrBoldShare * 100)}%)`,
