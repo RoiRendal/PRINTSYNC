@@ -38,6 +38,9 @@ function renderCart(
     onReset: vi.fn(),
     onCheckout: vi.fn(),
     onDueDateChange: vi.fn(),
+    onCustomerNameChange: vi.fn(),
+    onCustomerIdChange: vi.fn(),
+    onOrderNotesChange: vi.fn(),
   };
   render(
     <POSCart
@@ -54,9 +57,6 @@ function renderCart(
       vatRatePercent={0}
       totals={emptyTotals}
       currencySymbol="₱"
-      onCustomerNameChange={vi.fn()}
-      onCustomerIdChange={vi.fn()}
-      onOrderNotesChange={vi.fn()}
       onCartDiscountChange={vi.fn()}
       onVatRatePercentChange={vi.fn()}
       onUpdateQty={vi.fn()}
@@ -68,6 +68,15 @@ function renderCart(
     />,
   );
   return handlers;
+}
+
+/** The panel's one line of job facts, and the only way into the dialog. */
+function detailsRow() {
+  return screen.getByRole('button', { name: 'Edit sale details' });
+}
+
+function openDetails() {
+  fireEvent.click(detailsRow());
 }
 
 describe('POSCart — cancelling an order edit', () => {
@@ -111,6 +120,7 @@ describe('POSCart — cancelling an order edit', () => {
 describe('POSCart — the due date field', () => {
   it('is offered on a custom order', () => {
     renderCart(null);
+    openDetails();
     const input = screen.getByLabelText('Due date');
     expect(input).toBeInTheDocument();
     expect(input).toHaveAttribute('type', 'date');
@@ -118,11 +128,13 @@ describe('POSCart — the due date field', () => {
 
   it('is not offered on a counter sale — there is no date to promise', () => {
     renderCart(null, { posMode: 'retail' });
+    openDetails();
     expect(screen.queryByLabelText('Due date')).not.toBeInTheDocument();
   });
 
   it('shows the date the order already carries, and reports a change', () => {
     const { onDueDateChange } = renderCart('ORD-0001', { dueDate: '2026-10-10' });
+    openDetails();
     const input = screen.getByLabelText('Due date');
 
     expect(input).toHaveValue('2026-10-10');
@@ -133,10 +145,10 @@ describe('POSCart — the due date field', () => {
 });
 
 /*
- * The panel's scarcest resource is the height the ITEMS get: measured on the
- * real layout, a custom cart row is 119px and the panel is 606px, of which the
- * header and footer were taking 428px between them. These pin the two folds that
- * hand that height back — the money breakdown, and the job's header.
+ * The panel's scarcest resource is the height the ITEMS get: measured on the real
+ * layout, a custom cart row is 119px and the panel is 606px, of which the header
+ * and footer were taking 428px between them. These pin the one fold that hands
+ * that height back, and the dialog the job's three fields moved into.
  */
 describe('POSCart — the money breakdown folds away', () => {
   it('is folded until asked for, and the Total is never folded', () => {
@@ -160,59 +172,82 @@ describe('POSCart — the money breakdown folds away', () => {
   });
 });
 
-describe('POSCart — the job header folds to one line', () => {
-  function leaveTheHeader() {
-    const customer = screen.getByLabelText('Customer name');
-    fireEvent.focus(customer);
-    fireEvent.focusOut(customer, { relatedTarget: document.body });
-  }
-
-  it('folds when focus leaves it, keeping the customer and the promised date', () => {
+/*
+ * The customer, the production notes and the due date live in a DIALOG rather
+ * than in the panel, because the panel's height is a budget the items pay for.
+ * The trade these pin: the panel keeps the FACT — whose order, and when — and the
+ * dialog holds the FIELDS.
+ */
+describe('POSCart — the job details dialog', () => {
+  it('keeps the customer and the promised date on the panel', () => {
     renderCart(null, { dueDate: '2026-10-20' });
 
-    leaveTheHeader();
-
-    expect(screen.queryByLabelText('Due date')).not.toBeInTheDocument();
-    const row = screen.getByRole('button', { name: 'Edit sale details' });
-    expect(row).toHaveTextContent('Pinoy Builders Cooperative');
-    expect(row).toHaveTextContent('Due 2026-10-20');
+    // Closed, the panel still answers "whose order, and when": the customer is
+    // the sale's header and must not need a click to read.
+    expect(detailsRow()).toHaveTextContent('Pinoy Builders Cooperative');
+    expect(detailsRow()).toHaveTextContent('Due 2026-10-20');
+    expect(screen.queryByLabelText('Customer name')).not.toBeInTheDocument();
   });
 
   it('states a missing promise date rather than leaving the line blank', () => {
     renderCart(null);
-    leaveTheHeader();
-    expect(screen.getByRole('button', { name: 'Edit sale details' })).toHaveTextContent('No due date');
+    expect(detailsRow()).toHaveTextContent('No due date');
   });
 
-  it('opens again when the folded row is clicked', () => {
-    renderCart(null);
-    leaveTheHeader();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Edit sale details' }));
-
-    expect(screen.getByLabelText('Due date')).toBeInTheDocument();
-  });
-
-  it('never folds with nothing to put in the row', () => {
+  it('asks for the details when no customer is named', () => {
     renderCart(null, { customerName: '' });
-
-    leaveTheHeader();
-
-    // No customer named: the fields must stay, not collapse to an empty line.
-    expect(screen.queryByRole('button', { name: 'Edit sale details' })).not.toBeInTheDocument();
-    expect(screen.getByLabelText('Customer name')).toBeInTheDocument();
+    expect(detailsRow()).toHaveTextContent('Add customer, notes and due date');
   });
 
-  it('does not fold when focus merely moves between the header fields', () => {
+  it('leaves the due date off the summary on a counter sale', () => {
+    renderCart(null, { posMode: 'retail' });
+    expect(detailsRow()).toHaveTextContent('Pinoy Builders Cooperative');
+    expect(detailsRow()).not.toHaveTextContent('No due date');
+  });
+
+  it('opens with all three fields', () => {
     renderCart(null);
+    openDetails();
 
-    const customer = screen.getByLabelText('Customer name');
-    const dueDate = screen.getByLabelText('Due date');
-    fireEvent.focus(customer);
-    // Moving customer → due date stays inside the block, so nothing folds.
-    fireEvent.focusOut(customer, { relatedTarget: dueDate });
-
+    expect(screen.getByLabelText('Customer name')).toBeInTheDocument();
+    expect(screen.getByLabelText('Production notes')).toBeInTheDocument();
     expect(screen.getByLabelText('Due date')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Edit sale details' })).not.toBeInTheDocument();
+  });
+
+  it('gives Production Notes a real box, not a one-line input', () => {
+    renderCart(null);
+    openDetails();
+
+    const notes = screen.getByLabelText('Production notes');
+    expect(notes.tagName).toBe('TEXTAREA');
+    expect(notes).toHaveAttribute('rows', '3');
+  });
+
+  it('carries a customer typed in the dialog back to the panel', () => {
+    const { onCustomerNameChange, onCustomerIdChange } = renderCart(null, { customerName: '' });
+    openDetails();
+
+    fireEvent.change(screen.getByLabelText('Customer name'), { target: { value: 'Juan Dela Cruz' } });
+
+    expect(onCustomerNameChange).toHaveBeenCalledWith('Juan Dela Cruz');
+    expect(onCustomerIdChange).toHaveBeenCalledWith(null);
+  });
+
+  it('carries production notes typed in the dialog back to the panel', () => {
+    const { onOrderNotesChange } = renderCart(null);
+    openDetails();
+
+    fireEvent.change(screen.getByLabelText('Production notes'), { target: { value: 'Two colours, fold to A4' } });
+
+    expect(onOrderNotesChange).toHaveBeenCalledWith('Two colours, fold to A4');
+  });
+
+  it('closes with no save step — every field writes straight through', () => {
+    renderCart(null);
+    openDetails();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close modal' }));
+
+    expect(screen.queryByLabelText('Customer name')).not.toBeInTheDocument();
   });
 });

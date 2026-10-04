@@ -5,8 +5,8 @@ import type { CartItem } from '../../types';
 import type { CartTotals } from '../../hooks/useCartTotals';
 import { Button, SurfaceCard, Input } from '../../../../shared/components/ui';
 import { EmptyState } from '../../../../shared/components/feedback/EmptyState';
-import { CustomerSelector } from '../../../customers/components/CustomerSelector';
 import { POSItemDetails } from './POSItemDetails';
+import { POSOrderDetailsModal } from './POSOrderDetailsModal';
 import type { Customer } from '../../../customers/types';
 
 interface POSCartProps {
@@ -98,17 +98,21 @@ export function POSCart({
   const detailItem = selectedLine !== null ? cart[selectedLine] : undefined;
 
   /**
-   * Whether the job's header — customer, production notes, due date — is
-   * unfolded.
+   * Whether the job-details dialog is open.
    *
-   * ⚠ It deliberately does NOT follow "a customer is set". `CustomerSelector` is
-   * a typeahead that reports EVERY keystroke (`handleInputChange` calls
-   * `onChange(null, value)` as you type), so a rule of "a name exists → fold"
-   * would fold the block the instant the cashier typed the first letter — the
-   * one moment they are using it. The fold is driven by focus leaving the block
-   * instead, which is the honest signal for "finished with it".
+   * The customer, the production notes and the due date live in a DIALOG rather
+   * than in this panel, because the panel's scarcest resource is the height the
+   * ITEMS get: measured at 1366×768 it is 606px tall and a custom cart row is
+   * 119px, so every pixel of chrome is a pixel an item cannot use. The panel
+   * keeps a one-line summary of the same facts instead, which is what still tells
+   * the cashier whose order they are building.
+   *
+   * The state is local, like `selectedLine` and `isEditingDiscount`: it is a
+   * property of this panel's layout, not of the sale. It also means the panel
+   * needs no new props — it already receives every value and setter the dialog
+   * needs.
    */
-  const [isHeaderOpen, setIsHeaderOpen] = useState(true);
+  const [isOrderDetailsOpen, setIsOrderDetailsOpen] = useState(false);
   /**
    * Whether the money breakdown under the Total is unfolded.
    *
@@ -121,12 +125,6 @@ export function POSCart({
 
   const hasCustomer = customerName.trim().length > 0;
   const hasDiscount = cartDiscount > 0 || totals.lineDiscounts > 0;
-  /*
-   * The folded row is only ever shown when there is a name to put in it. After a
-   * sale clears the customer, `isHeaderOpen` may still be false — without this
-   * the block would collapse to an empty line instead of handing the fields back.
-   */
-  const showHeaderFields = isHeaderOpen || !hasCustomer;
   /*
    * A live discount forces the breakdown open, and the toggle is not rendered
    * while it does. Money that is currently being taken off a sale must never be
@@ -147,15 +145,21 @@ export function POSCart({
   return (
     <SurfaceCard className="flex w-full min-w-0 shrink-0 flex-col overflow-hidden p-0 xl:h-full xl:shrink">
       {/*
-        The header names the panel and counts its lines, and that is all it does.
-        "Checkout panel" restated the obvious — this is the column the checkout
-        swaps into, and the heading already says which mode it is — so the line
-        went, and the wrapper that existed only to stack it went with it.
+        The heading carries three things: what this panel is, how many lines are
+        in it, and — on a second line — whose order it is and when it is promised.
+        That last one is the job-details SUMMARY, and it lives here rather than in
+        a block of its own because the panel's height is a budget the items pay
+        for: this line costs ~20px where the three fields it stands for cost 197px.
+
+        It is a button, and it is the only way into the job-details dialog. The
+        customer's name stays on screen deliberately — it is the sale's HEADER,
+        the one thing that says whose order is being built, and it was moved out
+        of the scrolling list for exactly that reason. The dialog holds the
+        FIELDS; this line holds the FACT.
 
         `px-4 pt-4` rather than `p-4`: the rule below is drawn by the inner div's
-        own `pb-3`, so an outer bottom padding stacked 16px of dead space on top
-        of the customer block's own 16px and pushed "Customer" half a line away
-        from the heading it belongs under.
+        own padding, so an outer bottom padding would stack dead space on top of
+        the list's own.
 
         No `label-caps`: the app's one uppercase treatment is reserved for group
         headers, and a panel title reads as a title — sentence case, `text-sm`,
@@ -163,152 +167,74 @@ export function POSCart({
         is a figure, so it is muted ink like every other figure, not a tinted pill.
       */}
       <div className="relative shrink-0 px-4 pt-4">
-        <div className="relative flex items-center justify-between gap-3 border-b pb-3">
-          <h2 className="text-sm font-semibold text-app-ink dark:text-zinc-100">
-            {posMode === 'retail' ? 'Item Cart' : editingOrderId ? 'Custom Order Update' : 'Custom Cart'}
-          </h2>
+        <div className="relative border-b border-[var(--app-border-hairline)] pb-2.5">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-sm font-semibold text-app-ink dark:text-zinc-100">
+              {posMode === 'retail' ? 'Item Cart' : editingOrderId ? 'Custom Order Update' : 'Custom Cart'}
+            </h2>
+            {/*
+              `dark:text-zinc-400`, not the `-500` the footer labels use. The pill's
+              tint used to carry the contrast; on the bare panel fill the same
+              `zinc-500` measures 3.52:1 against `--app-surface`, under the 4.5:1
+              floor for 10px type. `zinc-400` measures 6.49:1 and is the step the
+              "· optional" hint beside it already uses.
+            */}
+            {/*
+              "item(s)" rather than "items": the count reads the same whether there
+              is one line or forty, so the label never flickers between singular and
+              plural as the cashier adds and removes stock.
+            */}
+            <span className="text-2xs font-regular tabular-nums text-app-text-muted dark:text-zinc-400">{cart.length} item(s)</span>
+          </div>
+
           {/*
-            `dark:text-zinc-400`, not the `-500` the footer labels use. The pill's
-            tint used to carry the contrast; on the bare panel fill the same
-            `zinc-500` measures 3.52:1 against `--app-surface`, under the 4.5:1
-            floor for 10px type. `zinc-400` measures 6.49:1 and is the step the
-            "· optional" hint beside it already uses.
+            The summary line. Named, it reads as the fact it is — who, and when —
+            with "Edit" as the explicit way in; unnamed, it reads as the errand,
+            in the accent the old "Customer" field label used, because accent in
+            this app means "press me".
+
+            "No due date" is stated rather than left blank on purpose: a missing
+            promise date is the exact defect the due date was added to fix, so its
+            absence is worth saying out loud rather than hiding behind a click.
           */}
-          {/*
-            "item(s)" rather than "items": the count reads the same whether there
-            is one line or forty, so the label never flickers between singular and
-            plural as the cashier adds and removes stock.
-          */}
-          <span className="text-2xs font-regular tabular-nums text-app-text-muted dark:text-zinc-400">{cart.length} item(s)</span>
+          <button
+            type="button"
+            onClick={() => setIsOrderDetailsOpen(true)}
+            className="mt-1 flex w-full cursor-pointer items-center gap-3 text-left"
+            aria-label="Edit sale details"
+          >
+            {hasCustomer ? (
+              <>
+                <span className="min-w-0 flex-1 truncate text-sm font-medium text-app-ink dark:text-zinc-100">
+                  {customerName}
+                </span>
+                {posMode === 'custom' && (
+                  <span className="shrink-0 text-2xs font-regular tabular-nums text-app-text-muted dark:text-zinc-400">
+                    {dueDate ? `Due ${dueDate}` : 'No due date'}
+                  </span>
+                )}
+                <span className="shrink-0 text-2xs font-regular text-app-accent dark:text-app-accent-soft">Edit</span>
+              </>
+            ) : (
+              <span className="min-w-0 flex-1 truncate text-2xs font-regular text-app-accent dark:text-app-accent-soft">
+                {posMode === 'custom' ? 'Add customer, notes and due date' : 'Add customer'}
+              </span>
+            )}
+          </button>
         </div>
       </div>
 
       {/*
-        The customer is the sale's header, not one of its lines — so it is its
-        own box above the list and never scrolls. It used to sit inside the
-        scrolling area, which meant the name of the person you are building the
-        job for scrolled away with the items. ERPNext puts the customer in its
-        own card at the top of the right column for the same reason: it is who
-        the sale is FOR, and everything below it is what they are buying.
+        The customer, the production notes and the due date used to be a block
+        HERE, and before that they were a fold driven by focus leaving them. Both
+        are gone: the three fields now live in `POSOrderDetailsModal`, and this
+        panel keeps only the one-line summary in its heading above.
 
-        The tint went with the move. The block used to be a rounded, filled
-        panel floating inside the cart; a rule under it separates just as
-        clearly, and a tint inside an already-bounded panel is a frame worn for
-        the sake of wearing one (R19–R21).
+        What did NOT change is the reason the customer was ever moved out of the
+        scrolling list — it is the sale's HEADER, and the name of the person the
+        job is being built for must not scroll away with the items. The summary
+        line is what holds that line, and it is never folded away.
       */}
-      {/*
-        The customer is the sale's header, not one of its lines — so it is its
-        own box above the list and never scrolls. ERPNext puts it in its own card
-        at the top of the right column for the same reason: it is who the sale is
-        FOR, and everything below it is what they are buying.
-
-        Shown in BOTH modes now. A retail sale can name a customer; it simply
-        does not have to. The difference between the two modes is that a custom
-        order *requires* a name and a counter sale does not — which is enforced
-        at the button below, not by hiding the field.
-      */}
-      {/*
-        `px-4 pb-4`, not `p-4`: the 16px top padding was the last of the dead
-        space above the "Customer" label. The rule over the heading already
-        separates the two blocks, so the customer block needs no padding of its
-        own above its first line — removing it drops the gap heading→"Customer"
-        by another 16px (74 → 38 → ~22 measured).
-      */}
-      <div
-        className="shrink-0 space-y-3 border-b border-[var(--app-border-hairline)] px-4 pb-4"
-        /*
-         * Focus leaving this block is what folds it — see `isHeaderOpen` above for
-         * why the customer's own value cannot be the trigger. `relatedTarget`
-         * inside the block means the move was between these three fields
-         * (customer → notes → due date) and must fold nothing; anything else, or
-         * nothing at all, means the cashier has gone back to the items, which is
-         * exactly when the height should be handed to the list.
-         */
-        onFocus={() => setIsHeaderOpen(true)}
-        onBlur={(event) => {
-          if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
-          if (hasCustomer) setIsHeaderOpen(false);
-        }}
-      >
-        {showHeaderFields ? (
-          <>
-        <label className="block space-y-1.5">
-          <span className="text-3xs font-regular text-app-accent dark:text-app-accent-soft">
-            Customer{posMode === 'retail' && <span className="font-medium text-app-text-muted dark:text-zinc-400"> · optional</span>}
-          </span>
-          <CustomerSelector
-            customers={customers}
-            customerId={customerId}
-            customerName={customerName}
-            onChange={(id, name) => { onCustomerIdChange(id); onCustomerNameChange(name); }}
-          />
-        </label>
-        {posMode === 'custom' && (
-          <label className="block space-y-1.5">
-            <span className="text-3xs font-regular text-app-accent dark:text-app-accent-soft">Production Notes</span>
-            <Input className="text-xs" value={orderNotes} onChange={(e) => onOrderNotesChange(e.target.value)} aria-label="Production notes" />
-          </label>
-        )}
-        {/*
-          The promised date — the last field of the job's header, and the one the
-          till was missing entirely. Before this, every custom order a user made
-          was written with no due date at all, so the Orders table's Due Date
-          column read `—` for all live work and the overdue warning could only
-          ever fire on seeded rows.
-
-          It belongs here rather than in the checkout panel because it describes
-          the JOB, not the payment: the checkout panel is the payment container,
-          and a scheduling field dropped into it would read as one more money
-          figure in the totals column.
-
-          A native date input on purpose — it is the platform's own calendar, it
-          yields `YYYY-MM-DD` directly (exactly what the column and the API's
-          schema want), and it gives keyboard entry for free. Empty means "no
-          date promised", which is a legitimate state, not an error.
-        */}
-        {posMode === 'custom' && (
-          <label className="block space-y-1.5">
-            <span className="text-3xs font-regular text-app-accent dark:text-app-accent-soft">Due Date</span>
-            <Input
-              type="date"
-              className="text-xs"
-              value={dueDate}
-              onChange={(e) => onDueDateChange(e.target.value)}
-              aria-label="Due date"
-            />
-          </label>
-        )}
-          </>
-        ) : (
-          /*
-           * The folded header: one line that still answers the two questions the
-           * cashier asks of it — who is this for, and when is it promised — and
-           * opens again on a click. Measured, it costs ~31px where the three
-           * fields cost 197px, and every one of those 166px goes to the item list,
-           * which is the whole reason the panel was cramped.
-           *
-           * "No due date" is stated rather than left blank on purpose: a missing
-           * promise date is the exact defect this change exists to fix, so its
-           * absence is worth saying out loud instead of hiding behind a click.
-           */
-          <button
-            type="button"
-            onClick={() => setIsHeaderOpen(true)}
-            className="flex w-full cursor-pointer items-center gap-3 text-left"
-            aria-label="Edit sale details"
-          >
-            <span className="min-w-0 flex-1 truncate text-sm font-medium text-app-ink dark:text-zinc-100">
-              {customerName}
-            </span>
-            {posMode === 'custom' && (
-              <span className="shrink-0 text-2xs font-regular tabular-nums text-app-text-muted dark:text-zinc-400">
-                {dueDate ? `Due ${dueDate}` : 'No due date'}
-              </span>
-            )}
-            <span className="shrink-0 text-2xs font-regular text-app-accent dark:text-app-accent-soft">Edit</span>
-          </button>
-        )}
-      </div>
 
       <div className="scrollbar-thin max-h-[60vh] space-y-2.5 overflow-y-auto px-4 pb-4 xl:max-h-none xl:min-h-0 xl:flex-1">
         {/*
@@ -561,9 +487,31 @@ export function POSCart({
           reserved for status that no other cue carries.
         */}
         {posMode === 'custom' && !customerName && cart.length > 0 && (
-          <div className="text-center text-3xs font-regular text-app-text-muted dark:text-zinc-400">Client Name Required</div>
+          <div className="text-center text-3xs font-regular text-app-text-muted dark:text-zinc-400">Add a customer to continue</div>
         )}
       </div>
+
+      {/*
+        Rendered from here, but not INSIDE the panel: `Modal` portals to
+        `document.body`, so the card's `overflow-hidden` cannot clip it and it
+        costs the panel's flex column nothing. It is kept here rather than lifted
+        into `POSPage` because this panel already receives every value and setter
+        the dialog needs — hoisting it would mean re-declaring nine props on the
+        page to pass straight back down.
+      */}
+      <POSOrderDetailsModal
+        isOpen={isOrderDetailsOpen}
+        posMode={posMode}
+        customers={customers}
+        customerId={customerId}
+        customerName={customerName}
+        orderNotes={orderNotes}
+        dueDate={dueDate}
+        onCustomerChange={(id, name) => { onCustomerIdChange(id); onCustomerNameChange(name); }}
+        onOrderNotesChange={onOrderNotesChange}
+        onDueDateChange={onDueDateChange}
+        onClose={() => setIsOrderDetailsOpen(false)}
+      />
     </SurfaceCard>
   );
 }
