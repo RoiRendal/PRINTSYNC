@@ -63,7 +63,6 @@ export function CustomerSelector({ customers, customerId, customerName, onChange
     <div ref={containerRef} className="relative">
       <div className="relative">
         <Input
-          fieldSize="sm"
           className="pl-2 pr-8 text-xs"
           value={query}
           onChange={(e) => handleInputChange(e.target.value)}

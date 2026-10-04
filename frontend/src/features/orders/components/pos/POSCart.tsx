@@ -174,7 +174,7 @@ export function POSCart({
         {posMode === 'custom' && (
           <label className="block space-y-1.5">
             <span className="text-3xs font-bold text-app-accent dark:text-app-accent-soft">Production Notes</span>
-            <Input fieldSize="sm" className="text-xs" value={orderNotes} onChange={(e) => onOrderNotesChange(e.target.value)} aria-label="Production notes" />
+            <Input className="text-xs" value={orderNotes} onChange={(e) => onOrderNotesChange(e.target.value)} aria-label="Production notes" />
           </label>
         )}
       </div>
@@ -319,7 +319,6 @@ export function POSCart({
                 type="number"
                 min={0}
                 step="0.01"
-                fieldSize="sm"
                 autoFocus
                 className="w-24 max-w-[40%] px-2 text-right tabular-nums text-2xs"
                 value={cartDiscount}
@@ -332,7 +331,15 @@ export function POSCart({
             <button
               type="button"
               onClick={() => setIsEditingDiscount(true)}
-              className="w-full rounded-[var(--radius-button)] border border-dashed border-[var(--app-border-control)] py-1.5 text-2xs font-bold text-app-text-muted hover:border-[var(--app-border-frame)] hover:text-app-ink dark:text-zinc-400 dark:hover:text-zinc-100"
+              /*
+                A dashed full-width affordance, not a `Button`: ERPNext has no dashed button
+                at all (nothing in its espresso CSS uses `border-style: dashed`), so this is
+                PrintSync's own "add something here" shape. It is given the button height
+                explicitly — 29px — rather than being left to its border and padding, which
+                produced 31px and made it the one control in the app at a height nothing else
+                used. The label is regular weight for the same reason every other button is.
+              */
+              className="h-[29px] w-full rounded-[var(--radius-button)] border border-dashed border-[var(--app-border-control)] text-2xs font-regular text-app-text-muted hover:border-[var(--app-border-frame)] hover:text-app-ink dark:text-zinc-400 dark:hover:text-zinc-100"
             >
               Add Discount
             </button>
@@ -340,7 +347,7 @@ export function POSCart({
           {appliedDiscount > 0 && <div className="flex justify-between text-2xs tabular-nums text-app-text-muted dark:text-zinc-500"><span className="font-bold">After discount</span><span className="text-app-ink dark:text-zinc-300">{currencySymbol}{totals.afterDiscount.toFixed(2)}</span></div>}
           <div className="flex items-center justify-between gap-2 text-2xs tabular-nums text-app-text-muted dark:text-zinc-500">
             <span className="shrink-0 font-bold">VAT rate (%)</span>
-            <Input type="number" min={0} step="0.01" fieldSize="sm" className="w-20 px-2 text-right tabular-nums text-2xs" value={vatRatePercent} onChange={(e) => { const v = parseFloat(e.target.value); onVatRatePercentChange(Number.isFinite(v) ? Math.max(0, v) : 0); }} aria-label="VAT rate" />
+            <Input type="number" min={0} step="0.01" className="w-20 px-2 text-right tabular-nums text-2xs" value={vatRatePercent} onChange={(e) => { const v = parseFloat(e.target.value); onVatRatePercentChange(Number.isFinite(v) ? Math.max(0, v) : 0); }} aria-label="VAT rate" />
           </div>
           <div className="flex justify-between text-2xs tabular-nums text-app-text-muted dark:text-zinc-500"><span className="font-bold">VAT ({totals.vatRatePercent}%)</span><span className="text-app-ink dark:text-zinc-300">{currencySymbol}{tax.toFixed(2)}</span></div>
           {/*

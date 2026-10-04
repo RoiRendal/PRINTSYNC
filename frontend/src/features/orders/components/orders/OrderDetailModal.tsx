@@ -325,14 +325,14 @@ export function OrderDetailModal({ order, onClose, onEditOrder, onAdvancePhase, 
               <form onSubmit={handleRecordPayment} className="space-y-2 border-t pt-3">
                 <p className="text-2xs font-bold text-app-text-muted dark:text-zinc-500">Record Payment</p>
                 <div className="grid grid-cols-2 gap-2">
-                  <Input type="number" min={0.01} step="0.01" fieldSize="sm" className="text-xs" placeholder="Amount" value={paymentAmount} onChange={(e) => setPaymentAmount(e.target.value)} required />
-                  <Select fieldSize="sm" className="text-xs" value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value as 'Cash' | 'Card' | 'Other')}>
+                  <Input type="number" min={0.01} step="0.01" className="text-xs" placeholder="Amount" value={paymentAmount} onChange={(e) => setPaymentAmount(e.target.value)} required />
+                  <Select className="text-xs" value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value as 'Cash' | 'Card' | 'Other')}>
                     <option value="Cash">Cash</option>
                     <option value="Card">Card</option>
                     <option value="Other">Other</option>
                   </Select>
                 </div>
-                <Input fieldSize="sm" className="text-xs" placeholder="Notes (optional)" value={paymentNotes} onChange={(e) => setPaymentNotes(e.target.value)} />
+                <Input className="text-xs" placeholder="Notes (optional)" value={paymentNotes} onChange={(e) => setPaymentNotes(e.target.value)} />
                 <Button type="submit" fullWidth>Record Payment</Button>
               </form>
             </Card>

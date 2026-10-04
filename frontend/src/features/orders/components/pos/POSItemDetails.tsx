@@ -140,7 +140,6 @@ export function POSItemDetails({
             type="number"
             min={0}
             step="0.01"
-            fieldSize="sm"
             className="w-32 text-right tabular-nums text-xs"
             value={item.price}
             onChange={(e) => {
@@ -186,7 +185,6 @@ export function POSItemDetails({
           min={0}
           max={lineGross}
           step="0.01"
-          fieldSize="sm"
           className="w-32 text-right tabular-nums text-xs"
           value={lineDiscount}
           onChange={(e) => {

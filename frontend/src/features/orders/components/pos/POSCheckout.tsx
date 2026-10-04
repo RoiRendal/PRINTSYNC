@@ -260,7 +260,6 @@ export function POSCheckout({
                   type="number"
                   min={0}
                   step="0.01"
-                  fieldSize="sm"
                   className="text-right tabular-nums text-sm"
                   value={cashReceived ?? ''}
                   placeholder={total.toFixed(2)}

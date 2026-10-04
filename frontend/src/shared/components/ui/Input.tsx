@@ -44,44 +44,47 @@ const fieldBaseClasses =
   and buttons shrank to match.
 */
 
-export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
-  fieldSize?: 'sm' | 'md' | 'lg';
-}
+/*
+  ONE field height, because ERPNext has one.
 
-const inputSizeClasses: Record<NonNullable<InputProps['fieldSize']>, string> = {
-  sm: 'h-6 text-xs',
-  md: 'h-7 text-sm',
-  lg: 'h-9 text-base',
-};
+  Input, Select and Textarea used to offer `fieldSize` of `sm` (24px), `md` (28px) and `lg`
+  (36px). ERPNext's `.form-control` is a single height — 28px, from 4px padding and a 14px
+  base size — and only `md` was ever used in practice: `sm` appeared at 12 call sites, `lg`
+  at none.
 
-export const Input = forwardRef<HTMLInputElement, InputProps>(({ className, fieldSize = 'md', ...props }, ref) => (
-  <input ref={ref} className={cn(fieldBaseClasses, inputSizeClasses[fieldSize], className)} {...props} />
+  The prop is REMOVED rather than defaulted, so TypeScript finds every call site instead of
+  letting a size prop quietly do nothing. Same reasoning as the Button collapse, and for the
+  same reason: `Badge` had `sm` and `md` byte-identical for who knows how long and nothing
+  ever complained.
+
+  A textarea is not a variant of this — its height is content-driven, so it takes `min-h`
+  rather than a fixed `h`. That is why the height lives here, per component, and not in
+  `fieldBaseClasses`, which all three share. Putting `h-7` in the shared base would have
+  pinned every textarea to 28px.
+*/
+const inputHeightClasses = 'h-7';
+const textareaHeightClasses = 'min-h-20 py-2';
+
+export type InputProps = InputHTMLAttributes<HTMLInputElement>;
+
+export const Input = forwardRef<HTMLInputElement, InputProps>(({ className, ...props }, ref) => (
+  <input ref={ref} className={cn(fieldBaseClasses, inputHeightClasses, className)} {...props} />
 ));
 
 Input.displayName = 'Input';
 
-export interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
-  fieldSize?: 'sm' | 'md' | 'lg';
-}
+export type TextareaProps = TextareaHTMLAttributes<HTMLTextAreaElement>;
 
-const textareaSizeClasses: Record<NonNullable<TextareaProps['fieldSize']>, string> = {
-  sm: 'min-h-16 py-1.5 text-xs',
-  md: 'min-h-20 py-2 text-sm',
-  lg: 'min-h-28 py-2.5 text-base',
-};
-
-export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(({ className, fieldSize = 'md', ...props }, ref) => (
-  <textarea ref={ref} className={cn(fieldBaseClasses, 'resize-y', textareaSizeClasses[fieldSize], className)} {...props} />
+export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(({ className, ...props }, ref) => (
+  <textarea ref={ref} className={cn(fieldBaseClasses, 'resize-y', textareaHeightClasses, className)} {...props} />
 ));
 
 Textarea.displayName = 'Textarea';
 
-export interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
-  fieldSize?: 'sm' | 'md' | 'lg';
-}
+export type SelectProps = SelectHTMLAttributes<HTMLSelectElement>;
 
-export const Select = forwardRef<HTMLSelectElement, SelectProps>(({ className, fieldSize = 'md', ...props }, ref) => (
-  <select ref={ref} className={cn(fieldBaseClasses, inputSizeClasses[fieldSize], 'cursor-pointer', className)} {...props} />
+export const Select = forwardRef<HTMLSelectElement, SelectProps>(({ className, ...props }, ref) => (
+  <select ref={ref} className={cn(fieldBaseClasses, inputHeightClasses, 'cursor-pointer', className)} {...props} />
 ));
 
 Select.displayName = 'Select';

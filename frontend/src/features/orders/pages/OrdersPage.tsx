@@ -274,7 +274,7 @@ export default function Orders() {
                     type="date"
                     value={dateFrom}
                     onChange={(e) => setDateFrom(e.target.value)}
-                    className="h-8 w-auto text-2xs"
+                    className="w-auto text-2xs"
                     placeholder="From"
                   />
                   <span className="text-2xs text-app-text-muted dark:text-zinc-500">to</span>
@@ -282,7 +282,7 @@ export default function Orders() {
                     type="date"
                     value={dateTo}
                     onChange={(e) => setDateTo(e.target.value)}
-                    className="h-8 w-auto text-2xs"
+                    className="w-auto text-2xs"
                     placeholder="To"
                   />
                   {(dateFrom || dateTo) && (
