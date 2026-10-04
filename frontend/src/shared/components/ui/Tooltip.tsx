@@ -102,7 +102,7 @@ export const Tooltip: React.FC<TooltipProps> = ({ children, content }) => {
               Weight is regular, not bold: the bubble is a gloss on the control
               it points at, and bold type made it compete with the control.
             */}
-            <div className="relative w-max max-w-72 rounded-md border border-[var(--app-border-hairline)] bg-[var(--app-surface-raised)] px-2 py-1 text-2xs font-normal text-app-ink dark:text-zinc-100">
+            <div className="relative w-max max-w-72 rounded-md border border-[var(--app-border-hairline)] bg-[var(--app-surface-raised)] px-2 py-1 text-xs font-normal text-app-ink dark:text-zinc-100">
               {content}
               <div
                 className="absolute left-1/2 top-full h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rotate-45 border-b border-r border-[var(--app-border-hairline)] bg-[var(--app-surface-raised)]"

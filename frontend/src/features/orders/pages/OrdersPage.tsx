@@ -251,7 +251,7 @@ export default function Orders() {
                         type="button"
                         onClick={() => setStatusParam(filter.value)}
                         className={cn(
-                          'cursor-pointer rounded-full px-3 py-1.5 text-2xs font-bold',
+                          'cursor-pointer rounded-full px-3 py-[5px] text-md leading-4 font-regular',
                           /*
                             The active chip is a grey step, not the accent. ERPNext's own
                             active filter chip (`.btn-primary-light`) is `#e2e2e2` with
@@ -274,7 +274,7 @@ export default function Orders() {
                     type="date"
                     value={dateFrom}
                     onChange={(e) => setDateFrom(e.target.value)}
-                    className="h-8 w-auto text-2xs"
+                    className="w-auto text-2xs"
                     placeholder="From"
                   />
                   <span className="text-2xs text-app-text-muted dark:text-zinc-500">to</span>
@@ -282,11 +282,11 @@ export default function Orders() {
                     type="date"
                     value={dateTo}
                     onChange={(e) => setDateTo(e.target.value)}
-                    className="h-8 w-auto text-2xs"
+                    className="w-auto text-2xs"
                     placeholder="To"
                   />
                   {(dateFrom || dateTo) && (
-                    <Button type="button" variant="ghost" size="sm" onClick={() => { setDateFrom(''); setDateTo(''); }}>
+                    <Button type="button" variant="ghost" onClick={() => { setDateFrom(''); setDateTo(''); }}>
                       Clear dates
                     </Button>
                   )}

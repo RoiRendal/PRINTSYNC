@@ -80,7 +80,17 @@ TableRow.displayName = 'TableRow';
  * visible instead of hiding it behind a taller row.
  */
 export const TableHead = forwardRef<HTMLTableCellElement, ThHTMLAttributes<HTMLTableCellElement>>(({ className, ...props }, ref) => (
-  <th ref={ref} className={cn('truncate px-2 py-1.5 text-xs font-semibold', className)} {...props} />
+  /*
+    ERPNext's column headers are REGULAR weight, not semibold: `.list-row-head` extends
+    `.list-row` (`get_textstyle("base", "regular")` = 14px/420) and the child-table
+    `.grid-heading-row` is `get_textstyle("sm", "regular")` = 13px/420. Both are
+    `color: var(--text-muted)`, which the `<thead>` already sets.
+
+    So a header column is separated from its own data by COLOUR and its toolbar fill,
+    never by weight. `font-semibold` here made every table header the heaviest text on
+    the page, which is the opposite of what the reference does.
+  */
+  <th ref={ref} className={cn('truncate px-2 py-1.5 text-xs font-regular', className)} {...props} />
 ));
 
 TableHead.displayName = 'TableHead';
@@ -131,7 +141,7 @@ export function cellTitle(label: string, value: string | number | null | undefin
 }
 
 export const TableCaption = forwardRef<HTMLTableCaptionElement, HTMLAttributes<HTMLTableCaptionElement>>(({ className, ...props }, ref) => (
-  <caption ref={ref} className={cn('mt-3 text-2xs font-semibold text-app-text-muted', className)} {...props} />
+  <caption ref={ref} className={cn('mt-3 text-xs font-regular text-app-text-muted', className)} {...props} />
 ));
 
 TableCaption.displayName = 'TableCaption';

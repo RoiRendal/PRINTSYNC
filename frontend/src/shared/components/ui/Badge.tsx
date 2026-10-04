@@ -22,16 +22,25 @@ const variantClasses: Record<BadgeVariant, string> = {
   gray: 'border-[var(--app-border-hairline)] bg-[var(--app-tint-gray)] text-gray-500 dark:text-zinc-300',
 };
 
+/*
+  ERPNext's badge, from espresso/components/badge.css: `font-weight: 420` and
+  `font-size: 0.75rem` (12px), with a larger size at `0.8125rem` (13px). It is not bold
+  and it is not 10px — a badge is a quiet label on a tinted pill, and the tint is what
+  carries it, not the weight.
+
+  `sm` and `md` were byte-identical before this (`px-2 py-0.5 text-2xs` twice), so the
+  `size` prop did nothing at all. They now differ, and they match ERPNext's two steps.
+*/
 const sizeClasses: Record<BadgeSize, string> = {
-  sm: 'px-2 py-0.5 text-2xs',
-  md: 'px-2 py-0.5 text-2xs',
+  sm: 'px-2 py-0.5 text-xs',
+  md: 'px-2 py-0.5 text-md',
 };
 
 export const Badge = forwardRef<HTMLSpanElement, BadgeProps>(({ className, variant = 'neutral', size = 'sm', ...props }, ref) => (
   <span
     ref={ref}
     className={cn(
-      'inline-flex items-center rounded-[var(--radius-pill)] border font-bold',
+      'inline-flex items-center rounded-[var(--radius-pill)] border font-regular',
       variantClasses[variant],
       sizeClasses[size],
       className,

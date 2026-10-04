@@ -59,7 +59,6 @@ export function POSToolbar({
           <Button
             type="button"
             variant="secondary"
-            size="sm"
             onClick={onReopenLastDocument}
             title={`Reopen the receipt for ${lastDocument.document.reference}`}
             className="max-w-[240px]"

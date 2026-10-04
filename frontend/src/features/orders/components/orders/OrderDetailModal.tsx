@@ -5,6 +5,7 @@ import {
   Button,
   Card,
   Input,
+  Label,
   Modal,
   Select,
   getStatusBadgeVariant,
@@ -166,12 +167,12 @@ export function OrderDetailModal({ order, onClose, onEditOrder, onAdvancePhase, 
             </div>
             <div className="flex flex-col gap-2 sm:text-right">
               <div>
-                <p className="text-2xs font-bold text-app-text-muted dark:text-zinc-500">Order Date</p>
+                <Label as="span">Order Date</Label>
                 <p className="text-sm font-bold text-app-ink dark:text-zinc-100">{order.date}</p>
               </div>
               {order.dueDate && (
                 <div>
-                  <p className="text-2xs font-bold text-app-text-muted dark:text-zinc-500">Due Date</p>
+                  <Label as="span">Due Date</Label>
                   <p className={cn(
                     'text-sm font-bold',
                     new Date(order.dueDate) < new Date(new Date().toISOString().slice(0, 10)) && order.status !== 'Completed' && order.status !== 'Delivered'
@@ -259,7 +260,7 @@ export function OrderDetailModal({ order, onClose, onEditOrder, onAdvancePhase, 
                 {selectedOrderIsCustom ? (
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div className="space-y-1.5">
-                      <p className="text-2xs font-bold text-app-text-muted dark:text-zinc-500">Product</p>
+                      <Label as="span">Product</Label>
                       {activeLineInventoryItem?.imageUrl ? (
                         <div className="relative aspect-square overflow-hidden rounded-[var(--radius-card)] border">
                           <img src={activeLineInventoryItem.imageUrl} alt={activeLineInventoryItem.name} className="h-full w-full object-contain" />
@@ -267,7 +268,7 @@ export function OrderDetailModal({ order, onClose, onEditOrder, onAdvancePhase, 
                       ) : <ImageFallback label="No product image" />}
                     </div>
                     <div className="space-y-1.5">
-                      <p className="text-2xs font-bold text-app-text-muted dark:text-zinc-500">Custom design</p>
+                      <Label as="span">Custom design</Label>
                       {activeLineItemDesign ? (
                         <div className="relative aspect-square overflow-hidden rounded-[var(--radius-card)] border">
                           <img src={activeLineItemDesign.imageUrl} alt="Custom design" className="h-full w-full object-contain" />
@@ -280,7 +281,7 @@ export function OrderDetailModal({ order, onClose, onEditOrder, onAdvancePhase, 
                   </div>
                 ) : (
                   <div className="space-y-1.5">
-                    <p className="text-2xs font-bold text-app-text-muted dark:text-zinc-500">Product</p>
+                    <Label as="span">Product</Label>
                     {activeLineInventoryItem?.imageUrl ? (
                       <div className="relative aspect-square max-w-md overflow-hidden rounded-[var(--radius-card)] border">
                         <img src={activeLineInventoryItem.imageUrl} alt={activeLineInventoryItem.name} className="h-full w-full object-contain" />
@@ -324,15 +325,15 @@ export function OrderDetailModal({ order, onClose, onEditOrder, onAdvancePhase, 
               <form onSubmit={handleRecordPayment} className="space-y-2 border-t pt-3">
                 <p className="text-2xs font-bold text-app-text-muted dark:text-zinc-500">Record Payment</p>
                 <div className="grid grid-cols-2 gap-2">
-                  <Input type="number" min={0.01} step="0.01" fieldSize="sm" className="text-xs" placeholder="Amount" value={paymentAmount} onChange={(e) => setPaymentAmount(e.target.value)} required />
-                  <Select fieldSize="sm" className="text-xs" value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value as 'Cash' | 'Card' | 'Other')}>
+                  <Input type="number" min={0.01} step="0.01" className="text-xs" placeholder="Amount" value={paymentAmount} onChange={(e) => setPaymentAmount(e.target.value)} required />
+                  <Select className="text-xs" value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value as 'Cash' | 'Card' | 'Other')}>
                     <option value="Cash">Cash</option>
                     <option value="Card">Card</option>
                     <option value="Other">Other</option>
                   </Select>
                 </div>
-                <Input fieldSize="sm" className="text-xs" placeholder="Notes (optional)" value={paymentNotes} onChange={(e) => setPaymentNotes(e.target.value)} />
-                <Button type="submit" size="sm" fullWidth>Record Payment</Button>
+                <Input className="text-xs" placeholder="Notes (optional)" value={paymentNotes} onChange={(e) => setPaymentNotes(e.target.value)} />
+                <Button type="submit" fullWidth>Record Payment</Button>
               </form>
             </Card>
           )}

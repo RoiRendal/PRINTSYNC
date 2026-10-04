@@ -3,7 +3,7 @@ import { useTheme } from '../../../app/providers/ThemeProvider';
 import { useBusinessBranding } from '../../../app/providers/BusinessBrandingProvider';
 import { useNotifications } from '../../../app/providers/NotificationProvider';
 import { businessInitials, BUSINESS_LOGO_CONTENT_TYPES, DEFAULT_BUSINESS_DISPLAY_NAME } from '../../../shared/constants/branding';
-import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, SurfaceCard, Checkbox, Input, Select, SegmentedControl } from '../../../shared/components/ui';
+import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, SurfaceCard, Checkbox, Input, Label, Select, SegmentedControl, Textarea } from '../../../shared/components/ui';
 import { InlineAlert } from '../../../shared/components/feedback/InlineAlert';
 import { exportApi } from '../api/exportApi';
 
@@ -146,9 +146,11 @@ export default function Settings() {
           <CardDescription>Company name and logo shown in the header, login screen, and reports.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 pt-4 lg:grid-cols-[minmax(0,1fr)_minmax(280px,0.45fr)]">
-          <div className="space-y-5">
+          {/* space-y-4, not the page rhythm's space-y-5: inside a form the gap between field
+              groups is ERPNext's 16px (Bootstrap's `.form-group { margin-bottom: 1rem }`). */}
+          <div className="space-y-4">
             <label className="block space-y-1.5" htmlFor="company-display-name">
-              <span className="text-2xs font-bold text-app-text-muted dark:text-zinc-500">Company name</span>
+              <Label as="span">Company name</Label>
               <Input
                 id="company-display-name"
                 type="text"
@@ -158,20 +160,29 @@ export default function Settings() {
               />
             </label>
             <label className="block space-y-1.5" htmlFor="company-display-address">
-              <span className="text-2xs font-bold text-app-text-muted dark:text-zinc-500">
+              <Label as="span">
                 Address <span className="font-normal">— printed on receipts</span>
-              </span>
-              {/* A textarea, not an input: a Philippine street address with a
-                  barangay and a landmark naturally wraps, and a single-line box
-                  would hide the second line rather than let it be reviewed. */}
-              <textarea
+              </Label>
+              {/*
+                A textarea, not an input: a Philippine street address with a
+                barangay and a landmark naturally wraps, and a single-line box
+                would hide the second line rather than let it be reviewed.
+
+                It used to be a RAW `<textarea>` carrying a hand-written class string
+                from before the ERPNext pass — `bg-app-surface` and
+                `rounded-[var(--radius-control)]`, neither of which is a token that
+                exists. It measured as a transparent box with a 0px radius and a stray
+                1px grey border, i.e. a white field with grey edges on a white card,
+                while every other field in the app is the filled, frameless control.
+                It was the only field in the app that bypassed the primitive.
+              */}
+              <Textarea
                 id="company-display-address"
                 value={addressDraft}
                 onChange={(e) => setAddressDraft(e.target.value)}
                 rows={2}
                 autoComplete="street-address"
                 placeholder="Leave blank to print no address"
-                className="w-full resize-none rounded-[var(--radius-control)] border border-app-border bg-app-surface px-3 py-2 text-sm text-app-ink placeholder:text-app-text-muted focus:border-app-accent focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
               />
             </label>
             <div className="flex flex-wrap gap-2">
@@ -221,7 +232,7 @@ export default function Settings() {
                 </p>
                 <input ref={logoFileInputRef} type="file" accept={BUSINESS_LOGO_CONTENT_TYPES.join(',')} className="sr-only" onChange={handleBusinessLogoFile} />
                 <div className="flex flex-wrap gap-2">
-                  <Button type="button" size="sm" disabled={isUploadingLogo} onClick={() => logoFileInputRef.current?.click()}>
+                  <Button type="button" disabled={isUploadingLogo} onClick={() => logoFileInputRef.current?.click()}>
                     {isUploadingLogo ? 'Uploading…' : 'Upload image'}
                   </Button>
                 </div>
@@ -239,9 +250,9 @@ export default function Settings() {
           <CardDescription>System-wide values applied to POS transactions and reports.</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-5 pt-5 md:grid-cols-2">
-            <div className="space-y-5">
+            <div className="space-y-4">
               <label className="block space-y-1.5" htmlFor="vat-rate">
-                <span className="text-2xs font-bold text-app-text-muted dark:text-zinc-500">Default VAT Rate (%)</span>
+                <Label as="span">Default VAT Rate (%)</Label>
                 <Input
                   id="vat-rate"
                   type="number"
@@ -253,7 +264,7 @@ export default function Settings() {
                 />
               </label>
               <label className="block space-y-1.5" htmlFor="currency-symbol">
-                <span className="text-2xs font-bold text-app-text-muted dark:text-zinc-500">Currency Symbol</span>
+                <Label as="span">Currency Symbol</Label>
                 <Select
                   id="currency-symbol"
                   value={currencyDraft}

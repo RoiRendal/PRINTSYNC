@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { SurfaceCard } from '../../../shared/components/ui';
+import { Label, SurfaceCard } from '../../../shared/components/ui';
 import { useAuth } from '../../../app/stores/useAuthStore';
 import { useBranches } from '../../users/hooks/useBranches';
 import { AnalyticsSummary } from '../components/AnalyticsSummary';
@@ -82,7 +82,7 @@ export default function AnalyticsPage() {
     <div className="space-y-5 pb-8">
       <div className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
         <SurfaceCard className="flex flex-col gap-2 p-3 md:flex-row md:items-center">
-          <div className="flex items-center gap-2 px-1 text-2xs font-bold text-app-text-muted dark:text-zinc-500">Global Sort</div>
+          <Label as="span" className="flex items-center gap-2 px-1">Global Sort</Label>
           <PeriodSelector value={globalPeriod} onChange={applyGlobalPeriod} prefix="global" />
           {/*
             The branch selector lives beside the period selector and appears for head
@@ -91,7 +91,7 @@ export default function AnalyticsPage() {
           */}
           {isHeadOffice && (
             <div className="flex items-center gap-2 md:ml-2 md:border-l md:pl-3">
-              <div className="flex items-center gap-2 px-1 text-2xs font-bold text-app-text-muted dark:text-zinc-500">Branch</div>
+              <Label as="span" className="flex items-center gap-2 px-1">Branch</Label>
               <BranchSelect
                 value={branchScope}
                 onChange={setBranchScope}

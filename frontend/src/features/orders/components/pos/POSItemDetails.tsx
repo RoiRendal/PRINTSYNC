@@ -1,7 +1,7 @@
 import { CheckCircle2, ChevronLeft, Edit, Minus, Plus, RotateCw, Trash2 } from '../../../../shared/components/ui/icons';
 import type { Design } from '../../../designs/types';
 import type { CartItem } from '../../types';
-import { Button, Input } from '../../../../shared/components/ui';
+import { Button, Input, Label } from '../../../../shared/components/ui';
 
 export interface POSItemDetailsProps {
   /** The line being inspected. Owned by `POSCart`. */
@@ -140,7 +140,6 @@ export function POSItemDetails({
             type="number"
             min={0}
             step="0.01"
-            fieldSize="sm"
             className="w-32 text-right tabular-nums text-xs"
             value={item.price}
             onChange={(e) => {
@@ -186,7 +185,6 @@ export function POSItemDetails({
           min={0}
           max={lineGross}
           step="0.01"
-          fieldSize="sm"
           className="w-32 text-right tabular-nums text-xs"
           value={lineDiscount}
           onChange={(e) => {
@@ -203,7 +201,7 @@ export function POSItemDetails({
       </label>
 
       <div className="flex items-center justify-between border-t pt-3">
-        <span className="text-2xs font-bold text-app-text-muted dark:text-zinc-400">Line total</span>
+        <Label as="span">Line total</Label>
         <span className="tabular-nums text-sm font-bold text-app-ink dark:text-zinc-100">
           {currencySymbol}{lineTotal.toFixed(2)}
         </span>
@@ -214,7 +212,6 @@ export function POSItemDetails({
           <Button
             type="button"
             variant="secondary"
-            size="sm"
             fullWidth
             onClick={() => onOpenDesignSelector(index)}
             leftIcon={item.designId ? <CheckCircle2 className="h-3 w-3" aria-hidden="true" /> : <Edit className="h-3 w-3" aria-hidden="true" />}
@@ -225,7 +222,6 @@ export function POSItemDetails({
         <Button
           type="button"
           variant="secondary"
-          size="sm"
           fullWidth
           onClick={() => onRemove(index)}
           leftIcon={<Trash2 className="h-3 w-3" aria-hidden="true" />}

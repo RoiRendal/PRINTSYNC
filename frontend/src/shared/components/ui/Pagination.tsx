@@ -68,9 +68,9 @@ export function Pagination({ page, limit, total, onPageChange, className }: Pagi
               onClick={() => onPageChange(p as number)}
               aria-current={page === p ? 'page' : undefined}
               className={cn(
-                'flex h-7 min-w-[2rem] items-center justify-center rounded-[var(--radius-button)] px-1.5',
+                'flex h-7 min-w-[2rem] items-center justify-center rounded-[var(--radius-button)] px-1.5 text-sm',
                 page === p
-                  ? 'bg-[var(--app-state-hover-sub)] font-semibold text-app-ink dark:text-zinc-100'
+                  ? 'bg-[var(--app-state-hover-sub)] font-medium text-app-ink dark:text-zinc-100'
                   : 'bg-[var(--app-surface-sub)] text-app-ink hover:bg-[var(--app-state-hover-sub)] dark:text-zinc-200',
               )}
             >

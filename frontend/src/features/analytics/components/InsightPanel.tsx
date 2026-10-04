@@ -22,7 +22,7 @@ export function InsightPanel({ state, onGenerate }: InsightPanelProps) {
   return (
     <SurfaceCard className="mt-4 p-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
-        <Button type="button" size="sm" onClick={onGenerate} isLoading={state.isLoading}>
+        <Button type="button" onClick={onGenerate} isLoading={state.isLoading}>
           {state.isLoading ? 'Generating...' : 'Generate Insights'}
         </Button>
       </div>

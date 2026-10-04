@@ -27,7 +27,7 @@ export function ErrorState({
         <p className="max-w-sm text-xs leading-relaxed text-app-text-muted dark:text-zinc-400">{message}</p>
       </div>
       {onRetry && (
-        <Button type="button" variant="secondary" size="sm" onClick={onRetry}>
+        <Button type="button" variant="secondary" onClick={onRetry}>
           Retry
         </Button>
       )}

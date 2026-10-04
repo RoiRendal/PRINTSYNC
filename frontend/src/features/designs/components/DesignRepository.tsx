@@ -14,7 +14,7 @@ import { TableSkeleton } from '../../../shared/components/feedback/TableSkeleton
 import { useUrlFilter } from '../../../shared/hooks/useUrlFilter';
 import { useRefocusOnChange } from '../../../shared/hooks/useRefocusOnChange';
 import { useRowSelection } from '../../../shared/hooks/useRowSelection';
-import { Button, Card, CardContent, CardHeader, Checkbox, DeleteConfirmModal, ImageGrid, ImageGridCard, Input, Modal, Pagination, SearchInput, Skeleton, StatusLabel, SurfaceCard, ViewSelect, parseViewShape, Select } from '../../../shared/components/ui';
+import { Button, Card, CardContent, CardHeader, Checkbox, DeleteConfirmModal, ImageGrid, ImageGridCard, Input, Label, Modal, Pagination, SearchInput, Skeleton, StatusLabel, SurfaceCard, ViewSelect, parseViewShape, Select } from '../../../shared/components/ui';
 import type { ViewShape } from '../../../shared/components/ui';
 import { DesignTable } from './DesignTable';
 
@@ -528,7 +528,7 @@ export function DesignRepository() {
           */}
           <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
             <div className="space-y-3">
-              <label htmlFor="design-image-add" className="text-2xs font-bold text-app-text-muted dark:text-zinc-500">Design Image</label>
+              <Label htmlFor="design-image-add">Design Image</Label>
               <div className="flex aspect-square max-h-[min(42vh,380px)] w-full items-center justify-center overflow-hidden rounded-[var(--radius-card)] border">
                 {addPreviewUrl ? (
                   <img src={addPreviewUrl} alt={newDesign.name || 'Design preview'} className="h-full w-full object-contain" />
@@ -545,8 +545,8 @@ export function DesignRepository() {
             </div>
 
             <div className="space-y-4">
-              <label className="block space-y-1.5"><span className="text-2xs font-bold text-app-text-muted dark:text-zinc-500">Design Name</span><Input required type="text" placeholder="Modern Minimalist Logo" value={newDesign.name} onChange={(e) => setNewDesign({ ...newDesign, name: e.target.value })} /></label>
-              <label className="block space-y-1.5"><span className="text-2xs font-bold text-app-text-muted dark:text-zinc-500">Category</span><Select required value={newDesign.category} onChange={(e) => setNewDesign({ ...newDesign, category: e.target.value })}><option value="">Select Category</option>{DESIGN_CATEGORIES.map((category) => <option key={category} value={category}>{category}</option>)}</Select></label>
+              <label className="block space-y-1.5"><Label as="span">Design Name</Label><Input required type="text" placeholder="Modern Minimalist Logo" value={newDesign.name} onChange={(e) => setNewDesign({ ...newDesign, name: e.target.value })} /></label>
+              <label className="block space-y-1.5"><Label as="span">Category</Label><Select required value={newDesign.category} onChange={(e) => setNewDesign({ ...newDesign, category: e.target.value })}><option value="">Select Category</option>{DESIGN_CATEGORIES.map((category) => <option key={category} value={category}>{category}</option>)}</Select></label>
             </div>
           </div>
           {mutationError && <InlineAlert message={mutationError} />}
@@ -566,7 +566,7 @@ export function DesignRepository() {
             */}
             <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
               <div className="space-y-3">
-                <label htmlFor="design-image-edit" className="text-2xs font-bold text-app-text-muted dark:text-zinc-500">Design Image</label>
+                <Label htmlFor="design-image-edit">Design Image</Label>
                 <div className="flex aspect-square max-h-[min(42vh,380px)] w-full items-center justify-center overflow-hidden rounded-[var(--radius-card)] border">
                   <img src={editPreviewUrl ?? editDesignData.imageUrl} alt={editDesignData.name} className="h-full w-full object-contain" />
                 </div>
@@ -577,8 +577,8 @@ export function DesignRepository() {
               </div>
 
               <div className="space-y-4">
-                <label className="block space-y-1.5"><span className="text-2xs font-bold text-app-text-muted dark:text-zinc-500">Design Name</span><Input required type="text" value={editDesignData.name} onChange={(e) => setEditDesignData({ ...editDesignData, name: e.target.value })} /></label>
-                <label className="block space-y-1.5"><span className="text-2xs font-bold text-app-text-muted dark:text-zinc-500">Category</span><Select required value={editDesignData.category} onChange={(e) => setEditDesignData({ ...editDesignData, category: e.target.value })}><option value="">Select Category</option>{editCategories(editDesignData.category).map((category) => <option key={category} value={category}>{category}</option>)}</Select></label>
+                <label className="block space-y-1.5"><Label as="span">Design Name</Label><Input required type="text" value={editDesignData.name} onChange={(e) => setEditDesignData({ ...editDesignData, name: e.target.value })} /></label>
+                <label className="block space-y-1.5"><Label as="span">Category</Label><Select required value={editDesignData.category} onChange={(e) => setEditDesignData({ ...editDesignData, category: e.target.value })}><option value="">Select Category</option>{editCategories(editDesignData.category).map((category) => <option key={category} value={category}>{category}</option>)}</Select></label>
                 {/*
                   When the design was added — the one fact the removed View modal
                   held that this form did not. A plain field label and value, the
@@ -588,7 +588,7 @@ export function DesignRepository() {
                   it was something you could change.
                 */}
                 <div className="space-y-1.5">
-                  <span className="block text-2xs font-bold text-app-text-muted dark:text-zinc-500">Created Date</span>
+                  <Label as="span">Created Date</Label>
                   <p className="tabular-nums text-sm text-app-ink dark:text-zinc-100">{editDesignData.createdAt}</p>
                 </div>
               </div>

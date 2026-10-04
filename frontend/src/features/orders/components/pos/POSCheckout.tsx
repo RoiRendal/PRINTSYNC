@@ -3,7 +3,7 @@ import { CheckCircle2, ChevronLeft } from '../../../../shared/components/ui/icon
 import type { InsufficientStockDetails } from '@printsync/shared-types';
 import type { CartItem } from '../../types';
 import type { CartTotals } from '../../hooks/useCartTotals';
-import { Badge, Button, Input, SegmentedControl, SurfaceCard } from '../../../../shared/components/ui';
+import { Badge, Button, Input, Label, SegmentedControl, SurfaceCard } from '../../../../shared/components/ui';
 import { InlineAlert, type InlineAlertTone } from '../../../../shared/components/feedback/InlineAlert';
 import { cn } from '../../../../shared/lib/cn';
 
@@ -226,7 +226,7 @@ export function POSCheckout({
 
             {posMode === 'retail' && (
               <div className="space-y-2">
-                <span className="block text-2xs font-bold text-app-text-muted dark:text-zinc-400">Payment Method</span>
+                <Label as="span">Payment Method</Label>
                 {/*
                   Cash/Card was a Button pair with `variant` keyed off the
                   selection, so one of the two was always the darkest thing in the
@@ -255,12 +255,11 @@ export function POSCheckout({
             */}
             {isCash && (
               <label className="block space-y-1.5">
-                <span className="text-2xs font-bold text-app-text-muted dark:text-zinc-400">Cash received ({currencySymbol})</span>
+                <Label as="span">Cash received ({currencySymbol})</Label>
                 <Input
                   type="number"
                   min={0}
                   step="0.01"
-                  fieldSize="sm"
                   className="text-right tabular-nums text-sm"
                   value={cashReceived ?? ''}
                   placeholder={total.toFixed(2)}
