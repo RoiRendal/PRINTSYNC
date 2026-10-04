@@ -116,6 +116,25 @@ export default function POS() {
   const editOrderId = (location.state as { editOrderId?: string } | null)?.editOrderId ?? null;
 
   /**
+   * Where Cancel should put the user back.
+   *
+   * The Orders page hands over the URL it was on when it gave the order to the
+   * till, so cancelling returns to that same filtered list rather than a bare
+   * `/orders` — the status filter lives in the query string, and the till has no
+   * other way to know it.
+   *
+   * Captured into state rather than read from `location.state` when the button
+   * is pressed: `useOrderEditHydration` clears the router state (`replace`) once
+   * the cart is loaded, so that a refresh cannot re-hydrate over the cashier's
+   * edits — by click time the state this came from is already gone.
+   */
+  const requestedReturnTo = (location.state as { returnTo?: string } | null)?.returnTo ?? null;
+  const [editReturnTo, setEditReturnTo] = useState('/orders');
+  useEffect(() => {
+    if (requestedReturnTo) setEditReturnTo(requestedReturnTo);
+  }, [requestedReturnTo]);
+
+  /**
    * The Orders page can also ask the till to open in a particular mode.
    *
    * The custom-orders "+" asks for Custom, so a job ticket does not begin with a
@@ -170,6 +189,21 @@ export default function POS() {
     // attempt would only be stale noise.
     checkout.resetCheckout();
     setRightMode('checkout');
+  };
+
+  /**
+   * Leaves an edit without saving, and puts the order's own dialog back on
+   * screen — the till is a detour from that dialog, so cancelling lands where
+   * the detour began.
+   *
+   * `replace` collapses the detour: the till entry is replaced by the Orders
+   * entry, so the browser's Back button does not drop the user into the till
+   * again. The order id travels in the router state, which is how the Orders
+   * page knows which dialog to reopen.
+   */
+  const handleCancelEdit = () => {
+    if (!editingOrderId) return;
+    navigate(editReturnTo, { replace: true, state: { openOrderId: editingOrderId } });
   };
 
   usePOSKeyboardShortcuts({
@@ -305,6 +339,7 @@ export default function POS() {
             onOpenDesignSelector={basket.openDesignSelector}
             onReset={basket.resetCart}
             onCheckout={handleCheckout}
+            onCancelEdit={handleCancelEdit}
           />
         )}
       </div>
