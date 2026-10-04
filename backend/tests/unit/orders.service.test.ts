@@ -41,7 +41,13 @@ const ORDER_ROW = {
   customer: 'Acme Print Co',
   customer_id: 'customer-1',
   due_date: '2026-09-30',
-  status: 'In Production',
+  /*
+   * `Pending` because it is the ONLY phase an order's details can be edited in
+   * (see `EDITABLE_STATUS` in the service), and every test below is an edit. A
+   * fixture in any other phase is refused before the behaviour under test is
+   * reached — the phase gate has its own tests at the foot of `updateOrder`.
+   */
+  status: 'Pending',
   amount: 500,
   notes: 'Rush job',
   is_custom: true,
@@ -443,7 +449,7 @@ describe('orders.service', () => {
       assert.equal(rpcPayload.p_expected_updated_at, version);
       // Values not supplied fall back to the existing order.
       assert.equal(rpcPayload.p_customer, 'Acme Print Co');
-      assert.equal(rpcPayload.p_status, 'In Production');
+      assert.equal(rpcPayload.p_status, 'Pending');
       assert.equal(rpcPayload.p_amount, 500);
       assert.equal(rpcPayload.p_notes, 'Rush job');
       assert.equal(rpcPayload.p_is_custom, true);
@@ -527,6 +533,10 @@ describe('orders.service', () => {
         { method: 'eq', args: ['id', 'order-1'] },
         { method: 'eq', args: ['branch_id', BRANCH] },
         { method: 'eq', args: ['updated_at', version] },
+        // The phase gate. This patch carries `notes`, so it is a content edit and
+        // may only match a Pending row — the predicate makes the check and the
+        // write one statement rather than two.
+        { method: 'eq', args: ['status', 'Pending'] },
       ]);
       // The line-item RPC must not be involved in a scalar patch.
       assert.equal(db.callsFor('replace_order_with_items').length, 0);
@@ -588,6 +598,99 @@ describe('orders.service', () => {
         orderId: 'order-1',
         expectedUpdatedAt: version,
         currentUpdatedAt: '2026-09-15T09:00:00.000Z',
+      });
+    });
+
+    /*
+     * The phase gate.
+     *
+     * A job's details are frozen once it leaves `Pending` — by then the shop floor
+     * is working to the printed ticket, so a later edit would leave the record and
+     * the floor disagreeing about the same job.
+     *
+     * ⚠ **What is refused is a change to anything OTHER than the status.**
+     * Advancing a phase IS an update to this row, so a blanket "no updates past
+     * Pending" would break the very arrows that move the job along. Both halves are
+     * pinned below, because only pinning the refusal would let someone "fix" it by
+     * blocking every update.
+     */
+    describe('the phase gate', () => {
+      it('refuses a line-item edit once the order has left Pending', async () => {
+        const db = createFakeSupabase();
+        // The read the line-item path already performs returns a mid-flow order.
+        queueOrderSingle(db, { ...ORDER_ROW, status: 'In Production' });
+
+        const error = await assertAppError(
+          () =>
+            updateOrder(
+              db.client,
+              'order-1',
+              { lineItems: [{ name: 'Poster', quantity: 1, unitPrice: 20, lineDiscount: 0 }] },
+              'actor-1',
+              version,
+              BRANCH,
+            ),
+          409,
+          'ORDER_PHASE_LOCKED',
+        );
+
+        assert.match(error.message, /already In Production/);
+        // Refused BEFORE the RPC, so nothing was written and no stock moved.
+        assert.equal(db.callsFor('replace_order_with_items').length, 0);
+      });
+
+      it('refuses a scalar content edit once the order has left Pending', async () => {
+        const db = createFakeSupabase();
+        // The compare-and-swap matched nothing — because of the phase predicate...
+        db.queueTable('orders', { data: null, error: null });
+        // ...and the row is still there, in a phase that is no longer editable.
+        db.queueTable('orders', {
+          data: { id: 'order-1', status: 'Ready for Pickup', updated_at: ORDER_ROW.updated_at },
+          error: null,
+        });
+
+        const error = await assertAppError(
+          () => updateOrder(db.client, 'order-1', { notes: 'Changed my mind' }, 'actor-1', version, BRANCH),
+          409,
+          'ORDER_PHASE_LOCKED',
+        );
+
+        assert.match(error.message, /already Ready for Pickup/);
+      });
+
+      it('reports the phase lock, not a version conflict, when both apply', async () => {
+        const db = createFakeSupabase();
+        db.queueTable('orders', { data: null, error: null });
+        // The row has moved on in BOTH senses: a newer version, and a new phase.
+        db.queueTable('orders', {
+          data: { id: 'order-1', status: 'Completed', updated_at: '2026-09-15T09:00:00.000Z' },
+          error: null,
+        });
+
+        // The phase lock is permanent, so it is the useful thing to say: reporting
+        // a conflict would invite a retry that can never succeed.
+        await assertAppError(
+          () => updateOrder(db.client, 'order-1', { amount: 10 }, 'actor-1', version, BRANCH),
+          409,
+          'ORDER_PHASE_LOCKED',
+        );
+      });
+
+      it('still advances a phase on an order that is no longer Pending', async () => {
+        const db = createFakeSupabase();
+        db.queueTable('orders', { data: { ...ORDER_ROW, status: 'Delivered' }, error: null });
+        queueOrderSingle(db);
+        queueShopTimeZone(db);
+
+        await updateOrder(db.client, 'order-1', { status: 'Delivered' }, 'actor-1', version, BRANCH);
+
+        const eqs = (db.lastCall('orders', 'update')?.filters ?? []).filter((filter) => filter.method === 'eq');
+        assert.equal(
+          eqs.some((filter) => filter.args[0] === 'status'),
+          false,
+          'a status-only move must not be gated on the phase — that is how the board moves a job',
+        );
+        assert.deepEqual(db.lastCall('orders', 'update')?.payload, { status: 'Delivered' });
       });
     });
   });
