@@ -40,7 +40,7 @@ interface ModalProps {
     header    15px / 20px padding, 16px title at weight 500, 1px bottom rule
     body      15px / 20px padding
     footer    15px / 20px padding, 1px top rule, secondary left / primary right
-    close     28px square, 8px radius, 14px glyph
+    close     32 x 29px, 8px radius, 16px glyph
 
   The header is deliberately NOT `surface-toolbar`. ERPNext's `.modal-header` is
   `background: inherit` — the same surface as the body — separated from it by the
@@ -99,23 +99,32 @@ export const Modal: React.FC<ModalProps> = ({
             aria-modal="true"
             aria-label={title}
           >
-            {/* `items-start` is ERPNext's own `align-items: flex-start`: the 28px
+            {/* `items-start` is ERPNext's own `align-items: flex-start`: the 29px
                 button is shorter than the 32px title line box, so it sits high
-                rather than centred on the title. `pr-[6px]` is measured, not
-                arbitrary — with the button's 28px box it puts the 14px glyph's
+                rather than centred on the title. `pr-1` is measured, not
+                arbitrary — with the button's 32px box it puts the 16px glyph's
                 centre on the same 20px inset the title starts from, which is what
-                makes the two edges read as balanced. */}
-            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[var(--app-border-hairline)] py-[15px] pl-5 pr-[6px]">
+                makes the two edges read as balanced.
+
+                The button is a BUTTON, not an icon-button. Measured on the live
+                demo (`.btn.btn-modal-close.btn-link`): 32 x 29px, `padding: 4px 8px`,
+                an 8px radius and a 16px `icon-sm` glyph. So it is the standard
+                29px button height (this app's `Button` `md`), widened to 32px by
+                its own horizontal padding. It shipped at `h-7 w-7` — 28px square,
+                the `icon` size — with a 14px glyph, and read as visibly smaller
+                than the reference. `size="icon"` is deliberately NOT changed: it
+                still matches ERPNext's `.icon-btn` (28px), a different object. */}
+            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[var(--app-border-hairline)] py-[15px] pl-5 pr-1">
               <h3 className="min-w-0 truncate text-base font-medium leading-8 text-app-ink dark:text-zinc-100">
                 {title}
               </h3>
               <button
                 type="button"
                 onClick={onClose}
-                className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-button)] text-app-text-muted hover:bg-[var(--app-state-hover)] hover:text-app-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-border-control)] dark:text-zinc-400 dark:hover:text-zinc-100"
+                className="flex h-[29px] w-8 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-button)] text-app-text-muted hover:bg-[var(--app-state-hover)] hover:text-app-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-border-control)] dark:text-zinc-400 dark:hover:text-zinc-100"
                 aria-label="Close modal"
               >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
             <div className="overflow-y-auto px-5 py-[15px] text-app-ink dark:text-zinc-100">
