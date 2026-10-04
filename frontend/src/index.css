@@ -567,6 +567,24 @@ html {
   * {
     border-color: var(--app-hairline);
   }
+
+  /*
+   * ERPNext's base letter-spacing, inherited by everything.
+   *
+   * The ramp sets it per size through `--text-<size>--letter-spacing`, so any element carrying
+   * a `text-*` utility already has the right value. What that does NOT reach is text with no
+   * `text-*` utility of its own inside a subtree that has none either — measured at ~48
+   * elements still rendering `normal` (11px ×34, 16px ×14). ERPNext's base text style is
+   * `get_textstyle("base", "regular")` = 0.02em, so this is that value, set once and inherited.
+   *
+   * It MUST sit inside `@layer base`, for exactly the reason the border rule above does: an
+   * unlayered rule outranks every layer and would beat the `text-*` utilities, freezing the
+   * whole app at 0.02em instead of letting each size carry its own step. Inside `base`, the
+   * utilities still win.
+   */
+  body {
+    letter-spacing: 0.02em;
+  }
 }
 
 /*
