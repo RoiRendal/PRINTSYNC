@@ -24,13 +24,35 @@ const lineItemSchema = z.object({
   // per-line discounts keeps working unchanged.
   lineDiscount: z.number().min(0).default(0),
 });
-const orderSchema = z.object({
+/*
+ * ⚠ **NO `.default()` on any field here, and that is load-bearing.**
+ *
+ * `updateSchema` below is `orderSchema.partial()`, and a Zod `.default()` nested
+ * inside `.optional()` STILL FIRES for an absent key — `.partial()` does not strip
+ * it. So a status-only `PATCH` used to reach the service as
+ * `{ status, notes: '', isCustom: false }`, and two things followed from that.
+ * **Both were live, and the second was found only by probing the running API:**
+ *
+ *   1. advancing a work phase WIPED the order's production notes and forced
+ *      `is_custom` to false, because the service writes every key it is handed
+ *      (`if (input.notes !== undefined) updates.notes = input.notes`) — and a
+ *      fabricated `''` is not `undefined`. The board's arrows send `{ status }`
+ *      alone, so every phase move did this.
+ *   2. the order phase gate read those fabricated keys as a CONTENT edit, so it
+ *      refused the very phase arrows it exists to leave alone.
+ *
+ * `.optional()` instead. The CREATE path is unaffected because the service already
+ * applies these three defaults itself — `input.status ?? 'Pending'`,
+ * `input.notes ?? ''`, `input.isCustom ?? false` — which is where a default
+ * belongs: one place, and the same place the RPC is called from.
+ */
+export const orderSchema = z.object({
   customer: z.string().trim().min(1),
   lineItems: z.array(lineItemSchema).min(1),
   amount: z.number().min(0),
-  status: z.enum(ORDER_STATUSES).default('Pending'),
-  notes: z.string().trim().default(''),
-  isCustom: z.boolean().default(false),
+  status: z.enum(ORDER_STATUSES).optional(),
+  notes: z.string().trim().optional(),
+  isCustom: z.boolean().optional(),
   customerId: z.string().uuid().optional(),
   dueDate: z.string().date().optional(),
 });
@@ -47,7 +69,7 @@ const listOrdersQuerySchema = paginationQuerySchema.extend({
   status: z.enum(ORDER_STATUSES).optional(),
 });
 
-const updateSchema = orderSchema.partial().extend({
+export const updateSchema = orderSchema.partial().extend({
   /**
    * The `updatedAt` the editor loaded, echoed back so the server can refuse a save
    * that would silently overwrite someone else's. Required on purpose: a client
