@@ -4,9 +4,14 @@ import type { BadgeVariant } from './Badge';
 
 /**
  * Maps the app's status tone to the label's text colour. It shares the
- * vocabulary of `Badge` / `getStatusBadgeVariant` on purpose: a status must have
- * exactly one colour mapping across the app, whether it is drawn as a pill, a
- * dot or plain text, so the two can never drift apart.
+ * vocabulary of `Badge` on purpose: a status must have exactly one colour
+ * mapping across the app, whether it is drawn as a pill, a dot or plain text, so
+ * the two can never drift apart.
+ *
+ * There is no status-to-tone helper any more. An order's work phase is
+ * deliberately `neutral` — the wording names the phase, so the colour mapping
+ * had one possible answer and was deleted (see the note in `Badge.tsx`). Every
+ * remaining caller names its own tone.
  *
  * Red is the app's inline alert red (`text-app-danger`) rather than Badge's
  * darker `text-red-700`, so a row cannot show two different reds side by side —
@@ -24,7 +29,7 @@ const toneClasses: Record<BadgeVariant, string> = {
 };
 
 export interface StatusLabelProps extends HTMLAttributes<HTMLSpanElement> {
-  /** Colour of the label. Feed `getStatusBadgeVariant(status)` to keep one mapping. */
+  /** Colour of the label. Defaults to `neutral` — the "no colour" tone. */
   tone?: BadgeVariant;
 }
 

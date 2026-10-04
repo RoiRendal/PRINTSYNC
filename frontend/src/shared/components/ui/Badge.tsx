@@ -51,12 +51,18 @@ export const Badge = forwardRef<HTMLSpanElement, BadgeProps>(({ className, varia
 
 Badge.displayName = 'Badge';
 
-export function getStatusBadgeVariant(status: string): BadgeVariant {
-  const normalized = status.toLowerCase();
-  if (normalized.includes('ready') || normalized.includes('completed') || normalized.includes('delivered') || normalized.includes('online')) return 'green';
-  if (normalized.includes('pending') || normalized.includes('warning') || normalized.includes('critical')) return 'orange';
-  if (normalized.includes('design') || normalized.includes('custom')) return 'accent';
-  if (normalized.includes('production') || normalized.includes('active')) return 'accent';
-  if (normalized.includes('error') || normalized.includes('delete') || normalized.includes('failed')) return 'red';
-  return 'neutral';
-}
+/*
+  There is deliberately NO `getStatusBadgeVariant` any more.
+
+  It mapped an order's work phase to a colour — green for Ready / Completed /
+  Delivered, orange for Pending — and it fed every surface that showed a phase.
+  The manager's professor asked for those hues to go: "the text itself should be
+  enough to tell the user the work phase." Once that is the rule, the mapping has
+  ONE possible answer for every phase, so it was deleted rather than left as a
+  colour waiting to be used — the same reasoning that keeps a `tone` prop off
+  `StatTile`.
+
+  A phase is a WORD. If a status ever genuinely needs a colour, that is a
+  decision to make explicitly at the call site, not one a helper makes on the
+  reader's behalf.
+*/

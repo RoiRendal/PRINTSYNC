@@ -19,7 +19,6 @@ import {
   TableSelectCell,
   TableSelectHead,
   cellTitle,
-  getStatusBadgeVariant,
 } from '../../../../shared/components/ui';
 import { formatSelectedCount } from '../../../../shared/lib/selectionLabels';
 import { TOOLBAR_ROW_CLASS, TOOLBAR_SEARCH_WIDTH_CLASS } from '../../../../shared/lib/toolbar';
@@ -233,7 +232,13 @@ export function OrdersTable({
                           content, so without it the row is cut with no ellipsis. */}
                       <div className="flex min-w-0 items-center gap-1.5">
                         <StatusLabel
-                          tone={getStatusBadgeVariant(order.status)}
+                          /*
+                            `neutral` — and it is written out rather than left to
+                            the default, because "a work phase carries no colour"
+                            is a decision, not an omission. The words name the
+                            phase; see the note in `Badge.tsx`.
+                          */
+                          tone="neutral"
                           className={isPending ? 'opacity-60' : undefined}
                         >
                           {order.status}

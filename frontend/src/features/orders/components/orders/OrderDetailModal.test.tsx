@@ -59,7 +59,7 @@ function makeOrder(status: Order['status']): Order {
 
 async function renderModal(status: Order['status']) {
   const onEditOrder = vi.fn();
-  render(
+  const view = render(
     <OrderDetailModal
       order={makeOrder(status)}
       onClose={vi.fn()}
@@ -74,8 +74,23 @@ async function renderModal(status: Order['status']) {
    * that update as un-acted. The empty-history line is the settled state.
    */
   await screen.findByText('No payments recorded yet.');
-  return { onEditOrder };
+  // `unmount` is handed back for the tests that render more than once; the
+  // global cleanup only covers the last render of a test.
+  return { onEditOrder, unmount: view.unmount };
 }
+
+/** Every phase the app can show, in the order the production board runs them. */
+const PHASES: Order['status'][] = [
+  'Pending',
+  'In Production',
+  'Designing',
+  'Ready for Pickup',
+  'Delivered',
+  'Completed',
+];
+
+/** Any Tailwind hue utility, or one of the tinted `--app-tint-<hue>` fills. */
+const HUE = /green|red|orange|purple|amber|violet|yellow/;
 
 describe('OrderDetailModal — the Edit Order phase gate', () => {
   it('leaves Edit Order available while the order is still Pending', async () => {
@@ -99,5 +114,31 @@ describe('OrderDetailModal — the Edit Order phase gate', () => {
     const { onEditOrder } = await renderModal('In Production');
     fireEvent.click(screen.getByRole('button', { name: 'Edit Order' }));
     expect(onEditOrder).not.toHaveBeenCalled();
+  });
+});
+
+/*
+ * "A work phase carries no colour."
+ *
+ * The manager's professor asked for the phase hues to go — the words already say
+ * which phase a job is in. The dialog draws the phase twice (the chip in the
+ * header, and the one under the progress bar), so both are checked, and every
+ * phase is: a colourless failure is invisible in review, because a green
+ * "Delivered" looks perfectly reasonable on its own.
+ */
+describe('OrderDetailModal — the work phase carries no colour', () => {
+  it('draws the phase with no hue at all, whichever phase it is', async () => {
+    for (const status of PHASES) {
+      const { unmount } = await renderModal(status);
+
+      const chips = screen.getAllByText(status);
+      // Two: the header chip and the one beside the progress bar.
+      expect(chips).toHaveLength(2);
+      for (const chip of chips) {
+        expect(chip.className).not.toMatch(HUE);
+      }
+
+      unmount();
+    }
   });
 });

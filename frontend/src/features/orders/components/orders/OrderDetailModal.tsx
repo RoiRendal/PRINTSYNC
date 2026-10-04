@@ -8,7 +8,6 @@ import {
   Label,
   Modal,
   Select,
-  getStatusBadgeVariant,
 } from '../../../../shared/components/ui';
 import { cn } from '../../../../shared/lib/cn';
 import { InlineAlert } from '../../../../shared/components/feedback/InlineAlert';
@@ -178,7 +177,9 @@ export function OrderDetailModal({ order, onClose, onEditOrder, onAdvancePhase, 
         <div className="space-y-4">
           <div className="flex flex-col gap-4 border-b pb-4 sm:flex-row sm:items-start sm:justify-between">
             <div>
-              <Badge variant={getStatusBadgeVariant(order.status)} size="md" className="mb-2">{order.status}</Badge>
+              {/* `neutral`, explicitly: a work phase carries no colour — the
+                  words name it. See the note in `Badge.tsx`. */}
+              <Badge variant="neutral" size="md" className="mb-2">{order.status}</Badge>
               <h3 className="text-xl font-semibold text-app-ink dark:text-zinc-100">{order.customer}</h3>
               <p className="tabular-nums text-xs text-app-text-muted dark:text-zinc-500">#{order.id}</p>
             </div>
@@ -385,7 +386,7 @@ export function OrderDetailModal({ order, onClose, onEditOrder, onAdvancePhase, 
               </Button>
               <div className="flex-1 space-y-2">
                 <PhaseProgress status={order.status} />
-                <Badge variant={getStatusBadgeVariant(order.status)} size="md">{order.status}</Badge>
+                <Badge variant="neutral" size="md">{order.status}</Badge>
               </div>
               <Button
                 type="button"
