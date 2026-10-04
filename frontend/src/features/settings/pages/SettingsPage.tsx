@@ -146,7 +146,9 @@ export default function Settings() {
           <CardDescription>Company name and logo shown in the header, login screen, and reports.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 pt-4 lg:grid-cols-[minmax(0,1fr)_minmax(280px,0.45fr)]">
-          <div className="space-y-5">
+          {/* space-y-4, not the page rhythm's space-y-5: inside a form the gap between field
+              groups is ERPNext's 16px (Bootstrap's `.form-group { margin-bottom: 1rem }`). */}
+          <div className="space-y-4">
             <label className="block space-y-1.5" htmlFor="company-display-name">
               <Label as="span">Company name</Label>
               <Input
@@ -239,7 +241,7 @@ export default function Settings() {
           <CardDescription>System-wide values applied to POS transactions and reports.</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-5 pt-5 md:grid-cols-2">
-            <div className="space-y-5">
+            <div className="space-y-4">
               <label className="block space-y-1.5" htmlFor="vat-rate">
                 <Label as="span">Default VAT Rate (%)</Label>
                 <Input

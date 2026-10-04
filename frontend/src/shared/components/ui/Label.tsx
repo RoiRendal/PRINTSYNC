@@ -29,8 +29,18 @@ export interface LabelProps extends HTMLAttributes<HTMLElement> {
 
   Type and colour only, on purpose. The 6px gap to the control (ERPNext's
   `.control-label { margin-bottom: 6px }`) is NOT applied here: every call site supplies
-  its own spacing today, and doubling it up would smuggle a layout change into a type
-  change. Field rhythm is its own step in the plan.
+  its own spacing, and doubling it up would smuggle a layout change into a type change.
+
+  THE FIELD RHYTHM, since this is the primitive a form author reaches for first:
+
+      label -> control        6px    wrap the pair in `space-y-1.5`   (1.5 = 6px)
+      field group -> group   16px    wrap the groups in `space-y-4`   (4 = 16px)
+
+  16px is ERPNext's, via Bootstrap's `.form-group { margin-bottom: 1rem }`; the 6px is
+  explicit in `.control-label`. Note the APP's page-level rhythm is different — `space-y-5`
+  (20px), used for page sections and depended on by `TileRowSkeleton`. Reaching for
+  `space-y-5` inside a form is the easy mistake, and it is what left the Settings fields
+  20px apart until 2026-10-04.
 
   `dark:text-zinc-500` is carried over from the call sites it replaces, so this change
   is purely size and weight. It is worth a separate look — the `--app-text-muted` token
