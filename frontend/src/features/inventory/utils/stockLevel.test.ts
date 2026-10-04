@@ -51,10 +51,19 @@ describe('stockFigureClass', () => {
     expect(stockFigureClass({ stock: 0, reorderLevel: 10 })).toContain('text-app-danger');
   });
 
-  it('gives a low figure the warning tone, and never the red', () => {
+  /*
+   * ⚠ A low figure is a FILL, not a coloured number — and that is load-bearing.
+   * The first attempt used amber TEXT (`text-orange-700`) and the manager read it
+   * as red: a bright yellow cannot be legible as small text, so it has to go dark,
+   * and a dark yellow is a brown-orange. The yellow is therefore spent on the fill.
+   */
+  it('gives a low figure the amber CHIP, and never the red', () => {
     const cls = stockFigureClass({ stock: 4, reorderLevel: 10 });
-    expect(cls).toContain('text-orange-700');
+    expect(cls).toContain('bg-app-warning');
+    expect(cls).toContain('text-app-ink');
     expect(cls).not.toContain('danger');
+    // ⚠ White on #ff9500 is 2.56:1 — the dark ink is load-bearing, not decoration.
+    expect(cls).not.toContain('text-white');
   });
 
   it('hands a healthy figure back to the caller, which owns its own ink', () => {

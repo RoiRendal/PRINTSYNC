@@ -101,10 +101,10 @@ describe('InventoryImageGrid', () => {
    * come from `stockFigureClass`, so this file pins the card's own rendering of
    * them rather than the rule itself (which `stockLevel.test.ts` covers).
    */
-  it('marks a low-stock figure in the warning tone, and NOT in red', () => {
+  it('draws a low-stock figure as an amber chip, and NOT in red', () => {
     renderGrid({ items: [item({ stock: 3, reorderLevel: 10 })] });
     const figure = screen.getByText(/3 in stock/).className;
-    expect(figure).toContain('text-orange-700');
+    expect(figure).toContain('bg-app-warning');
     expect(figure).not.toContain('text-app-danger');
   });
 
