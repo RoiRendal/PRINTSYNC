@@ -380,6 +380,37 @@ function mapUpdateFailure(error: { message?: string; details?: string | null } |
 }
 
 /**
+ * The ONE work phase an order's details can still be edited in.
+ *
+ * ⚠ **Changing this constant changes BOTH update paths**, which is the reason it
+ * exists at all: the line-item path compares against it directly, and the plain
+ * path encodes it as a `status = …` predicate on its compare-and-swap. The two
+ * have to agree, and this is the only place to edit.
+ *
+ * The rule is about CONTENT, not about the request. Advancing a work phase is
+ * itself an update to this row, so a blanket "no updates once in production"
+ * would break the very arrows that move the job along. What is refused is a
+ * change to anything OTHER than the status.
+ */
+const EDITABLE_STATUS: OrderStatus = 'Pending';
+
+/**
+ * Refused because the job has left the only editable phase.
+ *
+ * A 409 rather than a 403: nothing is forbidden about the caller — the request
+ * conflicts with the row's current state, the same shape as the lost race this
+ * API already reports as a conflict. The message names the phase, so the person
+ * reading it knows which one the job is in rather than being told "no".
+ */
+function phaseLockedError(status: string): AppError {
+  return new AppError(
+    409,
+    'ORDER_PHASE_LOCKED',
+    `This order is already ${status}, so its details can no longer be edited. Only a Pending order can be changed — its work phase can still be advanced.`,
+  );
+}
+
+/**
  * @param expectedUpdatedAt the `updatedAt` the editor loaded. The write is refused
  *   if the order has moved on since, so two staff editing the same order cannot
  *   silently overwrite each other — the second save fails loudly instead.
@@ -400,6 +431,16 @@ export async function updateOrder(
    */
   if (input.lineItems !== undefined) {
     const existing = await getOrder(supabase, id, branchId);
+    /*
+     * A line-item change IS a content edit — it re-prices the order and re-reserves
+     * its stock — so the phase gate is applied before the RPC.
+     *
+     * ⚠ This is NOT an extra query: the RPC call below already needed `existing` to
+     * fill in the fields the caller left out. The window a read-then-write would
+     * normally leave open is closed by the RPC's own `p_expected_updated_at`, which
+     * refuses if the row moved in between.
+     */
+    if (existing.status !== EDITABLE_STATUS) throw phaseLockedError(existing.status);
     const { data, error } = await supabase.rpc('replace_order_with_items', {
       p_order_id: id,
       p_customer: input.customer ?? existing.customer,
@@ -432,32 +473,56 @@ export async function updateOrder(
   if (input.dueDate !== undefined) updates.due_date = input.dueDate ?? null;
 
   /*
+   * Anything other than the status is a content edit, and content is frozen once
+   * the job has left `Pending`.
+   *
+   * The phase gate is a PREDICATE on the compare-and-swap rather than a separate
+   * read, so the check and the write are one statement with no window between
+   * them. A status-only update is deliberately left unconstrained: that is how the
+   * production board moves a job, and it has to keep working at every phase —
+   * which is exactly why a blanket "no updates past Pending" would be wrong.
+   */
+  const editsContent = Object.keys(updates).some((key) => key !== 'status');
+
+  /*
    * A compare-and-swap rather than a plain update: carrying the loaded version in
    * the filter means the statement matches no row at all if someone else got
    * there first. This path has no RPC to lock inside, so the WHERE clause is what
    * makes it atomic. The branch predicate is a third condition for the same
    * reason it is everywhere else — an id from another branch must not match.
    */
-  const { data, error } = await supabase
+  let swap = supabase
     .from('orders')
     .update(updates)
     .eq('id', id)
     .eq('branch_id', branchId)
-    .eq('updated_at', expectedUpdatedAt)
-    .select(orderSelect)
-    .maybeSingle();
+    .eq('updated_at', expectedUpdatedAt);
+  if (editsContent) swap = swap.eq('status', EDITABLE_STATUS);
+  const { data, error } = await swap.select(orderSelect).maybeSingle();
   if (error) throw new AppError(400, 'ORDER_UPDATE_FAILED', error.message);
 
   if (!data) {
-    // Nothing matched. Ask why, so a lost race reads as a conflict rather than a
-    // bare "not found" that would send the user hunting for a deleted order.
+    /*
+     * Nothing matched. Ask why, so a lost race reads as a conflict rather than a
+     * bare "not found" that would send the user hunting for a deleted order — and
+     * so a job that has left `Pending` reads as the phase rule rather than as a
+     * version clash, which would invite a pointless retry.
+     */
     const current = await supabase
       .from('orders')
-      .select('id, updated_at')
+      .select('id, status, updated_at')
       .eq('id', id)
       .eq('branch_id', branchId)
       .maybeSingle();
     if (!current.data) throw new AppError(404, 'ORDER_NOT_FOUND', 'The order was not found.');
+    /*
+     * Checked BEFORE the version, because the phase lock is permanent: retrying
+     * with a fresh version can never succeed, so reporting a conflict would send
+     * the user round the loop again for nothing.
+     */
+    if (editsContent && String(current.data.status) !== EDITABLE_STATUS) {
+      throw phaseLockedError(String(current.data.status));
+    }
     throw new AppError(
       409,
       'ORDER_CONFLICT',
