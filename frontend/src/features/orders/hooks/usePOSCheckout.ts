@@ -49,6 +49,13 @@ export interface UsePOSCheckoutOptions {
    */
   soldBy?: string;
   orderNotes: string;
+  /**
+   * The job's promised date, `YYYY-MM-DD`, or `''` for "none set".
+   *
+   * Only meaningful for a custom order. Converted to `undefined` at the payload
+   * rather than sent as-is — see the note on `preparedOrder`.
+   */
+  dueDate: string;
   editingOrderId: string | null;
   /** Captured at hydration (see `useOrderEditHydration`); passed through, never re-read here. */
   editingOrderVersion: string | null;
@@ -236,6 +243,21 @@ export function usePOSCheckout(options: UsePOSCheckoutOptions): POSCheckoutContr
           status: 'Pending',
           isCustom: true,
           notes: options.orderNotes,
+          /*
+           * `|| undefined`, deliberately — not the raw value.
+           *
+           * An empty date input yields `''`, and the API's schema requires a real
+           * date (`z.string().date()`), so sending `''` would come back as a 400
+           * on the create path. On the EDIT path it is worse than a rejection:
+           * the service falls back with `?? existing.dueDate`, and `''` is not
+           * nullish, so it would overwrite a real due date with a value Postgres
+           * cannot cast — silently clearing the date the job was promised by.
+           *
+           * So absent means "leave whatever is there", which is the same semantic
+           * the update path already applies to `customerId` and every other
+           * optional field.
+           */
+          dueDate: options.dueDate || undefined,
           designId: saleCart[0]?.designId,
         };
 

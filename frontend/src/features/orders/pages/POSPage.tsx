@@ -52,6 +52,7 @@ export default function POS() {
     customerName,
     customerId,
     orderNotes,
+    dueDate,
     editingOrderId,
     editingOrderVersion,
     hydrateFromOrder,
@@ -226,6 +227,7 @@ export default function POS() {
     // Who is standing at the till, frozen onto the receipt as `Sold by`.
     soldBy: currentUser?.email,
     orderNotes,
+    dueDate,
     editingOrderId,
     editingOrderVersion,
     orders,
@@ -323,6 +325,7 @@ export default function POS() {
             customerId={customerId}
             customerName={customerName}
             orderNotes={orderNotes}
+            dueDate={dueDate}
             cartDiscount={cartDiscount}
             vatRatePercent={vatRatePercent}
             totals={totals}
@@ -330,6 +333,7 @@ export default function POS() {
             onCustomerNameChange={basket.setCustomerName}
             onCustomerIdChange={basket.setCustomerId}
             onOrderNotesChange={basket.setOrderNotes}
+            onDueDateChange={basket.setDueDate}
             onCartDiscountChange={basket.setCartDiscount}
             onVatRatePercentChange={basket.setVatRatePercent}
             onUpdateQty={basket.updateQty}
