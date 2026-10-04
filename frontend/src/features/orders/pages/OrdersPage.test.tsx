@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import OrdersPage from './OrdersPage';
-import type { Order } from '../types';
+import { makeOrder } from '../../../test/fixtures';
 
 // The store is mocked so the test exercises the page's URL wiring without a
 // backend. `setFilters` is the one call we assert on; everything else is a no-op.
@@ -71,24 +71,6 @@ function renderAt(path: string, state?: Record<string, unknown>) {
   );
 }
 
-function makeOrder(id: string): Order {
-  return {
-    id,
-    customer: 'Pinoy Builders Cooperative',
-    item: 'Premium Cotton T-shirt (Black)',
-    lineItems: [{ name: 'Premium Cotton T-shirt (Black)', quantity: 2, unitPrice: 250 }],
-    quantity: 2,
-    status: 'In Production',
-    date: '2026-10-01',
-    updatedAt: '2026-10-01T00:00:00.000Z',
-    amount: 500,
-    totalPaid: 0,
-    balanceDue: 500,
-    notes: '',
-    isCustom: true,
-  };
-}
-
 describe('OrdersPage — URL status filter', () => {
   it('seeds the server-side filter from the URL on arrival', () => {
     h.setFilters.mockClear();
@@ -130,7 +112,7 @@ describe('OrdersPage — reopening the order the till sent back', () => {
   });
 
   it('opens the order dialog for the order named in the router state', async () => {
-    h.orders = [makeOrder('ORD-0001')];
+    h.orders = [makeOrder({ id: 'ORD-0001' })];
     renderAt('/orders', { openOrderId: 'ORD-0001' });
 
     expect(
@@ -146,7 +128,7 @@ describe('OrdersPage — reopening the order the till sent back', () => {
   it('asks the server for the order when the list no longer holds it', async () => {
     // The status filter can move a row out of the loaded page, so the store copy
     // is not guaranteed to be there — the page must fall back to a fetch.
-    h.refreshOrder.mockResolvedValue(makeOrder('ORD-0002'));
+    h.refreshOrder.mockResolvedValue(makeOrder({ id: 'ORD-0002' }));
     renderAt('/orders', { openOrderId: 'ORD-0002' });
 
     expect(

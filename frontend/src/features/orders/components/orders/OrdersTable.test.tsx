@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { OrdersTable } from './OrdersTable';
 import { useRowSelection } from '../../../../shared/hooks/useRowSelection';
+import { makeOrder } from '../../../../test/fixtures';
 import type { Order, OrderStatus } from '../../types';
 
 /*
@@ -34,24 +35,6 @@ const PHASES: OrderStatus[] = [
 /** Any Tailwind hue utility, or one of the tinted `--app-tint-<hue>` fills. */
 const HUE = /green|red|orange|purple|amber|violet|yellow/;
 
-function order(id: string, status: OrderStatus): Order {
-  return {
-    id,
-    customer: `Client ${id}`,
-    item: 'Premium Cotton T-shirt (Black)',
-    lineItems: [{ name: 'Premium Cotton T-shirt (Black)', quantity: 2, unitPrice: 250 }],
-    quantity: 2,
-    status,
-    date: '2026-10-01',
-    updatedAt: '2026-10-01T00:00:00.000Z',
-    amount: 500,
-    totalPaid: 0,
-    balanceDue: 500,
-    notes: '',
-    isCustom: true,
-  };
-}
-
 /** Stands in for the page, which owns the tick state — as `OrdersPage` does. */
 function Harness({ orders }: { orders: Order[] }) {
   const selection = useRowSelection(orders.map((entry) => entry.id));
@@ -72,7 +55,7 @@ function Harness({ orders }: { orders: Order[] }) {
 
 describe('OrdersTable — the work phase carries no colour', () => {
   it('renders every phase as plain uncoloured text', () => {
-    render(<Harness orders={PHASES.map((phase) => order(`ORD-${phase}`, phase))} />);
+    render(<Harness orders={PHASES.map((phase) => makeOrder({ id: `ORD-${phase}`, status: phase }))} />);
 
     for (const phase of PHASES) {
       // The phase appears once per row: the Work Phase cell's own text node.

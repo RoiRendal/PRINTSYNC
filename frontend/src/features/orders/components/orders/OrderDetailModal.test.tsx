@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { OrderDetailModal } from './OrderDetailModal';
+import { makeOrder } from '../../../../test/fixtures';
 import type { Order } from '../../types';
 
 /*
@@ -39,29 +40,16 @@ vi.mock('../../api/orderPaymentsApi', () => ({
   },
 }));
 
-function makeOrder(status: Order['status']): Order {
-  return {
-    id: 'ORD-0001',
-    customer: 'Pinoy Builders Cooperative',
-    item: 'Premium Cotton T-shirt (Black)',
-    lineItems: [{ name: 'Premium Cotton T-shirt (Black)', quantity: 2, unitPrice: 250 }],
-    quantity: 2,
-    status,
-    date: '2026-10-01',
-    updatedAt: '2026-10-01T00:00:00.000Z',
-    amount: 500,
-    totalPaid: 0,
-    balanceDue: 500,
-    notes: '',
-    isCustom: true,
-  };
-}
-
 async function renderModal(status: Order['status']) {
   const onEditOrder = vi.fn();
   const view = render(
     <OrderDetailModal
-      order={makeOrder(status)}
+      /*
+       * `isCustom: true` because the dialog only renders its Payment History
+       * card for a custom order, and that card's settled state is the marker the
+       * tests below wait on.
+       */
+      order={makeOrder({ status, isCustom: true })}
       onClose={vi.fn()}
       onEditOrder={onEditOrder}
       onAdvancePhase={vi.fn()}
