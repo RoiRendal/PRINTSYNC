@@ -2,6 +2,8 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { POSCart } from './POSCart';
 import type { CartTotals } from '../../hooks/useCartTotals';
+import type { CartItem } from '../../types';
+import type { Design } from '../../../designs/types';
 
 /*
  * Regression cover for the Cancel control on the till.
@@ -31,6 +33,8 @@ function renderCart(
     dueDate?: string;
     cartDiscount?: number;
     customerName?: string;
+    cart?: CartItem[];
+    designs?: Design[];
   } = {},
 ) {
   const handlers = {
@@ -41,11 +45,12 @@ function renderCart(
     onCustomerNameChange: vi.fn(),
     onCustomerIdChange: vi.fn(),
     onOrderNotesChange: vi.fn(),
+    onOpenDesignSelector: vi.fn(),
   };
   render(
     <POSCart
-      cart={[]}
-      designs={[]}
+      cart={overrides.cart ?? []}
+      designs={overrides.designs ?? []}
       posMode={overrides.posMode ?? 'custom'}
       editingOrderId={editingOrderId}
       customers={[]}
@@ -63,7 +68,6 @@ function renderCart(
       onSetLinePrice={vi.fn()}
       onSetLineDiscount={vi.fn()}
       onRemoveFromCart={vi.fn()}
-      onOpenDesignSelector={vi.fn()}
       {...handlers}
     />,
   );
@@ -249,5 +253,59 @@ describe('POSCart — the job details dialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Close modal' }));
 
     expect(screen.queryByLabelText('Customer name')).not.toBeInTheDocument();
+  });
+});
+
+/*
+ * The design control used to be a full-width button on a row of its own — 46px of
+ * every custom line, spent on the control a line is touched least. It now shares
+ * the row that already holds the quantity stepper and the line total, which took a
+ * custom row from a measured 119px to 73px.
+ *
+ * What must not drift with it: the label carries the state (the design's NAME when
+ * one is set, "Select design" when none is), and the control still opens the
+ * picker for ITS OWN line rather than the first one.
+ */
+function cartLine(name: string, designId?: string): CartItem {
+  return {
+    id: `item-${name}`,
+    name,
+    category: 'Banners',
+    price: 850,
+    stock: 10,
+    qty: 1,
+    isCustom: true,
+    cataloguePrice: 850,
+    designId,
+  } as unknown as CartItem;
+}
+
+const DESIGNS = [{ id: 'design-1', name: 'Logo A' }] as unknown as Design[];
+
+describe('POSCart — the design control', () => {
+  it('names the design a line carries', () => {
+    renderCart(null, { cart: [cartLine('Banner A', 'design-1')], designs: DESIGNS });
+    expect(screen.getByRole('button', { name: 'Logo A' })).toBeInTheDocument();
+  });
+
+  it('offers the picker when a line carries no design', () => {
+    renderCart(null, { cart: [cartLine('Banner A')], designs: DESIGNS });
+    expect(screen.getByRole('button', { name: 'Select design' })).toBeInTheDocument();
+  });
+
+  it('opens the picker for the line it was pressed on, not the first', () => {
+    const { onOpenDesignSelector } = renderCart(null, {
+      cart: [cartLine('Banner A'), cartLine('Banner B')],
+      designs: DESIGNS,
+    });
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Select design' })[1]);
+
+    expect(onOpenDesignSelector).toHaveBeenCalledWith(1);
+  });
+
+  it('is not rendered on a counter sale — a retail line carries no artwork', () => {
+    renderCart(null, { posMode: 'retail', cart: [cartLine('Banner A')], designs: DESIGNS });
+    expect(screen.queryByRole('button', { name: 'Select design' })).not.toBeInTheDocument();
   });
 });

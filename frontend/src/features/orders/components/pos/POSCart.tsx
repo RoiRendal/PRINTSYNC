@@ -51,6 +51,17 @@ interface POSCartProps {
   onCancelEdit: () => void;
 }
 
+/**
+ * The name of the design a line carries, or `undefined` when it has none.
+ *
+ * `undefined` also covers the case where the line names a design the catalogue no
+ * longer holds — the caller falls back to "Select design" either way, which is
+ * the honest reading of a line whose artwork cannot be shown.
+ */
+function designNameFor(item: CartItem, designs: Design[]): string | undefined {
+  return item.designId ? designs.find((d) => d.id === item.designId)?.name : undefined;
+}
+
 export function POSCart({
   cart,
   designs,
@@ -299,45 +310,53 @@ export function POSCart({
                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
                   </div>
-                  <div className="mt-2 flex items-end justify-between">
-                    <div className="flex overflow-hidden rounded-full bg-[var(--app-state-hover)] dark:bg-[var(--app-tint-neutral)]">
+                  {/*
+                    The line's controls, on ONE row: quantity, design, line total.
+
+                    The design control used to be a full-width button on a row of
+                    its own behind a rule — 46px of every custom line, spent on the
+                    control a line is touched least. Measured, that is what made a
+                    custom row 119px; folding it in here takes the row to ~73px,
+                    which is 3 -> 4 visible items at 1366x768.
+
+                    ⚠ What did NOT change: the state is still carried by the WORDS,
+                    and a fill still only says "press me". This button's fill used
+                    to BE the status readout — dark once artwork was attached — and
+                    a state painted as a button's fill is the inversion this whole
+                    round removed. The label carries the state now: the design's
+                    NAME when one is set, "Select design" when none is. The chip
+                    that used to sit beside the button went because the label IS the
+                    name, and the full name comes back on hover the way every
+                    clipped value in this app does. No cue was dropped, only merged.
+                  */}
+                  <div className="mt-2 flex items-center justify-between gap-2">
+                    <div className="flex shrink-0 overflow-hidden rounded-full bg-[var(--app-state-hover)] dark:bg-[var(--app-tint-neutral)]">
                       <button type="button" onClick={() => onUpdateQty(idx, -1)} className="cursor-pointer p-1.5 hover:bg-[var(--app-state-hover)]" aria-label={`Decrease ${item.name}`}><Minus className="h-2.5 w-2.5" aria-hidden="true" /></button>
                       <span className="w-7 select-none py-1.5 text-center tabular-nums text-2xs">{item.qty}</span>
                       <button type="button" onClick={() => onUpdateQty(idx, 1)} className="cursor-pointer p-1.5 hover:bg-[var(--app-state-hover)]" aria-label={`Increase ${item.name}`}><Plus className="h-2.5 w-2.5" aria-hidden="true" /></button>
                     </div>
-                    <span className="tabular-nums text-2xs font-medium text-app-ink dark:text-zinc-100">
+                    {/*
+                      No leading glyph: the label IS the state, so an Edit /
+                      CheckCircle2 pair would only restate it — R20 dropped that
+                      everywhere else for the same reason.
+                    */}
+                    {posMode === 'custom' && (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={() => onOpenDesignSelector(idx)}
+                        className="min-w-0 flex-1 px-2 text-2xs"
+                        title={item.designId ? (designNameFor(item, designs) ?? 'Design attached') : `Select a design for ${item.name}`}
+                      >
+                        <span className="truncate">{designNameFor(item, designs) ?? 'Select design'}</span>
+                      </Button>
+                    )}
+                    <span className="shrink-0 tabular-nums text-2xs font-medium text-app-ink dark:text-zinc-100">
                       {currencySymbol}{(item.price * item.qty - Math.min(item.lineDiscount ?? 0, item.price * item.qty)).toFixed(2)}
                     </span>
                   </div>
                 </div>
               </div>
-              {posMode === 'custom' && (
-                <div className="mt-2 flex gap-2 border-t pt-2">
-                  {/*
-                    This button's fill used to BE the status readout — dark once a
-                    design was attached, grey before that. That is the inversion
-                    the whole round is about: a button's fill says "press me",
-                    not "this line is done", and spending the darkest value on a
-                    per-row state left nothing for the one real action below.
-
-                    The state is still legible without it, and in words rather
-                    than in colour: the label swaps Select/Change Design, the
-                    glyph swaps Edit/CheckCircle2, and the chip beside it names
-                    the design that is set. No cue was dropped, only recoloured.
-                  */}
-                  {/*
-                    No leading glyph: the label swaps Select/Change Design, so the
-                    state is in the words. The Edit/CheckCircle2 pair used to
-                    restate that — R20 dropped it everywhere else for the same
-                    reason, and the row already names the design that is set
-                    beside the button.
-                  */}
-                  <Button type="button" variant="secondary" fullWidth onClick={() => onOpenDesignSelector(idx)}>
-                    {item.designId ? 'Change Design' : 'Select Design'}
-                  </Button>
-                  {item.designId && <div className="max-w-[100px] truncate rounded-full bg-[var(--app-state-hover)] px-2 py-2 text-3xs dark:bg-[var(--app-tint-neutral)]">{designs.find(d => d.id === item.designId)?.name}</div>}
-                </div>
-              )}
             </div>
           ))
         )}
