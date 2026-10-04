@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
 import { X } from '../../../shared/components/ui/icons';
 import { Input } from '../../../shared/components/ui';
 import type { Customer } from '../types';
@@ -10,10 +11,35 @@ interface CustomerSelectorProps {
   onChange: (customerId: string | null, customerName: string) => void;
 }
 
+/** Where the list should sit, in VIEWPORT coordinates. */
+interface ListAnchor {
+  top: number;
+  left: number;
+  width: number;
+}
+
 export function CustomerSelector({ customers, customerId, customerName, onChange }: CustomerSelectorProps) {
   const [query, setQuery] = useState(customerName);
   const [isOpen, setIsOpen] = useState(false);
+  /**
+   * The field's position, captured when the list opens.
+   *
+   * ⚠ The list is `position: fixed` and placed from this, NOT absolutely placed
+   * inside the field's wrapper. It is used inside a dialog, and a dialog clips
+   * its own overflow — so an absolutely-positioned list is cut off at the
+   * dialog's edge as soon as the dialog is shorter than the list. That is exactly
+   * what the RETAIL order dialog is: it holds one field, its body measures 106px,
+   * and the list needs 148px, so two of three customers were unreachable (114px
+   * past the visible edge, and the body started scrolling to reach them).
+   *
+   * A fixed element is not clipped by any `overflow` ancestor — only by an
+   * ancestor that creates a containing block (a transform, filter or
+   * `contain: paint`), and nothing on that path has one. So the list can hang
+   * below a short dialog the way a native select does.
+   */
+  const [anchor, setAnchor] = useState<ListAnchor | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setQuery(customerName);
@@ -28,6 +54,37 @@ export function CustomerSelector({ customers, customerId, customerName, onChange
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  /**
+   * Re-pin the list to the field, then show it.
+   *
+   * `+ 4` is the old `mt-1`, now part of the offset rather than a margin.
+   */
+  const openList = useCallback(() => {
+    const field = inputRef.current;
+    if (field) {
+      const rect = field.getBoundingClientRect();
+      setAnchor({ top: rect.bottom + 4, left: rect.left, width: rect.width });
+    }
+    setIsOpen(true);
+  }, []);
+
+  /*
+   * A fixed list does not travel with the field, so anything that moves the field
+   * has to close it. `capture` is deliberate: the scroll may come from the
+   * dialog's own body rather than from the window, and a non-capturing listener
+   * on `window` never sees that one.
+   */
+  useEffect(() => {
+    if (!isOpen) return;
+    const close = () => setIsOpen(false);
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
+    return () => {
+      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('resize', close);
+    };
+  }, [isOpen]);
 
   const filtered = customers.filter((c) =>
     c.name.toLowerCase().includes(query.toLowerCase()) ||
@@ -45,7 +102,7 @@ export function CustomerSelector({ customers, customerId, customerName, onChange
 
   const handleInputChange = (value: string) => {
     setQuery(value);
-    setIsOpen(true);
+    openList();
     if (selectedCustomer && value !== selectedCustomer.name) {
       onChange(null, value);
     } else if (!selectedCustomer) {
@@ -59,14 +116,29 @@ export function CustomerSelector({ customers, customerId, customerName, onChange
     setIsOpen(false);
   };
 
+  /*
+   * One string for the floating list, in both of its states. The list keeps a
+   * `bg` of its own because it now paints OVER the dialog's edge and the page
+   * behind it rather than inside the field's own block.
+   *
+   * `z-[1100]` is above the dialog shell's `z-[1000]` — the list is inside that
+   * stacking context, so it only has to outrank the panel it hangs out of.
+   */
+  const listClasses =
+    'z-[1100] max-h-48 overflow-auto rounded-[var(--radius-card)] border border-[var(--app-border-hairline)] bg-[var(--app-surface-raised)]';
+  const listStyle: CSSProperties | undefined = anchor
+    ? { position: 'fixed', top: anchor.top, left: anchor.left, width: anchor.width }
+    : undefined;
+
   return (
     <div ref={containerRef} className="relative">
       <div className="relative">
         <Input
+          ref={inputRef}
           className="pl-2 pr-8 text-xs"
           value={query}
           onChange={(e) => handleInputChange(e.target.value)}
-          onFocus={() => setIsOpen(true)}
+          onFocus={openList}
           placeholder="Search or type new customer..."
           aria-label="Customer name"
           autoComplete="off"
@@ -83,8 +155,8 @@ export function CustomerSelector({ customers, customerId, customerName, onChange
         )}
       </div>
 
-      {isOpen && filtered.length > 0 && (
-        <div className="absolute z-50 mt-1 max-h-48 w-full overflow-auto rounded-[var(--radius-card)] border bg-[var(--app-surface-raised)] dark:bg-[var(--app-surface-raised)]">
+      {isOpen && anchor && filtered.length > 0 && (
+        <div style={listStyle} className={listClasses}>
           {filtered.map((customer) => (
             <button
               key={customer.id}
@@ -103,8 +175,8 @@ export function CustomerSelector({ customers, customerId, customerName, onChange
         </div>
       )}
 
-      {isOpen && query && filtered.length === 0 && (
-        <div className="absolute z-50 mt-1 w-full rounded-[var(--radius-card)] border bg-[var(--app-surface-raised)] px-3 py-2 text-xs text-app-text-muted dark:bg-[var(--app-surface-raised)] dark:text-zinc-400">
+      {isOpen && anchor && query && filtered.length === 0 && (
+        <div style={listStyle} className={`${listClasses} px-3 py-2 text-xs text-app-text-muted dark:text-zinc-400`}>
           No matching customers. Type to create a new one.
         </div>
       )}
