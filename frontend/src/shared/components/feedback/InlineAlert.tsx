@@ -80,7 +80,7 @@ export function InlineAlert({
         aria-hidden="true"
       />
       <div className={cn('min-w-0 flex-1', title && 'space-y-1')}>
-        {title && <p className="font-bold text-app-ink dark:text-zinc-100">{title}</p>}
+        {title && <p className="font-semibold text-app-ink dark:text-zinc-100">{title}</p>}
         <p className="font-medium text-app-text-muted dark:text-zinc-400">{message}</p>
       </div>
       {onDismiss && (

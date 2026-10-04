@@ -187,7 +187,7 @@ export function InventoryImageGrid({
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <h3 className="truncate text-sm font-bold text-app-ink dark:text-zinc-100">{item.name}</h3>
+                        <h3 className="truncate text-sm font-semibold text-app-ink dark:text-zinc-100">{item.name}</h3>
                         <p className="mt-1 truncate text-2xs text-app-text-muted dark:text-zinc-500">{item.sku}</p>
                       </div>
                       <StatusLabel tone="gray" className="shrink-0 text-2xs">{item.category}</StatusLabel>

@@ -35,7 +35,7 @@ export function EmptyState({
       */}
       {icon && <span className="text-app-text-muted dark:text-zinc-400">{icon}</span>}
       <div className="space-y-1">
-        <p className="text-xs font-bold text-app-ink dark:text-zinc-100">{title}</p>
+        <p className="text-xs font-semibold text-app-ink dark:text-zinc-100">{title}</p>
         {message && <p className="max-w-sm text-xs leading-relaxed text-app-text-muted dark:text-zinc-400">{message}</p>}
       </div>
       {action && <div className="pt-1">{action}</div>}

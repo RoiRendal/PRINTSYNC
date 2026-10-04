@@ -126,7 +126,7 @@ export function ForecastSection({
             </ResponsiveContainer>
           </div>
           <TableContainer className="mt-4">
-            <div className="border-b p-3"><p className="text-xs font-bold text-app-ink dark:text-zinc-100">Inventory Reorder Recommendations ({inventoryForecast.horizonDays}-day horizon)</p></div>
+            <div className="border-b p-3"><p className="text-xs font-semibold text-app-ink dark:text-zinc-100">Inventory Reorder Recommendations ({inventoryForecast.horizonDays}-day horizon)</p></div>
             <Table>
               <colgroup>
                 <col style={{ width: '100px' }} />

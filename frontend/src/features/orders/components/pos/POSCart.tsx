@@ -109,7 +109,7 @@ export function POSCart({
       */}
       <div className="relative shrink-0 px-4 pt-4">
         <div className="relative flex items-center justify-between gap-3 border-b pb-3">
-          <h2 className="text-sm font-bold text-app-ink dark:text-zinc-100">
+          <h2 className="text-sm font-semibold text-app-ink dark:text-zinc-100">
             {posMode === 'retail' ? 'Item Cart' : editingOrderId ? 'Custom Order Update' : 'Custom Cart'}
           </h2>
           {/*

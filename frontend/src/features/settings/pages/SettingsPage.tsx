@@ -224,7 +224,7 @@ export default function Settings() {
                 <img src={businessLogoUrl} alt="" className="h-14 w-14 shrink-0 object-contain" />
               )}
               <div className="min-w-0 flex-1 space-y-2">
-                <p className="text-xs font-bold text-app-ink dark:text-zinc-100">Business logo</p>
+                <p className="text-xs font-semibold text-app-ink dark:text-zinc-100">Business logo</p>
                 <p className="text-xs leading-relaxed text-app-text-muted dark:text-zinc-400">
                   Stored in Supabase Storage, up to{' '}
                   <span className="font-mono text-2xs">{Math.round(maxBusinessLogoBytes / (1024 * 1024))} MB</span>. Upload a new

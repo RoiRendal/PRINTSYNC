@@ -162,7 +162,7 @@ export function OrderDetailModal({ order, onClose, onEditOrder, onAdvancePhase, 
           <div className="flex flex-col gap-4 border-b pb-4 sm:flex-row sm:items-start sm:justify-between">
             <div>
               <Badge variant={getStatusBadgeVariant(order.status)} size="md" className="mb-2">{order.status}</Badge>
-              <h3 className="text-xl font-bold text-app-ink dark:text-zinc-100">{order.customer}</h3>
+              <h3 className="text-xl font-semibold text-app-ink dark:text-zinc-100">{order.customer}</h3>
               <p className="tabular-nums text-xs text-app-text-muted dark:text-zinc-500">#{order.id}</p>
             </div>
             <div className="flex flex-col gap-2 sm:text-right">
