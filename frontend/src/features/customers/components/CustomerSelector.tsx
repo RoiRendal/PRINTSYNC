@@ -74,10 +74,25 @@ export function CustomerSelector({ customers, customerId, customerName, onChange
    * has to close it. `capture` is deliberate: the scroll may come from the
    * dialog's own body rather than from the window, and a non-capturing listener
    * on `window` never sees that one.
+   *
+   * ⚠ But capture also catches the LIST'S OWN scrollbar, and a `scroll` event
+   * carries no clue where it came from beyond its target. Closing on that made the
+   * list vanish the instant anyone tried to read down it — by wheel or by dragging
+   * the bar, since both fire a scroll on the list itself. A scroll INSIDE the
+   * picker is the user reading it, not the page moving, so it is the one scroll
+   * that must be ignored. That is the whole of this guard: the target is the only
+   * thing that can tell the two apart.
    */
   useEffect(() => {
     if (!isOpen) return;
-    const close = () => setIsOpen(false);
+    const close = (event: Event) => {
+      // `instanceof Node` rather than a cast: a scroll on the window reports the
+      // window (or the document) as its target, and `Node.contains` throws on
+      // anything that is not a Node.
+      const target = event.target;
+      if (target instanceof Node && containerRef.current?.contains(target)) return;
+      setIsOpen(false);
+    };
     window.addEventListener('scroll', close, true);
     window.addEventListener('resize', close);
     return () => {

@@ -49,7 +49,7 @@ describe('CustomerSelector — the floating list', () => {
     expect(listFor('Pinoy Builders Cooperative').style.position).toBe('fixed');
   });
 
-  it('closes on scroll, because a fixed list cannot travel with its field', () => {
+  it('closes on an outside scroll, because a fixed list cannot travel with its field', () => {
     renderSelector();
     openList();
     expect(screen.getByText('Pinoy Builders Cooperative')).toBeInTheDocument();
@@ -57,6 +57,23 @@ describe('CustomerSelector — the floating list', () => {
     fireEvent.scroll(window);
 
     expect(screen.queryByText('Pinoy Builders Cooperative')).not.toBeInTheDocument();
+  });
+
+  /*
+   * The bug this guards: the close-on-scroll listener is registered with
+   * `capture: true` so it can see the dialog's own body scroll, and capture also
+   * catches the LIST'S scrollbar. Scrolling the list therefore closed it — by
+   * wheel or by dragging the bar — so a long customer list could not be read past
+   * the first few rows.
+   */
+  it('does NOT close when the list itself is scrolled', () => {
+    renderSelector();
+    openList();
+
+    fireEvent.scroll(listFor('Pinoy Builders Cooperative'));
+
+    expect(screen.getByText('Pinoy Builders Cooperative')).toBeInTheDocument();
+    expect(screen.getByText('Batangas Print Supply')).toBeInTheDocument();
   });
 
   it('reports the picked customer — id and name together', () => {
