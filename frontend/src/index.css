@@ -157,6 +157,33 @@
 
   --text-title: 1.75rem;  /* 28px — page titles at the lg breakpoint */
 
+  /* ERPNext's letter-spacing, from `espresso/_typography.scss` `$letter-space`.
+
+     It is POSITIVE at every step — 0.02em through the interface sizes, 0.01em at xl/2xl,
+     0.005em at 3xl and above, and 0.09em for `tiny` caps. This app had none by default and
+     `tracking-tight` (−0.025em) on its headings, i.e. the opposite direction.
+
+     Tailwind emits these into the `text-*` utility, so tracking comes from the SIZE step
+     rather than from a per-site class. That is also how ERPNext does it: its `get_textstyle`
+     mixin sets font-size, weight and letter-spacing together, and never leaves tracking to
+     the call site.
+
+     ⚠ One thing a font-size token cannot express: ERPNext tracks the SEMIBOLD-and-above
+     variants of sm/base/lg a little tighter (`-heavy` = 0.015em against 0.02em). Weight is
+     not visible from the size utility, so semibold text here gets 0.02em. The 0.005em
+     difference is below what the eye resolves; it is noted rather than worked around. */
+  --text-3xs--letter-spacing: 0.01em;   /* ERPNext "2xs" — its 11px step */
+  --text-2xs--letter-spacing: 0.01em;
+  --text-xs--letter-spacing: 0.02em;
+  --text-md--letter-spacing: 0.02em;    /* ERPNext maps `md` onto `base` */
+  --text-sm--letter-spacing: 0.02em;
+  --text-base--letter-spacing: 0.02em;
+  --text-lg--letter-spacing: 0.02em;
+  --text-xl--letter-spacing: 0.01em;
+  --text-2xl--letter-spacing: 0.01em;
+  --text-3xl--letter-spacing: 0.005em;
+  --text-title--letter-spacing: 0.005em;
+
   /* Every `--color-*` here is a Tailwind theme key, so it generates the
      `text-*` / `bg-*` / `border-*` utilities of the same name.
 
@@ -392,6 +419,18 @@
   --app-tint-amber: #fef5e7;
   /* Theme-independent: the dialog dim is a focus cue, not a surface. */
   --app-scrim: rgb(0 0 0 / 0.45);
+  /* The wash behind WHITE TEXT laid over an image — the "Ref:" badge on a design preview.
+     This was the app's only hardcoded hex background (`bg-[#666666]`), which is what made it
+     worth a token rather than another arbitrary value.
+
+     Theme-independent, like `--app-scrim`: it sits on arbitrary artwork, so it must be dark
+     enough for white text whatever is underneath, and the page's own light/dark mode does not
+     change what it is dimming. It is NOT `--app-scrim`, which is a focus cue at 45% and would
+     put white text under 4.5:1 over a white image; and it is NOT `--app-scrim-modal`, whose own
+     comment says it exists so that it is not shared with other readers. 80% of #383838 keeps
+     white text above 4.5:1 at the worst case (a white image) and only improves as the artwork
+     darkens. */
+  --app-scrim-badge: rgb(56 56 56 / 0.8);
   /* The dialog's OWN dim, and deliberately not `--app-scrim`.
 
      `--app-scrim` has two other readers — the mobile nav overlay and the
@@ -539,6 +578,24 @@ html {
 @layer base {
   * {
     border-color: var(--app-hairline);
+  }
+
+  /*
+   * ERPNext's base letter-spacing, inherited by everything.
+   *
+   * The ramp sets it per size through `--text-<size>--letter-spacing`, so any element carrying
+   * a `text-*` utility already has the right value. What that does NOT reach is text with no
+   * `text-*` utility of its own inside a subtree that has none either — measured at ~48
+   * elements still rendering `normal` (11px ×34, 16px ×14). ERPNext's base text style is
+   * `get_textstyle("base", "regular")` = 0.02em, so this is that value, set once and inherited.
+   *
+   * It MUST sit inside `@layer base`, for exactly the reason the border rule above does: an
+   * unlayered rule outranks every layer and would beat the `text-*` utilities, freezing the
+   * whole app at 0.02em instead of letting each size carry its own step. Inside `base`, the
+   * utilities still win.
+   */
+  body {
+    letter-spacing: 0.02em;
   }
 }
 

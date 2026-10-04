@@ -106,7 +106,7 @@ export const Modal: React.FC<ModalProps> = ({
                 centre on the same 20px inset the title starts from, which is what
                 makes the two edges read as balanced. */}
             <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[var(--app-border-hairline)] py-[15px] pl-5 pr-[6px]">
-              <h3 className="min-w-0 truncate text-base font-medium leading-8 tracking-tight text-app-ink dark:text-zinc-100">
+              <h3 className="min-w-0 truncate text-base font-medium leading-8 text-app-ink dark:text-zinc-100">
                 {title}
               </h3>
               <button

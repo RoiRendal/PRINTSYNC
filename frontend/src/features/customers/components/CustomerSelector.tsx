@@ -92,7 +92,7 @@ export function CustomerSelector({ customers, customerId, customerName, onChange
               onClick={() => handleSelect(customer)}
               className="flex w-full flex-col items-start gap-0.5 px-3 py-2 text-left text-xs hover:bg-[var(--app-state-hover)]"
             >
-              <span className="font-bold text-app-ink dark:text-zinc-100">{customer.name}</span>
+              <span className="font-medium text-app-ink dark:text-zinc-100">{customer.name}</span>
               {(customer.phone || customer.email) && (
                 <span className="text-2xs text-app-text-muted dark:text-zinc-400">
                   {customer.phone}{customer.phone && customer.email ? ' · ' : ''}{customer.email}
@@ -110,7 +110,7 @@ export function CustomerSelector({ customers, customerId, customerName, onChange
       )}
 
       {selectedCustomer && (
-        <div className="mt-1.5 flex items-center gap-1.5 text-2xs font-bold text-app-accent dark:text-app-accent-soft">
+        <div className="mt-1.5 flex items-center gap-1.5 text-2xs font-regular text-app-accent dark:text-app-accent-soft">
           <span className="inline-block h-1.5 w-1.5 rounded-full bg-app-accent" />
           Linked to customer record
         </div>

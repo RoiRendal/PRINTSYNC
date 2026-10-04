@@ -46,7 +46,7 @@ function ImageFallback({ label }: { label: string }) {
   return (
     <div className="flex aspect-square flex-col items-center justify-center gap-2 rounded-[var(--radius-card)] border border-dashed bg-[var(--app-state-hover)] text-app-text-muted dark:bg-[var(--app-state-hover)] dark:text-zinc-500">
       <ImageIcon className="h-8 w-8 opacity-35" aria-hidden="true" />
-      <p className="px-3 text-center text-2xs font-bold">{label}</p>
+      <p className="px-3 text-center text-2xs font-regular">{label}</p>
     </div>
   );
 }
@@ -162,19 +162,19 @@ export function OrderDetailModal({ order, onClose, onEditOrder, onAdvancePhase, 
           <div className="flex flex-col gap-4 border-b pb-4 sm:flex-row sm:items-start sm:justify-between">
             <div>
               <Badge variant={getStatusBadgeVariant(order.status)} size="md" className="mb-2">{order.status}</Badge>
-              <h3 className="text-xl font-bold tracking-tight text-app-ink dark:text-zinc-100">{order.customer}</h3>
+              <h3 className="text-xl font-semibold text-app-ink dark:text-zinc-100">{order.customer}</h3>
               <p className="tabular-nums text-xs text-app-text-muted dark:text-zinc-500">#{order.id}</p>
             </div>
             <div className="flex flex-col gap-2 sm:text-right">
               <div>
                 <Label as="span">Order Date</Label>
-                <p className="text-sm font-bold text-app-ink dark:text-zinc-100">{order.date}</p>
+                <p className="text-sm font-regular text-app-ink dark:text-zinc-100">{order.date}</p>
               </div>
               {order.dueDate && (
                 <div>
                   <Label as="span">Due Date</Label>
                   <p className={cn(
-                    'text-sm font-bold',
+                    'text-sm font-medium',
                     new Date(order.dueDate) < new Date(new Date().toISOString().slice(0, 10)) && order.status !== 'Completed' && order.status !== 'Delivered'
                       ? 'text-app-danger dark:text-red-300'
                       : 'text-app-ink dark:text-zinc-100',
@@ -195,7 +195,7 @@ export function OrderDetailModal({ order, onClose, onEditOrder, onAdvancePhase, 
                 <Card variant="raised" padding="sm" className="divide-y">
                   <div className="flex items-start justify-between gap-4 py-2 text-xs">
                     <span className="pt-1 text-app-text-muted dark:text-zinc-500">Item</span>
-                    <div className="space-y-1 text-right font-bold">
+                    <div className="space-y-1 text-right font-medium">
                       {selectedOrderLineItems.map((lineItem, index) => (
                         <button
                           key={`${lineItem.name}-${index}`}
@@ -213,25 +213,25 @@ export function OrderDetailModal({ order, onClose, onEditOrder, onAdvancePhase, 
                   </div>
                   <div className="flex justify-between py-2 text-xs">
                     <span className="text-app-text-muted dark:text-zinc-500">Quantity</span>
-                    <span className="font-bold tabular-nums">{order.quantity} Units</span>
+                    <span className="font-medium tabular-nums">{order.quantity} Units</span>
                   </div>
                   <div className="flex justify-between py-2 text-xs">
                     <span className="text-app-text-muted dark:text-zinc-500">Unit Price</span>
-                    <span className="tabular-nums font-bold">{currencySymbol}{(order.amount / order.quantity).toFixed(2)}</span>
+                    <span className="tabular-nums font-medium">{currencySymbol}{(order.amount / order.quantity).toFixed(2)}</span>
                   </div>
                   <div className="flex justify-between py-2 text-xs">
-                    <span className="font-bold text-app-text-muted dark:text-zinc-500">Total Value</span>
-                    <span className="tabular-nums font-bold text-app-ink dark:text-zinc-100">{currencySymbol}{order.amount.toFixed(2)}</span>
+                    <span className="font-regular text-app-text-muted dark:text-zinc-500">Total Value</span>
+                    <span className="tabular-nums font-medium text-app-ink dark:text-zinc-100">{currencySymbol}{order.amount.toFixed(2)}</span>
                   </div>
                   {selectedOrderIsCustom && (
                     <>
                       <div className="flex justify-between py-2 text-xs">
-                        <span className="font-bold text-app-text-muted dark:text-zinc-500">Total Paid</span>
-                        <span className="tabular-nums font-bold text-app-success dark:text-green-300">{currencySymbol}{totalPaid.toFixed(2)}</span>
+                        <span className="font-regular text-app-text-muted dark:text-zinc-500">Total Paid</span>
+                        <span className="tabular-nums font-medium text-app-success dark:text-green-300">{currencySymbol}{totalPaid.toFixed(2)}</span>
                       </div>
                       <div className="flex justify-between py-2 text-xs">
-                        <span className="font-bold text-app-text-muted dark:text-zinc-500">Balance Due</span>
-                        <span className={cn('tabular-nums font-bold', balanceDue > 0 ? 'text-app-danger dark:text-red-300' : 'text-app-ink dark:text-zinc-100')}>
+                        <span className="font-regular text-app-text-muted dark:text-zinc-500">Balance Due</span>
+                        <span className={cn('tabular-nums font-medium', balanceDue > 0 ? 'text-app-danger dark:text-red-300' : 'text-app-ink dark:text-zinc-100')}>
                           {currencySymbol}{balanceDue.toFixed(2)}
                         </span>
                       </div>
@@ -272,7 +272,7 @@ export function OrderDetailModal({ order, onClose, onEditOrder, onAdvancePhase, 
                       {activeLineItemDesign ? (
                         <div className="relative aspect-square overflow-hidden rounded-[var(--radius-card)] border">
                           <img src={activeLineItemDesign.imageUrl} alt="Custom design" className="h-full w-full object-contain" />
-                          <div className="absolute right-2 top-2 rounded-full bg-[#666666] px-2 py-1 text-3xs font-bold text-white">
+                          <div className="absolute right-2 top-2 rounded-full bg-[var(--app-scrim-badge)] px-2 py-1 text-3xs font-regular text-white">
                             Ref: {activeLineItem?.designId || order.designId}
                           </div>
                         </div>
@@ -308,22 +308,22 @@ export function OrderDetailModal({ order, onClose, onEditOrder, onAdvancePhase, 
                   {payments.map((payment) => (
                     <div key={payment.id} className="flex items-center justify-between rounded-[var(--radius-card)] border p-2.5">
                       <div className="flex items-center gap-2">
-                        <span className={cn('flex h-6 w-6 items-center justify-center rounded-full text-2xs font-bold', payment.method === 'Cash' ? 'bg-[var(--app-tint-green)] text-app-success' : payment.method === 'Card' ? 'bg-[var(--app-tint-accent)] text-app-accent' : 'bg-[var(--app-tint-purple)] text-app-violet')}>
+                        <span className={cn('flex h-6 w-6 items-center justify-center rounded-full text-2xs font-regular', payment.method === 'Cash' ? 'bg-[var(--app-tint-green)] text-app-success' : payment.method === 'Card' ? 'bg-[var(--app-tint-accent)] text-app-accent' : 'bg-[var(--app-tint-purple)] text-app-violet')}>
                           {payment.method[0]}
                         </span>
                         <div>
-                          <p className="text-2xs font-bold text-app-ink dark:text-zinc-100">{payment.method}</p>
+                          <p className="text-2xs font-regular text-app-ink dark:text-zinc-100">{payment.method}</p>
                           <p className="text-2xs text-app-text-muted dark:text-zinc-500">{payment.createdAt.slice(0, 10)}</p>
                         </div>
                       </div>
-                      <span className="tabular-nums text-2xs font-bold text-app-ink dark:text-zinc-100">{currencySymbol}{payment.amount.toFixed(2)}</span>
+                      <span className="tabular-nums text-2xs font-medium text-app-ink dark:text-zinc-100">{currencySymbol}{payment.amount.toFixed(2)}</span>
                     </div>
                   ))}
                 </div>
               )}
 
               <form onSubmit={handleRecordPayment} className="space-y-2 border-t pt-3">
-                <p className="text-2xs font-bold text-app-text-muted dark:text-zinc-500">Record Payment</p>
+                <p className="text-2xs font-semibold text-app-text-muted dark:text-zinc-500">Record Payment</p>
                 <div className="grid grid-cols-2 gap-2">
                   <Input type="number" min={0.01} step="0.01" className="text-xs" placeholder="Amount" value={paymentAmount} onChange={(e) => setPaymentAmount(e.target.value)} required />
                   <Select className="text-xs" value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value as 'Cash' | 'Card' | 'Other')}>

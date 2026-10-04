@@ -163,7 +163,7 @@ export function POSCheckout({
             type="button"
             onClick={onBack}
             disabled={isSubmitting}
-            className="flex cursor-pointer items-center gap-1.5 text-2xs font-bold text-app-text-muted hover:text-app-ink disabled:cursor-not-allowed disabled:opacity-50 dark:text-zinc-400 dark:hover:text-zinc-100"
+            className="flex cursor-pointer items-center gap-1.5 text-2xs font-regular text-app-text-muted hover:text-app-ink disabled:cursor-not-allowed disabled:opacity-50 dark:text-zinc-400 dark:hover:text-zinc-100"
           >
             <ChevronLeft className="h-3 w-3" aria-hidden="true" />
             Back to cart
@@ -184,7 +184,7 @@ export function POSCheckout({
               <CheckCircle2 className="h-10 w-10" aria-hidden="true" />
             </span>
             <div>
-              <h4 className="text-lg font-bold text-app-ink dark:text-zinc-100">
+              <h4 className="text-lg font-semibold text-app-ink dark:text-zinc-100">
                 {posMode === 'retail' ? 'Transaction Successful' : 'Order Created'}
               </h4>
               <p className="text-xs text-app-text-muted dark:text-zinc-400">
@@ -317,20 +317,20 @@ export function POSCheckout({
           */}
           <div className="grid grid-cols-3 divide-x divide-[var(--app-border-hairline)] rounded-[var(--radius-card)] border border-[var(--app-border-hairline)]">
             <div className="px-3 py-2">
-              <span className="block text-3xs font-bold text-app-text-muted dark:text-zinc-400">Grand Total</span>
-              <span className="tabular-nums text-xs font-bold text-app-ink dark:text-zinc-100">{currencySymbol}{total.toFixed(2)}</span>
+              <span className="block text-3xs font-regular text-app-text-muted dark:text-zinc-400">Grand Total</span>
+              <span className="tabular-nums text-xs font-medium text-app-ink dark:text-zinc-100">{currencySymbol}{total.toFixed(2)}</span>
             </div>
             <div className="px-3 py-2">
-              <span className="block text-3xs font-bold text-app-text-muted dark:text-zinc-400">Paid Amount</span>
-              <span className="tabular-nums text-xs font-bold text-app-ink dark:text-zinc-100">{currencySymbol}{paid.toFixed(2)}</span>
+              <span className="block text-3xs font-regular text-app-text-muted dark:text-zinc-400">Paid Amount</span>
+              <span className="tabular-nums text-xs font-medium text-app-ink dark:text-zinc-100">{currencySymbol}{paid.toFixed(2)}</span>
             </div>
             <div className="px-3 py-2">
-              <span className="block text-3xs font-bold text-app-text-muted dark:text-zinc-400">
+              <span className="block text-3xs font-regular text-app-text-muted dark:text-zinc-400">
                 {remaining > 0 ? 'Remaining' : 'Change'}
               </span>
               <span
                 className={cn(
-                  'tabular-nums text-xs font-bold',
+                  'tabular-nums text-xs font-medium',
                   remaining > 0
                     ? 'text-app-danger dark:text-red-300'
                     : remaining < 0

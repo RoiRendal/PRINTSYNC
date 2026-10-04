@@ -30,6 +30,20 @@ export interface CheckboxProps extends Omit<InputHTMLAttributes<HTMLInputElement
  * header box of a list table shows for "some rows are ticked", and a box with
  * `appearance: none` paints nothing for that state unless a rule asks it to —
  * the state would survive in the DOM and vanish from the screen.
+ *
+ * THE LABEL IS THE CALLER'S, AND IT HAS A ROLE. This component draws only the box,
+ * so the text beside it is whatever `<label>` the call site writes — which is how
+ * the two screens that have one ended up disagreeing: Settings rendered 12px/600
+ * and the page-access grid 12px/400, for the same object. ERPNext's checkbox label
+ * is `get_textstyle("sm", "medium")` in `common/global.scss`:
+ *
+ *     13px / weight 500 / the main text colour
+ *
+ * i.e. `text-md font-medium text-app-ink`. A checkbox label is interface text at
+ * emphasis weight — not a heading (600) and not plain body (400).
+ *
+ * Row-selection boxes in tables need none of this: they carry `aria-label` and no
+ * visible text at all.
  */
 export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
   ({ className, indeterminate = false, ...props }, ref) => {

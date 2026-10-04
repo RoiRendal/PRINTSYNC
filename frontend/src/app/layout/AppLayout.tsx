@@ -171,7 +171,7 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
         <header className="relative z-[60] flex h-12 shrink-0 items-center justify-between border-b border-[var(--app-border-frame)] bg-[var(--app-surface)] px-3 lg:px-5 xl:px-6">
           <div className="flex min-w-0 items-center">
             <span
-              className="truncate text-sm font-bold tracking-tight text-app-ink dark:text-zinc-100"
+              className="truncate text-sm font-semibold text-app-ink dark:text-zinc-100"
               title={businessDisplayName}
             >
               {businessDisplayName}
@@ -217,7 +217,7 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
                     the bell's box. `px-0.5` is deliberate: at `px-1` the "9+"
                     label alone widens the pill back across the icon. */}
                 {unreadCount > 0 && (
-                  <span className="absolute -right-1 -top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full border border-white bg-app-danger px-0.5 text-2xs font-bold text-white dark:border-zinc-950">
+                  <span className="absolute -right-1 -top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full border border-white bg-app-danger px-0.5 text-2xs font-regular text-white dark:border-zinc-950">
                     {unreadCount > 9 ? '9+' : unreadCount}
                   </span>
                 )}
@@ -257,7 +257,7 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
                       the same family as Button/Input rather than a one-off. The
                       button wrapper matches it so the focus ring hugs the avatar's
                       own corners instead of cutting across them. */}
-                  <div className="flex h-7 w-7 items-center justify-center rounded-[var(--radius-card)] bg-app-accent text-2xs font-bold text-[var(--app-accent-ink)]">
+                  <div className="flex h-7 w-7 items-center justify-center rounded-[var(--radius-card)] bg-app-accent text-2xs font-regular text-[var(--app-accent-ink)]">
                     {initials}
                   </div>
                 </button>
@@ -272,7 +272,7 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
                   onClick={(e) => e.stopPropagation()}
                 >
                     <div className="border-b px-4 py-3">
-                      <p className="text-sm font-bold leading-tight text-app-ink dark:text-zinc-100">
+                      <p className="text-sm font-regular leading-tight text-app-ink dark:text-zinc-100">
                         {currentUser?.name ?? 'Admin'}
                       </p>
                       <p className="mt-1 text-2xs font-semibold text-app-text-muted dark:text-zinc-500">
@@ -361,7 +361,7 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
             {/* No wrapper div: the span is the only child, so the flex row
                 already lays it out. The extra box was a leftover from the
                 two-line block (title + 10px sub-label) that used to sit here. */}
-            <span className="block min-w-0 truncate text-xl tracking-tight text-app-ink dark:text-zinc-100">{currentLabel}</span>
+            <span className="block min-w-0 truncate text-xl text-app-ink dark:text-zinc-100">{currentLabel}</span>
           </div>
           <ConnectionStatus className="shrink-0" />
         </div>

@@ -498,7 +498,7 @@ export function DesignRepository() {
                     title={`${design.name} — click to edit`}
                   >
                     <div className="min-w-0">
-                      <h3 className="truncate text-sm font-bold text-app-ink dark:text-zinc-100">{design.name}</h3>
+                      <h3 className="truncate text-sm font-semibold text-app-ink dark:text-zinc-100">{design.name}</h3>
                       <p className="mt-1 text-2xs text-app-text-muted dark:text-zinc-500">Added {design.createdAt}</p>
                     </div>
                     <StatusLabel tone="gray" className="mt-2 text-2xs">{design.category}</StatusLabel>
@@ -535,11 +535,11 @@ export function DesignRepository() {
                 ) : (
                   <div className="flex flex-col items-center gap-2 p-5 text-center text-app-text-muted dark:text-zinc-500">
                     <ImageIcon className="h-14 w-14 opacity-40" aria-hidden="true" />
-                    <span className="text-2xs font-bold">No image yet</span>
+                    <span className="text-2xs font-regular">No image yet</span>
                   </div>
                 )}
               </div>
-              <Input id="design-image-add" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="h-auto cursor-pointer py-2 text-xs file:mr-3 file:rounded-full file:border-0 file:bg-app-accent file:px-3 file:py-1.5 file:text-2xs file:font-bold file:text-[var(--app-accent-ink)]" onChange={(event) => handleAddAssetSelected(event.target.files?.[0])} />
+              <Input id="design-image-add" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="h-auto cursor-pointer py-2 text-xs file:mr-3 file:rounded-full file:border-0 file:bg-app-accent file:px-3 file:py-1.5 file:text-2xs file:font-regular file:text-[var(--app-accent-ink)]" onChange={(event) => handleAddAssetSelected(event.target.files?.[0])} />
               {addAsset && <p className="text-2xs text-app-text-muted dark:text-zinc-500">Selected: {addAsset.name}</p>}
               {assetError && <InlineAlert variant="inline" message={assetError} />}
             </div>
@@ -570,7 +570,7 @@ export function DesignRepository() {
                 <div className="flex aspect-square max-h-[min(42vh,380px)] w-full items-center justify-center overflow-hidden rounded-[var(--radius-card)] border">
                   <img src={editPreviewUrl ?? editDesignData.imageUrl} alt={editDesignData.name} className="h-full w-full object-contain" />
                 </div>
-                <Input id="design-image-edit" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="h-auto cursor-pointer py-2 text-xs file:mr-3 file:rounded-full file:border-0 file:bg-app-accent file:px-3 file:py-1.5 file:text-2xs file:font-bold file:text-[var(--app-accent-ink)]" onChange={(event) => handleEditAssetSelected(event.target.files?.[0])} />
+                <Input id="design-image-edit" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="h-auto cursor-pointer py-2 text-xs file:mr-3 file:rounded-full file:border-0 file:bg-app-accent file:px-3 file:py-1.5 file:text-2xs file:font-regular file:text-[var(--app-accent-ink)]" onChange={(event) => handleEditAssetSelected(event.target.files?.[0])} />
                 {editAsset && <p className="text-2xs text-app-text-muted dark:text-zinc-500">Selected: {editAsset.name}</p>}
                 {assetError && <InlineAlert variant="inline" message={assetError} />}
                 <p className="text-2xs leading-relaxed text-app-text-muted dark:text-zinc-500">Choose a file to replace the artwork. Leave it empty and the current image is kept.</p>

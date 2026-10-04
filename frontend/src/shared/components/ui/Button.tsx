@@ -69,6 +69,11 @@ const variantClasses: Record<ButtonVariant, string> = {
   denser than the reference: `font-semibold` (600, against ERPNext's 420) and
   `tracking-tight` (-0.025em, against ERPNext's +0.02em). Both are fixed here.
 
+  `tracking-[0.02em]` is now belt-and-braces — the ramp's `--text-sm--letter-spacing`
+  supplies the same value (2026-10-04), so `text-sm` carries it on its own. It is kept
+  explicit because this is the reference control, and the value should be readable in the
+  one place someone would look for it.
+
   The height is an arbitrary value on purpose. ERPNext sets no height at all — 29px is
   simply what its padding and line-height produce. `h-7` is 28px, and that single pixel
   is visible in the dialog footer, which measures 59px against ERPNext's 60px for

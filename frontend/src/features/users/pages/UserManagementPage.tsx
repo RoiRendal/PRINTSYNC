@@ -459,7 +459,7 @@ export default function UserManagement() {
                 const item = NAV_ITEMS.find((nav) => nav.key === key);
                 if (!item) return null;
                 return (
-                  <label key={key} className="inline-flex items-center gap-2 rounded-[var(--radius-button)] border px-3 py-2 text-xs text-app-ink dark:text-zinc-300">
+                  <label key={key} className="inline-flex items-center gap-2 rounded-[var(--radius-button)] border px-3 py-2 text-md font-medium text-app-ink dark:text-zinc-300">
                     {/*
                       The shared Checkbox, not a bare input. This was the last
                       hand-rolled box in the app — it had drifted to `rounded

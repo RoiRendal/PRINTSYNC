@@ -3,7 +3,7 @@ import { Navigate } from 'react-router-dom';
 import { Lock, Mail } from '../../../shared/components/ui/icons';
 import { businessInitials } from '../../../shared/constants/branding';
 import { useBusinessBranding } from '../../../app/providers/BusinessBrandingProvider';
-import { Button, SurfaceCard, Input } from '../../../shared/components/ui';
+import { Button, SurfaceCard, Input, Label } from '../../../shared/components/ui';
 import { InlineAlert } from '../../../shared/components/feedback/InlineAlert';
 import { useAuth } from '../../../app/stores/useAuthStore';
 
@@ -54,7 +54,7 @@ export default function LoginPage() {
             />
           )}
 
-          <h1 className="mt-4 text-3xl font-bold tracking-tight text-app-ink dark:text-zinc-100">Welcome back</h1>
+          <h1 className="mt-4 text-3xl font-bold text-app-ink dark:text-zinc-100">Welcome back</h1>
           <p className="mt-2 max-w-sm text-sm leading-relaxed text-app-text-muted dark:text-zinc-400">
             Sign in to manage print jobs, inventory, point-of-sale activity, and production analytics.
           </p>
@@ -63,9 +63,9 @@ export default function LoginPage() {
         <SurfaceCard className="p-4 sm:p-5">
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
-              <label htmlFor="email" className="text-xs font-bold text-app-text-muted dark:text-zinc-500">
+              <Label htmlFor="email">
                 Email address
-              </label>
+              </Label>
               <div className="relative">
                 <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-app-text-muted dark:text-zinc-500" aria-hidden="true" />
                 <Input
@@ -81,9 +81,9 @@ export default function LoginPage() {
             </div>
 
             <div className="space-y-2">
-              <label htmlFor="password" className="text-xs font-bold text-app-text-muted dark:text-zinc-500">
+              <Label htmlFor="password">
                 Password
-              </label>
+              </Label>
               <div className="relative">
                 <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-app-text-muted dark:text-zinc-500" aria-hidden="true" />
                 <Input

@@ -172,15 +172,15 @@ export function InventoryFormModal({
               ) : (
                 <div className="flex flex-col items-center gap-2 p-5 text-center text-app-text-muted dark:text-zinc-500">
                   <ImageIcon className="h-14 w-14 opacity-40" aria-hidden="true" />
-                  <span className="text-2xs font-bold">No image yet</span>
+                  <span className="text-2xs font-regular">No image yet</span>
                 </div>
               )}
             </div>
-            <Input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="h-auto cursor-pointer py-2 text-xs file:mr-3 file:rounded-full file:border-0 file:bg-app-accent file:px-3 file:py-1.5 file:text-2xs file:font-bold file:text-[var(--app-accent-ink)]" onChange={(event) => handleAssetSelected(event.target.files?.[0])} />
+            <Input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="h-auto cursor-pointer py-2 text-xs file:mr-3 file:rounded-full file:border-0 file:bg-app-accent file:px-3 file:py-1.5 file:text-2xs file:font-regular file:text-[var(--app-accent-ink)]" onChange={(event) => handleAssetSelected(event.target.files?.[0])} />
             {selectedAsset && <p className="text-2xs text-app-text-muted dark:text-zinc-500">Selected: {selectedAsset.name}</p>}
             {assetError && <InlineAlert variant="inline" message={assetError} />}
             {(previewUrl || formData.imageUrl) && <Button type="button" variant="danger" fullWidth onClick={clearImage}>Remove Image</Button>}
-            {editingItem && <p className="text-2xs leading-relaxed text-app-text-muted dark:text-zinc-500">SKU <span className="tabular-nums font-bold text-app-ink dark:text-zinc-200">{editingItem.sku}</span> updates are saved when you submit this dialog.</p>}
+            {editingItem && <p className="text-2xs leading-relaxed text-app-text-muted dark:text-zinc-500">SKU <span className="tabular-nums font-medium text-app-ink dark:text-zinc-200">{editingItem.sku}</span> updates are saved when you submit this dialog.</p>}
           </div>
 
           <div className="space-y-4">

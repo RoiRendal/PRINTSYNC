@@ -39,7 +39,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
             <div className="space-y-2">
               {/* No hue. The words say the severity; red only repeated them, and
                   the label now takes the card's default ink like any other text. */}
-              <h1 className="text-xl font-bold tracking-tight text-app-ink dark:text-zinc-100">Something went wrong</h1>
+              <h1 className="text-xl font-bold text-app-ink dark:text-zinc-100">Something went wrong</h1>
               <p className="text-sm leading-relaxed text-app-text-muted dark:text-zinc-400">
                 An unexpected error occurred while rendering this page. Reloading will restore a clean application state.
               </p>

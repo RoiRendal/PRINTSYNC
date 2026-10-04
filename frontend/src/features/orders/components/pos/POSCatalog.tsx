@@ -125,7 +125,7 @@ export function POSCatalog({
               */}
               <span
                 className={cn(
-                  'absolute right-1.5 top-1.5 rounded-full bg-[var(--app-surface-raised)] px-2 py-0.5 tabular-nums text-2xs font-bold',
+                  'absolute right-1.5 top-1.5 rounded-full bg-[var(--app-surface-raised)] px-2 py-0.5 tabular-nums text-2xs font-regular',
                   product.stock <= product.reorderLevel
                     ? 'text-app-danger dark:text-red-300'
                     : 'text-app-text-muted dark:text-zinc-400',
@@ -134,7 +134,7 @@ export function POSCatalog({
                 {product.stock}
               </span>
             </div>
-            <h3 className="truncate text-xs font-bold tracking-tight text-app-ink dark:text-zinc-100 xl:text-xs">{product.name}</h3>
+            <h3 className="truncate text-xs font-semibold text-app-ink dark:text-zinc-100 xl:text-xs">{product.name}</h3>
             {/*
               Three cues: image, name, price. The `+` glyph is gone — the whole
               tile is already the button, so the plus was a second affordance
@@ -147,7 +147,7 @@ export function POSCatalog({
               is part of the item, not of this tile, so it is set on the product
               and not here.
             */}
-            <p className="mt-2 tabular-nums text-2xs font-bold text-app-ink dark:text-zinc-100 xl:text-xs">
+            <p className="mt-2 tabular-nums text-2xs font-medium text-app-ink dark:text-zinc-100 xl:text-xs">
               {currencySymbol}{product.price.toFixed(2)}
               <span className="font-medium text-app-text-muted dark:text-zinc-400"> / {product.uom}</span>
             </p>

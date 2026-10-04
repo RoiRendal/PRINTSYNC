@@ -121,7 +121,7 @@ export function ProfitMarginSection({
           </div>
           <TableContainer className="mt-4">
             <div className="flex items-center justify-between border-b p-3">
-              <p className="text-xs font-bold text-app-ink dark:text-zinc-100">Margin Ranking Table</p>
+              <p className="text-xs font-semibold text-app-ink dark:text-zinc-100">Margin Ranking Table</p>
               <Select className="w-44" value={marginSortOrder} onChange={(event) => setMarginSortOrder(event.target.value as 'desc' | 'asc')}>
                 <option value="desc">Highest to Lowest</option>
                 <option value="asc">Lowest to Highest</option>

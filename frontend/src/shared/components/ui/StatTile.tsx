@@ -87,7 +87,7 @@ export function StatTile({ label, value, to }: StatTileProps) {
         light and 6.64:1 dark, which is where ERPNext's own label sits too.
       */}
       <p className="label-caps text-app-text-muted">{label}</p>
-      <p className="mt-2 tabular-nums text-xl font-bold tracking-tight text-app-ink dark:text-zinc-100">
+      <p className="mt-2 tabular-nums text-xl font-bold text-app-ink dark:text-zinc-100">
         {value}
       </p>
     </SurfaceCard>

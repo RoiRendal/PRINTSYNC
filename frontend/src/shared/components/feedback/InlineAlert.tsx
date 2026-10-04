@@ -80,14 +80,14 @@ export function InlineAlert({
         aria-hidden="true"
       />
       <div className={cn('min-w-0 flex-1', title && 'space-y-1')}>
-        {title && <p className="font-bold text-app-ink dark:text-zinc-100">{title}</p>}
+        {title && <p className="font-semibold text-app-ink dark:text-zinc-100">{title}</p>}
         <p className="font-medium text-app-text-muted dark:text-zinc-400">{message}</p>
       </div>
       {onDismiss && (
         <button
           type="button"
           onClick={onDismiss}
-          className="shrink-0 cursor-pointer text-2xs font-bold text-app-text-muted underline decoration-dotted underline-offset-2 hover:text-app-ink dark:text-zinc-400 dark:hover:text-zinc-100"
+          className="shrink-0 cursor-pointer text-2xs font-regular text-app-text-muted underline decoration-dotted underline-offset-2 hover:text-app-ink dark:text-zinc-400 dark:hover:text-zinc-100"
         >
           Dismiss
         </button>

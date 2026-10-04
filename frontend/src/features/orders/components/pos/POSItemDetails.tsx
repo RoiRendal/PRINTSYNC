@@ -72,7 +72,7 @@ export function POSItemDetails({
       <button
         type="button"
         onClick={onBack}
-        className="flex cursor-pointer items-center gap-1.5 self-start text-2xs font-bold text-app-text-muted hover:text-app-ink dark:text-zinc-400 dark:hover:text-zinc-100"
+        className="flex cursor-pointer items-center gap-1.5 self-start text-2xs font-regular text-app-text-muted hover:text-app-ink dark:text-zinc-400 dark:hover:text-zinc-100"
       >
         <ChevronLeft className="h-3 w-3" aria-hidden="true" />
         Back to cart
@@ -94,7 +94,7 @@ export function POSItemDetails({
           )}
         </div>
         <div className="min-w-0">
-          <h3 className="truncate text-sm font-bold tracking-tight text-app-ink dark:text-zinc-100">{item.name}</h3>
+          <h3 className="truncate text-sm font-semibold text-app-ink dark:text-zinc-100">{item.name}</h3>
           {design && (
             <p className="mt-0.5 truncate text-2xs text-app-text-muted dark:text-zinc-400">Design · {design.name}</p>
           )}
@@ -102,7 +102,7 @@ export function POSItemDetails({
       </div>
 
       <label className="block space-y-1.5">
-        <span className="text-3xs font-bold text-app-text-muted dark:text-zinc-400">Quantity</span>
+        <span className="text-3xs font-regular text-app-text-muted dark:text-zinc-400">Quantity</span>
         <div className="flex items-center gap-2">
           <div className="flex overflow-hidden rounded-full bg-[var(--app-state-hover)] dark:bg-[var(--app-tint-neutral)]">
             <button
@@ -133,7 +133,7 @@ export function POSItemDetails({
             (`250.00 / Nos`). It is a property of the item, so it is read-only
             here — the till overrides the price, never the unit of measure.
           */}
-          <span className="text-3xs font-bold text-app-text-muted dark:text-zinc-400">
+          <span className="text-3xs font-regular text-app-text-muted dark:text-zinc-400">
             Rate ({currencySymbol} / {item.uom})
           </span>
           <Input
@@ -163,7 +163,7 @@ export function POSItemDetails({
               type="button"
               onClick={() => onSetLinePrice(index, cataloguePrice)}
               aria-label="Reset rate to catalogue"
-              className="flex cursor-pointer items-center gap-1 text-3xs font-bold text-app-text-muted underline decoration-dotted underline-offset-2 hover:text-app-ink dark:text-zinc-400 dark:hover:text-zinc-100"
+              className="flex cursor-pointer items-center gap-1 text-3xs font-regular text-app-text-muted underline decoration-dotted underline-offset-2 hover:text-app-ink dark:text-zinc-400 dark:hover:text-zinc-100"
             >
               <RotateCw className="h-2.5 w-2.5" aria-hidden="true" />
               Reset
@@ -179,7 +179,7 @@ export function POSItemDetails({
         it, so the field is honest.
       */}
       <label className="block space-y-1.5">
-        <span className="text-3xs font-bold text-app-text-muted dark:text-zinc-400">Discount ({currencySymbol})</span>
+        <span className="text-3xs font-regular text-app-text-muted dark:text-zinc-400">Discount ({currencySymbol})</span>
         <Input
           type="number"
           min={0}
@@ -202,7 +202,7 @@ export function POSItemDetails({
 
       <div className="flex items-center justify-between border-t pt-3">
         <Label as="span">Line total</Label>
-        <span className="tabular-nums text-sm font-bold text-app-ink dark:text-zinc-100">
+        <span className="tabular-nums text-sm font-medium text-app-ink dark:text-zinc-100">
           {currencySymbol}{lineTotal.toFixed(2)}
         </span>
       </div>
