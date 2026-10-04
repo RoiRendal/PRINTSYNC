@@ -45,13 +45,15 @@ export function stockLevel(item: StockThresholds): StockLevel {
  * So it is TEXT again, in the manager's own colour, and the class carries nothing
  * else: no fill, no shape, no padding. Any of those would be the third rejection.
  *
- * ⚠ **`--color-app-low-stock` (#c1f507) measures 1.29:1 on white and 1.18:1 on the
- * page grey** — effectively invisible in the LIGHT theme — and **13.23:1 on dark**,
- * where it is excellent. That is not a bad value; it is what a high-luminance
- * yellow-green does. The SAME luminance trap that killed the amber text applies
- * here, which is why a bright yellow-green can really only work on a dark
- * background. The value lives in `index.css` so a light-mode step is a one-line
- * change. Reported to the manager with the numbers rather than quietly "fixed".
+ * ⚠ **The token is a PAIR, and it has to be.** The manager's #c1f507 measures
+ * 1.18:1 against the light row background — invisible — and 13.23:1 on the dark
+ * surface, where he judged it "enough". So the light theme takes a DARKER STEP OF
+ * THE SAME HUE (hsl(73.1deg 94.4% 49.4%) at 22% lightness → 5.38:1) and dark keeps
+ * his value verbatim. Both values live in `index.css`; nothing here varies by theme.
+ *
+ * ⚠ **Deliberately not a `dark:text-*` utility at the call site.** The app does that
+ * for the FIXED status hues, but this one is a role that genuinely differs per theme,
+ * and three call sites would eventually disagree about which value is which.
  *
  * `null` rather than an "ok" class on purpose: the surfaces that draw a stock
  * figure disagree about what a healthy one looks like — the table and the gallery
