@@ -3,7 +3,7 @@ import { useTheme } from '../../../app/providers/ThemeProvider';
 import { useBusinessBranding } from '../../../app/providers/BusinessBrandingProvider';
 import { useNotifications } from '../../../app/providers/NotificationProvider';
 import { businessInitials, BUSINESS_LOGO_CONTENT_TYPES, DEFAULT_BUSINESS_DISPLAY_NAME } from '../../../shared/constants/branding';
-import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, SurfaceCard, Checkbox, Input, Label, Select, SegmentedControl } from '../../../shared/components/ui';
+import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, SurfaceCard, Checkbox, Input, Label, Select, SegmentedControl, Textarea } from '../../../shared/components/ui';
 import { InlineAlert } from '../../../shared/components/feedback/InlineAlert';
 import { exportApi } from '../api/exportApi';
 
@@ -163,17 +163,26 @@ export default function Settings() {
               <Label as="span">
                 Address <span className="font-normal">— printed on receipts</span>
               </Label>
-              {/* A textarea, not an input: a Philippine street address with a
-                  barangay and a landmark naturally wraps, and a single-line box
-                  would hide the second line rather than let it be reviewed. */}
-              <textarea
+              {/*
+                A textarea, not an input: a Philippine street address with a
+                barangay and a landmark naturally wraps, and a single-line box
+                would hide the second line rather than let it be reviewed.
+
+                It used to be a RAW `<textarea>` carrying a hand-written class string
+                from before the ERPNext pass — `bg-app-surface` and
+                `rounded-[var(--radius-control)]`, neither of which is a token that
+                exists. It measured as a transparent box with a 0px radius and a stray
+                1px grey border, i.e. a white field with grey edges on a white card,
+                while every other field in the app is the filled, frameless control.
+                It was the only field in the app that bypassed the primitive.
+              */}
+              <Textarea
                 id="company-display-address"
                 value={addressDraft}
                 onChange={(e) => setAddressDraft(e.target.value)}
                 rows={2}
                 autoComplete="street-address"
                 placeholder="Leave blank to print no address"
-                className="w-full resize-none rounded-[var(--radius-control)] border border-app-border bg-app-surface px-3 py-2 text-sm text-app-ink placeholder:text-app-text-muted focus:border-app-accent focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
               />
             </label>
             <div className="flex flex-wrap gap-2">
