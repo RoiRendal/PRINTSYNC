@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { LoaderCircle, Plus, RefreshCw, Trash2 } from '../../../../shared/components/ui/icons';
+import { Plus, RefreshCw, Trash2 } from '../../../../shared/components/ui/icons';
 import {
   Button,
   Card,
@@ -7,6 +7,7 @@ import {
   CardHeader,
   Checkbox,
   SearchInput,
+  Skeleton,
   StatusLabel,
   Table,
   TableBody,
@@ -231,15 +232,26 @@ export function OrdersTable({
                       {/* `min-w-0`: a flex child refuses to shrink below its
                           content, so without it the row is cut with no ellipsis. */}
                       <div className="flex min-w-0 items-center gap-1.5">
-                        <StatusLabel tone={getStatusBadgeVariant(order.status)}>{order.status}</StatusLabel>
+                        <StatusLabel
+                          tone={getStatusBadgeVariant(order.status)}
+                          className={isPending ? 'opacity-60' : undefined}
+                        >
+                          {order.status}
+                        </StatusLabel>
                         {/*
-                          The phase on screen has already moved — this says the
-                          server has not confirmed it yet. Without it, a slow
-                          write looks like nothing is happening.
+                          The phase on screen has already moved — this says the server has not
+                          confirmed it yet. Without it, a slow write looks like nothing is happening.
+
+                          A SHAPE, not a spinner — see `CONVENTIONS.md`, "Loading states — a shape,
+                          never a spinner". It was a `LoaderCircle`, which could not even animate
+                          (`check-flat-ui` bans `animate-*`), so it rendered as a frozen ring that
+                          read as a broken icon rather than as progress. The bar is the app's own
+                          `Skeleton`, in the slot the glyph occupied; the status text dims with it,
+                          so the pair reads "provisional" rather than "here is the new phase".
                         */}
                         {isPending && (
-                          <span role="status" aria-label="Saving phase change" className="inline-flex">
-                            <LoaderCircle className="h-3 w-3 text-app-text-muted dark:text-zinc-500" aria-hidden="true" />
+                          <span role="status" aria-label="Saving phase change" className="inline-flex items-center">
+                            <Skeleton className="h-3.5 w-6 rounded-[4px]" />
                           </span>
                         )}
                       </div>
