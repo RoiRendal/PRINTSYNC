@@ -107,6 +107,23 @@ export function OrderDetailModal({ order, onClose, onEditOrder, onAdvancePhase, 
     : undefined;
   const selectedOrderIsCustom = order ? isCustomOrder(order) : false;
 
+  /**
+   * Whether the order on screen can still be edited.
+   *
+   * Only a Pending order is editable. Once a job has entered production the
+   * shop floor is working to the printed ticket, so an edit from here would
+   * leave the record and the floor disagreeing about the same job — the reason
+   * the manager's professor gave for the button, and the reason the gate is a
+   * rule about the phase rather than about the button.
+   *
+   * It lives here because this modal is the only way into the till's edit flow:
+   * `OrdersPage.handleEditOrder` is its sole caller, so disabling this one
+   * control closes the whole path. The API still accepts an edit at any phase
+   * (there is no server-side rule), so this is a UI gate — see the note in
+   * `CONVENTIONS.md`.
+   */
+  const canEditOrder = order?.status === 'Pending';
+
   useEffect(() => {
     setSelectedLineItemIndex(0);
     setPayments([]);
@@ -397,10 +414,24 @@ export function OrderDetailModal({ order, onClose, onEditOrder, onAdvancePhase, 
             >
               Print Job Ticket
             </Button>
+            {/*
+              Disabled once the job has left Pending — see `canEditOrder`. The
+              `title` is the only place the reason is stated, which is the
+              pattern the list tables' delete control already uses: a button that
+              cannot be pressed has to say why on hover rather than leaving the
+              user to guess. `disabled` rather than hiding it, so the footer keeps
+              its two-button geometry and the action stays discoverable.
+            */}
             <Button
               type="button"
               fullWidth
+              disabled={!canEditOrder}
               onClick={() => order && onEditOrder(order)}
+              title={
+                canEditOrder
+                  ? undefined
+                  : 'Only Pending orders can be edited. Once a job is in production its details are locked.'
+              }
             >
               Edit Order
             </Button>
