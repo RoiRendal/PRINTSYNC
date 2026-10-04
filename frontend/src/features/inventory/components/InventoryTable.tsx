@@ -26,6 +26,7 @@ import { formatSelectedCount } from '../../../shared/lib/selectionLabels';
 import { TOOLBAR_ROW_CLASS, TOOLBAR_SEARCH_WIDTH_CLASS } from '../../../shared/lib/toolbar';
 import type { RowSelection } from '../../../shared/hooks/useRowSelection';
 import type { InventoryItem } from '../types';
+import { stockFigureClass } from '../utils/stockLevel';
 
 interface InventoryTableProps {
   items: InventoryItem[];
@@ -180,7 +181,12 @@ export function InventoryTable({
             </TableHeader>
             <TableBody>
               {items.map((item) => {
-                const isLowStock = item.stock <= item.reorderLevel;
+                /*
+                 * The alert colour for this level, or `null` when the figure is
+                 * healthy and wears the cell's own ink. See `stockFigureClass`:
+                 * out of stock is red, merely low is the warning tone.
+                 */
+                const stockAlert = stockFigureClass(item);
                 return (
                   <TableRow key={item.id} className="cursor-pointer" onClick={() => onEditItem(item)}>
                     <TableSelectCell onClick={(event) => event.stopPropagation()}>
@@ -194,7 +200,7 @@ export function InventoryTable({
                     <TableCell className="text-app-ink dark:text-zinc-100" title={cellTitle('Material Description', item.name)}>{item.name}</TableCell>
                     <TableCell className="text-center" title={cellTitle('Category', item.category)}><StatusLabel tone="gray">{item.category}</StatusLabel></TableCell>
                     <TableCell className="text-right tabular-nums" title={cellTitle('Stock', item.stock)}>
-                      <span className={isLowStock ? 'text-app-danger dark:text-red-300' : 'text-app-ink dark:text-zinc-100'}>{item.stock}</span>
+                      <span className={stockAlert ?? 'text-app-ink dark:text-zinc-100'}>{item.stock}</span>
                     </TableCell>
                     <TableCell
                       className="text-right tabular-nums text-app-ink dark:text-zinc-200"
