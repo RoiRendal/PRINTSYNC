@@ -365,11 +365,11 @@ export default function Settings() {
             Both copies are gone, and this is the shared Checkbox.
           */}
           <div className="space-y-3">
-            <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-app-ink dark:text-zinc-200">
+            <label className="flex cursor-pointer items-center gap-2 text-md font-medium text-app-ink dark:text-zinc-200">
               <Checkbox checked={settings.exportAlertsEnabled} onChange={toggleExportAlerts} />
               Export Completion Alerts
             </label>
-            <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-app-ink dark:text-zinc-200">
+            <label className="flex cursor-pointer items-center gap-2 text-md font-medium text-app-ink dark:text-zinc-200">
               <Checkbox checked={settings.stockAlertsEnabled} onChange={toggleStockAlerts} />
               Stock Level Critical Warnings
             </label>
