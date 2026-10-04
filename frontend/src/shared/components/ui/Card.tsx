@@ -59,7 +59,7 @@ CardHeader.displayName = 'CardHeader';
 
 export const CardTitle = forwardRef<HTMLHeadingElement, HTMLAttributes<HTMLHeadingElement>>(
   ({ className, ...props }, ref) => (
-    <h3 ref={ref} className={cn('text-sm font-semibold tracking-tight text-app-ink dark:text-zinc-100', className)} {...props} />
+    <h3 ref={ref} className={cn('text-sm font-semibold text-app-ink dark:text-zinc-100', className)} {...props} />
   ),
 );
 

@@ -54,7 +54,7 @@ export default function LoginPage() {
             />
           )}
 
-          <h1 className="mt-4 text-3xl font-bold tracking-tight text-app-ink dark:text-zinc-100">Welcome back</h1>
+          <h1 className="mt-4 text-3xl font-bold text-app-ink dark:text-zinc-100">Welcome back</h1>
           <p className="mt-2 max-w-sm text-sm leading-relaxed text-app-text-muted dark:text-zinc-400">
             Sign in to manage print jobs, inventory, point-of-sale activity, and production analytics.
           </p>

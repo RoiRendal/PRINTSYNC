@@ -157,6 +157,33 @@
 
   --text-title: 1.75rem;  /* 28px — page titles at the lg breakpoint */
 
+  /* ERPNext's letter-spacing, from `espresso/_typography.scss` `$letter-space`.
+
+     It is POSITIVE at every step — 0.02em through the interface sizes, 0.01em at xl/2xl,
+     0.005em at 3xl and above, and 0.09em for `tiny` caps. This app had none by default and
+     `tracking-tight` (−0.025em) on its headings, i.e. the opposite direction.
+
+     Tailwind emits these into the `text-*` utility, so tracking comes from the SIZE step
+     rather than from a per-site class. That is also how ERPNext does it: its `get_textstyle`
+     mixin sets font-size, weight and letter-spacing together, and never leaves tracking to
+     the call site.
+
+     ⚠ One thing a font-size token cannot express: ERPNext tracks the SEMIBOLD-and-above
+     variants of sm/base/lg a little tighter (`-heavy` = 0.015em against 0.02em). Weight is
+     not visible from the size utility, so semibold text here gets 0.02em. The 0.005em
+     difference is below what the eye resolves; it is noted rather than worked around. */
+  --text-3xs--letter-spacing: 0.01em;   /* ERPNext "2xs" — its 11px step */
+  --text-2xs--letter-spacing: 0.01em;
+  --text-xs--letter-spacing: 0.02em;
+  --text-md--letter-spacing: 0.02em;    /* ERPNext maps `md` onto `base` */
+  --text-sm--letter-spacing: 0.02em;
+  --text-base--letter-spacing: 0.02em;
+  --text-lg--letter-spacing: 0.02em;
+  --text-xl--letter-spacing: 0.01em;
+  --text-2xl--letter-spacing: 0.01em;
+  --text-3xl--letter-spacing: 0.005em;
+  --text-title--letter-spacing: 0.005em;
+
   /* Every `--color-*` here is a Tailwind theme key, so it generates the
      `text-*` / `bg-*` / `border-*` utilities of the same name.
 

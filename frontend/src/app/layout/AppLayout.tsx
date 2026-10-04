@@ -171,7 +171,7 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
         <header className="relative z-[60] flex h-12 shrink-0 items-center justify-between border-b border-[var(--app-border-frame)] bg-[var(--app-surface)] px-3 lg:px-5 xl:px-6">
           <div className="flex min-w-0 items-center">
             <span
-              className="truncate text-sm font-bold tracking-tight text-app-ink dark:text-zinc-100"
+              className="truncate text-sm font-bold text-app-ink dark:text-zinc-100"
               title={businessDisplayName}
             >
               {businessDisplayName}
@@ -361,7 +361,7 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
             {/* No wrapper div: the span is the only child, so the flex row
                 already lays it out. The extra box was a leftover from the
                 two-line block (title + 10px sub-label) that used to sit here. */}
-            <span className="block min-w-0 truncate text-xl tracking-tight text-app-ink dark:text-zinc-100">{currentLabel}</span>
+            <span className="block min-w-0 truncate text-xl text-app-ink dark:text-zinc-100">{currentLabel}</span>
           </div>
           <ConnectionStatus className="shrink-0" />
         </div>
