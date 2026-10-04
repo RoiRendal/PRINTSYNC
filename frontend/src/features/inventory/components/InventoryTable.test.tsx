@@ -264,10 +264,12 @@ describe('InventoryTable — the stock figure colour', () => {
     expect(stockFigure(20).className).toContain('text-app-ink');
   });
 
-  it('draws a figure at or below the reorder level as an amber chip, not red text', () => {
+  it('colours a figure at or below the reorder level as bare text, with no fill', () => {
     render(<Harness items={[item('i1', 'SKU-1', { stock: 5, reorderLevel: 5 })]} />);
     const figure = stockFigure(5).className;
-    expect(figure).toContain('bg-app-warning');
+    expect(figure).toContain('text-app-low-stock');
+    // ⚠ No fill: an amber chip was tried and rejected for standing out too much.
+    expect(figure).not.toContain('bg-');
     expect(figure).not.toContain('text-app-danger');
   });
 

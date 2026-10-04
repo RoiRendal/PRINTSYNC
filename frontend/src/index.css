@@ -241,6 +241,19 @@
   --color-app-warning: #ff9500;
   --color-app-violet: #af52de;
 
+  /* The low-stock figure. The manager picked this value himself, after rejecting
+     amber text (read as red) and then an amber chip ("stands out too much").
+
+     ⚠ **It measures 1.29:1 on white and 1.18:1 on the page grey** — effectively
+     invisible in the LIGHT theme — and 13.23:1 on the dark surface, where it is
+     excellent. That is not a mistake in the value; it is what a high-luminance
+     yellow-green does. Used verbatim because he asked for it and wants to judge
+     it himself; a light-mode step is a one-line change HERE and nowhere else.
+
+     A role name rather than a hue word, because the value may need to differ per
+     theme — which is exactly the open question. */
+  --color-app-low-stock: #c1f507;
+
   /* Body ink and its muted step. `-ink` names the colour a FOREGROUND is set
      in; the muted step describes its weight instead, because it is only ever
      used as a less-prominent foreground. Both differ from the `:root`

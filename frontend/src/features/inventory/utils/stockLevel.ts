@@ -33,40 +33,34 @@ export function stockLevel(item: StockThresholds): StockLevel {
  * The treatment a stock FIGURE wears, or `null` when the level is healthy and
  * the caller's own ink applies.
  *
- * ⚠ **Low stock is a CHIP, not a coloured number, and that is the whole point.**
- * The first attempt coloured the text amber (`text-orange-700`) and the manager
- * rejected it: *"when I viewed it at first, I almost thought it was red and
- * assumed nothing was actually changed."* He was right, and the reason is
- * structural — **a bright yellow cannot be legible as small text.** Yellow is a
- * high-luminance hue, so clearing the 4.5:1 floor on white forces it dark, and a
- * dark yellow is a brown-orange: hue ~25° against red's 0°, which is exactly what
- * he saw. A FILL has no such problem — there, luminance is an advantage — so the
- * yellow is spent on `bg-app-warning` (#ff9500, the app's own warning hue, fixed
- * in both themes) with `text-app-ink` on top: 6.5:1, and unmistakably not red.
+ * ⚠ **Two earlier attempts were rejected, and the rejections are why this is a
+ * plain text colour and nothing more:**
  *
- * ⚠ **`text-app-ink`, never `text-white`.** White on #ff9500 measures 2.56:1.
- * `ForecastSection`'s Expenses switcher does use `bg-app-warning text-white`, but
- * that is one of the eight parked switchers `CONVENTIONS.md` calls "an even bigger
- * offense" — not a precedent to copy. `--color-app-ink` is #1d1d1f in BOTH themes,
- * which is right here precisely because the fill is bright in both.
+ *   1. amber TEXT (`text-orange-700`) — *"I almost thought it was red and assumed
+ *      nothing was actually changed."* A legible yellow has to be dark, and a dark
+ *      yellow is a brown-orange.
+ *   2. an amber CHIP (`bg-app-warning`) — *"Fill isn't a good idea either. It
+ *      stands out too much."* A fill shouts louder than the level deserves.
+ *
+ * So it is TEXT again, in the manager's own colour, and the class carries nothing
+ * else: no fill, no shape, no padding. Any of those would be the third rejection.
+ *
+ * ⚠ **`--color-app-low-stock` (#c1f507) measures 1.29:1 on white and 1.18:1 on the
+ * page grey** — effectively invisible in the LIGHT theme — and **13.23:1 on dark**,
+ * where it is excellent. That is not a bad value; it is what a high-luminance
+ * yellow-green does. The SAME luminance trap that killed the amber text applies
+ * here, which is why a bright yellow-green can really only work on a dark
+ * background. The value lives in `index.css` so a light-mode step is a one-line
+ * change. Reported to the manager with the numbers rather than quietly "fixed".
  *
  * `null` rather than an "ok" class on purpose: the surfaces that draw a stock
  * figure disagree about what a healthy one looks like — the table and the gallery
  * use body ink, the POS tile a muted grey — so the healthy case stays with the
  * caller. Only the ALERT states have one answer each.
- *
- * ⚠ **No `py-*` class.** The POS tile already draws a pill with its own `py-0.5`,
- * and the two table surfaces must not grow a row to fit a chip. `px-2` is safe to
- * state because `rounded-[var(--radius-pill)]` is 9999px — the same shape as the
- * POS pill's `rounded-full` — so on the tile this is a fill swap, not a second
- * look. `text-app-ink` and `bg-app-warning` sit in different groups from the
- * callers' own classes, so `cn()` merges rather than fights.
  */
 export function stockFigureClass(item: StockThresholds): string | null {
   const level = stockLevel(item);
   if (level === 'out') return 'text-app-danger dark:text-red-300';
-  if (level === 'low') {
-    return 'inline-block rounded-[var(--radius-pill)] bg-app-warning px-2 text-app-ink';
-  }
+  if (level === 'low') return 'text-app-low-stock';
   return null;
 }

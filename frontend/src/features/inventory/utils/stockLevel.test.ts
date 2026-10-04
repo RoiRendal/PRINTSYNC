@@ -52,18 +52,19 @@ describe('stockFigureClass', () => {
   });
 
   /*
-   * ⚠ A low figure is a FILL, not a coloured number — and that is load-bearing.
-   * The first attempt used amber TEXT (`text-orange-700`) and the manager read it
-   * as red: a bright yellow cannot be legible as small text, so it has to go dark,
-   * and a dark yellow is a brown-orange. The yellow is therefore spent on the fill.
+   * ⚠ A low figure is TEXT ONLY — no fill, no shape, no padding.
+   *
+   * Two earlier treatments were rejected before this one: amber text (read as
+   * red), and then an amber chip — *"Fill isn't a good idea either. It stands out
+   * too much."* Pinned exactly, so a later "improvement" cannot quietly bring the
+   * fill back.
    */
-  it('gives a low figure the amber CHIP, and never the red', () => {
+  it('gives a low figure the manager-picked colour as bare text', () => {
     const cls = stockFigureClass({ stock: 4, reorderLevel: 10 });
-    expect(cls).toContain('bg-app-warning');
-    expect(cls).toContain('text-app-ink');
+    expect(cls).toBe('text-app-low-stock');
+    // The rejected treatment was a fill; this is the assertion that keeps it gone.
+    expect(cls).not.toContain('bg-');
     expect(cls).not.toContain('danger');
-    // ⚠ White on #ff9500 is 2.56:1 — the dark ink is load-bearing, not decoration.
-    expect(cls).not.toContain('text-white');
   });
 
   it('hands a healthy figure back to the caller, which owns its own ink', () => {
