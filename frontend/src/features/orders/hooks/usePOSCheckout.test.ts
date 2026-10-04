@@ -2,7 +2,7 @@ import { act, renderHook, type RenderHookResult } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../../shared/api/errors';
 import type { CartItem, CreateOrder, Order } from '../types';
-import { makeInventoryItem, makeTotals } from '../../../test/fixtures';
+import { makeInventoryItem, makeOrder, makeTotals } from '../../../test/fixtures';
 import type { PaymentTransaction } from '../api/paymentsApi';
 import { usePOSCheckout, type POSCheckoutController, type UsePOSCheckoutOptions } from './usePOSCheckout';
 
@@ -80,6 +80,7 @@ function renderCheckout(overrides: Partial<UsePOSCheckoutOptions> = {}): RenderH
     customerName: 'Cust',
     customerId: null,
     orderNotes: '',
+    dueDate: '',
     editingOrderId: null,
     editingOrderVersion: null,
     orders: [],
@@ -170,6 +171,59 @@ describe('a custom order', () => {
 
     expect(alertSpy).toHaveBeenCalledOnce();
     expect(mocks.addOrder).not.toHaveBeenCalled();
+  });
+
+  /*
+   * The due date the till could not set. Every custom order used to be written
+   * with `due_date = NULL`, so the Orders table's Due Date column read `—` for
+   * all live work and the overdue warning could only ever fire on seeded rows.
+   * These two pin both halves: the date travels when one is chosen, and an empty
+   * field travels as ABSENT.
+   */
+  it('carries the promised date onto the order', async () => {
+    const { result, mocks } = renderCheckout({ posMode: 'custom', dueDate: '2026-10-20' });
+
+    await act(async () => {
+      await result.current.finalize();
+    });
+
+    expect(mocks.addOrder).toHaveBeenCalledWith(
+      expect.objectContaining({ dueDate: '2026-10-20' }),
+    );
+  });
+
+  it('sends an empty due date as absent, never as an empty string', async () => {
+    const { result, mocks } = renderCheckout({ posMode: 'custom', dueDate: '' });
+
+    await act(async () => {
+      await result.current.finalize();
+    });
+
+    const payload = mocks.addOrder.mock.calls[0][0] as CreateOrder;
+    /*
+     * `''` must not reach the wire. The API's schema requires a real date, so a
+     * blank field would be a 400 on create — and on an edit it is worse: `''`
+     * survives the service's `?? existing.dueDate` fallback, so it would
+     * overwrite a real due date with a value Postgres cannot cast.
+     */
+    expect(payload.dueDate).toBeUndefined();
+  });
+
+  it('leaves the stored date alone when the field is emptied on an edit', async () => {
+    const { result, mocks } = renderCheckout({
+      posMode: 'custom',
+      dueDate: '',
+      editingOrderId: 'ORD-9',
+      editingOrderVersion: '2026-09-20T11:22:33.444Z',
+      orders: [makeOrder({ id: 'ORD-9', dueDate: '2026-10-01' })],
+    });
+
+    await act(async () => {
+      await result.current.finalize();
+    });
+
+    const payload = mocks.updateOrder.mock.calls[0][1] as CreateOrder;
+    expect(payload.dueDate).toBeUndefined();
   });
 });
 

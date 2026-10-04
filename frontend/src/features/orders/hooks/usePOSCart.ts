@@ -20,6 +20,16 @@ export interface POSCartController {
   customerName: string;
   customerId: string | null;
   orderNotes: string;
+  /**
+   * The date the job is promised to the customer, as `YYYY-MM-DD`, or `''` for
+   * "none set".
+   *
+   * Held as a string rather than `string | null` so the date input stays
+   * controlled — an input's value is never null. The blank case is converted to
+   * `undefined` at the wire, because the API's schema demands a real date string
+   * and would reject `''` outright.
+   */
+  dueDate: string;
   /** Set when this cart is an existing order being reworked, not a new sale. */
   editingOrderId: string | null;
   /**
@@ -35,6 +45,7 @@ export interface POSCartController {
   setCustomerName: (name: string) => void;
   setCustomerId: (id: string | null) => void;
   setOrderNotes: (notes: string) => void;
+  setDueDate: (date: string) => void;
   setCartDiscount: (discount: number) => void;
   setVatRatePercent: (rate: number) => void;
   addToCart: (product: InventoryItem, mode: PosMode) => void;
@@ -98,6 +109,7 @@ export function usePOSCart({ inventory, vatRate }: UsePOSCartOptions): POSCartCo
   const [customerName, setCustomerName] = useState('');
   const [customerId, setCustomerId] = useState<string | null>(null);
   const [orderNotes, setOrderNotes] = useState('');
+  const [dueDate, setDueDate] = useState('');
   const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
   const [editingOrderVersion, setEditingOrderVersion] = useState<string | null>(null);
   const [isDesignModalOpen, setIsDesignModalOpen] = useState(false);
@@ -277,6 +289,12 @@ export function usePOSCart({ inventory, vatRate }: UsePOSCartOptions): POSCartCo
     setCustomerName(order.customer);
     setCustomerId(order.customerId ?? null);
     setOrderNotes(order.notes || '');
+    /*
+     * The order's existing promise date, so reopening a job shows the date it
+     * already carries rather than a blank field that would silently overwrite
+     * it. An order with no due date hydrates to `''`, which is "none set".
+     */
+    setDueDate(order.dueDate ?? '');
     setCart(hydratedCart);
     setEditingOrderId(order.id);
     setEditingOrderVersion(order.updatedAt);
@@ -289,6 +307,7 @@ export function usePOSCart({ inventory, vatRate }: UsePOSCartOptions): POSCartCo
     setCartDiscount(0);
     setVatRatePercent(vatRate);
     setCustomerId(null);
+    setDueDate('');
   }, [vatRate]);
 
   const resetCart = useCallback(() => {
@@ -296,6 +315,7 @@ export function usePOSCart({ inventory, vatRate }: UsePOSCartOptions): POSCartCo
     setCartDiscount(0);
     setVatRatePercent(vatRate);
     setCustomerId(null);
+    setDueDate('');
   }, [vatRate]);
 
   const clearAfterSale = useCallback(() => {
@@ -303,6 +323,7 @@ export function usePOSCart({ inventory, vatRate }: UsePOSCartOptions): POSCartCo
     setCustomerName('');
     setCustomerId(null);
     setOrderNotes('');
+    setDueDate('');
     setEditingOrderId(null);
     setEditingOrderVersion(null);
   }, []);
@@ -314,12 +335,14 @@ export function usePOSCart({ inventory, vatRate }: UsePOSCartOptions): POSCartCo
     customerName,
     customerId,
     orderNotes,
+    dueDate,
     editingOrderId,
     editingOrderVersion,
     isDesignModalOpen,
     setCustomerName,
     setCustomerId,
     setOrderNotes,
+    setDueDate,
     setCartDiscount,
     setVatRatePercent,
     addToCart,

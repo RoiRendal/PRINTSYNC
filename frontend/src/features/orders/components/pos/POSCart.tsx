@@ -5,8 +5,8 @@ import type { CartItem } from '../../types';
 import type { CartTotals } from '../../hooks/useCartTotals';
 import { Button, SurfaceCard, Input } from '../../../../shared/components/ui';
 import { EmptyState } from '../../../../shared/components/feedback/EmptyState';
-import { CustomerSelector } from '../../../customers/components/CustomerSelector';
 import { POSItemDetails } from './POSItemDetails';
+import { POSOrderDetailsModal } from './POSOrderDetailsModal';
 import type { Customer } from '../../../customers/types';
 
 interface POSCartProps {
@@ -18,6 +18,13 @@ interface POSCartProps {
   customerId: string | null;
   customerName: string;
   orderNotes: string;
+  /**
+   * The job's promised date, `YYYY-MM-DD`, or `''` for "none set".
+   *
+   * Only rendered in Custom mode: a counter sale is paid for and done, so it has
+   * no date to be promised by.
+   */
+  dueDate: string;
   cartDiscount: number;
   vatRatePercent: number;
   totals: CartTotals;
@@ -25,6 +32,7 @@ interface POSCartProps {
   onCustomerNameChange: (value: string) => void;
   onCustomerIdChange: (id: string | null) => void;
   onOrderNotesChange: (value: string) => void;
+  onDueDateChange: (value: string) => void;
   onCartDiscountChange: (value: number) => void;
   onVatRatePercentChange: (value: number) => void;
   onUpdateQty: (index: number, delta: number) => void;
@@ -43,6 +51,17 @@ interface POSCartProps {
   onCancelEdit: () => void;
 }
 
+/**
+ * The name of the design a line carries, or `undefined` when it has none.
+ *
+ * `undefined` also covers the case where the line names a design the catalogue no
+ * longer holds — the caller falls back to "Select design" either way, which is
+ * the honest reading of a line whose artwork cannot be shown.
+ */
+function designNameFor(item: CartItem, designs: Design[]): string | undefined {
+  return item.designId ? designs.find((d) => d.id === item.designId)?.name : undefined;
+}
+
 export function POSCart({
   cart,
   designs,
@@ -52,6 +71,7 @@ export function POSCart({
   customerId,
   customerName,
   orderNotes,
+  dueDate,
   cartDiscount,
   vatRatePercent,
   totals,
@@ -59,6 +79,7 @@ export function POSCart({
   onCustomerNameChange,
   onCustomerIdChange,
   onOrderNotesChange,
+  onDueDateChange,
   onCartDiscountChange,
   onVatRatePercentChange,
   onUpdateQty,
@@ -87,6 +108,41 @@ export function POSCart({
   const [selectedLine, setSelectedLine] = useState<number | null>(null);
   const detailItem = selectedLine !== null ? cart[selectedLine] : undefined;
 
+  /**
+   * Whether the job-details dialog is open.
+   *
+   * The customer, the production notes and the due date live in a DIALOG rather
+   * than in this panel, because the panel's scarcest resource is the height the
+   * ITEMS get: measured at 1366×768 it is 606px tall and a custom cart row is
+   * 119px, so every pixel of chrome is a pixel an item cannot use. The panel
+   * keeps a one-line summary of the same facts instead, which is what still tells
+   * the cashier whose order they are building.
+   *
+   * The state is local, like `selectedLine` and `isEditingDiscount`: it is a
+   * property of this panel's layout, not of the sale. It also means the panel
+   * needs no new props — it already receives every value and setter the dialog
+   * needs.
+   */
+  const [isOrderDetailsOpen, setIsOrderDetailsOpen] = useState(false);
+  /**
+   * Whether the money breakdown under the Total is unfolded.
+   *
+   * Folded by default, because the panel's scarcest resource is the height the
+   * items get and the footer was spending 231px of a 606px panel: most sales
+   * carry no discount and never touch the VAT rate, and the Total is the one
+   * figure the cashier actually reads.
+   */
+  const [isBreakdownOpen, setIsBreakdownOpen] = useState(false);
+
+  const hasCustomer = customerName.trim().length > 0;
+  const hasDiscount = cartDiscount > 0 || totals.lineDiscounts > 0;
+  /*
+   * A live discount forces the breakdown open, and the toggle is not rendered
+   * while it does. Money that is currently being taken off a sale must never be
+   * something the cashier has to go looking for.
+   */
+  const showBreakdown = isBreakdownOpen || hasDiscount;
+
   /*
    * Header and footer are `shrink-0`; only the list between them takes the
    * leftover height and scrolls. That is what keeps the totals and the action
@@ -100,15 +156,21 @@ export function POSCart({
   return (
     <SurfaceCard className="flex w-full min-w-0 shrink-0 flex-col overflow-hidden p-0 xl:h-full xl:shrink">
       {/*
-        The header names the panel and counts its lines, and that is all it does.
-        "Checkout panel" restated the obvious — this is the column the checkout
-        swaps into, and the heading already says which mode it is — so the line
-        went, and the wrapper that existed only to stack it went with it.
+        The heading carries three things: what this panel is, how many lines are
+        in it, and — on a second line — whose order it is and when it is promised.
+        That last one is the job-details SUMMARY, and it lives here rather than in
+        a block of its own because the panel's height is a budget the items pay
+        for: this line costs ~20px where the three fields it stands for cost 197px.
+
+        It is a button, and it is the only way into the job-details dialog. The
+        customer's name stays on screen deliberately — it is the sale's HEADER,
+        the one thing that says whose order is being built, and it was moved out
+        of the scrolling list for exactly that reason. The dialog holds the
+        FIELDS; this line holds the FACT.
 
         `px-4 pt-4` rather than `p-4`: the rule below is drawn by the inner div's
-        own `pb-3`, so an outer bottom padding stacked 16px of dead space on top
-        of the customer block's own 16px and pushed "Customer" half a line away
-        from the heading it belongs under.
+        own padding, so an outer bottom padding would stack dead space on top of
+        the list's own.
 
         No `label-caps`: the app's one uppercase treatment is reserved for group
         headers, and a panel title reads as a title — sentence case, `text-sm`,
@@ -116,76 +178,74 @@ export function POSCart({
         is a figure, so it is muted ink like every other figure, not a tinted pill.
       */}
       <div className="relative shrink-0 px-4 pt-4">
-        <div className="relative flex items-center justify-between gap-3 border-b pb-3">
-          <h2 className="text-sm font-semibold text-app-ink dark:text-zinc-100">
-            {posMode === 'retail' ? 'Item Cart' : editingOrderId ? 'Custom Order Update' : 'Custom Cart'}
-          </h2>
+        <div className="relative border-b border-[var(--app-border-hairline)] pb-2.5">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-sm font-semibold text-app-ink dark:text-zinc-100">
+              {posMode === 'retail' ? 'Item Cart' : editingOrderId ? 'Custom Order Update' : 'Custom Cart'}
+            </h2>
+            {/*
+              `dark:text-zinc-400`, not the `-500` the footer labels use. The pill's
+              tint used to carry the contrast; on the bare panel fill the same
+              `zinc-500` measures 3.52:1 against `--app-surface`, under the 4.5:1
+              floor for 10px type. `zinc-400` measures 6.49:1 and is the step the
+              "· optional" hint beside it already uses.
+            */}
+            {/*
+              "item(s)" rather than "items": the count reads the same whether there
+              is one line or forty, so the label never flickers between singular and
+              plural as the cashier adds and removes stock.
+            */}
+            <span className="text-2xs font-regular tabular-nums text-app-text-muted dark:text-zinc-400">{cart.length} item(s)</span>
+          </div>
+
           {/*
-            `dark:text-zinc-400`, not the `-500` the footer labels use. The pill's
-            tint used to carry the contrast; on the bare panel fill the same
-            `zinc-500` measures 3.52:1 against `--app-surface`, under the 4.5:1
-            floor for 10px type. `zinc-400` measures 6.49:1 and is the step the
-            "· optional" hint beside it already uses.
+            The summary line. Named, it reads as the fact it is — who, and when —
+            with "Edit" as the explicit way in; unnamed, it reads as the errand,
+            in the accent the old "Customer" field label used, because accent in
+            this app means "press me".
+
+            "No due date" is stated rather than left blank on purpose: a missing
+            promise date is the exact defect the due date was added to fix, so its
+            absence is worth saying out loud rather than hiding behind a click.
           */}
-          {/*
-            "item(s)" rather than "items": the count reads the same whether there
-            is one line or forty, so the label never flickers between singular and
-            plural as the cashier adds and removes stock.
-          */}
-          <span className="text-2xs font-regular tabular-nums text-app-text-muted dark:text-zinc-400">{cart.length} item(s)</span>
+          <button
+            type="button"
+            onClick={() => setIsOrderDetailsOpen(true)}
+            className="mt-1 flex w-full cursor-pointer items-center gap-3 text-left"
+            aria-label="Edit sale details"
+          >
+            {hasCustomer ? (
+              <>
+                <span className="min-w-0 flex-1 truncate text-sm font-medium text-app-ink dark:text-zinc-100">
+                  {customerName}
+                </span>
+                {posMode === 'custom' && (
+                  <span className="shrink-0 text-2xs font-regular tabular-nums text-app-text-muted dark:text-zinc-400">
+                    {dueDate ? `Due ${dueDate}` : 'No due date'}
+                  </span>
+                )}
+                <span className="shrink-0 text-2xs font-regular text-app-accent dark:text-app-accent-soft">Edit</span>
+              </>
+            ) : (
+              <span className="min-w-0 flex-1 truncate text-2xs font-regular text-app-accent dark:text-app-accent-soft">
+                {posMode === 'custom' ? 'Add customer, notes and due date' : 'Add customer'}
+              </span>
+            )}
+          </button>
         </div>
       </div>
 
       {/*
-        The customer is the sale's header, not one of its lines — so it is its
-        own box above the list and never scrolls. It used to sit inside the
-        scrolling area, which meant the name of the person you are building the
-        job for scrolled away with the items. ERPNext puts the customer in its
-        own card at the top of the right column for the same reason: it is who
-        the sale is FOR, and everything below it is what they are buying.
+        The customer, the production notes and the due date used to be a block
+        HERE, and before that they were a fold driven by focus leaving them. Both
+        are gone: the three fields now live in `POSOrderDetailsModal`, and this
+        panel keeps only the one-line summary in its heading above.
 
-        The tint went with the move. The block used to be a rounded, filled
-        panel floating inside the cart; a rule under it separates just as
-        clearly, and a tint inside an already-bounded panel is a frame worn for
-        the sake of wearing one (R19–R21).
+        What did NOT change is the reason the customer was ever moved out of the
+        scrolling list — it is the sale's HEADER, and the name of the person the
+        job is being built for must not scroll away with the items. The summary
+        line is what holds that line, and it is never folded away.
       */}
-      {/*
-        The customer is the sale's header, not one of its lines — so it is its
-        own box above the list and never scrolls. ERPNext puts it in its own card
-        at the top of the right column for the same reason: it is who the sale is
-        FOR, and everything below it is what they are buying.
-
-        Shown in BOTH modes now. A retail sale can name a customer; it simply
-        does not have to. The difference between the two modes is that a custom
-        order *requires* a name and a counter sale does not — which is enforced
-        at the button below, not by hiding the field.
-      */}
-      {/*
-        `px-4 pb-4`, not `p-4`: the 16px top padding was the last of the dead
-        space above the "Customer" label. The rule over the heading already
-        separates the two blocks, so the customer block needs no padding of its
-        own above its first line — removing it drops the gap heading→"Customer"
-        by another 16px (74 → 38 → ~22 measured).
-      */}
-      <div className="shrink-0 space-y-3 border-b border-[var(--app-border-hairline)] px-4 pb-4">
-        <label className="block space-y-1.5">
-          <span className="text-3xs font-regular text-app-accent dark:text-app-accent-soft">
-            Customer{posMode === 'retail' && <span className="font-medium text-app-text-muted dark:text-zinc-400"> · optional</span>}
-          </span>
-          <CustomerSelector
-            customers={customers}
-            customerId={customerId}
-            customerName={customerName}
-            onChange={(id, name) => { onCustomerIdChange(id); onCustomerNameChange(name); }}
-          />
-        </label>
-        {posMode === 'custom' && (
-          <label className="block space-y-1.5">
-            <span className="text-3xs font-regular text-app-accent dark:text-app-accent-soft">Production Notes</span>
-            <Input className="text-xs" value={orderNotes} onChange={(e) => onOrderNotesChange(e.target.value)} aria-label="Production notes" />
-          </label>
-        )}
-      </div>
 
       <div className="scrollbar-thin max-h-[60vh] space-y-2.5 overflow-y-auto px-4 pb-4 xl:max-h-none xl:min-h-0 xl:flex-1">
         {/*
@@ -250,45 +310,53 @@ export function POSCart({
                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
                   </div>
-                  <div className="mt-2 flex items-end justify-between">
-                    <div className="flex overflow-hidden rounded-full bg-[var(--app-state-hover)] dark:bg-[var(--app-tint-neutral)]">
+                  {/*
+                    The line's controls, on ONE row: quantity, design, line total.
+
+                    The design control used to be a full-width button on a row of
+                    its own behind a rule — 46px of every custom line, spent on the
+                    control a line is touched least. Measured, that is what made a
+                    custom row 119px; folding it in here takes the row to ~73px,
+                    which is 3 -> 4 visible items at 1366x768.
+
+                    ⚠ What did NOT change: the state is still carried by the WORDS,
+                    and a fill still only says "press me". This button's fill used
+                    to BE the status readout — dark once artwork was attached — and
+                    a state painted as a button's fill is the inversion this whole
+                    round removed. The label carries the state now: the design's
+                    NAME when one is set, "Select design" when none is. The chip
+                    that used to sit beside the button went because the label IS the
+                    name, and the full name comes back on hover the way every
+                    clipped value in this app does. No cue was dropped, only merged.
+                  */}
+                  <div className="mt-2 flex items-center justify-between gap-2">
+                    <div className="flex shrink-0 overflow-hidden rounded-full bg-[var(--app-state-hover)] dark:bg-[var(--app-tint-neutral)]">
                       <button type="button" onClick={() => onUpdateQty(idx, -1)} className="cursor-pointer p-1.5 hover:bg-[var(--app-state-hover)]" aria-label={`Decrease ${item.name}`}><Minus className="h-2.5 w-2.5" aria-hidden="true" /></button>
                       <span className="w-7 select-none py-1.5 text-center tabular-nums text-2xs">{item.qty}</span>
                       <button type="button" onClick={() => onUpdateQty(idx, 1)} className="cursor-pointer p-1.5 hover:bg-[var(--app-state-hover)]" aria-label={`Increase ${item.name}`}><Plus className="h-2.5 w-2.5" aria-hidden="true" /></button>
                     </div>
-                    <span className="tabular-nums text-2xs font-medium text-app-ink dark:text-zinc-100">
+                    {/*
+                      No leading glyph: the label IS the state, so an Edit /
+                      CheckCircle2 pair would only restate it — R20 dropped that
+                      everywhere else for the same reason.
+                    */}
+                    {posMode === 'custom' && (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={() => onOpenDesignSelector(idx)}
+                        className="min-w-0 flex-1 px-2 text-2xs"
+                        title={item.designId ? (designNameFor(item, designs) ?? 'Design attached') : `Select a design for ${item.name}`}
+                      >
+                        <span className="truncate">{designNameFor(item, designs) ?? 'Select design'}</span>
+                      </Button>
+                    )}
+                    <span className="shrink-0 tabular-nums text-2xs font-medium text-app-ink dark:text-zinc-100">
                       {currencySymbol}{(item.price * item.qty - Math.min(item.lineDiscount ?? 0, item.price * item.qty)).toFixed(2)}
                     </span>
                   </div>
                 </div>
               </div>
-              {posMode === 'custom' && (
-                <div className="mt-2 flex gap-2 border-t pt-2">
-                  {/*
-                    This button's fill used to BE the status readout — dark once a
-                    design was attached, grey before that. That is the inversion
-                    the whole round is about: a button's fill says "press me",
-                    not "this line is done", and spending the darkest value on a
-                    per-row state left nothing for the one real action below.
-
-                    The state is still legible without it, and in words rather
-                    than in colour: the label swaps Select/Change Design, the
-                    glyph swaps Edit/CheckCircle2, and the chip beside it names
-                    the design that is set. No cue was dropped, only recoloured.
-                  */}
-                  {/*
-                    No leading glyph: the label swaps Select/Change Design, so the
-                    state is in the words. The Edit/CheckCircle2 pair used to
-                    restate that — R20 dropped it everywhere else for the same
-                    reason, and the row already names the design that is set
-                    beside the button.
-                  */}
-                  <Button type="button" variant="secondary" fullWidth onClick={() => onOpenDesignSelector(idx)}>
-                    {item.designId ? 'Change Design' : 'Select Design'}
-                  </Button>
-                  {item.designId && <div className="max-w-[100px] truncate rounded-full bg-[var(--app-state-hover)] px-2 py-2 text-3xs dark:bg-[var(--app-tint-neutral)]">{designs.find(d => d.id === item.designId)?.name}</div>}
-                </div>
-              )}
             </div>
           ))
         )}
@@ -296,68 +364,93 @@ export function POSCart({
 
       <div className="shrink-0 space-y-3 border-t p-4">
         <div className="space-y-1.5">
-          <div className="flex justify-between text-2xs tabular-nums text-app-text-muted dark:text-zinc-500"><span className="font-regular">Subtotal</span><span className="text-app-ink dark:text-zinc-300">{currencySymbol}{subtotal.toFixed(2)}</span></div>
           {/*
-            Shown only when there is one, and read-only: a line discount is set
-            on its own line in Item Details. Listing the sum here is what stops
-            the footer's "Discount" field from reading as the whole story — the
-            grand discount is this figure PLUS whatever is typed below, which is
-            also what the sale RPC is sent and checks.
-          */}
-          {totals.lineDiscounts > 0 && (
-            <div className="flex justify-between text-2xs tabular-nums text-app-text-muted dark:text-zinc-500">
-              <span className="font-regular">Line discounts</span>
-              <span className="text-app-ink dark:text-zinc-300">{currencySymbol}{totals.lineDiscounts.toFixed(2)}</span>
-            </div>
-          )}
-          {/*
-            ERPNext's `add-discount-wrapper`: the discount is a dashed button
-            until someone asks for one. Most sales have no discount, so a
-            permanently visible numeric field spends footer height — the height
-            the pinned totals need — on a control that is usually zero.
+            The money breakdown, folded by default.
 
-            Once a discount exists the field stays open, so the number you typed
-            remains visible and editable; setting it back to 0 collapses it to
-            the button again.
+            The panel's scarcest resource is the height the ITEMS get, and this
+            footer was spending 231px of a 606px panel — 38% of it — on lines most
+            sales never touch. The Total stays out here, always: it is the one
+            figure the cashier reads, and the reason the block is pinned at all.
+
+            While a discount is live the toggle is not rendered and the breakdown
+            is forced open — money coming off a sale must never be something the
+            cashier has to go looking for.
           */}
-          {isEditingDiscount || cartDiscount > 0 ? (
-            <div className="flex items-center justify-between gap-2 text-2xs tabular-nums text-app-text-muted dark:text-zinc-500">
-              <span className="shrink-0 font-regular">Discount ({currencySymbol})</span>
-              <Input
-                type="number"
-                min={0}
-                step="0.01"
-                autoFocus
-                className="w-24 max-w-[40%] px-2 text-right tabular-nums text-2xs"
-                value={cartDiscount}
-                onChange={(e) => { const v = parseFloat(e.target.value); onCartDiscountChange(Number.isFinite(v) ? Math.max(0, v) : 0); }}
-                onBlur={() => setIsEditingDiscount(false)}
-                aria-label="Cart discount"
-              />
-            </div>
-          ) : (
+          {!hasDiscount && (
             <button
               type="button"
-              onClick={() => setIsEditingDiscount(true)}
-              /*
-                A dashed full-width affordance, not a `Button`: ERPNext has no dashed button
-                at all (nothing in its espresso CSS uses `border-style: dashed`), so this is
-                PrintSync's own "add something here" shape. It is given the button height
-                explicitly — 29px — rather than being left to its border and padding, which
-                produced 31px and made it the one control in the app at a height nothing else
-                used. The label is regular weight for the same reason every other button is.
-              */
-              className="h-[29px] w-full rounded-[var(--radius-button)] border border-dashed border-[var(--app-border-control)] text-2xs font-regular text-app-text-muted hover:border-[var(--app-border-frame)] hover:text-app-ink dark:text-zinc-400 dark:hover:text-zinc-100"
+              onClick={() => setIsBreakdownOpen((open) => !open)}
+              className="cursor-pointer text-2xs font-regular text-app-text-muted hover:text-app-ink dark:text-zinc-400 dark:hover:text-zinc-100"
             >
-              Add Discount
+              {isBreakdownOpen ? 'Hide details' : 'Details'}
             </button>
           )}
-          {appliedDiscount > 0 && <div className="flex justify-between text-2xs tabular-nums text-app-text-muted dark:text-zinc-500"><span className="font-regular">After discount</span><span className="text-app-ink dark:text-zinc-300">{currencySymbol}{totals.afterDiscount.toFixed(2)}</span></div>}
-          <div className="flex items-center justify-between gap-2 text-2xs tabular-nums text-app-text-muted dark:text-zinc-500">
-            <span className="shrink-0 font-regular">VAT rate (%)</span>
-            <Input type="number" min={0} step="0.01" className="w-20 px-2 text-right tabular-nums text-2xs" value={vatRatePercent} onChange={(e) => { const v = parseFloat(e.target.value); onVatRatePercentChange(Number.isFinite(v) ? Math.max(0, v) : 0); }} aria-label="VAT rate" />
-          </div>
-          <div className="flex justify-between text-2xs tabular-nums text-app-text-muted dark:text-zinc-500"><span className="font-regular">VAT ({totals.vatRatePercent}%)</span><span className="text-app-ink dark:text-zinc-300">{currencySymbol}{tax.toFixed(2)}</span></div>
+          {showBreakdown && (
+            <>
+              <div className="flex justify-between text-2xs tabular-nums text-app-text-muted dark:text-zinc-500"><span className="font-regular">Subtotal</span><span className="text-app-ink dark:text-zinc-300">{currencySymbol}{subtotal.toFixed(2)}</span></div>
+              {/*
+                Shown only when there is one, and read-only: a line discount is set
+                on its own line in Item Details. Listing the sum here is what stops
+                the footer's "Discount" field from reading as the whole story — the
+                grand discount is this figure PLUS whatever is typed below, which is
+                also what the sale RPC is sent and checks.
+              */}
+              {totals.lineDiscounts > 0 && (
+                <div className="flex justify-between text-2xs tabular-nums text-app-text-muted dark:text-zinc-500">
+                  <span className="font-regular">Line discounts</span>
+                  <span className="text-app-ink dark:text-zinc-300">{currencySymbol}{totals.lineDiscounts.toFixed(2)}</span>
+                </div>
+              )}
+              {/*
+                ERPNext's `add-discount-wrapper`: the discount is a dashed button
+                until someone asks for one. Most sales have no discount, so a
+                permanently visible numeric field spends footer height — the height
+                the pinned totals need — on a control that is usually zero.
+
+                Once a discount exists the field stays open, so the number you typed
+                remains visible and editable; setting it back to 0 collapses it to
+                the button again.
+              */}
+              {isEditingDiscount || cartDiscount > 0 ? (
+                <div className="flex items-center justify-between gap-2 text-2xs tabular-nums text-app-text-muted dark:text-zinc-500">
+                  <span className="shrink-0 font-regular">Discount ({currencySymbol})</span>
+                  <Input
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    autoFocus
+                    className="w-24 max-w-[40%] px-2 text-right tabular-nums text-2xs"
+                    value={cartDiscount}
+                    onChange={(e) => { const v = parseFloat(e.target.value); onCartDiscountChange(Number.isFinite(v) ? Math.max(0, v) : 0); }}
+                    onBlur={() => setIsEditingDiscount(false)}
+                    aria-label="Cart discount"
+                  />
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setIsEditingDiscount(true)}
+                  /*
+                    A dashed full-width affordance, not a `Button`: ERPNext has no dashed button
+                    at all (nothing in its espresso CSS uses `border-style: dashed`), so this is
+                    PrintSync's own "add something here" shape. It is given the button height
+                    explicitly — 29px — rather than being left to its border and padding, which
+                    produced 31px and made it the one control in the app at a height nothing else
+                    used. The label is regular weight for the same reason every other button is.
+                  */
+                  className="h-[29px] w-full rounded-[var(--radius-button)] border border-dashed border-[var(--app-border-control)] text-2xs font-regular text-app-text-muted hover:border-[var(--app-border-frame)] hover:text-app-ink dark:text-zinc-400 dark:hover:text-zinc-100"
+                >
+                  Add Discount
+                </button>
+              )}
+              {appliedDiscount > 0 && <div className="flex justify-between text-2xs tabular-nums text-app-text-muted dark:text-zinc-500"><span className="font-regular">After discount</span><span className="text-app-ink dark:text-zinc-300">{currencySymbol}{totals.afterDiscount.toFixed(2)}</span></div>}
+              <div className="flex items-center justify-between gap-2 text-2xs tabular-nums text-app-text-muted dark:text-zinc-500">
+                <span className="shrink-0 font-regular">VAT rate (%)</span>
+                <Input type="number" min={0} step="0.01" className="w-20 px-2 text-right tabular-nums text-2xs" value={vatRatePercent} onChange={(e) => { const v = parseFloat(e.target.value); onVatRatePercentChange(Number.isFinite(v) ? Math.max(0, v) : 0); }} aria-label="VAT rate" />
+              </div>
+              <div className="flex justify-between text-2xs tabular-nums text-app-text-muted dark:text-zinc-500"><span className="font-regular">VAT ({totals.vatRatePercent}%)</span><span className="text-app-ink dark:text-zinc-300">{currencySymbol}{tax.toFixed(2)}</span></div>
+            </>
+          )}
           {/*
             R25, applied to the till: a figure is never coloured. This Total used
             to be `text-app-accent` in custom mode, which made the amount the
@@ -413,9 +506,31 @@ export function POSCart({
           reserved for status that no other cue carries.
         */}
         {posMode === 'custom' && !customerName && cart.length > 0 && (
-          <div className="text-center text-3xs font-regular text-app-text-muted dark:text-zinc-400">Client Name Required</div>
+          <div className="text-center text-3xs font-regular text-app-text-muted dark:text-zinc-400">Add a customer to continue</div>
         )}
       </div>
+
+      {/*
+        Rendered from here, but not INSIDE the panel: `Modal` portals to
+        `document.body`, so the card's `overflow-hidden` cannot clip it and it
+        costs the panel's flex column nothing. It is kept here rather than lifted
+        into `POSPage` because this panel already receives every value and setter
+        the dialog needs — hoisting it would mean re-declaring nine props on the
+        page to pass straight back down.
+      */}
+      <POSOrderDetailsModal
+        isOpen={isOrderDetailsOpen}
+        posMode={posMode}
+        customers={customers}
+        customerId={customerId}
+        customerName={customerName}
+        orderNotes={orderNotes}
+        dueDate={dueDate}
+        onCustomerChange={(id, name) => { onCustomerIdChange(id); onCustomerNameChange(name); }}
+        onOrderNotesChange={onOrderNotesChange}
+        onDueDateChange={onDueDateChange}
+        onClose={() => setIsOrderDetailsOpen(false)}
+      />
     </SurfaceCard>
   );
 }
