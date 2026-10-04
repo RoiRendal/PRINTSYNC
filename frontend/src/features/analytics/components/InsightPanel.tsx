@@ -47,15 +47,15 @@ export function InsightPanel({ state, onGenerate }: InsightPanelProps) {
 
       {state.report ? (
         <div className="mt-4 space-y-3 text-xs leading-relaxed text-app-ink dark:text-zinc-300">
-          <p><span className="font-bold text-app-ink dark:text-zinc-100">Overview:</span> {state.report.overview}</p>
+          <p><span className="font-semibold text-app-ink dark:text-zinc-100">Overview:</span> {state.report.overview}</p>
           <div>
-            <p className="font-bold text-app-ink dark:text-zinc-100">Key Findings:</p>
+            <p className="font-semibold text-app-ink dark:text-zinc-100">Key Findings:</p>
             <ul className="mt-1 list-disc space-y-1 pl-5">
               {state.report.keyFindings.map((item) => <li key={item}>{item}</li>)}
             </ul>
           </div>
-          <p><span className="font-bold text-app-ink dark:text-zinc-100">Risk / Watchout:</span> {state.report.riskWatchout}</p>
-          <p><span className="font-bold text-app-ink dark:text-zinc-100">Recommended Action:</span> {state.report.recommendedAction}</p>
+          <p><span className="font-semibold text-app-ink dark:text-zinc-100">Risk / Watchout:</span> {state.report.riskWatchout}</p>
+          <p><span className="font-semibold text-app-ink dark:text-zinc-100">Recommended Action:</span> {state.report.recommendedAction}</p>
           <Badge variant="accent">Confidence {Math.max(0, Math.min(100, state.report.confidence)).toFixed(1)}%</Badge>
         </div>
       ) : (

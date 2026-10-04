@@ -202,7 +202,7 @@ export function POSItemDetails({
 
       <div className="flex items-center justify-between border-t pt-3">
         <Label as="span">Line total</Label>
-        <span className="tabular-nums text-sm font-bold text-app-ink dark:text-zinc-100">
+        <span className="tabular-nums text-sm font-medium text-app-ink dark:text-zinc-100">
           {currencySymbol}{lineTotal.toFixed(2)}
         </span>
       </div>

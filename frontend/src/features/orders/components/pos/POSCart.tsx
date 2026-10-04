@@ -288,7 +288,7 @@ export function POSCart({
 
       <div className="shrink-0 space-y-3 border-t p-4">
         <div className="space-y-1.5">
-          <div className="flex justify-between text-2xs tabular-nums text-app-text-muted dark:text-zinc-500"><span className="font-bold">Subtotal</span><span className="text-app-ink dark:text-zinc-300">{currencySymbol}{subtotal.toFixed(2)}</span></div>
+          <div className="flex justify-between text-2xs tabular-nums text-app-text-muted dark:text-zinc-500"><span className="font-regular">Subtotal</span><span className="text-app-ink dark:text-zinc-300">{currencySymbol}{subtotal.toFixed(2)}</span></div>
           {/*
             Shown only when there is one, and read-only: a line discount is set
             on its own line in Item Details. Listing the sum here is what stops
@@ -298,7 +298,7 @@ export function POSCart({
           */}
           {totals.lineDiscounts > 0 && (
             <div className="flex justify-between text-2xs tabular-nums text-app-text-muted dark:text-zinc-500">
-              <span className="font-bold">Line discounts</span>
+              <span className="font-regular">Line discounts</span>
               <span className="text-app-ink dark:text-zinc-300">{currencySymbol}{totals.lineDiscounts.toFixed(2)}</span>
             </div>
           )}
@@ -314,7 +314,7 @@ export function POSCart({
           */}
           {isEditingDiscount || cartDiscount > 0 ? (
             <div className="flex items-center justify-between gap-2 text-2xs tabular-nums text-app-text-muted dark:text-zinc-500">
-              <span className="shrink-0 font-bold">Discount ({currencySymbol})</span>
+              <span className="shrink-0 font-regular">Discount ({currencySymbol})</span>
               <Input
                 type="number"
                 min={0}
@@ -344,19 +344,19 @@ export function POSCart({
               Add Discount
             </button>
           )}
-          {appliedDiscount > 0 && <div className="flex justify-between text-2xs tabular-nums text-app-text-muted dark:text-zinc-500"><span className="font-bold">After discount</span><span className="text-app-ink dark:text-zinc-300">{currencySymbol}{totals.afterDiscount.toFixed(2)}</span></div>}
+          {appliedDiscount > 0 && <div className="flex justify-between text-2xs tabular-nums text-app-text-muted dark:text-zinc-500"><span className="font-regular">After discount</span><span className="text-app-ink dark:text-zinc-300">{currencySymbol}{totals.afterDiscount.toFixed(2)}</span></div>}
           <div className="flex items-center justify-between gap-2 text-2xs tabular-nums text-app-text-muted dark:text-zinc-500">
-            <span className="shrink-0 font-bold">VAT rate (%)</span>
+            <span className="shrink-0 font-regular">VAT rate (%)</span>
             <Input type="number" min={0} step="0.01" className="w-20 px-2 text-right tabular-nums text-2xs" value={vatRatePercent} onChange={(e) => { const v = parseFloat(e.target.value); onVatRatePercentChange(Number.isFinite(v) ? Math.max(0, v) : 0); }} aria-label="VAT rate" />
           </div>
-          <div className="flex justify-between text-2xs tabular-nums text-app-text-muted dark:text-zinc-500"><span className="font-bold">VAT ({totals.vatRatePercent}%)</span><span className="text-app-ink dark:text-zinc-300">{currencySymbol}{tax.toFixed(2)}</span></div>
+          <div className="flex justify-between text-2xs tabular-nums text-app-text-muted dark:text-zinc-500"><span className="font-regular">VAT ({totals.vatRatePercent}%)</span><span className="text-app-ink dark:text-zinc-300">{currencySymbol}{tax.toFixed(2)}</span></div>
           {/*
             R25, applied to the till: a figure is never coloured. This Total used
             to be `text-app-accent` in custom mode, which made the amount the
             one accented thing on a screen whose accent is supposed to mean
             "press me". The label already says what kind of total it is.
           */}
-          <div className="mt-2 flex justify-between border-t pt-3 text-xl font-bold text-app-ink dark:text-zinc-100">
+          <div className="mt-2 flex justify-between border-t pt-3 text-xl font-medium text-app-ink dark:text-zinc-100">
             <span>{posMode === 'retail' ? 'Total' : 'Order value'}</span>
             <span className="tabular-nums">{currencySymbol}{total.toFixed(2)}</span>
           </div>

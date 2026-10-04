@@ -168,13 +168,13 @@ export function OrderDetailModal({ order, onClose, onEditOrder, onAdvancePhase, 
             <div className="flex flex-col gap-2 sm:text-right">
               <div>
                 <Label as="span">Order Date</Label>
-                <p className="text-sm font-bold text-app-ink dark:text-zinc-100">{order.date}</p>
+                <p className="text-sm font-regular text-app-ink dark:text-zinc-100">{order.date}</p>
               </div>
               {order.dueDate && (
                 <div>
                   <Label as="span">Due Date</Label>
                   <p className={cn(
-                    'text-sm font-bold',
+                    'text-sm font-medium',
                     new Date(order.dueDate) < new Date(new Date().toISOString().slice(0, 10)) && order.status !== 'Completed' && order.status !== 'Delivered'
                       ? 'text-app-danger dark:text-red-300'
                       : 'text-app-ink dark:text-zinc-100',
@@ -195,7 +195,7 @@ export function OrderDetailModal({ order, onClose, onEditOrder, onAdvancePhase, 
                 <Card variant="raised" padding="sm" className="divide-y">
                   <div className="flex items-start justify-between gap-4 py-2 text-xs">
                     <span className="pt-1 text-app-text-muted dark:text-zinc-500">Item</span>
-                    <div className="space-y-1 text-right font-bold">
+                    <div className="space-y-1 text-right font-medium">
                       {selectedOrderLineItems.map((lineItem, index) => (
                         <button
                           key={`${lineItem.name}-${index}`}
@@ -213,25 +213,25 @@ export function OrderDetailModal({ order, onClose, onEditOrder, onAdvancePhase, 
                   </div>
                   <div className="flex justify-between py-2 text-xs">
                     <span className="text-app-text-muted dark:text-zinc-500">Quantity</span>
-                    <span className="font-bold tabular-nums">{order.quantity} Units</span>
+                    <span className="font-medium tabular-nums">{order.quantity} Units</span>
                   </div>
                   <div className="flex justify-between py-2 text-xs">
                     <span className="text-app-text-muted dark:text-zinc-500">Unit Price</span>
-                    <span className="tabular-nums font-bold">{currencySymbol}{(order.amount / order.quantity).toFixed(2)}</span>
+                    <span className="tabular-nums font-medium">{currencySymbol}{(order.amount / order.quantity).toFixed(2)}</span>
                   </div>
                   <div className="flex justify-between py-2 text-xs">
-                    <span className="font-bold text-app-text-muted dark:text-zinc-500">Total Value</span>
-                    <span className="tabular-nums font-bold text-app-ink dark:text-zinc-100">{currencySymbol}{order.amount.toFixed(2)}</span>
+                    <span className="font-regular text-app-text-muted dark:text-zinc-500">Total Value</span>
+                    <span className="tabular-nums font-medium text-app-ink dark:text-zinc-100">{currencySymbol}{order.amount.toFixed(2)}</span>
                   </div>
                   {selectedOrderIsCustom && (
                     <>
                       <div className="flex justify-between py-2 text-xs">
-                        <span className="font-bold text-app-text-muted dark:text-zinc-500">Total Paid</span>
-                        <span className="tabular-nums font-bold text-app-success dark:text-green-300">{currencySymbol}{totalPaid.toFixed(2)}</span>
+                        <span className="font-regular text-app-text-muted dark:text-zinc-500">Total Paid</span>
+                        <span className="tabular-nums font-medium text-app-success dark:text-green-300">{currencySymbol}{totalPaid.toFixed(2)}</span>
                       </div>
                       <div className="flex justify-between py-2 text-xs">
-                        <span className="font-bold text-app-text-muted dark:text-zinc-500">Balance Due</span>
-                        <span className={cn('tabular-nums font-bold', balanceDue > 0 ? 'text-app-danger dark:text-red-300' : 'text-app-ink dark:text-zinc-100')}>
+                        <span className="font-regular text-app-text-muted dark:text-zinc-500">Balance Due</span>
+                        <span className={cn('tabular-nums font-medium', balanceDue > 0 ? 'text-app-danger dark:text-red-300' : 'text-app-ink dark:text-zinc-100')}>
                           {currencySymbol}{balanceDue.toFixed(2)}
                         </span>
                       </div>

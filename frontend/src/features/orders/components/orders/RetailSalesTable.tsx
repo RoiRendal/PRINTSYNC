@@ -357,10 +357,10 @@ export function RetailSalesTable({ onNewOrder, onRefresh }: RetailSalesTableProp
                 {history.selectedTransaction.items.map((item, idx) => (
                   <div key={`${item.id}-${idx}`} className="flex items-center justify-between rounded-xl border p-2 text-2xs">
                     <div className="min-w-0 flex-1 pr-2">
-                      <p className="truncate font-bold text-app-ink dark:text-zinc-100">{item.name}</p>
+                      <p className="truncate font-regular text-app-ink dark:text-zinc-100">{item.name}</p>
                       <p className="text-3xs text-app-text-muted">{item.qty} × ₱{item.price.toFixed(2)}</p>
                     </div>
-                    <p className="shrink-0 tabular-nums font-bold">₱{(item.price * item.qty).toFixed(2)}</p>
+                    <p className="shrink-0 tabular-nums font-medium">₱{(item.price * item.qty).toFixed(2)}</p>
                   </div>
                 ))}
               </div>
@@ -372,7 +372,7 @@ export function RetailSalesTable({ onNewOrder, onRefresh }: RetailSalesTableProp
               <div className="flex justify-between"><span>VAT ({history.selectedTransaction.vatRatePercent ?? 12}%)</span><span className="tabular-nums">₱{history.selectedTransaction.tax.toFixed(2)}</span></div>
               <div className="mt-2 flex items-center justify-between border-t pt-2">
                 <span className="text-2xs font-regular text-app-ink dark:text-zinc-100">Total Amount</span>
-                <span className="tabular-nums text-sm font-bold text-app-ink dark:text-zinc-100">₱{history.selectedTransaction.total.toFixed(2)}</span>
+                <span className="tabular-nums text-sm font-medium text-app-ink dark:text-zinc-100">₱{history.selectedTransaction.total.toFixed(2)}</span>
               </div>
               <div className="mt-2 flex items-center justify-between rounded-xl bg-[var(--app-state-hover)] p-2 dark:bg-[var(--app-tint-gray)]">
                 <span className="text-3xs font-regular text-app-ink dark:text-zinc-100">Payment</span>

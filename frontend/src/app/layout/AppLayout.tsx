@@ -171,7 +171,7 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
         <header className="relative z-[60] flex h-12 shrink-0 items-center justify-between border-b border-[var(--app-border-frame)] bg-[var(--app-surface)] px-3 lg:px-5 xl:px-6">
           <div className="flex min-w-0 items-center">
             <span
-              className="truncate text-sm font-bold text-app-ink dark:text-zinc-100"
+              className="truncate text-sm font-semibold text-app-ink dark:text-zinc-100"
               title={businessDisplayName}
             >
               {businessDisplayName}
@@ -272,7 +272,7 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
                   onClick={(e) => e.stopPropagation()}
                 >
                     <div className="border-b px-4 py-3">
-                      <p className="text-sm font-bold leading-tight text-app-ink dark:text-zinc-100">
+                      <p className="text-sm font-regular leading-tight text-app-ink dark:text-zinc-100">
                         {currentUser?.name ?? 'Admin'}
                       </p>
                       <p className="mt-1 text-2xs font-semibold text-app-text-muted dark:text-zinc-500">
