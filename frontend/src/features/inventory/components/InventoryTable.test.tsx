@@ -16,7 +16,7 @@ import type { InventoryItem } from '../types';
  * while the header button says "Delete (3)".
  */
 
-function item(id: string, sku: string): InventoryItem {
+function item(id: string, sku: string, overrides: Partial<InventoryItem> = {}): InventoryItem {
   return {
     id,
     sku,
@@ -30,6 +30,7 @@ function item(id: string, sku: string): InventoryItem {
     imageUrl: null,
     createdAt: '2026-09-01T00:00:00.000Z',
     updatedAt: '2026-09-01T00:00:00.000Z',
+    ...overrides,
   };
 }
 
@@ -238,5 +239,42 @@ describe('InventoryTable — the toolbar row', () => {
   it('shows the current view on the trigger', () => {
     render(<Harness />);
     expect(screen.getByRole('button', { name: 'Stock view' })).toHaveTextContent('List View');
+  });
+});
+
+/*
+ * The stock figure's colour.
+ *
+ * Red is reserved for "there is none left"; an item that is merely at or below
+ * its reorder level wears the warning tone. Both come from `stockFigureClass`,
+ * so this pins the table's own rendering of the rule — the rule itself is
+ * covered by `stockLevel.test.ts`.
+ */
+describe('InventoryTable — the stock figure colour', () => {
+  /** The figure inside the cell the table titles "Stock: N". */
+  function stockFigure(stock: number): HTMLElement {
+    const cell = screen.getByTitle(`Stock: ${stock}`);
+    const figure = cell.querySelector('span');
+    if (!figure) throw new Error('the stock cell has no figure in it');
+    return figure;
+  }
+
+  it('leaves a healthy figure in ink', () => {
+    render(<Harness items={[item('i1', 'SKU-1', { stock: 20, reorderLevel: 5 })]} />);
+    expect(stockFigure(20).className).toContain('text-app-ink');
+  });
+
+  it('colours a figure at or below the reorder level as bare text, with no fill', () => {
+    render(<Harness items={[item('i1', 'SKU-1', { stock: 5, reorderLevel: 5 })]} />);
+    const figure = stockFigure(5).className;
+    expect(figure).toContain('text-app-low-stock');
+    // ⚠ No fill: an amber chip was tried and rejected for standing out too much.
+    expect(figure).not.toContain('bg-');
+    expect(figure).not.toContain('text-app-danger');
+  });
+
+  it('marks an out-of-stock figure in the danger red', () => {
+    render(<Harness items={[item('i1', 'SKU-1', { stock: 0, reorderLevel: 5 })]} />);
+    expect(stockFigure(0).className).toContain('text-app-danger');
   });
 });

@@ -93,9 +93,25 @@ describe('InventoryImageGrid', () => {
     expect(screen.getByText('₱250.00')).toBeInTheDocument();
   });
 
-  it('marks a low-stock figure in the app danger colour', () => {
+  /*
+   * The stock figure's three states, and the reason the middle one changed.
+   *
+   * The manager's professor: red is for "there is none left", and an item that is
+   * merely below its reorder level should not shout as loudly. Both thresholds
+   * come from `stockFigureClass`, so this file pins the card's own rendering of
+   * them rather than the rule itself (which `stockLevel.test.ts` covers).
+   */
+  it('colours a low-stock figure as bare text, with no fill, and NOT in red', () => {
     renderGrid({ items: [item({ stock: 3, reorderLevel: 10 })] });
-    expect(screen.getByText(/3 in stock/).className).toContain('text-app-danger');
+    const figure = screen.getByText(/3 in stock/).className;
+    expect(figure).toContain('text-app-low-stock');
+    expect(figure).not.toContain('bg-');
+    expect(figure).not.toContain('text-app-danger');
+  });
+
+  it('marks an out-of-stock figure in the app danger colour', () => {
+    renderGrid({ items: [item({ stock: 0, reorderLevel: 10 })] });
+    expect(screen.getByText(/0 in stock/).className).toContain('text-app-danger');
   });
 
   it('leaves a healthy figure in ink', () => {

@@ -241,6 +241,20 @@
   --color-app-warning: #ff9500;
   --color-app-violet: #af52de;
 
+  /* The low-stock figure — a ROLE token, so it may differ per theme. It does.
+
+     The manager picked #c1f507 (yellow-green) himself, after rejecting amber text
+     (read as red) and then an amber chip ("stands out too much"). It is excellent
+     on the dark surface and unusable on the light one: **1.18:1** against the row
+     background, far under the 4.5:1 floor — which is simply what a high-luminance
+     yellow-green does on a light surface.
+
+     So the light theme takes a DARKER STEP OF THE SAME HUE. #c1f507 is
+     hsl(73.1deg 94.4% 49.4%); this is that hue and saturation held, lightness down
+     to 22%, measured at **5.38:1 on the row grey and 5.85:1 on white**. Dark keeps
+     his value verbatim — see the override in `.dark` below. */
+  --color-app-low-stock: #566d03;
+
   /* Body ink and its muted step. `-ink` names the colour a FOREGROUND is set
      in; the muted step describes its weight instead, because it is only ever
      used as a less-prominent foreground. Both differ from the `:root`
@@ -525,6 +539,12 @@
      uses already pair with this token, so the 10 labels that had no dark override now read the same
      grey as their siblings. */
   --color-app-text-muted: #a1a1aa;
+  /* The manager's own low-stock value, kept verbatim: 13.23:1 on the #1c1c1e
+     surface, where it reads as a bright lime. The light theme cannot use it
+     (1.18:1), which is why the pair lives HERE and in `@theme` rather than as a
+     `dark:text-*` utility at the call site — a status colour is one fact, and two
+     call sites would eventually disagree about it. */
+  --color-app-low-stock: #c1f507;
   --app-accent-ink: #171717;
 
   /* The dark tick, black on the light fill. ERPNext ships exactly this pair

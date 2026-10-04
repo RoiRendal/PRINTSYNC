@@ -18,6 +18,7 @@ import { TOOLBAR_ROW_CLASS, TOOLBAR_SEARCH_WIDTH_CLASS } from '../../../shared/l
 import { thumbnailUrl } from '../../../shared/lib/thumbnail';
 import type { RowSelection } from '../../../shared/hooks/useRowSelection';
 import type { InventoryItem } from '../types';
+import { stockFigureClass } from '../utils/stockLevel';
 
 interface InventoryImageGridProps {
   items: InventoryItem[];
@@ -147,7 +148,12 @@ export function InventoryImageGrid({
         {items.length > 0 ? (
           <ImageGrid>
             {items.map((item) => {
-              const isLowStock = item.stock <= item.reorderLevel;
+              /*
+               * The alert colour for this level, or `null` when the figure is
+               * healthy. See `stockFigureClass`: out of stock is red, merely low
+               * is the warning tone.
+               */
+              const stockAlert = stockFigureClass(item);
               return (
                 <ImageGridCard
                   key={item.id}
@@ -194,11 +200,12 @@ export function InventoryImageGrid({
                     </div>
                     {/*
                       Stock and price on one line, the stock figure carrying the
-                      low-stock colour the table's own cell uses. Nothing here is
-                      a button: the card is the target, exactly as a row is.
+                      same alert colour the table's own cell uses — both read it
+                      from `stockFigureClass`. Nothing here is a button: the card
+                      is the target, exactly as a row is.
                     */}
                     <div className="flex items-baseline justify-between gap-2 border-t border-[var(--app-border-hairline)] pt-2">
-                      <span className={`text-2xs font-medium tabular-nums ${isLowStock ? 'text-app-danger dark:text-red-300' : 'text-app-ink dark:text-zinc-100'}`}>
+                      <span className={`text-2xs font-medium tabular-nums ${stockAlert ?? 'text-app-ink dark:text-zinc-100'}`}>
                         {item.stock} in stock
                       </span>
                       <span className="text-2xs tabular-nums text-app-text-muted dark:text-zinc-400">

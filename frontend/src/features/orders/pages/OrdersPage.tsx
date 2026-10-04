@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { ErrorState } from '../../../shared/components/feedback/ErrorState';
 import { TableSkeleton } from '../../../shared/components/feedback/TableSkeleton';
 import { InlineAlert } from '../../../shared/components/feedback/InlineAlert';
@@ -30,6 +30,7 @@ const STATUS_FILTERS: Array<{ label: string; value: OrderStatus | 'All' }> = [
 export default function Orders() {
   const { orders, total, page, limit, isLoading, error, refresh, goToPage, updateOrder, deleteOrder, refreshOrder, setFilters } = useOrders();
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchTerm, setSearchTerm] = useState('');
   // The URL is the one source of truth for the status filter. The param is read
   // here and written by the filter buttons; "All" deletes the param so the URL
@@ -53,6 +54,47 @@ export default function Orders() {
   useEffect(() => {
     setFilters(statusParam ? { status: statusParam as OrderStatus } : {});
   }, [statusParam, setFilters]);
+
+  /** The order the till asked to have put back on screen, carried in the router state. */
+  const reopenOrderId = (location.state as { openOrderId?: string } | null)?.openOrderId ?? null;
+
+  /**
+   * Puts the Order Production Detail dialog back on screen after a cancelled edit.
+   *
+   * Cancelling in the till navigates here carrying the order it was working on:
+   * the dialog is where that detour began, so it is where the user lands. The
+   * order list is a module-level store, so the row is normally still here and
+   * the dialog opens without a round-trip; the fetch covers the case where a
+   * background refresh moved the row out of the current filter.
+   *
+   * The request is honoured once and then cleared — the same discipline
+   * `useOrderEditHydration` uses — so a later refresh cannot reopen a dialog the
+   * user has already closed. The ref is what keeps that guarantee while the
+   * clearing navigation is still in flight; it resets once the state is gone, so
+   * cancelling the same order twice still works.
+   */
+  const honouredReopenId = useRef<string | null>(null);
+  useEffect(() => {
+    if (!reopenOrderId) {
+      honouredReopenId.current = null;
+      return;
+    }
+    if (honouredReopenId.current === reopenOrderId) return;
+    honouredReopenId.current = reopenOrderId;
+
+    // Drop the request without touching the query string: the status and view
+    // filters live there and must survive the round trip.
+    navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+
+    const known = orders.find((order) => order.id === reopenOrderId);
+    if (known) {
+      setSelectedOrder(known);
+      return;
+    }
+    refreshOrder(reopenOrderId)
+      .then((order) => setSelectedOrder(order))
+      .catch(() => setStatusError('That order could not be reopened. It may have been deleted.'));
+  }, [reopenOrderId, orders, refreshOrder, navigate, location.pathname, location.search]);
 
   const filteredOrders = useOrderFilters(orders, {
     searchTerm,
@@ -180,7 +222,13 @@ export default function Orders() {
   };
 
   const handleEditOrder = (order: Order) => {
-    navigate('/pos', { state: { editOrderId: order.id } });
+    /*
+     * `returnTo` carries this list's own URL — filters included — so Cancel in
+     * the till can come back to the same view instead of a bare `/orders`.
+     */
+    navigate('/pos', {
+      state: { editOrderId: order.id, returnTo: `${location.pathname}${location.search}` },
+    });
   };
 
   /*

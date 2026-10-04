@@ -8,7 +8,6 @@ import {
   Label,
   Modal,
   Select,
-  getStatusBadgeVariant,
 } from '../../../../shared/components/ui';
 import { cn } from '../../../../shared/lib/cn';
 import { InlineAlert } from '../../../../shared/components/feedback/InlineAlert';
@@ -107,6 +106,23 @@ export function OrderDetailModal({ order, onClose, onEditOrder, onAdvancePhase, 
     : undefined;
   const selectedOrderIsCustom = order ? isCustomOrder(order) : false;
 
+  /**
+   * Whether the order on screen can still be edited.
+   *
+   * Only a Pending order is editable. Once a job has entered production the
+   * shop floor is working to the printed ticket, so an edit from here would
+   * leave the record and the floor disagreeing about the same job — the reason
+   * the manager's professor gave for the button, and the reason the gate is a
+   * rule about the phase rather than about the button.
+   *
+   * It lives here because this modal is the only way into the till's edit flow:
+   * `OrdersPage.handleEditOrder` is its sole caller, so disabling this one
+   * control closes the whole path. The API still accepts an edit at any phase
+   * (there is no server-side rule), so this is a UI gate — see the note in
+   * `CONVENTIONS.md`.
+   */
+  const canEditOrder = order?.status === 'Pending';
+
   useEffect(() => {
     setSelectedLineItemIndex(0);
     setPayments([]);
@@ -161,7 +177,9 @@ export function OrderDetailModal({ order, onClose, onEditOrder, onAdvancePhase, 
         <div className="space-y-4">
           <div className="flex flex-col gap-4 border-b pb-4 sm:flex-row sm:items-start sm:justify-between">
             <div>
-              <Badge variant={getStatusBadgeVariant(order.status)} size="md" className="mb-2">{order.status}</Badge>
+              {/* `neutral`, explicitly: a work phase carries no colour — the
+                  words name it. See the note in `Badge.tsx`. */}
+              <Badge variant="neutral" size="md" className="mb-2">{order.status}</Badge>
               <h3 className="text-xl font-semibold text-app-ink dark:text-zinc-100">{order.customer}</h3>
               <p className="tabular-nums text-xs text-app-text-muted dark:text-zinc-500">#{order.id}</p>
             </div>
@@ -368,7 +386,7 @@ export function OrderDetailModal({ order, onClose, onEditOrder, onAdvancePhase, 
               </Button>
               <div className="flex-1 space-y-2">
                 <PhaseProgress status={order.status} />
-                <Badge variant={getStatusBadgeVariant(order.status)} size="md">{order.status}</Badge>
+                <Badge variant="neutral" size="md">{order.status}</Badge>
               </div>
               <Button
                 type="button"
@@ -397,10 +415,24 @@ export function OrderDetailModal({ order, onClose, onEditOrder, onAdvancePhase, 
             >
               Print Job Ticket
             </Button>
+            {/*
+              Disabled once the job has left Pending — see `canEditOrder`. The
+              `title` is the only place the reason is stated, which is the
+              pattern the list tables' delete control already uses: a button that
+              cannot be pressed has to say why on hover rather than leaving the
+              user to guess. `disabled` rather than hiding it, so the footer keeps
+              its two-button geometry and the action stays discoverable.
+            */}
             <Button
               type="button"
               fullWidth
+              disabled={!canEditOrder}
               onClick={() => order && onEditOrder(order)}
+              title={
+                canEditOrder
+                  ? undefined
+                  : 'Only Pending orders can be edited. Once a job is in production its details are locked.'
+              }
             >
               Edit Order
             </Button>

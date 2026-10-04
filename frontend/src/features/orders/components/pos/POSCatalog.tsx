@@ -1,5 +1,6 @@
 import { ShoppingBag } from '../../../../shared/components/ui/icons';
 import type { InventoryItem } from '../../../inventory/types';
+import { stockFigureClass } from '../../../inventory/utils/stockLevel';
 import { CardContent, CardHeader, SearchInput, SurfaceCard } from '../../../../shared/components/ui';
 import { EmptyState } from '../../../../shared/components/feedback/EmptyState';
 import { cn } from '../../../../shared/lib/cn';
@@ -117,18 +118,17 @@ export function POSCatalog({
                 A solid, borderless pill, not the bare number it replaced. A bare
                 figure over the tile's photo is unreadable whenever the image is a
                 similar colour — exactly the case that matters (a dark product
-                shot, a red low-stock figure). The fill is the raised-surface token,
-                so it is opaque in both themes and hides the image underneath; the
-                text keeps its threshold tone (danger at or under reorder level) so
-                the low-stock cue survives. No `border-*` class: the one outline the
-                change asked to drop is the pill's own.
+                shot, a coloured stock figure). The fill is the raised-surface
+                token, so it is opaque in both themes and hides the image
+                underneath; the text keeps its threshold tone — red at zero, the
+                warning tone below the reorder level — so the cue survives. No
+                `border-*` class: the one outline the change asked to drop is the
+                pill's own.
               */}
               <span
                 className={cn(
                   'absolute right-1.5 top-1.5 rounded-full bg-[var(--app-surface-raised)] px-2 py-0.5 tabular-nums text-2xs font-regular',
-                  product.stock <= product.reorderLevel
-                    ? 'text-app-danger dark:text-red-300'
-                    : 'text-app-text-muted dark:text-zinc-400',
+                  stockFigureClass(product) ?? 'text-app-text-muted dark:text-zinc-400',
                 )}
               >
                 {product.stock}

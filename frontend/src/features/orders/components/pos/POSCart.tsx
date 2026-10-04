@@ -34,6 +34,13 @@ interface POSCartProps {
   onOpenDesignSelector: (index: number) => void;
   onReset: () => void;
   onCheckout: () => void;
+  /**
+   * Leaves an edit without saving and returns to the order's own dialog.
+   *
+   * Only reachable while `editingOrderId` is set — a new sale has nothing to
+   * cancel back to, so the control is not rendered at all in that case.
+   */
+  onCancelEdit: () => void;
 }
 
 export function POSCart({
@@ -61,6 +68,7 @@ export function POSCart({
   onOpenDesignSelector,
   onReset,
   onCheckout,
+  onCancelEdit,
 }: POSCartProps) {
   const { subtotal, discount: appliedDiscount, tax, total } = totals;
   /** Whether the discount field is open. Local, because it is a property of this
@@ -363,17 +371,40 @@ export function POSCart({
         </div>
 
         {posMode === 'custom' && editingOrderId && <div className="text-center text-3xs font-regular text-app-accent dark:text-app-accent-soft">Editing Order: {editingOrderId}</div>}
-        <div className="grid grid-cols-2 gap-2">
-          <Button type="button" variant="secondary" onClick={onReset}>Reset</Button>
+        <div className="space-y-2">
           {/*
-            No left icon: the label alone (Quick Pay / Update Order / Create
-            Order) names the action, and the button is the one dark fill on the
-            screen, so a glyph in front of it would compete with the label for the
-            same eye.
+            Reworking an order adds a row above the usual pair, because leaving
+            an edit and emptying the basket are different decisions: Reset
+            clears the cart and stays in the edit, Cancel abandons the edit and
+            hands the order back to its own dialog. Cancel therefore gets its own
+            control rather than displacing Reset.
+
+            It sits on its own row rather than as a third column: "Update Order"
+            already fills its column, and three buttons across the two-column
+            row would overflow the panel on a narrow screen.
           */}
-          <Button type="button" variant="primary" onClick={onCheckout} disabled={cart.length === 0 || (posMode === 'custom' && !customerName)}>
-            {posMode === 'retail' ? 'Quick Pay' : editingOrderId ? 'Update Order' : 'Create Order'}
-          </Button>
+          {editingOrderId && (
+            <div className="grid grid-cols-2 gap-2">
+              <Button type="button" variant="secondary" onClick={onCancelEdit}>Cancel</Button>
+              <Button type="button" variant="secondary" onClick={onReset}>Reset</Button>
+            </div>
+          )}
+          {/*
+            The primary takes the full width while editing — it is alone on its
+            row, and it is the one action that commits the change.
+          */}
+          <div className={editingOrderId ? 'grid grid-cols-1 gap-2' : 'grid grid-cols-2 gap-2'}>
+            {!editingOrderId && <Button type="button" variant="secondary" onClick={onReset}>Reset</Button>}
+            {/*
+              No left icon: the label alone (Quick Pay / Update Order / Create
+              Order) names the action, and the button is the one dark fill on the
+              screen, so a glyph in front of it would compete with the label for the
+              same eye.
+            */}
+            <Button type="button" variant="primary" onClick={onCheckout} disabled={cart.length === 0 || (posMode === 'custom' && !customerName)}>
+              {posMode === 'retail' ? 'Quick Pay' : editingOrderId ? 'Update Order' : 'Create Order'}
+            </Button>
+          </div>
         </div>
         {/*
           Muted ink, no icon — the line is a precondition nudge, not a failure.
