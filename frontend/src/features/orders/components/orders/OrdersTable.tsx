@@ -188,7 +188,7 @@ export function OrdersTable({
                     <TableHead className="text-right">Balance</TableHead>
                   </>
                 ) : (
-                  <TableHead colSpan={6} className="font-semibold text-app-ink dark:text-zinc-100">
+                  <TableHead colSpan={6} className="!font-medium">
                     {formatSelectedCount(selection.count)}
                   </TableHead>
                 )}

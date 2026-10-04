@@ -433,18 +433,14 @@
   --app-tint-amber: #fef5e7;
   /* Theme-independent: the dialog dim is a focus cue, not a surface. */
   --app-scrim: rgb(0 0 0 / 0.45);
-  /* The wash behind WHITE TEXT laid over an image — the "Ref:" badge on a design preview.
-     This was the app's only hardcoded hex background (`bg-[#666666]`), which is what made it
-     worth a token rather than another arbitrary value.
-
-     Theme-independent, like `--app-scrim`: it sits on arbitrary artwork, so it must be dark
-     enough for white text whatever is underneath, and the page's own light/dark mode does not
-     change what it is dimming. It is NOT `--app-scrim`, which is a focus cue at 45% and would
-     put white text under 4.5:1 over a white image; and it is NOT `--app-scrim-modal`, whose own
-     comment says it exists so that it is not shared with other readers. 80% of #383838 keeps
-     white text above 4.5:1 at the worst case (a white image) and only improves as the artwork
-     darkens. */
-  --app-scrim-badge: rgb(56 56 56 / 0.8);
+  /* `--app-scrim-badge` was here — the wash behind white text on the "Ref:" badge over a design
+     preview. The badge was removed on the manager's instruction (2026-10-04), and the token had
+     exactly one reader, so it went with it. Left as a note rather than deleted silently: if a
+     white-on-artwork overlay ever comes back, this is the value it wants (80% of #383838 keeps
+     white text above 4.5:1 at the worst case, a white image, and only improves as the artwork
+     darkens) — and it is theme-independent like `--app-scrim`, because it dims arbitrary
+     artwork rather than a surface. It was NOT `--app-scrim` (a 45% focus cue, under 4.5:1 here)
+     and not `--app-scrim-modal` (whose comment says it exists so that it is not shared). */
   /* The dialog's OWN dim, and deliberately not `--app-scrim`.
 
      `--app-scrim` has two other readers — the mobile nav overlay and the

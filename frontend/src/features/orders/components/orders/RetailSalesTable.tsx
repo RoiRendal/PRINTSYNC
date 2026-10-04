@@ -252,7 +252,7 @@ export function RetailSalesTable({ onNewOrder, onRefresh }: RetailSalesTableProp
                       <TableHead className="text-right">Total</TableHead>
                     </>
                   ) : (
-                    <TableHead colSpan={5} className="font-semibold text-app-ink dark:text-zinc-100">
+                    <TableHead colSpan={5} className="!font-medium">
                       {formatSelectedCount(selection.count)}
                     </TableHead>
                   )}

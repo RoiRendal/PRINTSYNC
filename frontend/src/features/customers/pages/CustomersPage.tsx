@@ -321,7 +321,7 @@ export default function CustomersPage() {
                           <TableHead>Date Created</TableHead>
                         </>
                       ) : (
-                        <TableHead colSpan={4} className="font-semibold text-app-ink dark:text-zinc-100">
+                        <TableHead colSpan={4} className="!font-medium">
                           {formatSelectedCount(selection.count)}
                         </TableHead>
                       )}

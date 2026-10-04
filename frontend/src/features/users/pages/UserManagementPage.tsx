@@ -350,7 +350,7 @@ export default function UserManagement() {
                           <TableHead>Position</TableHead>
                         </>
                       ) : (
-                        <TableHead colSpan={5} className="font-semibold text-app-ink dark:text-zinc-100">
+                        <TableHead colSpan={5} className="!font-medium">
                           {formatSelectedCount(selection.count)}
                         </TableHead>
                       )}

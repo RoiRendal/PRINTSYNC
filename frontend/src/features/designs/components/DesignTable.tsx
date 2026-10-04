@@ -77,7 +77,7 @@ export function DesignTable({ designs, onEdit, selection, footer }: DesignTableP
                   <TableHead>Added</TableHead>
                 </>
               ) : (
-                <TableHead colSpan={DATA_COLUMNS} className="font-semibold text-app-ink dark:text-zinc-100">
+                <TableHead colSpan={DATA_COLUMNS} className="!font-medium">
                   {formatSelectedCount(selection.count)}
                 </TableHead>
               )}

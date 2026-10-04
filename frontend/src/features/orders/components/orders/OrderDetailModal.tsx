@@ -290,9 +290,6 @@ export function OrderDetailModal({ order, onClose, onEditOrder, onAdvancePhase, 
                       {activeLineItemDesign ? (
                         <div className="relative aspect-square overflow-hidden rounded-[var(--radius-card)] border">
                           <img src={activeLineItemDesign.imageUrl} alt="Custom design" className="h-full w-full object-contain" />
-                          <div className="absolute right-2 top-2 rounded-full bg-[var(--app-scrim-badge)] px-2 py-1 text-3xs font-regular text-white">
-                            Ref: {activeLineItem?.designId || order.designId}
-                          </div>
                         </div>
                       ) : <ImageFallback label="No design attached" />}
                     </div>
