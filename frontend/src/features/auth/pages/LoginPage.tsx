@@ -23,7 +23,7 @@ import { useAuth } from '../../../app/stores/useAuthStore';
     - the heading is small. ERPNext's `.page-card-head h4` is `var(--text-xl)` = **17px / 600**,
       and there is NO subtitle. Ours was 30px/700 with a line of copy under it.
     - the labels are `sr-only` and the PLACEHOLDERS carry the meaning, exactly as the reference
-      does (`<label class="form-label sr-only">` + `placeholder="jane@example.com"`). The label
+      does (`<label class="form-label sr-only">` + `placeholder="jose@example.com"`). The label
       element stays for screen readers and for clicking; only its paint is removed.
 
   ⚠ NOT copied, on the manager's call:
@@ -102,7 +102,7 @@ export default function LoginPage() {
                     type="email"
                     value={email}
                     onChange={(event) => setEmail(event.target.value)}
-                    placeholder="jane@example.com"
+                    placeholder="jose@example.com"
                     className="pl-[35px]"
                     autoComplete="email"
                     required

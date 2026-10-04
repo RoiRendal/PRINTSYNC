@@ -1,6 +1,5 @@
 import { forwardRef } from 'react';
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
-import { LoaderCircle } from './icons';
 import { cn } from '../../lib/cn';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
@@ -16,6 +15,21 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
    */
   variant?: ButtonVariant;
   size?: ButtonSize;
+  /**
+   * Disables the button and dims it. **It draws NO spinner.**
+   *
+   * The app has no spinner left anywhere — `CONVENTIONS.md` → "Loading states — a shape, never a
+   * spinner". A wait draws the shape of what is coming, and for a button that shape IS the button;
+   * the dim is the state.
+   *
+   * It used to swap `leftIcon` for a `LoaderCircle`, which put an icon beside the label the moment
+   * it was pressed — reported by the manager (2026-10-04) as a breach of "minimize use of icons".
+   * It could not even animate: `check-flat-ui` bans `animate-*`, so it rendered as a static glyph
+   * that read as a broken icon rather than progress.
+   *
+   * `aria-busy` carries the state for assistive tech instead — the part a screen reader needs and
+   * the eye does not.
+   */
   isLoading?: boolean;
   fullWidth?: boolean;
   leftIcon?: ReactNode;
@@ -129,6 +143,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         ref={ref}
         type={type}
         disabled={disabled || isLoading}
+        aria-busy={isLoading || undefined}
         className={cn(
           'inline-flex cursor-pointer items-center justify-center gap-2 rounded-[var(--radius-button)] font-regular tracking-[0.02em]',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-border-control)] focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-zinc-950',
@@ -141,9 +156,9 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         )}
         {...props}
       >
-        {isLoading ? <LoaderCircle className="h-3.5 w-3.5" aria-hidden="true" /> : leftIcon}
+        {leftIcon}
         {children}
-        {!isLoading && rightIcon}
+        {rightIcon}
       </button>
     );
   },
