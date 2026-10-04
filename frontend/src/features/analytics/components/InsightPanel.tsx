@@ -26,7 +26,7 @@ export function InsightPanel({ state, onGenerate }: InsightPanelProps) {
           {state.isLoading ? 'Generating...' : 'Generate Insights'}
         </Button>
       </div>
-      <p className="mt-2 text-2xs font-bold text-app-text-muted dark:text-zinc-500">Last generated: {formatInsightTime(state.lastGeneratedAt)}</p>
+      <p className="mt-2 text-2xs font-regular text-app-text-muted dark:text-zinc-500">Last generated: {formatInsightTime(state.lastGeneratedAt)}</p>
 
       {/*
         The failure is a line of text, not a replacement for the card. The chart

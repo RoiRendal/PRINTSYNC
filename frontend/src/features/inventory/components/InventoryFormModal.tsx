@@ -172,7 +172,7 @@ export function InventoryFormModal({
               ) : (
                 <div className="flex flex-col items-center gap-2 p-5 text-center text-app-text-muted dark:text-zinc-500">
                   <ImageIcon className="h-14 w-14 opacity-40" aria-hidden="true" />
-                  <span className="text-2xs font-bold">No image yet</span>
+                  <span className="text-2xs font-regular">No image yet</span>
                 </div>
               )}
             </div>

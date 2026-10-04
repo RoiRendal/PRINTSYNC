@@ -56,7 +56,7 @@ export const NotificationPanel = React.forwardRef<
           <Bell className="h-4 w-4 text-app-text-muted dark:text-zinc-500" aria-hidden="true" />
           <h3 className="text-sm font-bold text-app-ink dark:text-zinc-100">Notifications</h3>
           {unreadCount > 0 && (
-            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-app-danger px-1.5 text-2xs font-bold text-white">
+            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-app-danger px-1.5 text-2xs font-regular text-white">
               {unreadCount}
             </span>
           )}

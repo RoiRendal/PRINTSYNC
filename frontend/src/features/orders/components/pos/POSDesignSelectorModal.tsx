@@ -25,7 +25,7 @@ export function POSDesignSelectorModal({ isOpen, designs, onSelect, onClose }: P
                 <img src={design.imageUrl} alt={design.name} className="h-full w-full object-cover" />
               </div>
               <div className="p-2">
-                <p className="truncate text-2xs font-bold text-app-ink dark:text-zinc-100">{design.name}</p>
+                <p className="truncate text-2xs font-regular text-app-ink dark:text-zinc-100">{design.name}</p>
                 <p className="text-3xs text-app-text-muted dark:text-zinc-500">{design.category}</p>
               </div>
             </button>

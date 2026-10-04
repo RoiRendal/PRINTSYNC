@@ -87,7 +87,7 @@ export function InlineAlert({
         <button
           type="button"
           onClick={onDismiss}
-          className="shrink-0 cursor-pointer text-2xs font-bold text-app-text-muted underline decoration-dotted underline-offset-2 hover:text-app-ink dark:text-zinc-400 dark:hover:text-zinc-100"
+          className="shrink-0 cursor-pointer text-2xs font-regular text-app-text-muted underline decoration-dotted underline-offset-2 hover:text-app-ink dark:text-zinc-400 dark:hover:text-zinc-100"
         >
           Dismiss
         </button>

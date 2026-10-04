@@ -110,7 +110,7 @@ export function CustomerSelector({ customers, customerId, customerName, onChange
       )}
 
       {selectedCustomer && (
-        <div className="mt-1.5 flex items-center gap-1.5 text-2xs font-bold text-app-accent dark:text-app-accent-soft">
+        <div className="mt-1.5 flex items-center gap-1.5 text-2xs font-regular text-app-accent dark:text-app-accent-soft">
           <span className="inline-block h-1.5 w-1.5 rounded-full bg-app-accent" />
           Linked to customer record
         </div>

@@ -198,7 +198,7 @@ export function InventoryImageGrid({
                       a button: the card is the target, exactly as a row is.
                     */}
                     <div className="flex items-baseline justify-between gap-2 border-t border-[var(--app-border-hairline)] pt-2">
-                      <span className={`text-2xs font-bold tabular-nums ${isLowStock ? 'text-app-danger dark:text-red-300' : 'text-app-ink dark:text-zinc-100'}`}>
+                      <span className={`text-2xs font-medium tabular-nums ${isLowStock ? 'text-app-danger dark:text-red-300' : 'text-app-ink dark:text-zinc-100'}`}>
                         {item.stock} in stock
                       </span>
                       <span className="text-2xs tabular-nums text-app-text-muted dark:text-zinc-400">

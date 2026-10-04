@@ -342,17 +342,17 @@ export function RetailSalesTable({ onNewOrder, onRefresh }: RetailSalesTableProp
           <div className="max-h-[60vh] space-y-4 overflow-y-auto pr-1 scrollbar-hide">
             <div className="flex items-start justify-between border-b pb-3">
               <div className="space-y-0.5">
-                <p className="text-3xs font-bold text-app-text-muted">Reference ID</p>
-                <p className="tabular-nums text-2xs font-bold">#{history.selectedTransaction.id}</p>
+                <p className="text-3xs font-regular text-app-text-muted">Reference ID</p>
+                <p className="tabular-nums text-2xs font-regular">#{history.selectedTransaction.id}</p>
               </div>
               <div className="space-y-0.5 text-right">
-                <p className="text-3xs font-bold text-app-text-muted">Date &amp; Time</p>
+                <p className="text-3xs font-regular text-app-text-muted">Date &amp; Time</p>
                 <p className="text-2xs font-medium">{history.selectedTransaction.date}</p>
               </div>
             </div>
 
             <div className="space-y-2">
-              <p className="text-3xs font-bold text-app-text-muted">Items Purchased</p>
+              <p className="text-3xs font-regular text-app-text-muted">Items Purchased</p>
               <div className="max-h-36 space-y-1 overflow-y-auto pr-1 scrollbar-hide">
                 {history.selectedTransaction.items.map((item, idx) => (
                   <div key={`${item.id}-${idx}`} className="flex items-center justify-between rounded-xl border p-2 text-2xs">
@@ -371,11 +371,11 @@ export function RetailSalesTable({ onNewOrder, onRefresh }: RetailSalesTableProp
               {(history.selectedTransaction.discount ?? 0) > 0 && <div className="flex justify-between"><span>Discount</span><span className="tabular-nums">−₱{(history.selectedTransaction.discount ?? 0).toFixed(2)}</span></div>}
               <div className="flex justify-between"><span>VAT ({history.selectedTransaction.vatRatePercent ?? 12}%)</span><span className="tabular-nums">₱{history.selectedTransaction.tax.toFixed(2)}</span></div>
               <div className="mt-2 flex items-center justify-between border-t pt-2">
-                <span className="text-2xs font-bold text-app-ink dark:text-zinc-100">Total Amount</span>
+                <span className="text-2xs font-regular text-app-ink dark:text-zinc-100">Total Amount</span>
                 <span className="tabular-nums text-sm font-bold text-app-ink dark:text-zinc-100">₱{history.selectedTransaction.total.toFixed(2)}</span>
               </div>
               <div className="mt-2 flex items-center justify-between rounded-xl bg-[var(--app-state-hover)] p-2 dark:bg-[var(--app-tint-gray)]">
-                <span className="text-3xs font-bold text-app-ink dark:text-zinc-100">Payment</span>
+                <span className="text-3xs font-regular text-app-ink dark:text-zinc-100">Payment</span>
                 <Badge variant="accent">{history.selectedTransaction.paymentMethod}</Badge>
               </div>
             </div>

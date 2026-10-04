@@ -46,7 +46,7 @@ function ImageFallback({ label }: { label: string }) {
   return (
     <div className="flex aspect-square flex-col items-center justify-center gap-2 rounded-[var(--radius-card)] border border-dashed bg-[var(--app-state-hover)] text-app-text-muted dark:bg-[var(--app-state-hover)] dark:text-zinc-500">
       <ImageIcon className="h-8 w-8 opacity-35" aria-hidden="true" />
-      <p className="px-3 text-center text-2xs font-bold">{label}</p>
+      <p className="px-3 text-center text-2xs font-regular">{label}</p>
     </div>
   );
 }
@@ -272,7 +272,7 @@ export function OrderDetailModal({ order, onClose, onEditOrder, onAdvancePhase, 
                       {activeLineItemDesign ? (
                         <div className="relative aspect-square overflow-hidden rounded-[var(--radius-card)] border">
                           <img src={activeLineItemDesign.imageUrl} alt="Custom design" className="h-full w-full object-contain" />
-                          <div className="absolute right-2 top-2 rounded-full bg-[#666666] px-2 py-1 text-3xs font-bold text-white">
+                          <div className="absolute right-2 top-2 rounded-full bg-[#666666] px-2 py-1 text-3xs font-regular text-white">
                             Ref: {activeLineItem?.designId || order.designId}
                           </div>
                         </div>
@@ -308,22 +308,22 @@ export function OrderDetailModal({ order, onClose, onEditOrder, onAdvancePhase, 
                   {payments.map((payment) => (
                     <div key={payment.id} className="flex items-center justify-between rounded-[var(--radius-card)] border p-2.5">
                       <div className="flex items-center gap-2">
-                        <span className={cn('flex h-6 w-6 items-center justify-center rounded-full text-2xs font-bold', payment.method === 'Cash' ? 'bg-[var(--app-tint-green)] text-app-success' : payment.method === 'Card' ? 'bg-[var(--app-tint-accent)] text-app-accent' : 'bg-[var(--app-tint-purple)] text-app-violet')}>
+                        <span className={cn('flex h-6 w-6 items-center justify-center rounded-full text-2xs font-regular', payment.method === 'Cash' ? 'bg-[var(--app-tint-green)] text-app-success' : payment.method === 'Card' ? 'bg-[var(--app-tint-accent)] text-app-accent' : 'bg-[var(--app-tint-purple)] text-app-violet')}>
                           {payment.method[0]}
                         </span>
                         <div>
-                          <p className="text-2xs font-bold text-app-ink dark:text-zinc-100">{payment.method}</p>
+                          <p className="text-2xs font-regular text-app-ink dark:text-zinc-100">{payment.method}</p>
                           <p className="text-2xs text-app-text-muted dark:text-zinc-500">{payment.createdAt.slice(0, 10)}</p>
                         </div>
                       </div>
-                      <span className="tabular-nums text-2xs font-bold text-app-ink dark:text-zinc-100">{currencySymbol}{payment.amount.toFixed(2)}</span>
+                      <span className="tabular-nums text-2xs font-medium text-app-ink dark:text-zinc-100">{currencySymbol}{payment.amount.toFixed(2)}</span>
                     </div>
                   ))}
                 </div>
               )}
 
               <form onSubmit={handleRecordPayment} className="space-y-2 border-t pt-3">
-                <p className="text-2xs font-bold text-app-text-muted dark:text-zinc-500">Record Payment</p>
+                <p className="text-2xs font-semibold text-app-text-muted dark:text-zinc-500">Record Payment</p>
                 <div className="grid grid-cols-2 gap-2">
                   <Input type="number" min={0.01} step="0.01" className="text-xs" placeholder="Amount" value={paymentAmount} onChange={(e) => setPaymentAmount(e.target.value)} required />
                   <Select className="text-xs" value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value as 'Cash' | 'Card' | 'Other')}>

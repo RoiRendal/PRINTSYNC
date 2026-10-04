@@ -217,7 +217,7 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
                     the bell's box. `px-0.5` is deliberate: at `px-1` the "9+"
                     label alone widens the pill back across the icon. */}
                 {unreadCount > 0 && (
-                  <span className="absolute -right-1 -top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full border border-white bg-app-danger px-0.5 text-2xs font-bold text-white dark:border-zinc-950">
+                  <span className="absolute -right-1 -top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full border border-white bg-app-danger px-0.5 text-2xs font-regular text-white dark:border-zinc-950">
                     {unreadCount > 9 ? '9+' : unreadCount}
                   </span>
                 )}
@@ -257,7 +257,7 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
                       the same family as Button/Input rather than a one-off. The
                       button wrapper matches it so the focus ring hugs the avatar's
                       own corners instead of cutting across them. */}
-                  <div className="flex h-7 w-7 items-center justify-center rounded-[var(--radius-card)] bg-app-accent text-2xs font-bold text-[var(--app-accent-ink)]">
+                  <div className="flex h-7 w-7 items-center justify-center rounded-[var(--radius-card)] bg-app-accent text-2xs font-regular text-[var(--app-accent-ink)]">
                     {initials}
                   </div>
                 </button>
