@@ -286,6 +286,32 @@
   --radius-pill: 9999px;
 }
 
+/* The desk's maximum width, and the only token here that is theme-INDEPENDENT —
+   a measurement does not change with the colour scheme, so it is deliberately
+   NOT restated in `.dark`.
+
+   ERPNext stops stretching on a wide monitor, and this is the number it stops
+   at. Every band of its chrome is a Bootstrap `.container`: the navbar
+   (`navbar.html`), the page head and the page body (`ui/page.html`) all carry
+   that class, and Bootstrap caps `.container` at 540 / 840 / 1090 / 1290px from
+   the 576 / 768 / 992 / 1200px breakpoints up. Because each of those steps is
+   wider than the viewport that selects it, only the last one can ever bind —
+   measured live on erpnext-demo (frappe 15.56.1) at a 1600 / 1920 / 2400 /
+   3000px window, `.page-body` resolved to `max-width: 1290px` every time and
+   its left edge tracked `(viewport - 1290) / 2` exactly. So the ladder collapses
+   to a flat 1290px, and that flat value is what is recorded here.
+
+   The sidebar is INSIDE the capped box, not beside it: in `page.html` the
+   `.layout-side-section` sits within `.container.page-body`, so on a wide
+   monitor the whole desk — sidebar included — centres as one column. That is
+   visible in the reference at 60% zoom, where the sidebar has drifted well in
+   from the left edge of the window.
+
+   Read by `AppLayout`, which applies it to the shell row. */
+:root {
+  --app-content-max-width: 1290px;
+}
+
 :root {
   color-scheme: light;
   --app-surface: #f5f5f7;
