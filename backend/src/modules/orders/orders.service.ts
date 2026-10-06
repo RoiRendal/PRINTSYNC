@@ -9,7 +9,7 @@ import type {
 import { AppError } from '../../shared/errors.js';
 import { loadInChunks } from '../../shared/chunkedQuery.js';
 import { logger } from '../../shared/logger.js';
-import { calculateRange, createPaginatedResponse } from '../../shared/pagination.js';
+import { calculateRange, createPaginatedResponse, fetchAllPages } from '../../shared/pagination.js';
 import { getShopTimeZone, toShopDateKey } from '../../shared/shopClock.js';
 import { auditRpcArguments } from '../../shared/requestContext.js';
 import { ORDER_STATUSES } from './orderStatuses.js';
@@ -584,11 +584,31 @@ export async function deleteOrder(supabase: SupabaseClient, id: string, actorId:
 }
 
 export async function exportOrders(supabase: SupabaseClient, branchId: string): Promise<OrderRecord[]> {
-  const { data, error } = await supabase
-    .from('orders')
-    .select(orderSelect)
-    .eq('branch_id', branchId)
-    .order('created_at', { ascending: false });
-  if (error) throw new AppError(503, 'ORDERS_LOOKUP_FAILED', 'Orders could not be loaded.');
-  return mapOrders(supabase, data, branchId);
+  // Read ASCENDING, then reverse below, so the export still presents newest
+  // first. The direction is deliberate: paging an ascending read is stable
+  // while the shop is trading, because a newly created order lands at the END,
+  // past the pages already read — so nothing shifts and no row is duplicated or
+  // skipped. Paging a descending read would let one new order push every later
+  // row down by one and quietly corrupt the export.
+  //
+  // `id` breaks ties: two orders can share a `created_at`, and offset paging
+  // needs a total order to be correct.
+  const rows = await fetchAllPages(async (start, end) => {
+    const { data, error } = await supabase
+      .from('orders')
+      .select(orderSelect)
+      .eq('branch_id', branchId)
+      .order('created_at', { ascending: true })
+      .order('id', { ascending: true })
+      .range(start, end);
+    if (error) {
+      throw new AppError(
+        503,
+        'ORDERS_LOOKUP_FAILED',
+        "We couldn't read the orders for this export. Please try again. If it keeps happening, contact your administrator.",
+      );
+    }
+    return data;
+  });
+  return mapOrders(supabase, [...rows].reverse(), branchId);
 }

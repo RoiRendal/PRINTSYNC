@@ -454,7 +454,9 @@ describe('payments.service', () => {
   });
 
   describe('exportTransactions', () => {
-    it('reads the whole branch without a range', async () => {
+    // A read with no `.range()` stops at PostgREST's 1,000-row ceiling and says
+    // nothing — a silent hole in a backup. The export must page explicitly.
+    it('reads the branch in explicit pages, not in one un-ranged read', async () => {
       const db = createFakeSupabase();
       queueTransactionList(db, [TRANSACTION_ROW]);
       queueShopTimeZone(db);
@@ -462,8 +464,27 @@ describe('payments.service', () => {
       const transactions = await exportTransactions(db.client, BRANCH);
 
       assert.equal(transactions.length, 1);
-      assert.equal(FakeSupabase.filterOf(db.callsFor('sales_transactions')[0], 'range'), undefined);
-      assert.ok(FakeSupabase.hasFilter(db.callsFor('sales_transactions')[0], 'eq', ['branch_id', BRANCH]));
+      const call = db.callsFor('sales_transactions')[0];
+      assert.deepEqual(FakeSupabase.filterOf(call, 'range'), [0, 999]);
+      assert.ok(FakeSupabase.hasFilter(call, 'eq', ['branch_id', BRANCH]));
+    });
+
+    it('pages in a stable order and still presents newest first', async () => {
+      const db = createFakeSupabase();
+      queueTransactionList(db, [
+        { ...TRANSACTION_ROW, id: 'txn-old' },
+        { ...TRANSACTION_ROW, id: 'txn-new' },
+      ]);
+      queueShopTimeZone(db);
+
+      const transactions = await exportTransactions(db.client, BRANCH);
+
+      const call = db.callsFor('sales_transactions')[0];
+      assert.deepEqual(FakeSupabase.filtersOf(call, 'order'), [
+        ['created_at', { ascending: true }],
+        ['id', { ascending: true }],
+      ]);
+      assert.deepEqual(transactions.map((transaction) => transaction.id), ['txn-new', 'txn-old']);
     });
 
     it('maps a lookup failure to a 503', async () => {
