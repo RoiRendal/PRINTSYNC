@@ -241,7 +241,19 @@ export function buildStockMovementsSheet(movements: StockMovementRecord[]): Shee
     { header: 'Item', width: 30 },
     { header: 'SKU', width: 16 },
     { header: 'Change', width: 10, numFmt: SIGNED_FORMAT, align: 'right' },
-    { header: 'Reason', width: 34 },
+    /*
+     * "Stock on Hand" and not "Stock": beside a `Change` column, a bare "Stock"
+     * does not say whether it is the level before, after, or a running balance.
+     *
+     * ⚠ It is the item's **current** level — the same number for every movement
+     * of the same item, not a running balance. A running balance would be a lie
+     * for a window that starts mid-history: the opening quantity is not in the
+     * export, so the column could not be made to add up.
+     *
+     * The owner asked for the `Reason` column to be dropped; the reason is still
+     * recorded on every movement, so it can come back without a migration.
+     */
+    { header: 'Stock on Hand', width: 14, numFmt: INTEGER_FORMAT, align: 'right' },
     { header: 'Recorded By', width: 22 },
   ];
   const rows: CellValue[][] = movements.map((movement) => [
@@ -249,7 +261,7 @@ export function buildStockMovementsSheet(movements: StockMovementRecord[]): Shee
     movement.itemName,
     movement.sku,
     movement.quantity,
-    movement.reason,
+    movement.stockOnHand,
     movement.actorName ?? '',
   ]);
   return { name: 'Stock movements', columns, rows };
