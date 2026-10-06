@@ -24,6 +24,9 @@ import { formatSelectedCount } from '../../../../shared/lib/selectionLabels';
 import { TOOLBAR_ROW_CLASS, TOOLBAR_SEARCH_WIDTH_CLASS } from '../../../../shared/lib/toolbar';
 import { useBusinessBranding } from '../../../../app/providers/BusinessBrandingProvider';
 import type { RowSelection } from '../../../../shared/hooks/useRowSelection';
+// The `#PS-…` reference rule now lives in shared/lib so the audit log names an
+// order the same way this column does. It used to be written inline below.
+import { formatOrderRef } from '../../../../shared/lib/orderRef';
 import type { Order } from '../../types';
 import { isCustomOrder } from '../../utils/orderType';
 
@@ -205,7 +208,7 @@ export function OrdersTable({
                   else. `undefined` where the cell shows the em dash, which
                   `cellTitle` turns into no tooltip at all.
                 */
-                const orderRef = `#${order.id.length > 10 ? order.id.replace('ORD-', 'PS-').slice(-8) : order.id}`;
+                const orderRef = formatOrderRef(order.id);
                 const balanceText = isCustom ? `${currencySymbol}${(order.balanceDue ?? 0).toFixed(2)}` : undefined;
                 return (
                   <TableRow key={order.id} className="cursor-pointer" onClick={() => onSelectOrder(order)}>

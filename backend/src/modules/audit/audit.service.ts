@@ -1,4 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+// ⚠ Only TYPE imports from `@printsync/shared-types` — never a value import.
+// The package is a type-only dependency: the backend declares no runtime
+// dependency on it and does not resolve it, so importing a value compiles under
+// `tsx` (which honours tsconfig paths) and then fails from `dist` at runtime.
 import type { AuditLogRecord, ListAuditLogsParams, ListAuditLogsResult } from '@printsync/shared-types';
 import { AppError } from '../../shared/errors.js';
 
@@ -66,6 +70,113 @@ async function resolveActorNames(
   return new Map(data.map((profile) => [profile.id as string, profile.name as string]));
 }
 
+/**
+ * Where to find a human name for each kind of thing the log records.
+ *
+ * `order` is deliberately absent. It has no name column to read — no
+ * `order_number` exists anywhere in the schema — and its readable reference
+ * (`#PS-…`) is a *display* rule that already lives in the frontend, where both
+ * surfaces that show it can share it. The viewer derives it from `entityId`.
+ *
+ * Two types are listed with a `money` column because they have no name at all —
+ * a payment and a sale are identified by their amount, which is what a person
+ * would actually recognise them by, and which beats a UUID.
+ *
+ * Anything NOT listed here simply gets no name, and the viewer falls back to the
+ * raw identifier. That is a deliberate stop: `design_asset` and `inventory_asset`
+ * are Storage objects with no row to look up, and `auth` events carry no
+ * `entityId` in the first place.
+ */
+interface EntityNameSource {
+  table: string;
+  /** The column to read. */
+  column: string;
+  /** `money` renders the value as pesos. Omit for plain text. */
+  format?: 'money';
+}
+
+const ENTITY_NAME_SOURCES: Record<string, EntityNameSource> = {
+  customer: { table: 'customers', column: 'name' },
+  design: { table: 'designs', column: 'name' },
+  inventory_item: { table: 'inventory_items', column: 'name' },
+  supplier: { table: 'suppliers', column: 'name' },
+  // `auth.login_succeeded` / `auth.logout` are `entityType: 'user'`, so a
+  // sign-in row names the person who signed in.
+  user: { table: 'profiles', column: 'name' },
+  // The table is `operating_expenses`; `category` is its only identifying text
+  // (`description` is optional and routinely empty).
+  expense: { table: 'operating_expenses', column: 'category' },
+  // `entityId` for a business-settings row is the BRANCH id, not a settings row.
+  business_settings: { table: 'branches', column: 'name' },
+  order_payment: { table: 'order_payments', column: 'amount', format: 'money' },
+  sales_transaction: { table: 'sales_transactions', column: 'total', format: 'money' },
+};
+
+function formatMoney(value: number): string {
+  return `₱${value.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+function formatEntityName(source: EntityNameSource, raw: unknown): string | null {
+  if (raw === null || raw === undefined) return null;
+  if (source.format === 'money') {
+    const amount = Number(raw);
+    return Number.isFinite(amount) ? formatMoney(amount) : null;
+  }
+  const text = String(raw).trim();
+  return text === '' ? null : text;
+}
+
+/**
+ * Resolves every row's record to a name, keyed `"<entityType>:<entityId>"`.
+ *
+ * One `.in()` query per entity type present on the page — not one per row, and
+ * not one per type in the table above. A page of audit rows is usually one or
+ * two types, so the typical cost is a single extra round trip.
+ *
+ * Like the actor names, this is best-effort: it must never fail the read.
+ */
+async function resolveEntityNames(
+  supabase: SupabaseClient,
+  rows: AuditLogRow[],
+): Promise<Map<string, string>> {
+  const idsByType = new Map<string, Set<string>>();
+  for (const row of rows) {
+    if (!row.entity_id || !ENTITY_NAME_SOURCES[row.entity_type]) continue;
+    const ids = idsByType.get(row.entity_type) ?? new Set<string>();
+    ids.add(row.entity_id);
+    idsByType.set(row.entity_type, ids);
+  }
+
+  const found = await Promise.all(
+    [...idsByType].map(async ([entityType, ids]) => {
+      const source = ENTITY_NAME_SOURCES[entityType];
+      if (!source) return [];
+
+      const { data, error } = await supabase
+        .from(source.table)
+        .select(`id, ${source.column}`)
+        .in('id', [...ids]);
+
+      if (error || !data) return [];
+
+      const pairs: [string, string][] = [];
+      for (const entry of data as unknown as Record<string, unknown>[]) {
+        const name = formatEntityName(source, entry[source.column]);
+        if (name !== null) pairs.push([`${entityType}:${String(entry.id)}`, name]);
+      }
+      return pairs;
+    }),
+  );
+
+  return new Map(found.flat());
+}
+
+/** The name for one row, or `null` when there is none to show. */
+function entityNameFor(row: AuditLogRow, resolved: Map<string, string>): string | null {
+  if (!row.entity_id) return null;
+  return resolved.get(`${row.entity_type}:${row.entity_id}`) ?? null;
+}
+
 export async function listAuditLogs(
   supabase: SupabaseClient,
   input: ListAuditLogsInput,
@@ -90,6 +201,7 @@ export async function listAuditLogs(
     new Set(rows.map((row) => row.actor_id).filter((id): id is string => typeof id === 'string' && id !== '')),
   );
   const actorNames = await resolveActorNames(supabase, actorIds);
+  const entityNames = await resolveEntityNames(supabase, rows);
 
   return {
     items: rows.map<AuditLogRecord>((row) => ({
@@ -101,6 +213,7 @@ export async function listAuditLogs(
       action: row.action,
       entityType: row.entity_type,
       entityId: row.entity_id,
+      entityName: entityNameFor(row, entityNames),
       metadata: row.metadata ?? {},
       ipAddress: row.ip_address,
       userAgent: row.user_agent,
