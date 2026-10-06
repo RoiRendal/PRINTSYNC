@@ -9,6 +9,7 @@ import {
   shopDateParts,
   shopDayEnd,
   shopDayStart,
+  shopDayWindow,
   shopToday,
   toShopDateKey,
 } from '../../src/shared/shopClock.js';
@@ -149,5 +150,43 @@ describe('resolving the shop time zone from settings', () => {
 
     // The cache is the reason this is affordable in a row-mapping loop.
     assert.equal(supabase.callsFor('business_settings').length, 1);
+  });
+});
+
+/**
+ * The window a "today" export filters `created_at` on. Getting this wrong is
+ * invisible in a spreadsheet — the file simply holds the wrong day's records.
+ */
+describe('shared/shopClock — shopDayWindow', () => {
+  it('spans the shop\'s own midnight to midnight, not UTC\'s', () => {
+    const window = shopDayWindow('2026-10-06', 'Asia/Manila');
+
+    // Manila is UTC+8, so the local day starts at 16:00 UTC the day before.
+    assert.equal(window.from, '2026-10-05T16:00:00.000Z');
+    assert.equal(window.to, '2026-10-06T15:59:59.999Z');
+  });
+
+  // The reason this exists: `created_at >= '2026-10-06'` would miss the whole
+  // morning shift, because 07:30 local is still the previous day in UTC.
+  it('includes a sale rung up early in the morning', () => {
+    const window = shopDayWindow('2026-10-06', 'Asia/Manila');
+    const morningSale = new Date('2026-10-05T23:30:00.000Z'); // 07:30 local
+
+    assert.ok(morningSale >= new Date(window.from));
+    assert.ok(morningSale <= new Date(window.to));
+  });
+
+  it('excludes the instant the next day begins', () => {
+    const window = shopDayWindow('2026-10-06', 'Asia/Manila');
+    const nextMidnight = new Date('2026-10-06T16:00:00.000Z'); // 00:00 local on the 7th
+
+    assert.ok(nextMidnight > new Date(window.to));
+  });
+
+  it('runs for exactly 24 hours in a zone without daylight saving', () => {
+    const window = shopDayWindow('2026-10-06', 'Asia/Manila');
+    const span = new Date(window.to).getTime() - new Date(window.from).getTime();
+
+    assert.equal(span, 24 * 60 * 60 * 1000 - 1);
   });
 });

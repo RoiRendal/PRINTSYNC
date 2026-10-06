@@ -168,6 +168,30 @@ export function shopToday(timeZone: string = DEFAULT_SHOP_TIME_ZONE, now: Date =
   return toShopDateKey(now, timeZone);
 }
 
+/**
+ * One whole shop day, as the inclusive ISO instants a query filters on.
+ *
+ * `created_at` is `timestamptz`, so a "today" filter has to be a pair of
+ * instants, not a date string — and they must be the shop's own midnight-to-
+ * midnight, not UTC's. A UTC boundary would cut the morning shift in half: a
+ * sale rung up at 07:30 local is still the previous day in UTC, so filtering
+ * `created_at >= '2026-10-06'` would miss it.
+ */
+export interface ShopDayWindow {
+  from: string;
+  to: string;
+}
+
+export function shopDayWindow(
+  dateKey: string = shopToday(),
+  timeZone: string = DEFAULT_SHOP_TIME_ZONE,
+): ShopDayWindow {
+  return {
+    from: shopDayStart(dateKey, timeZone).toISOString(),
+    to: shopDayEnd(dateKey, timeZone).toISOString(),
+  };
+}
+
 interface CachedTimeZone {
   value: string;
   expiresAt: number;

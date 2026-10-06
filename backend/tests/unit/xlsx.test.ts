@@ -115,4 +115,63 @@ describe('shared/xlsx', () => {
       assert.equal((await loadSheet([])).autoFilter == null, true);
     });
   });
+
+  describe('the total row', () => {
+    async function loadTotalledSheet() {
+      const buffer = await renderWorkbook(
+        buildWorkbook({
+          name: 'Orders',
+          columns: COLUMNS,
+          rows: [
+            [NASTY_NAME, 1234.5, excelDate('2026-10-06')],
+            ['Ana Reyes', 100, excelDate('2026-10-05')],
+          ],
+          total: { column: 'Amount', label: 'Total order value (2 orders)', value: 1334.5 },
+        }),
+      );
+      const workbook = new ExcelJS.Workbook();
+      await workbook.xlsx.load(buffer as unknown as ArrayBuffer);
+      const sheet = workbook.getWorksheet('Orders');
+      assert.ok(sheet, 'expected an Orders worksheet');
+      return sheet;
+    }
+
+    it('writes the label and the value under the data, below a blank row', async () => {
+      const sheet = await loadTotalledSheet();
+
+      // Header 1, records 2-3, blank 4, total 5.
+      assert.equal(sheet.getCell('A4').value, null, 'row 4 must be blank');
+      assert.equal(sheet.getCell('A5').value, 'Total order value (2 orders)');
+      assert.equal(sheet.getCell('B5').value, 1334.5);
+    });
+
+    it('carries the column money format onto the total', async () => {
+      const sheet = await loadTotalledSheet();
+
+      assert.equal(sheet.getCell('B5').numFmt, '"₱"#,##0.00;[Red]-"₱"#,##0.00');
+    });
+
+    it('makes the total bold so it reads as a total', async () => {
+      const sheet = await loadTotalledSheet();
+
+      assert.equal(sheet.getCell('A5').font.bold, true);
+      assert.equal(sheet.getCell('B5').font.bold, true);
+    });
+
+    // The reason the blank row exists: a filter range that swallowed the total
+    // would let a sort drop it into the middle of the records.
+    it('keeps the filter range off the total row', async () => {
+      const sheet = await loadTotalledSheet();
+
+      // exceljs normalises the filter to a range string on load; the header is
+      // row 1 and the records are rows 2-3, so the range must stop at row 3.
+      assert.equal(sheet.autoFilter, 'A1:C3', 'the filter must stop at the last record');
+    });
+
+    it('writes no total row when none is asked for', async () => {
+      const sheet = await loadSheet([[NASTY_NAME, 1, null]]);
+
+      assert.equal(sheet.getCell('A3').value, null);
+    });
+  });
 });

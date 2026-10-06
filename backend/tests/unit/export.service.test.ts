@@ -5,7 +5,10 @@ import type { InventoryItem } from '@printsync/shared-types';
 import {
   buildInventorySheet,
   buildOrdersSheet,
+  buildStockMovementsSheet,
   buildTransactionsSheet,
+  totalCompletedSales,
+  totalOrderValue,
 } from '../../src/modules/export/export.service.js';
 import type { OrderRecord } from '../../src/modules/orders/orders.service.js';
 import type { TransactionRecord } from '../../src/modules/payments/payments.service.js';
@@ -233,6 +236,119 @@ describe('modules/export/export.service', () => {
       assert.deepEqual(sheet.rows, []);
       assert.equal(sheet.columns.length, 12);
       assert.equal(sheet.name, 'Inventory');
+    });
+  });
+
+  describe('totals', () => {
+    it('totals the orders it was given and names the count', () => {
+      const sheet = buildOrdersSheet([order, { ...order, amount: 500.25 }], '₱');
+
+      assert.equal(sheet.total?.column, 'Amount');
+      assert.equal(sheet.total?.value, 5000.25);
+      assert.equal(sheet.total?.label, 'Total order value (2 orders)');
+    });
+
+    it('says "order" rather than "orders" for a single one', () => {
+      const sheet = buildOrdersSheet([order], '₱');
+
+      assert.equal(sheet.total?.label, 'Total order value (1 order)');
+    });
+
+    // Money summed as floats would put 0.30000000000000004 in the cell. The
+    // format hides it on screen; the stored value would still be wrong.
+    it('rounds a floating-point total to cents', () => {
+      const sheet = buildOrdersSheet(
+        [{ ...order, amount: 0.1 }, { ...order, amount: 0.2 }],
+        '₱',
+      );
+
+      assert.equal(sheet.total?.value, 0.3);
+    });
+
+    it('totals sales over completed rows only, and says so', () => {
+      const sheet = buildTransactionsSheet(
+        [walkIn, { ...walkIn, id: 'txn-void', status: 'voided', total: 9999 }],
+        '₱',
+      );
+
+      assert.equal(sheet.total?.column, 'Total');
+      assert.equal(sheet.total?.value, walkIn.total);
+      assert.equal(sheet.total?.label, 'Total sales, completed only (1 of 2 rows)');
+    });
+
+    it('has no total to write when there is nothing to total', () => {
+      const sheet = buildOrdersSheet([], '₱');
+
+      assert.equal(sheet.total?.value, 0);
+      assert.equal(sheet.total?.label, 'Total order value (no orders)');
+    });
+
+    // Shared with the on-screen summary, so the file and the page cannot drift.
+    it('produces the same number through the shared rule', () => {
+      assert.deepEqual(totalOrderValue([order, { ...order, amount: 99.5 }]), {
+        count: 2,
+        total: 4599.5,
+      });
+      assert.deepEqual(totalCompletedSales([walkIn, { ...walkIn, status: 'voided' }]), {
+        count: 1,
+        total: walkIn.total,
+      });
+    });
+  });
+
+  describe('stock movements sheet', () => {
+    it('lists what changed, why, and who did it', () => {
+      const sheet = buildStockMovementsSheet([
+        {
+          id: 'mv-1',
+          itemName: 'Tarpaulin 8x4',
+          sku: 'TRP-8X4',
+          quantity: -3,
+          reason: 'Sold at the till',
+          actorName: 'Ana Reyes',
+          createdAt: '2026-10-06T02:15:00.000Z',
+        },
+      ]);
+
+      assert.deepEqual(headers(sheet), [
+        'Recorded At',
+        'Item',
+        'SKU',
+        'Change',
+        'Reason',
+        'Recorded By',
+      ]);
+      assert.equal(sheet.name, 'Stock movements');
+      assert.equal(cell(sheet, 0, 'Item'), 'Tarpaulin 8x4');
+      assert.equal(cell(sheet, 0, 'Change'), -3);
+      assert.equal(cell(sheet, 0, 'Reason'), 'Sold at the till');
+      assert.equal(cell(sheet, 0, 'Recorded By'), 'Ana Reyes');
+      assert.ok(cell(sheet, 0, 'Recorded At') instanceof Date);
+    });
+
+    it('shows a decrease in red', () => {
+      const sheet = buildStockMovementsSheet([]);
+
+      assert.equal(formatOf(sheet, 'Change'), '#,##0;[Red]-#,##0');
+    });
+
+    // The name lookup is best-effort, so a movement with no resolved actor must
+    // still export rather than fail the download.
+    it('leaves the actor blank rather than dropping the movement', () => {
+      const sheet = buildStockMovementsSheet([
+        {
+          id: 'mv-2',
+          itemName: 'Paper, A4',
+          sku: 'PPR-A4',
+          quantity: 500,
+          reason: 'Delivery',
+          actorName: null,
+          createdAt: '2026-10-06T03:00:00.000Z',
+        },
+      ]);
+
+      assert.equal(sheet.rows.length, 1);
+      assert.equal(cell(sheet, 0, 'Recorded By'), '');
     });
   });
 });
