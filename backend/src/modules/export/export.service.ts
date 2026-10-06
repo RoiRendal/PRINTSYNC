@@ -100,10 +100,16 @@ export function buildInventorySheet(items: InventoryItem[], currencySymbol: stri
 }
 
 /**
- * `Customer` is blank for an anonymous walk-in sale — the column is
- * `not null default ''`, so "no customer" is a real value here and not a missing
- * field. It is written blank rather than as a guess like "Walk-in", which would
- * turn a data gap into a false statement.
+ * `Customer` shows **Walk-in** for an anonymous sale, which the Boss asked for
+ * explicitly — a blank cell reads as data the export failed to retrieve.
+ *
+ * The wording is not invented here: `PrintableDocumentView` already prints
+ * `Walk-in` on a receipt with no customer, so the spreadsheet and the piece of
+ * paper a customer walks away with now say the same thing.
+ *
+ * The underlying value is still the empty string (the column is
+ * `not null default ''`); the label is applied here, at the point of display, so
+ * nothing that reads the transaction thinks a customer was recorded.
  */
 export function buildTransactionsSheet(
   transactions: TransactionRecord[],
@@ -126,7 +132,7 @@ export function buildTransactionsSheet(
   const rows: CellValue[][] = transactions.map((transaction) => [
     transaction.id,
     excelDate(transaction.date),
-    transaction.customer,
+    transaction.customer || 'Walk-in',
     transaction.status,
     transaction.paymentMethod,
     transaction.subtotal,

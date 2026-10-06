@@ -168,12 +168,12 @@ describe('modules/export/export.service', () => {
       assert.equal(cell(sheet, 0, 'Customer'), 'Maria Santos');
     });
 
-    // Blank, not "Walk-in": the column is `not null default ''`, so an anonymous
-    // sale has no customer. Inventing a label would state something untrue.
-    it('leaves an anonymous walk-in sale blank rather than guessing', () => {
+    // The Boss asked for this explicitly: a blank cell reads as data the export
+    // failed to retrieve. "Walk-in" is the wording the receipt already uses.
+    it('labels an anonymous walk-in sale as Walk-in', () => {
       const sheet = buildTransactionsSheet([walkIn], '₱');
 
-      assert.equal(cell(sheet, 0, 'Customer'), '');
+      assert.equal(cell(sheet, 0, 'Customer'), 'Walk-in');
     });
   });
 
