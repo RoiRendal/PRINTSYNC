@@ -40,6 +40,13 @@ interface OrdersTableProps {
   /** Re-reads the current page of orders from the server. */
   onRefresh: () => void;
   /**
+   * A refresh is in flight, so the rows are stale but still worth reading.
+   *
+   * The page dims them; the table only stops a second fetch landing on the
+   * first. See `InventoryTable` for the full note.
+   */
+  isRefreshing?: boolean;
+  /**
    * Deletes every ticked row. The table no longer deletes one row at a time: the
    * row's trash button was removed so a delete can only come from the header
    * control, which is the one place that can state how many rows it will take.
@@ -65,6 +72,7 @@ export function OrdersTable({
   onSelectOrder,
   onNewOrder,
   onRefresh,
+  isRefreshing = false,
   onDeleteSelected,
   selection,
   pendingOrderIds,
@@ -98,6 +106,7 @@ export function OrdersTable({
             onClick={onRefresh}
             aria-label="Refresh"
             title="Refresh"
+            disabled={isRefreshing}
             className="shrink-0"
           >
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -141,127 +150,129 @@ export function OrdersTable({
       </CardHeader>
 
       <CardContent>
-        <TableContainer className="rounded-none border-0 bg-transparent">
-          <Table>
-            {/*
-              Seven columns: the tick box, then six data columns. "Type" and
-              "Paid" were cut — see the header comment below for why.
-            */}
-            <colgroup>
-              <col style={{ width: '44px' }} />
-              <col style={{ width: '150px' }} />
-              <col style={{ width: '300px' }} />
-              <col style={{ width: '170px' }} />
-              <col style={{ width: '140px' }} />
-              <col style={{ width: '140px' }} />
-              <col style={{ width: '140px' }} />
-            </colgroup>
-            <TableHeader>
-              <TableRow className="hover:bg-transparent">
-                <TableSelectHead>
-                  <Checkbox
-                    checked={selection.allSelected}
-                    indeterminate={selection.isIndeterminate}
-                    disabled={orders.length === 0}
-                    onChange={selection.toggleAll}
-                    aria-label="Select all orders on this page"
-                  />
-                </TableSelectHead>
-                {/*
-                  When rows are ticked the whole header collapses to just the
-                  "# items selected" message (ERPNext item-list behaviour) — every
-                  column label disappears. The message spans all six data columns
-                  so nothing reads as a stray header.
+        {/* A refresh dims the rows rather than deleting the card. */}
+        <div aria-busy={isRefreshing} className={isRefreshing ? 'opacity-60' : undefined}>
+          <TableContainer className="rounded-none border-0 bg-transparent">
+            <Table>
+              {/*
+                Seven columns: the tick box, then six data columns. "Type" and
+                "Paid" were cut — see the header comment below for why.
+              */}
+              <colgroup>
+                <col style={{ width: '44px' }} />
+                <col style={{ width: '150px' }} />
+                <col style={{ width: '300px' }} />
+                <col style={{ width: '170px' }} />
+                <col style={{ width: '140px' }} />
+                <col style={{ width: '140px' }} />
+                <col style={{ width: '140px' }} />
+              </colgroup>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableSelectHead>
+                    <Checkbox
+                      checked={selection.allSelected}
+                      indeterminate={selection.isIndeterminate}
+                      disabled={orders.length === 0}
+                      onChange={selection.toggleAll}
+                      aria-label="Select all orders on this page"
+                    />
+                  </TableSelectHead>
+                  {/*
+                    When rows are ticked the whole header collapses to just the
+                    "# items selected" message (ERPNext item-list behaviour) — every
+                    column label disappears. The message spans all six data columns
+                    so nothing reads as a stray header.
 
-                  Two columns were cut. "Type" said only Custom or Retail, which
-                  the row already carries: a retail sale's Value, Paid and
-                  Balance cells all read "—", so its shape is the label. "Paid"
-                  was a running total the staff never act on from this list —
-                  the balance is the figure that decides whether to chase a
-                  payment, and it stays. Six columns is also inside ERPNext's
-                  own four-to-six band.
-                */}
-                {selection.count === 0 ? (
-                  <>
-                    <TableHead>Order ID</TableHead>
-                    <TableHead>Project / Client</TableHead>
-                    <TableHead>Work Phase</TableHead>
-                    <TableHead className="text-right">Due Date</TableHead>
-                    <TableHead className="text-right">Value</TableHead>
-                    <TableHead className="text-right">Balance</TableHead>
-                  </>
-                ) : (
-                  <TableHead colSpan={6} className="!font-medium">
-                    {formatSelectedCount(selection.count)}
-                  </TableHead>
-                )}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {orders.map((order) => {
-                const isPending = pendingOrderIds.has(order.id);
-                const isCustom = isCustomOrder(order);
-                /*
-                  The display strings are built once and handed to BOTH the cell
-                  and its tooltip, so the two cannot drift apart — the tooltip
-                  completes the text on screen rather than restating something
-                  else. `undefined` where the cell shows the em dash, which
-                  `cellTitle` turns into no tooltip at all.
-                */
-                const orderRef = formatOrderRef(order.id);
-                const balanceText = isCustom ? `${currencySymbol}${(order.balanceDue ?? 0).toFixed(2)}` : undefined;
-                return (
-                  <TableRow key={order.id} className="cursor-pointer" onClick={() => onSelectOrder(order)}>
-                    {/*
-                      The tick has to stop here. The whole row opens the order, and
-                      without this a click on the box would open the detail modal
-                      on top of the tick the user was aiming for.
-                    */}
-                    <TableSelectCell onClick={(event) => event.stopPropagation()}>
-                      <Checkbox
-                        checked={selection.has(order.id)}
-                        onChange={() => selection.toggle(order.id)}
-                        aria-label={`Select order ${order.id}`}
-                      />
-                    </TableSelectCell>
-                    <TableCell className="text-app-ink dark:text-zinc-100" title={cellTitle('Order ID', orderRef)}>
-                      {orderRef}
-                    </TableCell>
-                    <TableCell title={cellTitle('Project / Client', order.customer)}>
-                      <span className="text-app-ink dark:text-zinc-100">{order.customer}</span>
-                    </TableCell>
-                    <TableCell title={cellTitle('Work Phase', order.status)}>
-                      {/* `min-w-0`: a flex child refuses to shrink below its
-                          content, so without it the row is cut with no ellipsis. */}
-                      <div className="flex min-w-0 items-center gap-1.5">
-                        <StatusLabel
-                          /*
-                            `neutral` — and it is written out rather than left to
-                            the default, because "a work phase carries no colour"
-                            is a decision, not an omission. The words name the
-                            phase; see the note in `Badge.tsx`.
-                          */
-                          tone="neutral"
-                          className={isPending ? 'opacity-60' : undefined}
-                        >
-                          {order.status}
-                        </StatusLabel>
-                        {/*
-                          The phase on screen has already moved — this says the server has not
-                          confirmed it yet. Without it, a slow write looks like nothing is happening.
+                    Two columns were cut. "Type" said only Custom or Retail, which
+                    the row already carries: a retail sale's Value, Paid and
+                    Balance cells all read "—", so its shape is the label. "Paid"
+                    was a running total the staff never act on from this list —
+                    the balance is the figure that decides whether to chase a
+                    payment, and it stays. Six columns is also inside ERPNext's
+                    own four-to-six band.
+                  */}
+                  {selection.count === 0 ? (
+                    <>
+                      <TableHead>Order ID</TableHead>
+                      <TableHead>Project / Client</TableHead>
+                      <TableHead>Work Phase</TableHead>
+                      <TableHead className="text-right">Due Date</TableHead>
+                      <TableHead className="text-right">Value</TableHead>
+                      <TableHead className="text-right">Balance</TableHead>
+                    </>
+                  ) : (
+                    <TableHead colSpan={6} className="!font-medium">
+                      {formatSelectedCount(selection.count)}
+                    </TableHead>
+                  )}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {orders.map((order) => {
+                  const isPending = pendingOrderIds.has(order.id);
+                  const isCustom = isCustomOrder(order);
+                  /*
+                    The display strings are built once and handed to BOTH the cell
+                    and its tooltip, so the two cannot drift apart — the tooltip
+                    completes the text on screen rather than restating something
+                    else. `undefined` where the cell shows the em dash, which
+                    `cellTitle` turns into no tooltip at all.
+                  */
+                  const orderRef = formatOrderRef(order.id);
+                  const balanceText = isCustom ? `${currencySymbol}${(order.balanceDue ?? 0).toFixed(2)}` : undefined;
+                  return (
+                    <TableRow key={order.id} className="cursor-pointer" onClick={() => onSelectOrder(order)}>
+                      {/*
+                        The tick has to stop here. The whole row opens the order, and
+                        without this a click on the box would open the detail modal
+                        on top of the tick the user was aiming for.
+                      */}
+                      <TableSelectCell onClick={(event) => event.stopPropagation()}>
+                        <Checkbox
+                          checked={selection.has(order.id)}
+                          onChange={() => selection.toggle(order.id)}
+                          aria-label={`Select order ${order.id}`}
+                        />
+                      </TableSelectCell>
+                      <TableCell className="text-app-ink dark:text-zinc-100" title={cellTitle('Order ID', orderRef)}>
+                        {orderRef}
+                      </TableCell>
+                      <TableCell title={cellTitle('Project / Client', order.customer)}>
+                        <span className="text-app-ink dark:text-zinc-100">{order.customer}</span>
+                      </TableCell>
+                      <TableCell title={cellTitle('Work Phase', order.status)}>
+                        {/* `min-w-0`: a flex child refuses to shrink below its
+                            content, so without it the row is cut with no ellipsis. */}
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <StatusLabel
+                            /*
+                              `neutral` — and it is written out rather than left to
+                              the default, because "a work phase carries no colour"
+                              is a decision, not an omission. The words name the
+                              phase; see the note in `Badge.tsx`.
+                            */
+                            tone="neutral"
+                            className={isPending ? 'opacity-60' : undefined}
+                          >
+                            {order.status}
+                          </StatusLabel>
+                          {/*
+                            The phase on screen has already moved — this says the server has not
+                            confirmed it yet. Without it, a slow write looks like nothing is happening.
 
-                          A SHAPE, not a spinner — see `CONVENTIONS.md`, "Loading states — a shape,
-                          never a spinner". It was a `LoaderCircle`, which could not even animate
-                          (`check-flat-ui` bans `animate-*`), so it rendered as a frozen ring that
-                          read as a broken icon rather than as progress. The bar is the app's own
-                          `Skeleton`, in the slot the glyph occupied; the status text dims with it,
-                          so the pair reads "provisional" rather than "here is the new phase".
-                        */}
-                        {isPending && (
-                          <span role="status" aria-label="Saving phase change" className="inline-flex items-center">
-                            <Skeleton className="h-3.5 w-6 rounded-[4px]" />
-                          </span>
-                        )}
+                            A SHAPE, not a spinner — see `CONVENTIONS.md`, "Loading states — a shape,
+                            never a spinner". It was a `LoaderCircle`, which could not even animate
+                            (`check-flat-ui` bans `animate-*`), so it rendered as a frozen ring that
+                            read as a broken icon rather than as progress. The bar is the app's own
+                            `Skeleton`, in the slot the glyph occupied; the status text dims with it,
+                            so the pair reads "provisional" rather than "here is the new phase".
+                          */}
+                          {isPending && (
+                            <span role="status" aria-label="Saving phase change" className="inline-flex items-center">
+                              <Skeleton className="h-3.5 w-6 rounded-[4px]" />
+                            </span>
+                          )}
                       </div>
                     </TableCell>
                     <TableCell className="text-right tabular-nums" title={cellTitle('Due Date', order.dueDate)}>
@@ -301,6 +312,7 @@ export function OrdersTable({
             </TableBody>
           </Table>
         </TableContainer>
+        </div>
       </CardContent>
       {footer ? <div className="border-t px-4 py-3">{footer}</div> : null}
     </Card>

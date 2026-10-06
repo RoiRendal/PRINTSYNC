@@ -34,6 +34,14 @@ interface InventoryTableProps {
   onSearchTermChange: (value: string) => void;
   /** Re-reads the stock list from the server. */
   onRefresh: () => void;
+  /**
+   * A refresh is in flight.
+   *
+   * The rows themselves are the parent's problem — the page dims them from the
+   * store's `isLoading`/`isRevalidating`, and this table only has to stop the
+   * button from firing a second fetch on top of the first.
+   */
+  isRefreshing?: boolean;
   onAddItem: () => void;
   onEditItem: (item: InventoryItem) => void;
   /**
@@ -56,6 +64,7 @@ export function InventoryTable({
   searchTerm,
   onSearchTermChange,
   onRefresh,
+  isRefreshing = false,
   onAddItem,
   onEditItem,
   onDeleteSelected,
@@ -92,6 +101,7 @@ export function InventoryTable({
             onClick={onRefresh}
             aria-label="Refresh"
             title="Refresh"
+            disabled={isRefreshing}
             className="shrink-0"
           >
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -138,89 +148,101 @@ export function InventoryTable({
       </CardHeader>
 
       <CardContent>
-        <TableContainer className="rounded-none border-0 bg-transparent">
-          <Table>
-            <colgroup>
-              <col style={{ width: '44px' }} />
-              <col style={{ width: '120px' }} />
-              <col style={{ width: '240px' }} />
-              <col style={{ width: '120px' }} />
-              <col style={{ width: '100px' }} />
-              <col style={{ width: '110px' }} />
-            </colgroup>
-            <TableHeader>
-              <TableRow className="hover:bg-transparent">
-                <TableSelectHead>
-                  <Checkbox
-                    checked={selection.allSelected}
-                    indeterminate={selection.isIndeterminate}
-                    disabled={items.length === 0}
-                    onChange={selection.toggleAll}
-                    aria-label="Select all stock items on this page"
-                  />
-                </TableSelectHead>
-                {/*
-                  When rows are ticked the whole header collapses to just the
-                  "# items selected" message (ERPNext item-list behaviour); every
-                  column label disappears. colSpan 5 = all five data columns.
-                */}
-                {selection.count === 0 ? (
-                  <>
-                    <TableHead>SKU</TableHead>
-                    <TableHead>Material Description</TableHead>
-                    <TableHead className="text-center">Category</TableHead>
-                    <TableHead className="text-right">Stock</TableHead>
-                    <TableHead className="text-right">Price</TableHead>
-                  </>
-                ) : (
-                  <TableHead colSpan={5} className="!font-medium">
-                    {formatSelectedCount(selection.count)}
-                  </TableHead>
-                )}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {items.map((item) => {
-                /*
-                 * The alert colour for this level, or `null` when the figure is
-                 * healthy and wears the cell's own ink. See `stockFigureClass`:
-                 * out of stock is red, merely low is the warning tone.
-                 */
-                const stockAlert = stockFigureClass(item);
-                return (
-                  <TableRow key={item.id} className="cursor-pointer" onClick={() => onEditItem(item)}>
-                    <TableSelectCell onClick={(event) => event.stopPropagation()}>
-                      <Checkbox
-                        checked={selection.has(item.id)}
-                        onChange={() => selection.toggle(item.id)}
-                        aria-label={`Select ${item.sku}`}
-                      />
-                    </TableSelectCell>
-                    <TableCell className="text-app-text-muted dark:text-zinc-500" title={cellTitle('SKU', item.sku)}>{item.sku}</TableCell>
-                    <TableCell className="text-app-ink dark:text-zinc-100" title={cellTitle('Material Description', item.name)}>{item.name}</TableCell>
-                    <TableCell className="text-center" title={cellTitle('Category', item.category)}><StatusLabel tone="gray">{item.category}</StatusLabel></TableCell>
-                    <TableCell className="text-right tabular-nums" title={cellTitle('Stock', item.stock)}>
-                      <span className={stockAlert ?? 'text-app-ink dark:text-zinc-100'}>{item.stock}</span>
-                    </TableCell>
-                    <TableCell
-                      className="text-right tabular-nums text-app-ink dark:text-zinc-200"
-                      title={cellTitle('Price', `₱${item.price.toFixed(2)}`)}
-                    >
-                      ₱{item.price.toFixed(2)}
+        {/*
+          A refresh dims what is already on screen instead of replacing it.
+
+          Before this, the page returned a skeleton in place of the whole card
+          whenever `isLoading` was true — and `refresh()` sets exactly that, so
+          pressing Refresh threw away the search box, the view picker and the
+          toolbar you had just clicked, then rebuilt them. This keeps the card
+          and replaces only the row bodies' appearance. `aria-busy` is the
+          screen-reader half; the dim is the visual half.
+        */}
+        <div aria-busy={isRefreshing} className={isRefreshing ? 'opacity-60' : undefined}>
+          <TableContainer className="rounded-none border-0 bg-transparent">
+            <Table>
+              <colgroup>
+                <col style={{ width: '44px' }} />
+                <col style={{ width: '120px' }} />
+                <col style={{ width: '240px' }} />
+                <col style={{ width: '120px' }} />
+                <col style={{ width: '100px' }} />
+                <col style={{ width: '110px' }} />
+              </colgroup>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableSelectHead>
+                    <Checkbox
+                      checked={selection.allSelected}
+                      indeterminate={selection.isIndeterminate}
+                      disabled={items.length === 0}
+                      onChange={selection.toggleAll}
+                      aria-label="Select all stock items on this page"
+                    />
+                  </TableSelectHead>
+                  {/*
+                    When rows are ticked the whole header collapses to just the
+                    "# items selected" message (ERPNext item-list behaviour); every
+                    column label disappears. colSpan 5 = all five data columns.
+                  */}
+                  {selection.count === 0 ? (
+                    <>
+                      <TableHead>SKU</TableHead>
+                      <TableHead>Material Description</TableHead>
+                      <TableHead className="text-center">Category</TableHead>
+                      <TableHead className="text-right">Stock</TableHead>
+                      <TableHead className="text-right">Price</TableHead>
+                    </>
+                  ) : (
+                    <TableHead colSpan={5} className="!font-medium">
+                      {formatSelectedCount(selection.count)}
+                    </TableHead>
+                  )}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {items.map((item) => {
+                  /*
+                   * The alert colour for this level, or `null` when the figure is
+                   * healthy and wears the cell's own ink. See `stockFigureClass`:
+                   * out of stock is red, merely low is the warning tone.
+                   */
+                  const stockAlert = stockFigureClass(item);
+                  return (
+                    <TableRow key={item.id} className="cursor-pointer" onClick={() => onEditItem(item)}>
+                      <TableSelectCell onClick={(event) => event.stopPropagation()}>
+                        <Checkbox
+                          checked={selection.has(item.id)}
+                          onChange={() => selection.toggle(item.id)}
+                          aria-label={`Select ${item.sku}`}
+                        />
+                      </TableSelectCell>
+                      <TableCell className="text-app-text-muted dark:text-zinc-500" title={cellTitle('SKU', item.sku)}>{item.sku}</TableCell>
+                      <TableCell className="text-app-ink dark:text-zinc-100" title={cellTitle('Material Description', item.name)}>{item.name}</TableCell>
+                      <TableCell className="text-center" title={cellTitle('Category', item.category)}><StatusLabel tone="gray">{item.category}</StatusLabel></TableCell>
+                      <TableCell className="text-right tabular-nums" title={cellTitle('Stock', item.stock)}>
+                        <span className={stockAlert ?? 'text-app-ink dark:text-zinc-100'}>{item.stock}</span>
+                      </TableCell>
+                      <TableCell
+                        className="text-right tabular-nums text-app-ink dark:text-zinc-200"
+                        title={cellTitle('Price', `₱${item.price.toFixed(2)}`)}
+                      >
+                        ₱{item.price.toFixed(2)}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+                {items.length === 0 && (
+                  <TableRow className="hover:bg-transparent">
+                    <TableCell colSpan={6} className="whitespace-normal py-14 text-center">
+                      <EmptyState title="No stock items found" icon={<Package className="h-8 w-8 opacity-20" aria-hidden="true" />} />
                     </TableCell>
                   </TableRow>
-                );
-              })}
-              {items.length === 0 && (
-                <TableRow className="hover:bg-transparent">
-                  <TableCell colSpan={6} className="whitespace-normal py-14 text-center">
-                    <EmptyState title="No stock items found" icon={<Package className="h-8 w-8 opacity-20" aria-hidden="true" />} />
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </TableContainer>
+                )}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        </div>
       </CardContent>
 
       {/*

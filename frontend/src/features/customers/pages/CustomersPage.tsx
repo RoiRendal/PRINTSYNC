@@ -218,8 +218,16 @@ export default function CustomersPage() {
     }
   };
 
-  if (isLoading) return <TableSkeleton columns={4} className="min-h-64" />;
-  if (error) return <ErrorState message={error} onRetry={refresh} className="min-h-64" />;
+  /*
+   * The skeleton is only for the FIRST paint.
+   *
+   * It used to fire on any `isLoading`, which `refresh()` also sets — so pressing
+   * Refresh replaced the whole card, toolbar included, with a placeholder. Once
+   * the page has rows, a reload dims them instead (see `isRefreshing` below); the
+   * framework has `hasLoaded` for exactly this distinction.
+   */
+  if (isLoading && customers.length === 0) return <TableSkeleton columns={4} className="min-h-64" />;
+  if (error && customers.length === 0) return <ErrorState message={error} onRetry={refresh} className="min-h-64" />;
 
   return (
     <div className="space-y-5">
@@ -239,6 +247,7 @@ export default function CustomersPage() {
                   onClick={() => refresh()}
                   aria-label="Refresh"
                   title="Refresh"
+                  disabled={isLoading}
                   className="shrink-0"
                 >
                   <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -280,95 +289,98 @@ export default function CustomersPage() {
               </div>
             </CardHeader>
             <CardContent>
-              <TableContainer className="rounded-none border-0 bg-transparent">
-                <Table>
-                  {/*
-                    Five columns: the tick box and four data columns. "Notes" was
-                    cut. `customers.notes` is a long free-text field, so it was
-                    the one column that could never be read from a one-line row —
-                    a clipped paragraph tells you nothing. It is still editable on
-                    the customer form and still matched by search; what changes is
-                    that the list stops pretending to show it.
-                  */}
-                  <colgroup>
-                    <col style={{ width: '44px' }} />
-                    <col style={{ width: '280px' }} />
-                    <col style={{ width: '200px' }} />
-                    <col style={{ width: '340px' }} />
-                    <col style={{ width: '160px' }} />
-                  </colgroup>
-                  <TableHeader>
-                    <TableRow className="hover:bg-transparent">
-                      <TableSelectHead>
-                        <Checkbox
-                          checked={selection.allSelected}
-                          indeterminate={selection.isIndeterminate}
-                          disabled={filtered.length === 0}
-                          onChange={selection.toggleAll}
-                          aria-label="Select all customers on this page"
-                        />
-                      </TableSelectHead>
-                      {/*
-                        When rows are ticked the whole header collapses to just the
-                        "# items selected" message (ERPNext item-list behaviour);
-                        every column label disappears. colSpan 4 = all four data columns.
-                      */}
-                      {selection.count === 0 ? (
-                        <>
-                          <TableHead>Name</TableHead>
-                          <TableHead>Phone</TableHead>
-                          <TableHead>Email</TableHead>
-                          <TableHead>Date Created</TableHead>
-                        </>
-                      ) : (
-                        <TableHead colSpan={4} className="!font-medium">
-                          {formatSelectedCount(selection.count)}
-                        </TableHead>
-                      )}
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filtered.map((customer) => (
-                      <TableRow key={customer.id} className="cursor-pointer" onClick={() => openEdit(customer)}>
-                        <TableSelectCell onClick={(event) => event.stopPropagation()}>
-                          <Checkbox
-                            checked={selection.has(customer.id)}
-                            onChange={() => selection.toggle(customer.id)}
-                            aria-label={`Select ${customer.name}`}
-                          />
-                        </TableSelectCell>
-                        {/*
-                          The name alone. The 32px ringed initials tile that sat
-                          beside it was the same rounded box the icon frames were;
-                          a table row is identified by its text, not by a badge.
-                        */}
-                        <TableCell title={cellTitle('Name', customer.name)}>
-                          <span className="leading-none text-app-ink dark:text-zinc-100">{customer.name}</span>
-                        </TableCell>
-                        <TableCell title={cellTitle('Phone', customer.phone)}>{customer.phone || '—'}</TableCell>
-                        <TableCell title={cellTitle('Email', customer.email)}>{customer.email || '—'}</TableCell>
-                        <TableCell className="text-app-text-muted dark:text-zinc-500" title={cellTitle('Date Created', customer.createdAt.slice(0, 10))}>{customer.createdAt.slice(0, 10)}</TableCell>
-                      </TableRow>
-                    ))}
-                    {filtered.length === 0 && (
+              {/* A refresh dims the rows rather than deleting the card. */}
+              <div aria-busy={isLoading && customers.length > 0} className={isLoading && customers.length > 0 ? 'opacity-60' : undefined}>
+                <TableContainer className="rounded-none border-0 bg-transparent">
+                  <Table>
+                    {/*
+                      Five columns: the tick box and four data columns. "Notes" was
+                      cut. `customers.notes` is a long free-text field, so it was
+                      the one column that could never be read from a one-line row —
+                      a clipped paragraph tells you nothing. It is still editable on
+                      the customer form and still matched by search; what changes is
+                      that the list stops pretending to show it.
+                    */}
+                    <colgroup>
+                      <col style={{ width: '44px' }} />
+                      <col style={{ width: '280px' }} />
+                      <col style={{ width: '200px' }} />
+                      <col style={{ width: '340px' }} />
+                      <col style={{ width: '160px' }} />
+                    </colgroup>
+                    <TableHeader>
                       <TableRow className="hover:bg-transparent">
-                        <TableCell colSpan={5} className="whitespace-normal py-10 text-center text-sm text-app-text-muted dark:text-zinc-500">No customers match your search.</TableCell>
+                        <TableSelectHead>
+                          <Checkbox
+                            checked={selection.allSelected}
+                            indeterminate={selection.isIndeterminate}
+                            disabled={filtered.length === 0}
+                            onChange={selection.toggleAll}
+                            aria-label="Select all customers on this page"
+                          />
+                        </TableSelectHead>
+                        {/*
+                          When rows are ticked the whole header collapses to just the
+                          "# items selected" message (ERPNext item-list behaviour);
+                          every column label disappears. colSpan 4 = all four data columns.
+                        */}
+                        {selection.count === 0 ? (
+                          <>
+                            <TableHead>Name</TableHead>
+                            <TableHead>Phone</TableHead>
+                            <TableHead>Email</TableHead>
+                            <TableHead>Date Created</TableHead>
+                          </>
+                        ) : (
+                          <TableHead colSpan={4} className="!font-medium">
+                            {formatSelectedCount(selection.count)}
+                          </TableHead>
+                        )}
                       </TableRow>
-                    )}
-                  </TableBody>
-                </Table>
-              </TableContainer>
-              {/*
-                Only when there is more than one page. The band exists to frame the
-                pager, so an empty pager would leave a stray strip under the last
-                row — which is why the two tables that take a `footer` prop are
-                handed one only when it has something in it.
-              */}
-              {total > limit && (
-                <div className="border-t px-4 py-3">
-                  <Pagination page={page} limit={limit} total={total} onPageChange={goToPage} />
+                    </TableHeader>
+                    <TableBody>
+                      {filtered.map((customer) => (
+                        <TableRow key={customer.id} className="cursor-pointer" onClick={() => openEdit(customer)}>
+                          <TableSelectCell onClick={(event) => event.stopPropagation()}>
+                            <Checkbox
+                              checked={selection.has(customer.id)}
+                              onChange={() => selection.toggle(customer.id)}
+                              aria-label={`Select ${customer.name}`}
+                            />
+                          </TableSelectCell>
+                          {/*
+                            The name alone. The 32px ringed initials tile that sat
+                            beside it was the same rounded box the icon frames were;
+                            a table row is identified by its text, not by a badge.
+                          */}
+                          <TableCell title={cellTitle('Name', customer.name)}>
+                            <span className="leading-none text-app-ink dark:text-zinc-100">{customer.name}</span>
+                          </TableCell>
+                          <TableCell title={cellTitle('Phone', customer.phone)}>{customer.phone || '—'}</TableCell>
+                          <TableCell title={cellTitle('Email', customer.email)}>{customer.email || '—'}</TableCell>
+                          <TableCell className="text-app-text-muted dark:text-zinc-500" title={cellTitle('Date Created', customer.createdAt.slice(0, 10))}>{customer.createdAt.slice(0, 10)}</TableCell>
+                        </TableRow>
+                      ))}
+                      {filtered.length === 0 && (
+                        <TableRow className="hover:bg-transparent">
+                          <TableCell colSpan={5} className="whitespace-normal py-10 text-center text-sm text-app-text-muted dark:text-zinc-500">No customers match your search.</TableCell>
+                        </TableRow>
+                      )}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+                {/*
+                  Only when there is more than one page. The band exists to frame the
+                  pager, so an empty pager would leave a stray strip under the last
+                  row — which is why the two tables that take a `footer` prop are
+                  handed one only when it has something in it.
+                */}
+                {total > limit && (
+                  <div className="border-t px-4 py-3">
+                    <Pagination page={page} limit={limit} total={total} onPageChange={goToPage} />
                 </div>
               )}
+              </div>
             </CardContent>
           </Card>
 

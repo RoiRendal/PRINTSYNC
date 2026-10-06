@@ -170,8 +170,20 @@ export default function AuditLogPage() {
 
   /* Audit Log is the one list table with no checkbox column — nothing in the log
      is deletable — so the skeleton drops the select column with it. */
+  /*
+   * The guard is for the FIRST paint, and it deliberately steps aside once there
+   * is anything to look at.
+   *
+   * It used to be a flat `if (isLoading) return <TableSkeleton/>` placed here,
+   * ABOVE the return — which meant the modal rendered at the bottom of the page
+   * was unmounted along with the card every time a fetch started. Two symptoms
+   * came out of that one line: clicking a row opened the detail dialog and
+   * blanked the screen behind it (the click is what triggers the row's own load),
+   * and pressing Refresh hid the toolbar the button lives in. `isLoading` is also
+   * what the debounced realtime refetch sets, so the page could blink on its own.
+   */
   if (isLoading && items.length === 0) return <TableSkeleton columns={5} select={false} className="min-h-64" />;
-  if (error) return <ErrorState message={error} onRetry={refresh} className="min-h-64" />;
+  if (error && items.length === 0) return <ErrorState message={error} onRetry={refresh} className="min-h-64" />;
 
   return (
     <div className="space-y-5">
@@ -229,102 +241,105 @@ export default function AuditLogPage() {
               </div>
             </CardHeader>
             <CardContent className="p-0">
-              <TableContainer className="rounded-none border-0 bg-transparent">
-                <Table>
-                  {/*
-                    Details is the column that used to wrap — it takes whatever is
-                    left after the four fixed ones, so it stays the widest and the
-                    row stays one line.
+              {/* A refresh dims the rows rather than deleting the card. */}
+              <div aria-busy={isLoading && items.length > 0} className={isLoading && items.length > 0 ? 'opacity-60' : undefined}>
+                <TableContainer className="rounded-none border-0 bg-transparent">
+                  <Table>
+                    {/*
+                      Details is the column that used to wrap — it takes whatever is
+                      left after the four fixed ones, so it stays the widest and the
+                      row stays one line.
 
-                    Re-proportioned for the longer human labels: "Business settings
-                    updated" needs more room than "Settings Business Updated" did,
-                    and the When column needs less now that it leads with
-                    "Today"/"Yesterday" instead of a full date.
-                  */}
-                  <colgroup>
-                    <col style={{ width: '140px' }} />
-                    <col style={{ width: '180px' }} />
-                    <col style={{ width: '190px' }} />
-                    <col style={{ width: '150px' }} />
-                    <col style={{ width: '300px' }} />
-                  </colgroup>
-                  <TableHeader>
-                    <TableRow className="hover:bg-transparent">
-                      <TableHead>When</TableHead>
-                      <TableHead>What Happened</TableHead>
-                      <TableHead>Record</TableHead>
-                      <TableHead>Who</TableHead>
-                      <TableHead>Details</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredRows.map((row) => (
-                      /* `cursor-pointer` + row click is the app's existing pattern
-                         for a row that opens something (InventoryTable's edit).
-                         There is no checkbox column here to stop propagation for. */
-                      <TableRow key={row.log.id} className="cursor-pointer" onClick={() => setSelected(row.log)}>
-                        <TableCell className="text-app-text-muted dark:text-zinc-500" title={cellTitle('When', row.whenFull)}>
-                          {row.whenShort}
-                        </TableCell>
-                        <TableCell title={cellTitle('What Happened', row.actionText)}>
-                          <ActionBadge action={row.log.action} label={row.actionText} />
-                        </TableCell>
-                        {/*
-                          The record is its type plus its identifier — resolved by
-                          the API to a name where one exists, so a reader sees
-                          "Inventory Item Bond Paper A4" instead of a UUID. Both
-                          are rendered whole and left to the browser to clip; the
-                          tooltip carries the type, the name AND the raw id.
-                        */}
-                        <TableCell title={cellTitle('Record', row.recordTitle)}>
-                          <span className="text-app-ink dark:text-zinc-200">
-                            {row.recordTypeText}
-                          </span>
-                          {row.recordIdentifier && (
-                            <span className="ml-1.5 text-app-text-muted dark:text-zinc-500">
-                              {row.recordIdentifier}
-                            </span>
-                          )}
-                        </TableCell>
-                        {/*
-                          Who, as a person. Resolved by the API from `profiles` at
-                          read time, so the log shows who that account is NOW
-                          rather than whoever it was when the row was written.
-                        */}
-                        <TableCell className="text-app-ink dark:text-zinc-200" title={cellTitle('Who', row.actorTitle)}>
-                          {row.actorText}
-                        </TableCell>
-                        <TableCell title={cellTitle('Details', row.details)}>
-                          {row.details ? (
-                            <span className="text-app-text-muted dark:text-zinc-400">{row.details}</span>
-                          ) : (
-                            <span className="text-app-text-muted dark:text-zinc-500">—</span>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                    {filteredRows.length === 0 && (
+                      Re-proportioned for the longer human labels: "Business settings
+                      updated" needs more room than "Settings Business Updated" did,
+                      and the When column needs less now that it leads with
+                      "Today"/"Yesterday" instead of a full date.
+                    */}
+                    <colgroup>
+                      <col style={{ width: '140px' }} />
+                      <col style={{ width: '180px' }} />
+                      <col style={{ width: '190px' }} />
+                      <col style={{ width: '150px' }} />
+                      <col style={{ width: '300px' }} />
+                    </colgroup>
+                    <TableHeader>
                       <TableRow className="hover:bg-transparent">
-                        <TableCell colSpan={5} className="whitespace-normal py-10 text-center text-sm text-app-text-muted dark:text-zinc-500">
-                          No audit events match your search or filters.
-                        </TableCell>
+                        <TableHead>When</TableHead>
+                        <TableHead>What Happened</TableHead>
+                        <TableHead>Record</TableHead>
+                        <TableHead>Who</TableHead>
+                        <TableHead>Details</TableHead>
                       </TableRow>
-                    )}
-                  </TableBody>
-                </Table>
-              </TableContainer>
+                    </TableHeader>
+                    <TableBody>
+                      {filteredRows.map((row) => (
+                        /* `cursor-pointer` + row click is the app's existing pattern
+                           for a row that opens something (InventoryTable's edit).
+                           There is no checkbox column here to stop propagation for. */
+                        <TableRow key={row.log.id} className="cursor-pointer" onClick={() => setSelected(row.log)}>
+                          <TableCell className="text-app-text-muted dark:text-zinc-500" title={cellTitle('When', row.whenFull)}>
+                            {row.whenShort}
+                          </TableCell>
+                          <TableCell title={cellTitle('What Happened', row.actionText)}>
+                            <ActionBadge action={row.log.action} label={row.actionText} />
+                          </TableCell>
+                          {/*
+                            The record is its type plus its identifier — resolved by
+                            the API to a name where one exists, so a reader sees
+                            "Inventory Item Bond Paper A4" instead of a UUID. Both
+                            are rendered whole and left to the browser to clip; the
+                            tooltip carries the type, the name AND the raw id.
+                          */}
+                          <TableCell title={cellTitle('Record', row.recordTitle)}>
+                            <span className="text-app-ink dark:text-zinc-200">
+                              {row.recordTypeText}
+                            </span>
+                            {row.recordIdentifier && (
+                              <span className="ml-1.5 text-app-text-muted dark:text-zinc-500">
+                                {row.recordIdentifier}
+                              </span>
+                            )}
+                          </TableCell>
+                          {/*
+                            Who, as a person. Resolved by the API from `profiles` at
+                            read time, so the log shows who that account is NOW
+                            rather than whoever it was when the row was written.
+                          */}
+                          <TableCell className="text-app-ink dark:text-zinc-200" title={cellTitle('Who', row.actorTitle)}>
+                            {row.actorText}
+                          </TableCell>
+                          <TableCell title={cellTitle('Details', row.details)}>
+                            {row.details ? (
+                              <span className="text-app-text-muted dark:text-zinc-400">{row.details}</span>
+                            ) : (
+                              <span className="text-app-text-muted dark:text-zinc-500">—</span>
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                      {filteredRows.length === 0 && (
+                        <TableRow className="hover:bg-transparent">
+                          <TableCell colSpan={5} className="whitespace-normal py-10 text-center text-sm text-app-text-muted dark:text-zinc-500">
+                            No audit events match your search or filters.
+                          </TableCell>
+                        </TableRow>
+                      )}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
 
-              {/*
-                The footer is the pagination band alone, and only when there is
-                more than one page — the same shape every other list table ends
-                in. The "Showing N of M events" line above the pager was the last
-                one left in the app, and the pager already reports "(N total)".
-              */}
-              {total > pageSize && (
-                <div className="border-t px-4 py-3">
-                  <Pagination page={page} limit={pageSize} total={total} onPageChange={setPage} />
+                {/*
+                  The footer is the pagination band alone, and only when there is
+                  more than one page — the same shape every other list table ends
+                  in. The "Showing N of M events" line above the pager was the last
+                  one left in the app, and the pager already reports "(N total)".
+                */}
+                {total > pageSize && (
+                  <div className="border-t px-4 py-3">
+                    <Pagination page={page} limit={pageSize} total={total} onPageChange={setPage} />
                 </div>
               )}
+              </div>
             </CardContent>
           </Card>
 
