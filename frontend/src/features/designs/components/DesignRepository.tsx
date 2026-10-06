@@ -17,6 +17,7 @@ import { useRowSelection } from '../../../shared/hooks/useRowSelection';
 import { Button, Card, CardContent, CardHeader, Checkbox, DeleteConfirmModal, ImageGrid, ImageGridCard, Input, Label, Modal, Pagination, SearchInput, Skeleton, StatusLabel, SurfaceCard, ViewSelect, parseViewShape, Select } from '../../../shared/components/ui';
 import type { ViewShape } from '../../../shared/components/ui';
 import { DesignTable } from './DesignTable';
+import { MONTH_NAMES, monthFromSelectValue, monthLabel } from '../../../shared/lib/months';
 
 const DESIGN_CATEGORIES = ['Logo', 'Abstract', 'Typography', 'Graphic', 'Pattern'];
 
@@ -33,6 +34,46 @@ const DESIGN_CATEGORIES = ['Logo', 'Abstract', 'Typography', 'Graphic', 'Pattern
 function editCategories(current: string): string[] {
   if (!current || DESIGN_CATEGORIES.includes(current)) return DESIGN_CATEGORIES;
   return [current, ...DESIGN_CATEGORIES];
+}
+
+/**
+ * The month picker both design forms draw.
+ *
+ * It is OPTIONAL, and the empty option is a real answer — "no month" — rather
+ * than a placeholder the form refuses to submit. That is the one way it differs
+ * from the Category control beside it: a design's category is what it is, while
+ * a month is a bucket the owner may simply not have filed it under yet.
+ *
+ * The stored value is `1`–`12`; the option labels are the month names, which is
+ * why this reads its value back through `monthFromSelectValue` rather than
+ * trusting `Number(event.target.value)` — the empty string would be `0`.
+ */
+function MonthField({
+  id,
+  value,
+  onChange,
+}: {
+  id: string;
+  value: number | null;
+  onChange: (month: number | null) => void;
+}) {
+  return (
+    <label className="block space-y-1.5">
+      <Label as="span">Month</Label>
+      <Select
+        id={id}
+        value={value ?? ''}
+        onChange={(event) => onChange(monthFromSelectValue(event.target.value))}
+      >
+        <option value="">No month</option>
+        {MONTH_NAMES.map((name, index) => (
+          <option key={name} value={index + 1}>
+            {name}
+          </option>
+        ))}
+      </Select>
+    </label>
+  );
 }
 
 /** Mirrors `MAX_ASSET_BYTES` in `backend/src/services/designAssetService.ts`. */
@@ -125,7 +166,11 @@ export function DesignRepository() {
   /** The designs the confirmed delete is about to take, named in full in the dialog. */
   const [designsToDelete, setDesignsToDelete] = useState<Design[]>([]);
   const [isDeleting, setIsDeleting] = useState(false);
-  const [newDesign, setNewDesign] = useState({ name: '', category: '' });
+  const [newDesign, setNewDesign] = useState<{ name: string; category: string; month: number | null }>({
+    name: '',
+    category: '',
+    month: null,
+  });
   /*
    * The chosen file for each form, held until submit. It is never read into the
    * form's own state: the upload runs on submit and only the Storage URL it
@@ -150,9 +195,18 @@ export function DesignRepository() {
   React.useEffect(() => () => { if (addPreviewUrl) URL.revokeObjectURL(addPreviewUrl); }, [addPreviewUrl]);
   React.useEffect(() => () => { if (editPreviewUrl) URL.revokeObjectURL(editPreviewUrl); }, [editPreviewUrl]);
 
+  /*
+   * The month is searchable by NAME, the same way the category is — the stored
+   * value is a number, so typing "october" has to be matched against the label
+   * the owner actually sees. A month that could not be searched for would be a
+   * bucket nobody could open.
+   */
   const filteredDesigns = designs.filter((design) =>
     design.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    design.category.toLowerCase().includes(searchTerm.toLowerCase()),
+    design.category.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    // Guarded on a month being set: `monthLabel(null)` is an em dash, and
+    // matching that would make a design with no month answer to a search for one.
+    (design.month !== null && monthLabel(design.month).toLowerCase().includes(searchTerm.toLowerCase())),
   );
 
   /*
@@ -164,7 +218,7 @@ export function DesignRepository() {
   const selection = useRowSelection(useMemo(() => filteredDesigns.map((design) => design.id), [filteredDesigns]));
 
   const openAddModal = () => {
-    setNewDesign({ name: '', category: '' });
+    setNewDesign({ name: '', category: '', month: null });
     setAddAsset(null);
     setAddPreviewUrl(null);
     setAssetError('');
@@ -211,11 +265,12 @@ export function DesignRepository() {
       await addDesign({
         name: newDesign.name,
         category: newDesign.category,
+        month: newDesign.month,
         imageUrl: uploaded.imageUrl,
         assetType: uploaded.assetType,
         assetSizeBytes: uploaded.assetSizeBytes,
       });
-      setNewDesign({ name: '', category: '' });
+      setNewDesign({ name: '', category: '', month: null });
       setAddAsset(null);
       setAddPreviewUrl(null);
       setIsAddModalOpen(false);
@@ -278,6 +333,10 @@ export function DesignRepository() {
       await updateDesign(editDesignData.id, {
         name: editDesignData.name,
         category: editDesignData.category,
+        // Sent even when it is `null`, so clearing a month is a real request.
+        // `undefined` would mean "leave it alone" and the owner's clear would
+        // never reach the database.
+        month: editDesignData.month,
         ...(image
           ? { imageUrl: image.imageUrl, assetType: image.assetType, assetSizeBytes: image.assetSizeBytes }
           : {}),
@@ -450,7 +509,7 @@ export function DesignRepository() {
         <CardContent className={designView === 'list' ? undefined : 'p-4'}>
           {isLoading ? (
             designView === 'list'
-              ? <TableSkeleton columns={4} />
+              ? <TableSkeleton columns={5} />
               : <DesignGridSkeleton />
           ) : designView === 'list' ? (
             <DesignTable
@@ -501,7 +560,20 @@ export function DesignRepository() {
                       <h3 className="truncate text-sm font-semibold text-app-ink dark:text-zinc-100">{design.name}</h3>
                       <p className="mt-1 text-2xs text-app-text-muted dark:text-zinc-500">Added {design.createdAt}</p>
                     </div>
-                    <StatusLabel tone="gray" className="mt-2 text-2xs">{design.category}</StatusLabel>
+                    {/*
+                      Category first, then the owner's month — the same order the
+                      table's columns use, and the order the two were asked for.
+                      The month chip is simply absent when the design has none,
+                      rather than showing an empty pill or a dash: on a wall of
+                      artwork a blank tag reads as clutter, and the card has no
+                      spare width for a label that says nothing.
+                    */}
+                    <div className="mt-2 flex flex-wrap gap-1">
+                      <StatusLabel tone="gray" className="text-2xs">{design.category}</StatusLabel>
+                      {design.month !== null && (
+                        <StatusLabel tone="gray" className="text-2xs">{monthLabel(design.month)}</StatusLabel>
+                      )}
+                    </div>
                   </div>
                 </ImageGridCard>
               ))}
@@ -547,6 +619,7 @@ export function DesignRepository() {
             <div className="space-y-4">
               <label className="block space-y-1.5"><Label as="span">Design Name</Label><Input required type="text" placeholder="Modern Minimalist Logo" value={newDesign.name} onChange={(e) => setNewDesign({ ...newDesign, name: e.target.value })} /></label>
               <label className="block space-y-1.5"><Label as="span">Category</Label><Select required value={newDesign.category} onChange={(e) => setNewDesign({ ...newDesign, category: e.target.value })}><option value="">Select Category</option>{DESIGN_CATEGORIES.map((category) => <option key={category} value={category}>{category}</option>)}</Select></label>
+              <MonthField id="design-month-add" value={newDesign.month} onChange={(month) => setNewDesign({ ...newDesign, month })} />
             </div>
           </div>
           {mutationError && <InlineAlert message={mutationError} />}
@@ -579,6 +652,7 @@ export function DesignRepository() {
               <div className="space-y-4">
                 <label className="block space-y-1.5"><Label as="span">Design Name</Label><Input required type="text" value={editDesignData.name} onChange={(e) => setEditDesignData({ ...editDesignData, name: e.target.value })} /></label>
                 <label className="block space-y-1.5"><Label as="span">Category</Label><Select required value={editDesignData.category} onChange={(e) => setEditDesignData({ ...editDesignData, category: e.target.value })}><option value="">Select Category</option>{editCategories(editDesignData.category).map((category) => <option key={category} value={category}>{category}</option>)}</Select></label>
+                <MonthField id="design-month-edit" value={editDesignData.month} onChange={(month) => setEditDesignData({ ...editDesignData, month })} />
                 {/*
                   When the design was added — the one fact the removed View modal
                   held that this form did not. A plain field label and value, the

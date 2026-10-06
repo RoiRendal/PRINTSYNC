@@ -38,6 +38,12 @@ export const useDesignStore = createListStore<Design, DesignActions>({
       const updated = await designsApi.update(id, {
         name: design.name ?? existing.name,
         category: design.category ?? existing.category,
+        /*
+         * `undefined` means the edit did not touch the month; an explicit `null`
+         * means the owner cleared it. Collapsing the two with `?? existing.month`
+         * would make a month impossible to remove once set.
+         */
+        ...(design.month === undefined ? {} : { month: design.month }),
         ...(design.imageUrl === undefined
           ? {}
           : {

@@ -55,6 +55,7 @@ function makeDesign(overrides: Partial<Design> = {}): Design {
     id: 'design-1',
     name: 'Logo Design',
     category: 'Logo',
+    month: null,
     imageUrl: STORAGE_IMAGE_URL,
     createdAt: '2026-09-01',
     updatedAt: '2026-09-01T00:00:00.000Z',
@@ -364,7 +365,7 @@ describe('DesignRepository — what an edit submits', () => {
     await vi.waitFor(() => expect(store.updateDesign).toHaveBeenCalledTimes(1));
     const call = store.updateDesign.mock.calls[0] as unknown as [string, Record<string, unknown>];
     expect(call[0]).toBe('design-1');
-    expect(call[1]).toEqual({ name: 'Horse Emblem', category: 'Logo' });
+    expect(call[1]).toEqual({ name: 'Horse Emblem', category: 'Logo', month: null });
     expect(call[1]).not.toHaveProperty('imageUrl');
   });
 
@@ -377,14 +378,14 @@ describe('DesignRepository — what an edit submits', () => {
     fireEvent.click(screen.getByTitle('Logo Design — click to edit'));
 
     const dialog = within(screen.getByRole('dialog', { name: 'Edit Design' }));
-    expect(dialog.getByRole('combobox')).toHaveValue('Branding');
+    expect(dialog.getByLabelText('Category')).toHaveValue('Branding');
 
     fireEvent.change(dialog.getByDisplayValue('Logo Design'), { target: { value: 'Horse Emblem' } });
     fireEvent.click(dialog.getByRole('button', { name: 'Save Changes' }));
 
     await vi.waitFor(() => expect(store.updateDesign).toHaveBeenCalledTimes(1));
     const call = store.updateDesign.mock.calls[0] as unknown as [string, Record<string, unknown>];
-    expect(call[1]).toEqual({ name: 'Horse Emblem', category: 'Branding' });
+    expect(call[1]).toEqual({ name: 'Horse Emblem', category: 'Branding', month: null });
   });
 
   it('a design cannot be saved without artwork', async () => {
@@ -393,7 +394,7 @@ describe('DesignRepository — what an edit submits', () => {
 
     const dialog = within(screen.getByRole('dialog', { name: 'Upload New Design' }));
     fireEvent.change(dialog.getByPlaceholderText('Modern Minimalist Logo'), { target: { value: 'No Art' } });
-    fireEvent.change(dialog.getByRole('combobox'), { target: { value: 'Logo' } });
+    fireEvent.change(dialog.getByLabelText('Category'), { target: { value: 'Logo' } });
     // The header's own "+" carries the same accessible name, so the modal's
     // submit is the last of the two.
     fireEvent.click(dialog.getByRole('button', { name: 'Upload Design' }));
@@ -402,5 +403,88 @@ describe('DesignRepository — what an edit submits', () => {
     // to fall back on pointed at a file that was never shipped.
     await vi.waitFor(() => expect(screen.getByText('Choose an image to upload.')).toBeInTheDocument());
     expect(store.addDesign).not.toHaveBeenCalled();
+  });
+});
+
+/*
+ * The owner's month category.
+ *
+ * It is a separate axis from the created date — a Christmas design drawn in
+ * March belongs to December — so these cases pin that the month is chosen by
+ * hand, that the form shows the stored one, and that clearing it is a real
+ * request rather than the field quietly keeping its old value.
+ */
+describe('DesignRepository — the month category', () => {
+  function openEditModal() {
+    renderAt('/inventory');
+    fireEvent.click(screen.getByTitle('Logo Design — click to edit'));
+    return within(screen.getByRole('dialog', { name: 'Edit Design' }));
+  }
+
+  it('offers a month on the upload form, with "No month" as a real answer', () => {
+    renderAt('/inventory');
+    fireEvent.click(screen.getByRole('button', { name: 'Upload Design' }));
+
+    const dialog = within(screen.getByRole('dialog', { name: 'Upload New Design' }));
+    const month = dialog.getByLabelText('Month');
+    // Optional, unlike the Category beside it: most designs have no month, and
+    // a required control would refuse to submit one that has none.
+    expect(month).not.toHaveAttribute('required');
+    expect(month).toHaveValue('');
+    // Twelve months plus the empty option.
+    expect(within(month).getAllByRole('option')).toHaveLength(13);
+    expect(within(month).getByRole('option', { name: 'No month' })).toBeInTheDocument();
+  });
+
+  it('shows the stored month in the edit form', () => {
+    store.designs = [makeDesign({ month: 12 })];
+    const dialog = openEditModal();
+    expect(dialog.getByLabelText('Month')).toHaveValue('12');
+  });
+
+  it('submits a month the owner picks', async () => {
+    store.designs = [makeDesign()];
+    const dialog = openEditModal();
+
+    fireEvent.change(dialog.getByLabelText('Month'), { target: { value: '12' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Save Changes' }));
+
+    await vi.waitFor(() => expect(store.updateDesign).toHaveBeenCalledTimes(1));
+    const call = store.updateDesign.mock.calls[0] as unknown as [string, Record<string, unknown>];
+    expect(call[1]).toMatchObject({ month: 12 });
+  });
+
+  it('clearing the month sends null, so the old one is actually removed', async () => {
+    store.designs = [makeDesign({ month: 12 })];
+    const dialog = openEditModal();
+
+    fireEvent.change(dialog.getByLabelText('Month'), { target: { value: '' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Save Changes' }));
+
+    await vi.waitFor(() => expect(store.updateDesign).toHaveBeenCalledTimes(1));
+    const call = store.updateDesign.mock.calls[0] as unknown as [string, Record<string, unknown>];
+    // `undefined` would mean "leave it alone", so the month would come back.
+    expect(call[1]).toHaveProperty('month', null);
+  });
+
+  it('shows the month on the card', () => {
+    store.designs = [makeDesign({ month: 12 })];
+    renderAt('/inventory');
+    expect(screen.getByText('December')).toBeInTheDocument();
+  });
+
+  it('finds designs by the month name the owner sees', () => {
+    store.designs = [
+      makeDesign({ month: 12 }),
+      makeDesign({ id: 'design-2', name: 'Second Design', month: null }),
+    ];
+    renderAt('/inventory');
+
+    // The stored value is a number, so "december" has to be matched against the
+    // label — a bucket that cannot be searched for is a bucket nobody can open.
+    fireEvent.change(screen.getByPlaceholderText('Search...'), { target: { value: 'december' } });
+
+    expect(screen.getByText('Logo Design')).toBeInTheDocument();
+    expect(screen.queryByText('Second Design')).toBeNull();
   });
 });

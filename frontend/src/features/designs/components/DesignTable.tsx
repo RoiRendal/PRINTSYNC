@@ -17,6 +17,7 @@ import {
 import { formatSelectedCount } from '../../../shared/lib/selectionLabels';
 import type { RowSelection } from '../../../shared/hooks/useRowSelection';
 import type { Design } from '../types';
+import { monthLabel } from '../../../shared/lib/months';
 
 interface DesignTableProps {
   designs: Design[];
@@ -29,7 +30,7 @@ interface DesignTableProps {
 }
 
 /** The number of data columns to the right of the tick column. */
-const DATA_COLUMNS = 3;
+const DATA_COLUMNS = 4;
 
 /**
  * The design repository drawn as a table — the List View of the card grid.
@@ -50,8 +51,9 @@ export function DesignTable({ designs, onEdit, selection, footer }: DesignTableP
         <Table>
           <colgroup>
             <col style={{ width: '44px' }} />
-            <col style={{ width: '340px' }} />
-            <col style={{ width: '200px' }} />
+            <col style={{ width: '320px' }} />
+            <col style={{ width: '160px' }} />
+            <col style={{ width: '140px' }} />
             <col style={{ width: '180px' }} />
           </colgroup>
           <TableHeader>
@@ -68,12 +70,13 @@ export function DesignTable({ designs, onEdit, selection, footer }: DesignTableP
               {/*
                 When rows are ticked the whole header collapses to just the
                 "# items selected" message (ERPNext item-list behaviour); every
-                column label disappears. colSpan 3 = all three data columns.
+                column label disappears. colSpan 4 = all four data columns.
               */}
               {selection.count === 0 ? (
                 <>
                   <TableHead>Name</TableHead>
                   <TableHead>Category</TableHead>
+                  <TableHead>Month</TableHead>
                   <TableHead>Added</TableHead>
                 </>
               ) : (
@@ -102,6 +105,26 @@ export function DesignTable({ designs, onEdit, selection, footer }: DesignTableP
                   {design.name}
                 </TableCell>
                 <TableCell title={cellTitle('Category', design.category)}>{design.category}</TableCell>
+                {/*
+                  The owner's month bucket, beside the category it sits next to in
+                  the form. A design with none shows an em dash in the muted tone
+                  the empty states elsewhere use — the cell is never blank, so the
+                  column does not look broken on a design that has no month.
+
+                  The tooltip is given `null` rather than the dash, which is
+                  `cellTitle`'s contract for a placeholder: "Month: —" would
+                  explain nothing.
+                */}
+                <TableCell
+                  className={
+                    design.month === null
+                      ? 'text-app-text-muted dark:text-zinc-500'
+                      : 'text-app-ink dark:text-zinc-100'
+                  }
+                  title={cellTitle('Month', design.month === null ? null : monthLabel(design.month))}
+                >
+                  {monthLabel(design.month)}
+                </TableCell>
                 <TableCell className="tabular-nums text-app-text-muted dark:text-zinc-500" title={cellTitle('Added', design.createdAt)}>
                   {design.createdAt}
                 </TableCell>
