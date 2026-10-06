@@ -134,8 +134,19 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
        height of the window, and everything else stacks in the column to its
        right. The flex default `align-items: stretch` is what makes the sidebar
        reach from the top of the window to the bottom — it is never given a
-       height of its own. */
-    <div className="relative flex h-screen w-full overflow-hidden bg-[var(--app-surface)] text-[var(--app-text)] font-sans dark:text-zinc-100">
+       height of its own.
+
+       `mx-auto` + `max-w-[var(--app-content-max-width)]` is the ERPNext
+       stretch limit. On a wide monitor the desk stops growing at 1290px and
+       centres, exactly as ERPNext's `.container` does; below that width the
+       `max-width` never binds and this is the same full-bleed shell it always
+       was. The cap sits on THIS row rather than on the content column on
+       purpose — in ERPNext the sidebar lives inside `.container.page-body`
+       (`ui/page.html`), so the sidebar centres along with the content instead
+       of being pinned to the window's left edge. The gutters either side are
+       painted by `html`/`body`, which already carry the same
+       `var(--app-surface)` fill, so nothing new has to be drawn behind it. */
+    <div className="relative mx-auto flex h-screen w-full max-w-[var(--app-content-max-width)] overflow-hidden bg-[var(--app-surface)] text-[var(--app-text)] font-sans dark:text-zinc-100">
       {/* Left sidebar — full height, and the home of the business LOGO (the name
           now lives in the top header's left). On small screens it becomes an
           overlay drawer. It has to sit ABOVE the header (`z-[70]` vs the header's
