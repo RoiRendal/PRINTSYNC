@@ -246,8 +246,14 @@ export default function UserManagement() {
     return branches.find((branch) => branch.id === branchId)?.name ?? '—';
   };
 
-  if (isUsersLoading) return <TableSkeleton columns={5} className="min-h-64" />;
-  if (userError) return <ErrorState message={userError} onRetry={refreshUsers} className="min-h-64" />;
+  /*
+   * The skeleton is only for the FIRST paint — see `CustomersPage` for the full
+   * note. `refreshUsers()` sets the same `isLoading` the skeleton watches, so
+   * without the row check a reload would replace the whole directory, toolbar
+   * and all, with a placeholder.
+   */
+  if (isUsersLoading && users.length === 0) return <TableSkeleton columns={5} className="min-h-64" />;
+  if (userError && users.length === 0) return <ErrorState message={userError} onRetry={refreshUsers} className="min-h-64" />;
 
   return (
     <div className="space-y-5">
@@ -267,6 +273,7 @@ export default function UserManagement() {
                   onClick={() => refreshUsers()}
                   aria-label="Refresh"
                   title="Refresh"
+                  disabled={isUsersLoading}
                   className="shrink-0"
                 >
                   <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -308,106 +315,109 @@ export default function UserManagement() {
               </div>
             </CardHeader>
             <CardContent>
-              <TableContainer className="rounded-none border-0 bg-transparent">
-                <Table>
-                  {/*
-                    Six columns: the tick box and five data columns. "Date
-                    Created" was cut — an account's creation date is trivia in a
-                    staff list nobody sorts by it, and the five that remain are
-                    the ones an administrator actually reads to decide who
-                    someone is and what they may do.
-                  */}
-                  <colgroup>
-                    <col style={{ width: '44px' }} />
-                    <col style={{ width: '240px' }} />
-                    <col style={{ width: '300px' }} />
-                    <col style={{ width: '180px' }} />
-                    <col style={{ width: '160px' }} />
-                    <col style={{ width: '220px' }} />
-                  </colgroup>
-                  <TableHeader>
-                    <TableRow className="hover:bg-transparent">
-                      <TableSelectHead>
-                        <Checkbox
-                          checked={selection.allSelected}
-                          indeterminate={selection.isIndeterminate}
-                          disabled={selectableUserIds.length === 0}
-                          onChange={selection.toggleAll}
-                          aria-label="Select all users on this page"
-                        />
-                      </TableSelectHead>
-                      {/*
-                        When rows are ticked the whole header collapses to just the
-                        "# items selected" message (ERPNext item-list behaviour);
-                        every column label disappears. colSpan 5 = all five data columns.
-                      */}
-                      {selection.count === 0 ? (
-                        <>
-                          <TableHead>Staff Identity</TableHead>
-                          <TableHead>Email</TableHead>
-                          <TableHead>Phone</TableHead>
-                          <TableHead>RBAC Role</TableHead>
-                          <TableHead>Position</TableHead>
-                        </>
-                      ) : (
-                        <TableHead colSpan={5} className="!font-medium">
-                          {formatSelectedCount(selection.count)}
-                        </TableHead>
-                      )}
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredUsers.map((user) => (
-                      <TableRow key={user.id} className="cursor-pointer" onClick={() => openEdit(user)}>
-                        <TableSelectCell onClick={(event) => event.stopPropagation()}>
-                          {/*
-                            The signed-in admin cannot be deleted, so the row is not
-                            offered for selection at all. A tick that the server
-                            would refuse is worse than no tick: it would let the
-                            count beside the button promise something it cannot do.
-                          */}
-                          <Checkbox
-                            checked={selection.has(user.id)}
-                            disabled={user.id === firstAdminId}
-                            onChange={() => selection.toggle(user.id)}
-                            aria-label={`Select ${user.name}`}
-                            title={user.id === firstAdminId ? 'The first admin account cannot be deleted.' : undefined}
-                          />
-                        </TableSelectCell>
-                        {/*
-                          The name alone. The 32px ringed initials tile that sat
-                          beside it was the same rounded box the icon frames were;
-                          a table row is identified by its text, not by a badge.
-                        */}
-                        <TableCell title={cellTitle('Staff Identity', user.name)}>
-                          <span className="leading-none text-app-ink dark:text-zinc-100">{user.name}</span>
-                        </TableCell>
-                        <TableCell title={cellTitle('Email', user.email)}>{user.email}</TableCell>
-                        <TableCell title={cellTitle('Phone', user.phone)}>{user.phone}</TableCell>
-                        <TableCell title={cellTitle('RBAC Role', user.role)}><StatusLabel tone={user.role === 'admin' ? 'purple' : 'accent'}>{user.role}</StatusLabel></TableCell>
-                        <TableCell className="text-app-ink dark:text-zinc-200" title={cellTitle('Position', user.position)}>{user.position}</TableCell>
-                        <TableCell className="text-app-ink dark:text-zinc-200" title={cellTitle('Branch', branchName(user.branchId))}>{branchName(user.branchId)}</TableCell>
-                      </TableRow>
-                    ))}
-                    {filteredUsers.length === 0 && (
+              {/* A refresh dims the rows rather than deleting the card. */}
+              <div aria-busy={isUsersLoading && users.length > 0} className={isUsersLoading && users.length > 0 ? 'opacity-60' : undefined}>
+                <TableContainer className="rounded-none border-0 bg-transparent">
+                  <Table>
+                    {/*
+                      Six columns: the tick box and five data columns. "Date
+                      Created" was cut — an account's creation date is trivia in a
+                      staff list nobody sorts by it, and the five that remain are
+                      the ones an administrator actually reads to decide who
+                      someone is and what they may do.
+                    */}
+                    <colgroup>
+                      <col style={{ width: '44px' }} />
+                      <col style={{ width: '240px' }} />
+                      <col style={{ width: '300px' }} />
+                      <col style={{ width: '180px' }} />
+                      <col style={{ width: '160px' }} />
+                      <col style={{ width: '220px' }} />
+                    </colgroup>
+                    <TableHeader>
                       <TableRow className="hover:bg-transparent">
-                        <TableCell colSpan={6} className="whitespace-normal py-10 text-center text-sm text-app-text-muted dark:text-zinc-500">No users match your search.</TableCell>
+                        <TableSelectHead>
+                          <Checkbox
+                            checked={selection.allSelected}
+                            indeterminate={selection.isIndeterminate}
+                            disabled={selectableUserIds.length === 0}
+                            onChange={selection.toggleAll}
+                            aria-label="Select all users on this page"
+                          />
+                        </TableSelectHead>
+                        {/*
+                          When rows are ticked the whole header collapses to just the
+                          "# items selected" message (ERPNext item-list behaviour);
+                          every column label disappears. colSpan 5 = all five data columns.
+                        */}
+                        {selection.count === 0 ? (
+                          <>
+                            <TableHead>Staff Identity</TableHead>
+                            <TableHead>Email</TableHead>
+                            <TableHead>Phone</TableHead>
+                            <TableHead>RBAC Role</TableHead>
+                            <TableHead>Position</TableHead>
+                          </>
+                        ) : (
+                          <TableHead colSpan={5} className="!font-medium">
+                            {formatSelectedCount(selection.count)}
+                          </TableHead>
+                        )}
                       </TableRow>
-                    )}
-                  </TableBody>
-                </Table>
-              </TableContainer>
-              {/*
-                Only when there is more than one page. The band exists to frame the
-                pager, so an empty pager would leave a stray strip under the last
-                row — which is why the two tables that take a `footer` prop are
-                handed one only when it has something in it.
-              */}
-              {total > limit && (
-                <div className="border-t px-4 py-3">
-                  <Pagination page={page} limit={limit} total={total} onPageChange={goToPage} />
+                    </TableHeader>
+                    <TableBody>
+                      {filteredUsers.map((user) => (
+                        <TableRow key={user.id} className="cursor-pointer" onClick={() => openEdit(user)}>
+                          <TableSelectCell onClick={(event) => event.stopPropagation()}>
+                            {/*
+                              The signed-in admin cannot be deleted, so the row is not
+                              offered for selection at all. A tick that the server
+                              would refuse is worse than no tick: it would let the
+                              count beside the button promise something it cannot do.
+                            */}
+                            <Checkbox
+                              checked={selection.has(user.id)}
+                              disabled={user.id === firstAdminId}
+                              onChange={() => selection.toggle(user.id)}
+                              aria-label={`Select ${user.name}`}
+                              title={user.id === firstAdminId ? 'The first admin account cannot be deleted.' : undefined}
+                            />
+                          </TableSelectCell>
+                          {/*
+                            The name alone. The 32px ringed initials tile that sat
+                            beside it was the same rounded box the icon frames were;
+                            a table row is identified by its text, not by a badge.
+                          */}
+                          <TableCell title={cellTitle('Staff Identity', user.name)}>
+                            <span className="leading-none text-app-ink dark:text-zinc-100">{user.name}</span>
+                          </TableCell>
+                          <TableCell title={cellTitle('Email', user.email)}>{user.email}</TableCell>
+                          <TableCell title={cellTitle('Phone', user.phone)}>{user.phone}</TableCell>
+                          <TableCell title={cellTitle('RBAC Role', user.role)}><StatusLabel tone={user.role === 'admin' ? 'purple' : 'accent'}>{user.role}</StatusLabel></TableCell>
+                          <TableCell className="text-app-ink dark:text-zinc-200" title={cellTitle('Position', user.position)}>{user.position}</TableCell>
+                          <TableCell className="text-app-ink dark:text-zinc-200" title={cellTitle('Branch', branchName(user.branchId))}>{branchName(user.branchId)}</TableCell>
+                        </TableRow>
+                      ))}
+                      {filteredUsers.length === 0 && (
+                        <TableRow className="hover:bg-transparent">
+                          <TableCell colSpan={6} className="whitespace-normal py-10 text-center text-sm text-app-text-muted dark:text-zinc-500">No users match your search.</TableCell>
+                        </TableRow>
+                      )}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+                {/*
+                  Only when there is more than one page. The band exists to frame the
+                  pager, so an empty pager would leave a stray strip under the last
+                  row — which is why the two tables that take a `footer` prop are
+                  handed one only when it has something in it.
+                */}
+                {total > limit && (
+                  <div className="border-t px-4 py-3">
+                    <Pagination page={page} limit={limit} total={total} onPageChange={goToPage} />
                 </div>
               )}
+              </div>
             </CardContent>
           </Card>
 

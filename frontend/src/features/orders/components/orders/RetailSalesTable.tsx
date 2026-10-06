@@ -32,6 +32,15 @@ interface RetailSalesTableProps {
   onNewOrder: () => void;
   /** Re-reads the sales history from the server. */
   onRefresh: () => void;
+  /**
+   * A refresh is in flight.
+   *
+   * This list is composed entirely in the browser out of the inventory, orders
+   * and transaction stores, so a refresh re-reads those three rather than one
+   * page. The flag only dims the rows and holds the button — see
+   * `InventoryTable` for the full note.
+   */
+  isRefreshing?: boolean;
 }
 
 /**
@@ -59,7 +68,7 @@ interface RetailSalesTableProps {
  * sale hidden by the search box or sitting on another page cannot be voided by
  * accident.
  */
-export function RetailSalesTable({ onNewOrder, onRefresh }: RetailSalesTableProps) {
+export function RetailSalesTable({ onNewOrder, onRefresh, isRefreshing = false }: RetailSalesTableProps) {
   const { items: inventory } = useInventory();
   const { orders } = useOrders();
   const { transactions, error: transactionError, voidTransaction } = usePOSTransactions({ inventory });
@@ -173,6 +182,7 @@ export function RetailSalesTable({ onNewOrder, onRefresh }: RetailSalesTableProp
               onClick={onRefresh}
               aria-label="Refresh"
               title="Refresh"
+              disabled={isRefreshing}
               className="shrink-0"
             >
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -216,109 +226,112 @@ export function RetailSalesTable({ onNewOrder, onRefresh }: RetailSalesTableProp
           </div>
         </CardHeader>
         <CardContent>
-          <TableContainer className="rounded-none border-0 bg-transparent">
-            <Table>
-              <colgroup>
-                <col style={{ width: '44px' }} />
-                <col style={{ width: '160px' }} />
-                <col style={{ width: '140px' }} />
-                <col style={{ width: '150px' }} />
-                <col style={{ width: '140px' }} />
-                <col style={{ width: '130px' }} />
-              </colgroup>
-              <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                  <TableSelectHead>
-                    <Checkbox
-                      checked={selection.allSelected}
-                      indeterminate={selection.isIndeterminate}
-                      disabled={selection.count === 0 && !history.filteredRows.some((row) => row.status === 'completed')}
-                      onChange={selection.toggleAll}
-                      aria-label="Select all voidable sales on this page"
-                    />
-                  </TableSelectHead>
-                  {/*
-                    When rows are ticked the whole header collapses to just the
-                    "# items selected" message (ERPNext item-list behaviour) — every
-                    column label disappears. colSpan 5 = all five data columns, the
-                    Action column having been folded into the header control.
-                  */}
-                  {selection.count === 0 ? (
-                    <>
-                      <TableHead>Ref ID</TableHead>
-                      <TableHead>Date</TableHead>
-                      <TableHead>Items</TableHead>
-                      <TableHead>Method</TableHead>
-                      <TableHead className="text-right">Total</TableHead>
-                    </>
-                  ) : (
-                    <TableHead colSpan={5} className="!font-medium">
-                      {formatSelectedCount(selection.count)}
-                    </TableHead>
-                  )}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {history.filteredRows.map((row) => {
-                  const trx = row.source === 'trx' ? row.trx! : history.orderToHistoryTransaction(row.order!);
-                  const key = row.source === 'trx' ? row.trx!.id : row.order!.id;
-                  const refDisplay = row.source === 'trx' ? `#${row.trx!.id.replace('TRX-', '').slice(-8)}` : row.order!.id;
-                  /*
-                   * Only a completed sale is reversible. A custom order is not a
-                   * sale, and an already-voided one is reversed — neither can be
-                   * ticked, so "select all" never claims them and the count beside
-                   * the button matches what the action will really take.
-                   */
-                  const isVoidable = row.source === 'trx' && row.status === 'completed';
-                  /*
-                    Built once each and handed to both the cell and its tooltip,
-                    so what the tooltip completes is exactly what the row shows.
-                  */
-                  const units = trx.items.reduce((acc, curr) => acc + curr.qty, 0);
-                  const itemsText = `${units} Units`;
-                  const methodText = row.source === 'trx' ? row.trx!.paymentMethod : 'Order';
-                  const totalText = `₱${trx.total.toFixed(2)}`;
-                  return (
-                    <TableRow key={key} className="cursor-pointer" onClick={() => history.selectTransaction(trx)}>
-                      {/*
-                        The tick has to stop here. The whole row opens the detail
-                        modal, and without this a click on the box would open the
-                        modal on top of the tick the user was aiming for.
-                      */}
-                      <TableSelectCell onClick={(event) => event.stopPropagation()}>
-                        {isVoidable ? (
-                          <Checkbox
-                            checked={selection.has(key)}
-                            onChange={() => selection.toggle(key)}
-                            aria-label={`Select sale ${refDisplay}`}
-                          />
-                        ) : (
-                          // No box at all rather than a disabled one: a grayed box
-                          // reads as "you may not", which invites the user to work
-                          // out why. The column stays even so the rows line up.
-                          <span aria-hidden="true" className="block h-4 w-4" />
-                        )}
-                      </TableSelectCell>
-                      <TableCell className="text-app-text-muted dark:text-zinc-500" title={cellTitle('Ref ID', refDisplay)}>{refDisplay}</TableCell>
-                      <TableCell className="text-app-text-muted dark:text-zinc-400" title={cellTitle('Date', trx.date)}>{trx.date}</TableCell>
-                      <TableCell title={cellTitle('Items', itemsText)}>
-                        <span className="tabular-nums text-app-ink dark:text-zinc-100">{itemsText}</span>
-                      </TableCell>
-                      <TableCell title={cellTitle('Method', methodText)}><StatusLabel tone="accent">{methodText}</StatusLabel></TableCell>
-                      <TableCell className="text-right tabular-nums text-app-ink dark:text-zinc-100" title={cellTitle('Total', totalText)}>{totalText}</TableCell>
-                    </TableRow>
-                  );
-                })}
-                {history.filteredRows.length === 0 && (
+          {/* A refresh dims the rows rather than deleting the card. */}
+          <div aria-busy={isRefreshing} className={isRefreshing ? 'opacity-60' : undefined}>
+            <TableContainer className="rounded-none border-0 bg-transparent">
+              <Table>
+                <colgroup>
+                  <col style={{ width: '44px' }} />
+                  <col style={{ width: '160px' }} />
+                  <col style={{ width: '140px' }} />
+                  <col style={{ width: '150px' }} />
+                  <col style={{ width: '140px' }} />
+                  <col style={{ width: '130px' }} />
+                </colgroup>
+                <TableHeader>
                   <TableRow className="hover:bg-transparent">
-                    <TableCell colSpan={6} className="whitespace-normal py-12">
-                      <EmptyState title={history.historySearchTerm ? 'No entries match filters' : 'No retail sales yet'} />
-                    </TableCell>
+                    <TableSelectHead>
+                      <Checkbox
+                        checked={selection.allSelected}
+                        indeterminate={selection.isIndeterminate}
+                        disabled={selection.count === 0 && !history.filteredRows.some((row) => row.status === 'completed')}
+                        onChange={selection.toggleAll}
+                        aria-label="Select all voidable sales on this page"
+                      />
+                    </TableSelectHead>
+                    {/*
+                      When rows are ticked the whole header collapses to just the
+                      "# items selected" message (ERPNext item-list behaviour) — every
+                      column label disappears. colSpan 5 = all five data columns, the
+                      Action column having been folded into the header control.
+                    */}
+                    {selection.count === 0 ? (
+                      <>
+                        <TableHead>Ref ID</TableHead>
+                        <TableHead>Date</TableHead>
+                        <TableHead>Items</TableHead>
+                        <TableHead>Method</TableHead>
+                        <TableHead className="text-right">Total</TableHead>
+                      </>
+                    ) : (
+                      <TableHead colSpan={5} className="!font-medium">
+                        {formatSelectedCount(selection.count)}
+                      </TableHead>
+                    )}
                   </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </TableContainer>
+                </TableHeader>
+                <TableBody>
+                  {history.filteredRows.map((row) => {
+                    const trx = row.source === 'trx' ? row.trx! : history.orderToHistoryTransaction(row.order!);
+                    const key = row.source === 'trx' ? row.trx!.id : row.order!.id;
+                    const refDisplay = row.source === 'trx' ? `#${row.trx!.id.replace('TRX-', '').slice(-8)}` : row.order!.id;
+                    /*
+                     * Only a completed sale is reversible. A custom order is not a
+                     * sale, and an already-voided one is reversed — neither can be
+                     * ticked, so "select all" never claims them and the count beside
+                     * the button matches what the action will really take.
+                     */
+                    const isVoidable = row.source === 'trx' && row.status === 'completed';
+                    /*
+                      Built once each and handed to both the cell and its tooltip,
+                      so what the tooltip completes is exactly what the row shows.
+                    */
+                    const units = trx.items.reduce((acc, curr) => acc + curr.qty, 0);
+                    const itemsText = `${units} Units`;
+                    const methodText = row.source === 'trx' ? row.trx!.paymentMethod : 'Order';
+                    const totalText = `₱${trx.total.toFixed(2)}`;
+                    return (
+                      <TableRow key={key} className="cursor-pointer" onClick={() => history.selectTransaction(trx)}>
+                        {/*
+                          The tick has to stop here. The whole row opens the detail
+                          modal, and without this a click on the box would open the
+                          modal on top of the tick the user was aiming for.
+                        */}
+                        <TableSelectCell onClick={(event) => event.stopPropagation()}>
+                          {isVoidable ? (
+                            <Checkbox
+                              checked={selection.has(key)}
+                              onChange={() => selection.toggle(key)}
+                              aria-label={`Select sale ${refDisplay}`}
+                            />
+                          ) : (
+                            // No box at all rather than a disabled one: a grayed box
+                            // reads as "you may not", which invites the user to work
+                            // out why. The column stays even so the rows line up.
+                            <span aria-hidden="true" className="block h-4 w-4" />
+                          )}
+                        </TableSelectCell>
+                        <TableCell className="text-app-text-muted dark:text-zinc-500" title={cellTitle('Ref ID', refDisplay)}>{refDisplay}</TableCell>
+                        <TableCell className="text-app-text-muted dark:text-zinc-400" title={cellTitle('Date', trx.date)}>{trx.date}</TableCell>
+                        <TableCell title={cellTitle('Items', itemsText)}>
+                          <span className="tabular-nums text-app-ink dark:text-zinc-100">{itemsText}</span>
+                        </TableCell>
+                        <TableCell title={cellTitle('Method', methodText)}><StatusLabel tone="accent">{methodText}</StatusLabel></TableCell>
+                        <TableCell className="text-right tabular-nums text-app-ink dark:text-zinc-100" title={cellTitle('Total', totalText)}>{totalText}</TableCell>
+                      </TableRow>
+                    );
+                  })}
+                  {history.filteredRows.length === 0 && (
+                    <TableRow className="hover:bg-transparent">
+                      <TableCell colSpan={6} className="whitespace-normal py-12">
+                        <EmptyState title={history.historySearchTerm ? 'No entries match filters' : 'No retail sales yet'} />
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          </div>
         </CardContent>
         {/*
           Only when there is more than one page — the band frames the pager, so an

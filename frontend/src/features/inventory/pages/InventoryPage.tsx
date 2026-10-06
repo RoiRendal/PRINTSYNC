@@ -185,7 +185,7 @@ export default function Inventory() {
    * card's 313px) and its own error state, and is left to draw them.
    */
   if (viewMode === 'inventory') {
-    if (isLoading) {
+    if (isLoading && items.length === 0) {
       return stockView === 'image'
         ? <ImageGridSkeleton label="stock items" className="min-h-64" />
         : <TableSkeleton columns={5} className="min-h-64" />;
@@ -247,6 +247,7 @@ export default function Inventory() {
               searchTerm={searchTerm}
               onSearchTermChange={setSearchTerm}
               onRefresh={refresh}
+              isRefreshing={isLoading}
               onAddItem={() => handleOpenModal()}
               onEditItem={(item) => handleOpenModal(item)}
               onDeleteSelected={handleDeleteSelected}
@@ -261,6 +262,7 @@ export default function Inventory() {
               searchTerm={searchTerm}
               onSearchTermChange={setSearchTerm}
               onRefresh={refresh}
+              isRefreshing={isLoading}
               onAddItem={() => handleOpenModal()}
               onEditItem={(item) => handleOpenModal(item)}
               onDeleteSelected={handleDeleteSelected}

@@ -1,23 +1,35 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import InventoryPage from './InventoryPage';
+import type { InventoryItem } from '../types';
 
 // Store mocked so the test proves the page's URL wiring without a backend.
 const h = vi.hoisted(() => {
   const setFilters = vi.fn();
-  return { setFilters };
+  /**
+   * Mutable store state, so a test can put the page into its loading or
+   * refreshing condition without a server. `state` is what the mocked hook
+   * returns; tests reassign its fields and re-render.
+   */
+  const state: {
+    items: { id: string }[];
+    isLoading: boolean;
+    error: string | null;
+    refresh: ReturnType<typeof vi.fn>;
+  } = { items: [], isLoading: false, error: null, refresh: vi.fn() };
+  return { setFilters, state };
 });
 
 vi.mock('../../../app/stores/useInventoryStore', () => ({
   useInventory: () => ({
-    items: [],
+    items: h.state.items,
     total: 0,
     page: 1,
     limit: 20,
-    isLoading: false,
-    error: null,
-    refresh: vi.fn(),
+    isLoading: h.state.isLoading,
+    error: h.state.error,
+    refresh: h.state.refresh,
     goToPage: vi.fn(),
     addItem: vi.fn(),
     updateItem: vi.fn(),
@@ -33,6 +45,40 @@ function renderAt(path: string) {
     </MemoryRouter>,
   );
 }
+
+/** Put the mocked store back to a clean, loaded, idle state. */
+function resetStore() {
+  h.state.items = [];
+  h.state.isLoading = false;
+  h.state.error = null;
+  h.state.refresh = vi.fn();
+}
+
+/**
+ * A row with every field the page actually reads.
+ *
+ * The filter hook lower-cases `name`, `sku` and `id`, so a stub of `{ id }`
+ * reaches it as `undefined.toLowerCase()` — the stub has to be a real item or
+ * the test fails for a reason that has nothing to do with what it asserts.
+ */
+function stockItem(id: string): InventoryItem {
+  return {
+    id,
+    sku: `SKU-${id}`,
+    name: `${id} material`,
+    category: 'T-shirt',
+    stock: 20,
+    reorderLevel: 5,
+    price: 250,
+    costPrice: 120,
+    uom: 'pc',
+    imageUrl: null,
+    createdAt: '2026-09-01T00:00:00.000Z',
+    updatedAt: '2026-09-01T00:00:00.000Z',
+  };
+}
+
+beforeEach(resetStore);
 
 describe('InventoryPage — URL lowStock filter', () => {
   it('seeds the server-side low-stock filter from the URL on arrival', () => {
@@ -144,5 +190,77 @@ describe('InventoryPage — stock view in the URL', () => {
     fireEvent.click(screen.getByRole('menuitemradio', { name: 'Image View' }));
     expect(trigger()).toHaveTextContent('Image View');
     expect(screen.queryByRole('menuitemradio')).toBeNull();
+  });
+});
+
+/*
+ * A refresh must not throw away the screen.
+ *
+ * The reported bug: pressing Refresh on the stock table blanked the whole
+ * content area — low-stock chip, search box, view picker, pager and all — and
+ * rebuilt it once the fetch settled. The cause was the page's loading guard
+ * testing `isLoading`, which `refresh()` also sets, and returning a bare
+ * skeleton in place of the entire page.
+ *
+ * These tests pin the distinction the fix rests on: `isLoading` with nothing to
+ * show is a FIRST LOAD and still gets the skeleton; `isLoading` with rows on
+ * screen is a REFRESH and must keep everything the user was looking at.
+ */
+describe('InventoryPage — a refresh keeps the screen', () => {
+  const lowStockChip = () => screen.queryByRole('button', { name: /low stock only/i });
+
+  it('shows the skeleton when there is nothing to show yet', () => {
+    h.state.isLoading = true;
+    h.state.items = [];
+    renderAt('/inventory');
+    expect(lowStockChip()).toBeNull();
+  });
+
+  it('keeps the toolbar, the filter chip and the rows while refreshing', () => {
+    h.state.isLoading = true;
+    h.state.items = [stockItem('i1'), stockItem('i2')];
+    renderAt('/inventory');
+
+    // The controls that used to be destroyed by the skeleton are still here...
+    expect(screen.getByRole('button', { name: 'Stock view' })).toBeInTheDocument();
+    expect(lowStockChip()).not.toBeNull();
+    expect(screen.getByLabelText('Refresh')).toBeInTheDocument();
+
+    // ...the stale rows are deliberately still on offer...
+    expect(screen.getAllByRole('row').length).toBeGreaterThan(1);
+
+    // ...and the busy state is reported by dimming, not by replacement.
+    expect(document.querySelector('[aria-busy="true"]')).not.toBeNull();
+  });
+
+  it('marks the rows busy and disables Refresh so a second fetch cannot stack', () => {
+    h.state.isLoading = true;
+    h.state.items = [stockItem('i1')];
+    renderAt('/inventory');
+
+    expect(screen.getByLabelText('Refresh')).toBeDisabled();
+    const busy = document.querySelector('[aria-busy="true"]');
+    expect(busy).not.toBeNull();
+    expect(busy).toHaveClass('opacity-60');
+  });
+
+  it('dims nothing and enables Refresh once the fetch has settled', () => {
+    h.state.isLoading = false;
+    h.state.items = [stockItem('i1')];
+    renderAt('/inventory');
+
+    expect(screen.getByLabelText('Refresh')).toBeEnabled();
+    expect(document.querySelector('[aria-busy="true"]')).toBeNull();
+  });
+
+  it('still offers Refresh as the retry when there are no rows to dim', () => {
+    // With an empty list the error state is the only thing worth showing, so it
+    // takes the content area — but its Retry must reach the store's refresh.
+    h.state.error = 'Inventory unavailable.';
+    h.state.items = [];
+    renderAt('/inventory');
+
+    fireEvent.click(screen.getByRole('button', { name: /retry/i }));
+    expect(h.state.refresh).toHaveBeenCalled();
   });
 });

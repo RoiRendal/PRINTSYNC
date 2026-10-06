@@ -25,6 +25,8 @@ interface InventoryImageGridProps {
   searchTerm: string;
   onSearchTermChange: (value: string) => void;
   onRefresh: () => void;
+  /** See `InventoryTable` — the page dims the rows; this only guards the button. */
+  isRefreshing?: boolean;
   onAddItem: () => void;
   onEditItem: (item: InventoryItem) => void;
   onDeleteSelected: () => void;
@@ -71,6 +73,7 @@ export function InventoryImageGrid({
   searchTerm,
   onSearchTermChange,
   onRefresh,
+  isRefreshing = false,
   onAddItem,
   onEditItem,
   onDeleteSelected,
@@ -114,6 +117,7 @@ export function InventoryImageGrid({
             onClick={onRefresh}
             aria-label="Refresh"
             title="Refresh"
+            disabled={isRefreshing}
             className="shrink-0"
           >
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -145,56 +149,58 @@ export function InventoryImageGrid({
       </CardHeader>
 
       <CardContent className="p-4">
-        {items.length > 0 ? (
-          <ImageGrid>
-            {items.map((item) => {
-              /*
-               * The alert colour for this level, or `null` when the figure is
-               * healthy. See `stockFigureClass`: out of stock is red, merely low
-               * is the warning tone.
-               */
-              const stockAlert = stockFigureClass(item);
-              return (
-                <ImageGridCard
-                  key={item.id}
-                  /*
-                    The card draws a ~215px box, so it asks Storage for a 400px
-                    copy rather than the original — measured at 21.8 MP across
-                    these 15 tiles before, with sources up to 2000×3000. The
-                    stored object is untouched; only the URL differs, so this
-                    applies to photos uploaded before it existed too.
-                  */
-                  imageUrl={thumbnailUrl(item.imageUrl)}
-                  imageAlt={item.name}
-                  fallbackLabel={stockInitials(item.name)}
-                  leading={
+        {/* See `InventoryTable` for why a refresh dims rather than replaces. */}
+        <div aria-busy={isRefreshing} className={isRefreshing ? 'opacity-60' : undefined}>
+          {items.length > 0 ? (
+            <ImageGrid>
+              {items.map((item) => {
+                /*
+                 * The alert colour for this level, or `null` when the figure is
+                 * healthy. See `stockFigureClass`: out of stock is red, merely low
+                 * is the warning tone.
+                 */
+                const stockAlert = stockFigureClass(item);
+                return (
+                  <ImageGridCard
+                    key={item.id}
                     /*
-                     * The checkbox replaces the design repo's category badge in
-                     * this corner. A card cannot carry both: the badge is
-                     * decorative, and the box is the only way to reach the bulk
-                     * delete, so the box wins the corner.
-                     *
-                     * `onClick` needs stopping because the whole card opens the
-                     * edit form — without it, ticking a card would also open it.
-                     */
-                    <span onClick={(event) => event.stopPropagation()}>
-                      <Checkbox
-                        checked={selection.has(item.id)}
-                        onChange={() => selection.toggle(item.id)}
-                        aria-label={`Select ${item.sku}`}
-                      />
-                    </span>
-                  }
-                >
-                  <div
-                    className="cursor-pointer"
-                    onClick={() => onEditItem(item)}
-                    title={`${item.name} — click to edit`}
+                      The card draws a ~215px box, so it asks Storage for a 400px
+                      copy rather than the original — measured at 21.8 MP across
+                      these 15 tiles before, with sources up to 2000×3000. The
+                      stored object is untouched; only the URL differs, so this
+                      applies to photos uploaded before it existed too.
+                    */
+                    imageUrl={thumbnailUrl(item.imageUrl)}
+                    imageAlt={item.name}
+                    fallbackLabel={stockInitials(item.name)}
+                    leading={
+                      /*
+                       * The checkbox replaces the design repo's category badge in
+                       * this corner. A card cannot carry both: the badge is
+                       * decorative, and the box is the only way to reach the bulk
+                       * delete, so the box wins the corner.
+                       *
+                       * `onClick` needs stopping because the whole card opens the
+                       * edit form — without it, ticking a card would also open it.
+                       */
+                      <span onClick={(event) => event.stopPropagation()}>
+                        <Checkbox
+                          checked={selection.has(item.id)}
+                          onChange={() => selection.toggle(item.id)}
+                          aria-label={`Select ${item.sku}`}
+                        />
+                      </span>
+                    }
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <h3 className="truncate text-sm font-semibold text-app-ink dark:text-zinc-100">{item.name}</h3>
-                        <p className="mt-1 truncate text-2xs text-app-text-muted dark:text-zinc-500">{item.sku}</p>
+                    <div
+                      className="cursor-pointer"
+                      onClick={() => onEditItem(item)}
+                      title={`${item.name} — click to edit`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <h3 className="truncate text-sm font-semibold text-app-ink dark:text-zinc-100">{item.name}</h3>
+                          <p className="mt-1 truncate text-2xs text-app-text-muted dark:text-zinc-500">{item.sku}</p>
                       </div>
                       <StatusLabel tone="gray" className="shrink-0 text-2xs">{item.category}</StatusLabel>
                     </div>
@@ -227,6 +233,7 @@ export function InventoryImageGrid({
             />
           </div>
         )}
+        </div>
       </CardContent>
 
       {footer ? <div className="border-t px-4 py-3">{footer}</div> : null}

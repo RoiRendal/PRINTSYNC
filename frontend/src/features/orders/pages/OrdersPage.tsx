@@ -277,15 +277,21 @@ export default function Orders() {
       */}
       {isRetail ? (
         // No mode to ask for here: Retail is what the till opens as.
-        <RetailSalesTable onNewOrder={() => navigate('/pos')} onRefresh={refresh} />
+        <RetailSalesTable onNewOrder={() => navigate('/pos')} onRefresh={refresh} isRefreshing={isLoading} />
       ) : (
         <>
           {statusError && <InlineAlert message={statusError} onDismiss={() => setStatusError(null)} />}
 
           {/* 6 data columns — Order ID through Balance — plus the select column. */}
-          {isLoading ? (
+          {/*
+            The skeleton is for the first paint only. `isLoading` is also what
+            `refresh()` sets, so this used to blank the status chips, the date
+            range and the order-detail dialog along with the rows on every
+            refresh. With rows already on screen the list dims instead.
+          */}
+          {isLoading && orders.length === 0 ? (
             <TableSkeleton columns={6} className="min-h-64" />
-          ) : error ? (
+          ) : error && orders.length === 0 ? (
             <ErrorState message={error} onRetry={refresh} className="min-h-64" />
           ) : (
             <>
@@ -355,6 +361,7 @@ export default function Orders() {
                 // so a job ticket does not begin with a mode change.
                 onNewOrder={() => navigate('/pos', { state: { posMode: 'custom' } })}
                 onRefresh={refresh}
+                isRefreshing={isLoading}
                 onDeleteSelected={openDeleteConfirm}
                 selection={selection}
                 pendingOrderIds={pendingOrderIds}
