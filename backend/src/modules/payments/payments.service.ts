@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { InsufficientStockDetails, PaginationParams, PaginatedResponse } from '@printsync/shared-types';
 import { AppError } from '../../shared/errors.js';
 import { loadInChunks } from '../../shared/chunkedQuery.js';
-import { calculateRange, createPaginatedResponse } from '../../shared/pagination.js';
+import { calculateRange, createPaginatedResponse, fetchAllPages } from '../../shared/pagination.js';
 import { getShopTimeZone, toShopDateKey } from '../../shared/shopClock.js';
 import { auditRpcArguments } from '../../shared/requestContext.js';
 
@@ -320,11 +320,24 @@ export async function voidTransaction(supabase: SupabaseClient, id: string, acto
 }
 
 export async function exportTransactions(supabase: SupabaseClient, branchId: string): Promise<TransactionRecord[]> {
-  const { data, error } = await supabase
-    .from('sales_transactions')
-    .select(transactionSelect)
-    .eq('branch_id', branchId)
-    .order('created_at', { ascending: false });
-  if (error) throw new AppError(503, 'TRANSACTIONS_LOOKUP_FAILED', 'Transactions could not be loaded.');
-  return mapTransactions(supabase, data, branchId);
+  // Ascending then reversed — newest first, as before, but stable while the
+  // till is running. See the matching comment in `exportOrders`.
+  const rows = await fetchAllPages(async (start, end) => {
+    const { data, error } = await supabase
+      .from('sales_transactions')
+      .select(transactionSelect)
+      .eq('branch_id', branchId)
+      .order('created_at', { ascending: true })
+      .order('id', { ascending: true })
+      .range(start, end);
+    if (error) {
+      throw new AppError(
+        503,
+        'TRANSACTIONS_LOOKUP_FAILED',
+        "We couldn't read the sales for this export. Please try again. If it keeps happening, contact your administrator.",
+      );
+    }
+    return data;
+  });
+  return mapTransactions(supabase, [...rows].reverse(), branchId);
 }

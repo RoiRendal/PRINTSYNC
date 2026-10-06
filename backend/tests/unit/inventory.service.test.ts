@@ -428,15 +428,49 @@ describe('inventory.service', () => {
   });
 
   describe('exportInventory', () => {
-    it('reads the whole branch without a range', async () => {
+    // A read with no `.range()` stops at PostgREST's 1,000-row ceiling and says
+    // nothing. The export must page explicitly.
+    it('reads the branch in explicit pages, not in one un-ranged read', async () => {
       const db = createFakeSupabase();
       db.queueTable('inventory_items', { data: [ITEM_ROW], error: null });
 
       const items = await exportInventory(db.client, BRANCH);
 
       assert.equal(items.length, 1);
-      assert.equal(FakeSupabase.filterOf(db.callsFor('inventory_items')[0], 'range'), undefined);
-      assert.ok(FakeSupabase.hasFilter(db.callsFor('inventory_items')[0], 'eq', ['branch_id', BRANCH]));
+      const call = db.callsFor('inventory_items')[0];
+      assert.deepEqual(FakeSupabase.filterOf(call, 'range'), [0, 999]);
+      assert.ok(FakeSupabase.hasFilter(call, 'eq', ['branch_id', BRANCH]));
+    });
+
+    // The failure this fixes, end to end: 1,400 items came back as 1,000.
+    it('keeps requesting pages until one comes back short', async () => {
+      const db = createFakeSupabase();
+      const fullPage = Array.from({ length: 1_000 }, (_, index) => ({
+        ...ITEM_ROW,
+        id: `inv-page-1-${index}`,
+      }));
+      db.queueTable(
+        'inventory_items',
+        { data: fullPage, error: null },
+        { data: [{ ...ITEM_ROW, id: 'inv-page-2' }], error: null },
+      );
+
+      const items = await exportInventory(db.client, BRANCH);
+
+      assert.equal(items.length, 1_001, 'the second page must not be dropped');
+      const calls = db.callsFor('inventory_items');
+      assert.equal(calls.length, 2);
+      assert.deepEqual(FakeSupabase.filterOf(calls[0], 'range'), [0, 999]);
+      assert.deepEqual(FakeSupabase.filterOf(calls[1], 'range'), [1_000, 1_999]);
+    });
+
+    it('stops at one request when the first page is already short', async () => {
+      const db = createFakeSupabase();
+      db.queueTable('inventory_items', { data: [ITEM_ROW], error: null });
+
+      await exportInventory(db.client, BRANCH);
+
+      assert.equal(db.callsFor('inventory_items').length, 1, 'no pointless second request');
     });
 
     it('maps a lookup failure to a 503', async () => {

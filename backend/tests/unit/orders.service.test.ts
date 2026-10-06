@@ -758,7 +758,9 @@ describe('orders.service', () => {
   });
 
   describe('exportOrders', () => {
-    it('reads every order of the branch without applying a range', async () => {
+    // A read with no `.range()` stops at PostgREST's 1,000-row ceiling and says
+    // nothing, which is how a backup loses rows silently. The export must page.
+    it('reads the branch in explicit pages, not in one un-ranged read', async () => {
       const db = createFakeSupabase();
       queueOrderList(db, [ORDER_ROW]);
       queueShopTimeZone(db);
@@ -766,8 +768,28 @@ describe('orders.service', () => {
       const orders = await exportOrders(db.client, BRANCH);
 
       assert.equal(orders.length, 1);
-      assert.equal(FakeSupabase.filterOf(db.callsFor('orders')[0], 'range'), undefined);
-      assert.ok(FakeSupabase.hasFilter(db.callsFor('orders')[0], 'eq', ['branch_id', BRANCH]));
+      const call = db.callsFor('orders')[0];
+      assert.deepEqual(FakeSupabase.filterOf(call, 'range'), [0, 999]);
+      assert.ok(FakeSupabase.hasFilter(call, 'eq', ['branch_id', BRANCH]));
+    });
+
+    // Ascending on purpose: a new order lands at the end, past the pages already
+    // read, so paging cannot skip or duplicate a row while the shop is trading.
+    // `id` breaks ties so the offset has a total order to walk.
+    it('pages in a stable order and still presents newest first', async () => {
+      const db = createFakeSupabase();
+      queueOrderList(db, [{ ...ORDER_ROW, id: 'order-old' }, { ...ORDER_ROW, id: 'order-new' }]);
+      queueShopTimeZone(db);
+
+      const orders = await exportOrders(db.client, BRANCH);
+
+      const call = db.callsFor('orders')[0];
+      assert.deepEqual(FakeSupabase.filtersOf(call, 'order'), [
+        ['created_at', { ascending: true }],
+        ['id', { ascending: true }],
+      ]);
+      // Read ascending, reversed on the way out — so newest first, as before.
+      assert.deepEqual(orders.map((order) => order.id), ['order-new', 'order-old']);
     });
 
     it('maps a lookup failure to a 503', async () => {

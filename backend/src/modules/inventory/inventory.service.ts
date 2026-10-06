@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { InventoryItem, PaginationParams, PaginatedResponse } from '@printsync/shared-types';
 import { AppError } from '../../shared/errors.js';
-import { calculateRange, createPaginatedResponse } from '../../shared/pagination.js';
+import { calculateRange, createPaginatedResponse, fetchAllPages } from '../../shared/pagination.js';
 
 /**
  * Re-exported so existing importers keep their path, but the shape itself now
@@ -193,11 +193,25 @@ export async function adjustInventoryStock(
 }
 
 export async function exportInventory(supabase: SupabaseClient, branchId: string): Promise<InventoryItem[]> {
-  const { data, error } = await supabase
-    .from('inventory_items')
-    .select('id, sku, name, category, stock, reorder_level, price, cost_price, uom, image_url, created_at, updated_at')
-    .eq('branch_id', branchId)
-    .order('name');
-  if (error) throw new AppError(503, 'INVENTORY_LOOKUP_FAILED', 'Inventory could not be loaded.');
-  return data.map((row) => toItem(row));
+  // `id` breaks ties so the offset paging has a total order — two items are
+  // allowed to share a name, and duplicates in the sort key are what make an
+  // offset skip a row. Ordering stays alphabetical, as it was.
+  const rows = await fetchAllPages(async (start, end) => {
+    const { data, error } = await supabase
+      .from('inventory_items')
+      .select('id, sku, name, category, stock, reorder_level, price, cost_price, uom, image_url, created_at, updated_at')
+      .eq('branch_id', branchId)
+      .order('name', { ascending: true })
+      .order('id', { ascending: true })
+      .range(start, end);
+    if (error) {
+      throw new AppError(
+        503,
+        'INVENTORY_LOOKUP_FAILED',
+        "We couldn't read the inventory for this export. Please try again. If it keeps happening, contact your administrator.",
+      );
+    }
+    return data;
+  });
+  return rows.map((row) => toItem(row));
 }

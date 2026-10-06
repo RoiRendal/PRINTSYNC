@@ -4,7 +4,9 @@ import { describe, it } from 'node:test';
 import {
   calculateRange,
   createPaginatedResponse,
+  fetchAllPages,
   parsePaginationQuery,
+  EXPORT_PAGE_SIZE,
 } from '../../src/shared/pagination.js';
 import { assertAppError } from './helpers/assertAppError.js';
 
@@ -87,6 +89,95 @@ describe('shared/pagination', () => {
 
     it('supports an empty result set', () => {
       assert.deepEqual(createPaginatedResponse([], 0, 1, 20), { data: [], total: 0, page: 1, limit: 20 });
+    });
+  });
+
+  /**
+   * The export path. PostgREST silently stops at 1,000 rows, so an export has
+   * to page explicitly — otherwise a backup quietly loses everything past the
+   * first page and reports success.
+   */
+  describe('fetchAllPages', () => {
+    /** A loader that hands out `total` rows in pages of `pageSize`. */
+    function tableLoader(total: number, pageSize: number) {
+      const ranges: Array<[number, number]> = [];
+      const load = async (start: number, end: number): Promise<string[]> => {
+        ranges.push([start, end]);
+        const available = Math.max(0, Math.min(pageSize, total - start));
+        return Array.from({ length: available }, (_, index) => `row-${start + index}`);
+      };
+      return { load, ranges };
+    }
+
+    it('keeps paging past the first page until the table runs out', async () => {
+      const { load } = tableLoader(2_400, 1_000);
+
+      const rows = await fetchAllPages(load, 1_000);
+
+      assert.equal(rows.length, 2_400);
+    });
+
+    it('returns every row exactly once, in order', async () => {
+      const { load } = tableLoader(2_400, 1_000);
+
+      const rows = await fetchAllPages(load, 1_000);
+
+      assert.equal(rows[0], 'row-0');
+      assert.equal(rows[2_399], 'row-2399');
+      assert.equal(new Set(rows).size, 2_400, 'no row may be returned twice');
+    });
+
+    it('requests contiguous, non-overlapping ranges', async () => {
+      const { load, ranges } = tableLoader(2_400, 1_000);
+
+      await fetchAllPages(load, 1_000);
+
+      assert.deepEqual(ranges, [
+        [0, 999],
+        [1_000, 1_999],
+        [2_000, 2_999],
+      ]);
+    });
+
+    // The whole point: 1,000 rows is exactly where an un-ranged read would have
+    // stopped. A table of 1,000 or 1,400 must not come back as 1,000.
+    it('does not stop at the PostgREST ceiling', async () => {
+      const { load } = tableLoader(1_400, EXPORT_PAGE_SIZE);
+
+      const rows = await fetchAllPages(load);
+
+      assert.equal(rows.length, 1_400);
+    });
+
+    it('stops after one request when the first page is already short', async () => {
+      const { load, ranges } = tableLoader(7, 1_000);
+
+      const rows = await fetchAllPages(load, 1_000);
+
+      assert.equal(rows.length, 7);
+      assert.equal(ranges.length, 1, 'no second request for a short first page');
+    });
+
+    it('makes no request for an empty table', async () => {
+      const { load, ranges } = tableLoader(0, 1_000);
+
+      assert.deepEqual(await fetchAllPages(load, 1_000), []);
+      assert.equal(ranges.length, 1, 'still one request — you cannot know it is empty otherwise');
+    });
+
+    it('refuses to spin forever when no page is ever short', async () => {
+      const endless = async (): Promise<string[]> => Array.from({ length: 10 }, () => 'row');
+
+      await assertAppError(async () => fetchAllPages(endless, 10, 3), 503, 'EXPORT_TOO_LARGE');
+    });
+
+    it('lets a page failure reach the caller', async () => {
+      await assert.rejects(
+        fetchAllPages(async () => {
+          throw new Error('fetch failed');
+        }, 10),
+        /fetch failed/,
+      );
     });
   });
 });
