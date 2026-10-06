@@ -7,6 +7,7 @@ import type {
   PaginatedResponse,
 } from '@printsync/shared-types';
 import { AppError } from '../../shared/errors.js';
+import { loadInChunks } from '../../shared/chunkedQuery.js';
 import { logger } from '../../shared/logger.js';
 import { calculateRange, createPaginatedResponse } from '../../shared/pagination.js';
 import { getShopTimeZone, toShopDateKey } from '../../shared/shopClock.js';
@@ -130,13 +131,22 @@ function toRecord(
 async function loadItems(supabase: SupabaseClient, orderIds: string[]): Promise<Map<string, OrderLineItem[]>> {
   const result = new Map<string, OrderLineItem[]>();
   if (orderIds.length === 0) return result;
-  const { data, error } = await supabase
-    .from('order_items')
-    .select('order_id, inventory_item_id, design_id, name, quantity, unit_price, line_discount')
-    .in('order_id', orderIds)
-    .order('id');
-  if (error) throw new AppError(503, 'ORDER_ITEMS_LOOKUP_FAILED', 'Order items could not be loaded.');
-  for (const row of data) {
+  const rows = await loadInChunks(orderIds, async (chunk) => {
+    const { data, error } = await supabase
+      .from('order_items')
+      .select('order_id, inventory_item_id, design_id, name, quantity, unit_price, line_discount')
+      .in('order_id', chunk)
+      .order('id');
+    if (error) {
+      throw new AppError(
+        503,
+        'ORDER_ITEMS_LOOKUP_FAILED',
+        "We couldn't read the items on these orders. Please try again. If it keeps happening, contact your administrator.",
+      );
+    }
+    return data;
+  });
+  for (const row of rows) {
     const items = result.get(String(row.order_id)) ?? [];
     items.push({
       itemId: row.inventory_item_id ? String(row.inventory_item_id) : undefined,
@@ -154,12 +164,21 @@ async function loadItems(supabase: SupabaseClient, orderIds: string[]): Promise<
 async function loadPayments(supabase: SupabaseClient, orderIds: string[]): Promise<Map<string, number>> {
   const result = new Map<string, number>();
   if (orderIds.length === 0) return result;
-  const { data, error } = await supabase
-    .from('order_payments')
-    .select('order_id, amount')
-    .in('order_id', orderIds);
-  if (error) throw new AppError(503, 'ORDER_PAYMENTS_LOOKUP_FAILED', 'Order payments could not be loaded.');
-  for (const row of data) {
+  const rows = await loadInChunks(orderIds, async (chunk) => {
+    const { data, error } = await supabase
+      .from('order_payments')
+      .select('order_id, amount')
+      .in('order_id', chunk);
+    if (error) {
+      throw new AppError(
+        503,
+        'ORDER_PAYMENTS_LOOKUP_FAILED',
+        "We couldn't read the payments on these orders. Please try again. If it keeps happening, contact your administrator.",
+      );
+    }
+    return data;
+  });
+  for (const row of rows) {
     const orderId = String(row.order_id);
     result.set(orderId, (result.get(orderId) ?? 0) + Number(row.amount));
   }

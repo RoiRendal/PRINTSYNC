@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { InsufficientStockDetails, PaginationParams, PaginatedResponse } from '@printsync/shared-types';
 import { AppError } from '../../shared/errors.js';
+import { loadInChunks } from '../../shared/chunkedQuery.js';
 import { calculateRange, createPaginatedResponse } from '../../shared/pagination.js';
 import { getShopTimeZone, toShopDateKey } from '../../shared/shopClock.js';
 import { auditRpcArguments } from '../../shared/requestContext.js';
@@ -68,13 +69,22 @@ const transactionSelect =
 async function loadItems(supabase: SupabaseClient, transactionIds: string[]): Promise<Map<string, TransactionItem[]>> {
   const result = new Map<string, TransactionItem[]>();
   if (transactionIds.length === 0) return result;
-  const { data, error } = await supabase
-    .from('sales_transaction_items')
-    .select('transaction_id, inventory_item_id, name, quantity, unit_price, line_discount')
-    .in('transaction_id', transactionIds)
-    .order('id');
-  if (error) throw new AppError(503, 'TRANSACTION_ITEMS_LOOKUP_FAILED', 'Transaction items could not be loaded.');
-  for (const row of data) {
+  const rows = await loadInChunks(transactionIds, async (chunk) => {
+    const { data, error } = await supabase
+      .from('sales_transaction_items')
+      .select('transaction_id, inventory_item_id, name, quantity, unit_price, line_discount')
+      .in('transaction_id', chunk)
+      .order('id');
+    if (error) {
+      throw new AppError(
+        503,
+        'TRANSACTION_ITEMS_LOOKUP_FAILED',
+        "We couldn't read the items on these sales. Please try again. If it keeps happening, contact your administrator.",
+      );
+    }
+    return data;
+  });
+  for (const row of rows) {
     const items = result.get(String(row.transaction_id)) ?? [];
     items.push({
       itemId: row.inventory_item_id ? String(row.inventory_item_id) : undefined,
@@ -93,13 +103,22 @@ async function loadItems(supabase: SupabaseClient, transactionIds: string[]): Pr
 async function loadPaymentAmounts(supabase: SupabaseClient, transactionIds: string[]): Promise<Map<string, number>> {
   const amounts = new Map<string, number>();
   if (transactionIds.length === 0) return amounts;
-  const { data, error } = await supabase
-    .from('payments')
-    .select('transaction_id, amount')
-    .in('transaction_id', transactionIds)
-    .eq('status', 'captured');
-  if (error) throw new AppError(503, 'PAYMENTS_LOOKUP_FAILED', 'Payments could not be loaded.');
-  for (const row of data) amounts.set(String(row.transaction_id), Number(row.amount));
+  const rows = await loadInChunks(transactionIds, async (chunk) => {
+    const { data, error } = await supabase
+      .from('payments')
+      .select('transaction_id, amount')
+      .in('transaction_id', chunk)
+      .eq('status', 'captured');
+    if (error) {
+      throw new AppError(
+        503,
+        'PAYMENTS_LOOKUP_FAILED',
+        "We couldn't read the payments for these sales. Please try again. If it keeps happening, contact your administrator.",
+      );
+    }
+    return data;
+  });
+  for (const row of rows) amounts.set(String(row.transaction_id), Number(row.amount));
   return amounts;
 }
 
