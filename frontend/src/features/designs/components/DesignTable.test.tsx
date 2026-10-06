@@ -19,6 +19,7 @@ function design(overrides: Partial<Design> = {}): Design {
     id: 'd1',
     name: 'Modern Minimalist Logo',
     category: 'Logo',
+    month: null,
     imageUrl: 'https://example.test/a.png',
     assetType: 'image/png',
     assetSizeBytes: 1234,
@@ -51,18 +52,28 @@ function Harness({
 }
 
 describe('DesignTable — the shared list-table shape', () => {
-  it('shows the name, category and added date', () => {
-    render(<Harness designs={[design()]} />);
+  it('shows the name, category, month and added date', () => {
+    render(<Harness designs={[design({ month: 12 })]} />);
     expect(screen.getByText('Modern Minimalist Logo')).toBeInTheDocument();
     expect(screen.getByText('Logo')).toBeInTheDocument();
+    expect(screen.getByText('December')).toBeInTheDocument();
     expect(screen.getByText('2026-09-01')).toBeInTheDocument();
+  });
+
+  it('shows a dash in the month cell of a design that has no month', () => {
+    // The cell is never left blank: an empty one reads as a broken column, and
+    // the dash is what every other empty cell in this app uses.
+    render(<Harness designs={[design({ month: null })]} />);
+    const cell = screen.getByRole('columnheader', { name: 'Month' });
+    expect(cell).toBeInTheDocument();
+    expect(screen.getByText('—')).toBeInTheDocument();
   });
 
   it('has no Actions column — the row is the edit target', () => {
     render(<Harness designs={[design()]} />);
     expect(screen.queryByRole('columnheader', { name: 'Actions' })).toBeNull();
-    // No column labels are missing beyond the three data columns + tick box.
-    expect(screen.getAllByRole('columnheader')).toHaveLength(4);
+    // No column labels are missing beyond the four data columns + tick box.
+    expect(screen.getAllByRole('columnheader')).toHaveLength(5);
   });
 
   it('carries no button of any kind — the header owns the only controls', () => {
@@ -90,8 +101,8 @@ describe('DesignTable — the shared list-table shape', () => {
     render(<Harness designs={[]} />);
     expect(screen.getByText('No designs found')).toBeInTheDocument();
     const cell = screen.getByText('No designs found').closest('td');
-    // Three data columns plus the tick column.
-    expect(cell).toHaveAttribute('colspan', '4');
+    // Four data columns plus the tick column.
+    expect(cell).toHaveAttribute('colspan', '5');
   });
 });
 

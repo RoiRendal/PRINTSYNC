@@ -8,6 +8,8 @@ export interface DesignRecord {
   id: string;
   name: string;
   category: string;
+  /** The owner's month bucket, `1`–`12`, or `null` when the design has none. */
+  month: number | null;
   imageUrl: string;
   createdAt: string;
   updatedAt: string;
@@ -18,6 +20,7 @@ export interface DesignRecord {
 export interface DesignInput {
   name: string;
   category: string;
+  month?: number | null | undefined;
   imageUrl: string;
   assetType?: string | null | undefined;
   assetSizeBytes?: number | null | undefined;
@@ -33,18 +36,28 @@ export interface DesignInput {
 export interface DesignUpdateInput {
   name: string;
   category: string;
+  /**
+   * Absent when the edit did not touch the month — which is the difference
+   * between "leave it alone" (`undefined`) and "the owner cleared it" (`null`).
+   * The route's schema keeps the two apart with `.optional()`, never
+   * `.default()`, because a default fires for an absent key and would silently
+   * wipe the month on every rename.
+   */
+  month?: number | null | undefined;
   imageUrl?: string | undefined;
   assetType?: string | null | undefined;
   assetSizeBytes?: number | null | undefined;
 }
 
-const designSelect = 'id, name, category, image_url, created_at, updated_at, asset_type, asset_size_bytes';
+const designSelect =
+  'id, name, category, month, image_url, created_at, updated_at, asset_type, asset_size_bytes';
 
 function toRecord(row: Record<string, unknown>, timeZone: string): DesignRecord {
   return {
     id: String(row.id),
     name: String(row.name),
     category: String(row.category),
+    month: row.month == null ? null : Number(row.month),
     imageUrl: String(row.image_url),
     createdAt: toShopDateKey(String(row.created_at), timeZone),
     updatedAt: String(row.updated_at),
@@ -83,6 +96,7 @@ export async function createDesign(
     .insert({
       name: input.name,
       category: input.category,
+      month: input.month ?? null,
       image_url: input.imageUrl,
       asset_type: input.assetType ?? null,
       asset_size_bytes: input.assetSizeBytes ?? null,
@@ -108,6 +122,9 @@ export async function updateDesign(
    * would silently erase the record of what was uploaded.
    */
   const patch: Record<string, unknown> = { name: input.name, category: input.category };
+  // Absent leaves the column alone; an explicit `null` clears it. The two are
+  // not the same request, so this must not be `?? null`.
+  if (input.month !== undefined) patch.month = input.month;
   if (input.imageUrl !== undefined) patch.image_url = input.imageUrl;
   if (input.assetType !== undefined) patch.asset_type = input.assetType;
   if (input.assetSizeBytes !== undefined) patch.asset_size_bytes = input.assetSizeBytes;

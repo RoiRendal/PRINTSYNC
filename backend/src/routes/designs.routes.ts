@@ -34,9 +34,21 @@ const designImageUrl = z
     message: 'The design image must be an uploaded asset or a bundled preview.',
   });
 
+/**
+ * The owner's month bucket: `1`–`12`, or `null` to clear it.
+ *
+ * ⚠ `.optional()`, never `.default(null)`. A Zod `.default()` fires for an
+ * ABSENT key — `.partial()` does not strip it either — so a PATCH that only
+ * renamed a design would arrive carrying `month: null` and quietly drop the
+ * month the owner had filed it under. Absent must stay `undefined` so the
+ * service can tell "leave it alone" from "the owner cleared it".
+ */
+const designMonth = z.number().int().min(1).max(12).nullable().optional();
+
 const designSchema = z.object({
   name: z.string().trim().min(1),
   category: z.string().trim().default(''),
+  month: designMonth,
   imageUrl: designImageUrl,
   assetType: z.string().trim().nullable().optional(),
   assetSizeBytes: z.number().int().min(0).nullable().optional(),
@@ -62,7 +74,7 @@ designsRouter.post('/', authenticate, requirePermission('designs.manage'), async
   const parsed = designSchema.safeParse(request.body);
   if (!parsed.success || !request.auth) throw new AppError(400, 'INVALID_DESIGN_REQUEST', 'The design details are invalid.');
   const design = await createDesign(getSupabase(), parsed.data, request.auth.user.id, getCallerBranch(request));
-  await writeAuditLog(getSupabase(), { actorId: request.auth.user.id, action: 'design.created', entityType: 'design', entityId: design.id, metadata: { category: design.category } });
+  await writeAuditLog(getSupabase(), { actorId: request.auth.user.id, action: 'design.created', entityType: 'design', entityId: design.id, metadata: { category: design.category, month: design.month } });
   publishDataChange(getCallerBranch(request), 'designs');
   response.status(201).json({ data: design });
 });
@@ -85,7 +97,7 @@ designsRouter.patch('/:id', authenticate, requirePermission('designs.manage'), a
   if (!parsed.success) throw new AppError(400, 'INVALID_DESIGN_REQUEST', 'The design details are invalid.');
   const designId = getDesignId(request);
   const design = await updateDesign(getSupabase(), designId, parsed.data, getCallerBranch(request));
-  await writeAuditLog(getSupabase(), { actorId: request.auth?.user.id, action: 'design.updated', entityType: 'design', entityId: design.id, metadata: { category: design.category } });
+  await writeAuditLog(getSupabase(), { actorId: request.auth?.user.id, action: 'design.updated', entityType: 'design', entityId: design.id, metadata: { category: design.category, month: design.month } });
   publishDataChange(getCallerBranch(request), 'designs');
   sendSuccess(response, design);
 });

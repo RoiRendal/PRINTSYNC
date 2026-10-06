@@ -104,6 +104,15 @@ describe('audit/labels — formatDetails', () => {
     expect(formatDetails({ quantity: 2400 })).toBe('Quantity: 2,400');
   });
 
+  it('spells out a design month instead of printing its number', () => {
+    // The log stores the month as `1`–`12`, so without this the row a shop owner
+    // reads would say "Month: 12".
+    expect(formatDetails({ month: 12 })).toBe('Month: December');
+    expect(formatDetails({ month: 1 })).toBe('Month: January');
+    // A cleared month is a null, which the shared formatter already calls "None".
+    expect(formatDetails({ month: null })).toBe('Month: None');
+  });
+
   it('leaves an unlabelled key humanised rather than raw', () => {
     expect(formatDetails({ paperType: 'Glossy' })).toBe('Paper Type: Glossy');
   });

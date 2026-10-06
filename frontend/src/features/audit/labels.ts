@@ -1,4 +1,5 @@
 import type { BadgeVariant } from '../../shared/components/ui';
+import { monthLabel } from '../../shared/lib/months';
 
 /*
  * Every string the audit table shows, in one place.
@@ -185,6 +186,9 @@ function formatDetailValue(key: string, value: unknown): string {
   if (typeof value === 'number') {
     if (key === 'assetSizeBytes') return formatFileSize(value);
     if (key === 'amount') return formatAmount(value);
+    // A design's month is stored as `1`–`12`, so the log would otherwise read
+    // "Month: 12" — a number where the reader expects a month.
+    if (key === 'month') return monthLabel(value);
     return value.toLocaleString('en-PH');
   }
   if (typeof value === 'object') return JSON.stringify(value);
