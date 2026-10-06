@@ -1,7 +1,9 @@
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '/api/v1';
 
+const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
 /**
- * CSV downloads.
+ * Spreadsheet downloads.
  *
  * These bypass the shared `apiClient` deliberately: that client parses JSON
  * responses, whereas an export returns a binary blob whose filename arrives in a
@@ -10,15 +12,15 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '/api/v1';
  * parameter that used to be threaded through here has been dropped.
  */
 export const exportApi = {
-  downloadOrders: () => downloadCsv(`${API_BASE_URL}/export/orders`, 'orders'),
-  downloadInventory: () => downloadCsv(`${API_BASE_URL}/export/inventory`, 'inventory'),
-  downloadTransactions: () => downloadCsv(`${API_BASE_URL}/export/transactions`, 'transactions'),
+  downloadOrders: () => downloadWorkbook(`${API_BASE_URL}/export/orders`, 'orders'),
+  downloadInventory: () => downloadWorkbook(`${API_BASE_URL}/export/inventory`, 'inventory'),
+  downloadTransactions: () => downloadWorkbook(`${API_BASE_URL}/export/transactions`, 'transactions'),
 };
 
-async function downloadCsv(url: string, prefix: string) {
+async function downloadWorkbook(url: string, prefix: string) {
   const response = await fetch(url, {
     method: 'GET',
-    headers: { Accept: 'text/csv' },
+    headers: { Accept: XLSX_MIME },
     credentials: 'include',
   });
   if (!response.ok) {
@@ -26,7 +28,7 @@ async function downloadCsv(url: string, prefix: string) {
     throw new Error(body || `Export failed with status ${response.status}`);
   }
   const blob = await response.blob();
-  const filename = response.headers.get('content-disposition')?.match(/filename="([^"]+)"/)?.[1] ?? `${prefix}_${new Date().toISOString().slice(0, 10)}.csv`;
+  const filename = response.headers.get('content-disposition')?.match(/filename="([^"]+)"/)?.[1] ?? `${prefix}_${new Date().toISOString().slice(0, 10)}.xlsx`;
   const objectUrl = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = objectUrl;

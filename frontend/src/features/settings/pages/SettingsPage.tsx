@@ -319,7 +319,7 @@ export default function Settings() {
         <Card padding="lg" className="overflow-hidden">
           <CardHeader className="border-b pb-4">
           <CardTitle>Data Export</CardTitle>
-          <CardDescription>Download your business data as CSV for backup or analysis.</CardDescription>
+          <CardDescription>Download your business data as an Excel workbook for backup or analysis.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3 pt-5">
             {exportError && <InlineAlert variant="inline" message={exportError} />}
@@ -329,7 +329,7 @@ export default function Settings() {
               className="flex w-full cursor-pointer items-center justify-between rounded-[var(--radius-card)] border p-3 text-left hover:border-[var(--app-border-control)] hover:bg-[var(--app-state-hover)] dark:hover:bg-[var(--app-tint-neutral)]"
             >
               <span className="text-xs font-semibold text-app-ink dark:text-zinc-200">Export Orders</span>
-              <span className="text-2xs text-app-text-muted dark:text-zinc-500">CSV</span>
+              <span className="text-2xs text-app-text-muted dark:text-zinc-500">XLSX</span>
             </button>
             <button
               type="button"
@@ -337,7 +337,7 @@ export default function Settings() {
               className="flex w-full cursor-pointer items-center justify-between rounded-[var(--radius-card)] border p-3 text-left hover:border-[var(--app-border-control)] hover:bg-[var(--app-state-hover)] dark:hover:bg-[var(--app-tint-neutral)]"
             >
               <span className="text-xs font-semibold text-app-ink dark:text-zinc-200">Export Inventory</span>
-              <span className="text-2xs text-app-text-muted dark:text-zinc-500">CSV</span>
+              <span className="text-2xs text-app-text-muted dark:text-zinc-500">XLSX</span>
             </button>
             <button
               type="button"
@@ -345,7 +345,7 @@ export default function Settings() {
               className="flex w-full cursor-pointer items-center justify-between rounded-[var(--radius-card)] border p-3 text-left hover:border-[var(--app-border-control)] hover:bg-[var(--app-state-hover)] dark:hover:bg-[var(--app-tint-neutral)]"
             >
               <span className="text-xs font-semibold text-app-ink dark:text-zinc-200">Export Transactions</span>
-              <span className="text-2xs text-app-text-muted dark:text-zinc-500">CSV</span>
+              <span className="text-2xs text-app-text-muted dark:text-zinc-500">XLSX</span>
             </button>
           </CardContent>
         </Card>

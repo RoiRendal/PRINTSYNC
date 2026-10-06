@@ -59,7 +59,7 @@ business name and logo are configurable from **Settings** at runtime.
 | **Users & roles** | Admin-managed user accounts with role-based access (`admin`, `staff`). |
 | **Audit log** | Append-only record of authentication events, user management, and order changes — admin-readable only. |
 | **Settings** | Business branding, logo upload, VAT rate, and currency configuration. |
-| **Export** | CSV export of orders, inventory, and transactions. |
+| **Export** | Excel (XLSX) export of orders, inventory, and transactions. |
 
 > **Backend-only modules.** `suppliers` and `expenses` are fully implemented in the
 > API and database, but do not yet have dedicated screens in the UI.
@@ -154,7 +154,7 @@ PRINTSYNC/
 │   │   │                       # domainEventBus, dataChangePermissions
 │   │   ├── middleware/         # authenticate, authorize, errorHandler, notFound
 │   │   ├── integrations/       # Supabase clients
-│   │   ├── shared/             # apiResponse, errors, authCookies, pagination, csv, logger
+│   │   ├── shared/             # apiResponse, errors, authCookies, pagination, xlsx, logger
 │   │   ├── types/              # auth context + Express request augmentation
 │   │   └── scripts/            # provisionUser.ts — create/repair app users
 │   └── tests/
@@ -365,7 +365,7 @@ structured context, such as which inventory item ran short and how many are left
 | **Users** | `GET /users`, `POST /users`, `PATCH /users/:id`, `DELETE /users/:id` (`users.manage`) |
 | **Audit** | `GET /audit-logs` (`audit.read`) |
 | **Settings** | `GET /settings`, `PATCH /settings`, `POST /settings/logo`, `DELETE /settings/logo` |
-| **Export** | `GET /export/orders`, `GET /export/inventory`, `GET /export/transactions` (CSV) |
+| **Export** | `GET /export/orders`, `GET /export/inventory`, `GET /export/transactions` (XLSX) |
 
 ### Live updates (`GET /events`)
 
@@ -529,7 +529,7 @@ where nothing visibly breaks and the damage is discovered later:
 
 | Suite | Covers |
 | --- | --- |
-| `backend/tests/unit` | The domain event bus and its permission filter (the push channel's security boundary), the sale and stock RPC wrappers, structured checkout errors, pagination, CSV, and the user/customer failure messages. Supabase and Supabase Auth are faked, so no credentials are needed. |
+| `backend/tests/unit` | The domain event bus and its permission filter (the push channel's security boundary), the sale and stock RPC wrappers, structured checkout errors, pagination, XLSX, and the user/customer failure messages. Supabase and Supabase Auth are faked, so no credentials are needed. |
 | `backend/tests/integration` | Auth, orders, inventory, payments and branding end to end against a real project. |
 | `frontend/src/**/*.test.{ts,tsx}` | The store freshness rules (`revalidate()` vs `forceRevalidate()`, and that an ordinary refetch cannot overwrite a pending optimistic write), the realtime client including a regression guard for the heartbeat defect, the idempotency-key lifetime that decides whether a retry double-charges, the structured-error reader, and the checkout dialog itself. |
 
