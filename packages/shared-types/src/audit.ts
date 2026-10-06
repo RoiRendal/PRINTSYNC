@@ -18,6 +18,22 @@ export interface AuditLogRecord {
   action: string;
   entityType: string;
   entityId: string | null;
+  /**
+   * What the row's `entityId` is called, in words a person can read — a
+   * customer's name, an inventory item's description, an order's `#PS-…`
+   * reference, a branch's name.
+   *
+   * Resolved at read time, exactly like `actorName`, and for the same reason: a
+   * copy stored on the row would keep naming something that has since been
+   * renamed or deleted.
+   *
+   * `null` means no name could be found — the record may have been deleted since
+   * the event, or its type may be one with nothing name-like to show. The viewer
+   * falls back to the raw `entityId`, which stays reachable in the row's tooltip
+   * and in the detail dialog, because an identifier is still the one handle for
+   * tracing a row after its name is gone.
+   */
+  entityName: string | null;
   metadata: Record<string, unknown>;
   ipAddress: string | null;
   userAgent: string | null;
