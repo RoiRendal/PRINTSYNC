@@ -191,28 +191,8 @@ function formatDetailValue(key: string, value: unknown): string {
   return String(value);
 }
 
-export interface DetailEntry {
-  label: string;
-  value: string;
-}
-
 /**
- * The metadata as labelled entries — one object per field.
- *
- * This is the real output; the flat string below is derived from it. The detail
- * dialog needs the entries separately so it can give each one its own line, and
- * the table needs them flat. Building the flat string independently would give
- * the two surfaces two chances to disagree about what a field is called.
- */
-export function detailEntries(metadata: Record<string, unknown>): DetailEntry[] {
-  return Object.entries(metadata).map(([key, value]) => ({
-    label: DETAIL_KEY_LABELS[key] ?? humanizeToken(key),
-    value: formatDetailValue(key, value),
-  }));
-}
-
-/**
- * The metadata as one flat string of `"Label: value"` pairs.
+ * The metadata record as one flat string of `"Label: value"` pairs.
  *
  * Deliberately one line and comma joined: a row in this table may never grow
  * past one line, so anything that does not fit is clipped by the browser and
@@ -220,8 +200,8 @@ export function detailEntries(metadata: Record<string, unknown>): DetailEntry[] 
  * is not allowed to push the row taller.
  */
 export function formatDetails(metadata: Record<string, unknown>): string {
-  return detailEntries(metadata)
-    .map((entry) => `${entry.label}: ${entry.value}`)
+  return Object.entries(metadata)
+    .map(([key, value]) => `${DETAIL_KEY_LABELS[key] ?? humanizeToken(key)}: ${formatDetailValue(key, value)}`)
     .join(', ');
 }
 

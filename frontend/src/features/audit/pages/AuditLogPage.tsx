@@ -23,8 +23,6 @@ import {
 import type { BadgeVariant } from '../../../shared/components/ui';
 import { TOOLBAR_ROW_CLASS, TOOLBAR_SEARCH_WIDTH_CLASS } from '../../../shared/lib/toolbar';
 import { useAuditLogs } from '../hooks/useAuditLogs';
-import { AuditLogDetailModal } from '../components/AuditLogDetailModal';
-import { formatOrderRef } from '../../../shared/lib/orderRef';
 import type { AuditLogRecord } from '../types';
 import {
   actionLabel,
@@ -54,15 +52,8 @@ interface AuditRow {
   whenShort: string;
   whenFull: string;
   actionText: string;
-  /** The type, in words: "Inventory Item". */
-  recordTypeText: string;
-  /**
-   * What identifies the record, in words when the API resolved a name and the
-   * raw id when it could not. What the cell shows.
-   */
-  recordIdentifier: string;
-  /** Carries the UUID as well, so it survives the name replacing it. */
-  recordTitle: string;
+  entityLabelText: string;
+  entityText: string;
   actorText: string;
   /** Carries the UUID when there is no name to show, so it is not lost. */
   actorTitle: string;
@@ -73,29 +64,10 @@ interface AuditRow {
 function toRow(log: AuditLogRecord): AuditRow {
   const when = formatWhen(log.createdAt);
   const actionText = actionLabel(log.action);
-  const recordTypeText = entityLabel(log.entityType);
-  /*
-   * Name first, then an order's derived reference, then the raw id. An order has
-   * no name to look up — the schema has no `order_number` — so its `#PS-…`
-   * reference is derived here by the same rule the Orders table uses, which is
-   * why the rule lives in `shared/lib` and not in either feature.
-   */
-  const recordIdentifier =
-    log.entityName ??
-    (log.entityType === 'order' && log.entityId ? formatOrderRef(log.entityId) : log.entityId) ??
-    '';
+  const entityLabelText = entityLabel(log.entityType);
+  const entityText = log.entityId ? `${entityLabelText} ${log.entityId}` : entityLabelText;
   const actorText = actorLabel(log.actorId, log.actorName);
   const details = formatDetails(log.metadata);
-
-  /*
-   * The identifier in the tooltip keeps the UUID even when a name replaced it on
-   * screen. A name is what a person recognises, but the id is the only thing
-   * that still identifies the row after the record is renamed or deleted — and
-   * an audit trail is read precisely when something has gone missing.
-   */
-  const recordTitle = [recordTypeText, log.entityName, log.entityId ? `(${log.entityId})` : '']
-    .filter(Boolean)
-    .join(' ');
 
   // The raw metadata goes in as well as the formatted line: a search for a code
   // the label map renamed (`assetSizeBytes`) should still find its row.
@@ -104,7 +76,7 @@ function toRow(log: AuditLogRecord): AuditRow {
     when.full,
     actionText,
     log.action,
-    recordTitle,
+    entityText,
     actorText,
     log.actorId ?? '',
     details,
@@ -118,9 +90,8 @@ function toRow(log: AuditLogRecord): AuditRow {
     whenShort: when.short,
     whenFull: when.full,
     actionText,
-    recordTypeText,
-    recordIdentifier,
-    recordTitle,
+    entityLabelText,
+    entityText,
     actorText,
     actorTitle: log.actorId && !log.actorName ? `${actorText} (${log.actorId})` : actorText,
     details,
@@ -157,8 +128,6 @@ export default function AuditLogPage() {
   } = useAuditLogs();
 
   const [search, setSearch] = useState('');
-  /* The row whose full text the dialog is showing. Null = closed. */
-  const [selected, setSelected] = useState<AuditLogRecord | null>(null);
 
   const rows = useMemo(() => items.map(toRow), [items]);
 
@@ -259,10 +228,7 @@ export default function AuditLogPage() {
                   </TableHeader>
                   <TableBody>
                     {filteredRows.map((row) => (
-                      /* `cursor-pointer` + row click is the app's existing pattern
-                         for a row that opens something (InventoryTable's edit).
-                         There is no checkbox column here to stop propagation for. */
-                      <TableRow key={row.log.id} className="cursor-pointer" onClick={() => setSelected(row.log)}>
+                      <TableRow key={row.log.id}>
                         <TableCell className="text-app-text-muted dark:text-zinc-500" title={cellTitle('When', row.whenFull)}>
                           {row.whenShort}
                         </TableCell>
@@ -270,19 +236,18 @@ export default function AuditLogPage() {
                           <ActionBadge action={row.log.action} label={row.actionText} />
                         </TableCell>
                         {/*
-                          The record is its type plus its identifier — resolved by
-                          the API to a name where one exists, so a reader sees
-                          "Inventory Item Bond Paper A4" instead of a UUID. Both
-                          are rendered whole and left to the browser to clip; the
-                          tooltip carries the type, the name AND the raw id.
+                          The record is its type plus its identifier. Both are
+                          rendered whole and left to the browser to clip — the
+                          tooltip carries the full string, so an operator can still
+                          copy a complete reference off the row.
                         */}
-                        <TableCell title={cellTitle('Record', row.recordTitle)}>
+                        <TableCell title={cellTitle('Record', row.entityText)}>
                           <span className="text-app-ink dark:text-zinc-200">
-                            {row.recordTypeText}
+                            {row.entityLabelText}
                           </span>
-                          {row.recordIdentifier && (
+                          {row.log.entityId && (
                             <span className="ml-1.5 text-app-text-muted dark:text-zinc-500">
-                              {row.recordIdentifier}
+                              {row.log.entityId}
                             </span>
                           )}
                         </TableCell>
@@ -327,10 +292,6 @@ export default function AuditLogPage() {
               )}
             </CardContent>
           </Card>
-
-      {/* Every column is clipped to keep rows one line high, so the full text of
-          a row is only reachable here. */}
-      <AuditLogDetailModal log={selected} onClose={() => setSelected(null)} />
     </div>
   );
 }
