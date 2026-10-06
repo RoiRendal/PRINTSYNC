@@ -297,13 +297,14 @@ describe('modules/export/export.service', () => {
   });
 
   describe('stock movements sheet', () => {
-    it('lists what changed, why, and who did it', () => {
+    it('lists what changed, what is left, and who did it', () => {
       const sheet = buildStockMovementsSheet([
         {
           id: 'mv-1',
           itemName: 'Tarpaulin 8x4',
           sku: 'TRP-8X4',
           quantity: -3,
+          stockOnHand: 42,
           reason: 'Sold at the till',
           actorName: 'Ana Reyes',
           createdAt: '2026-10-06T02:15:00.000Z',
@@ -315,15 +316,29 @@ describe('modules/export/export.service', () => {
         'Item',
         'SKU',
         'Change',
-        'Reason',
+        'Stock on Hand',
         'Recorded By',
       ]);
       assert.equal(sheet.name, 'Stock movements');
       assert.equal(cell(sheet, 0, 'Item'), 'Tarpaulin 8x4');
       assert.equal(cell(sheet, 0, 'Change'), -3);
-      assert.equal(cell(sheet, 0, 'Reason'), 'Sold at the till');
+      assert.equal(cell(sheet, 0, 'Stock on Hand'), 42);
       assert.equal(cell(sheet, 0, 'Recorded By'), 'Ana Reyes');
       assert.ok(cell(sheet, 0, 'Recorded At') instanceof Date);
+    });
+
+    // The owner asked for it to go. The reason is still stored on every
+    // movement, so it can come back without touching the database.
+    it('no longer carries the reason', () => {
+      const sheet = buildStockMovementsSheet([]);
+
+      assert.equal(headers(sheet).includes('Reason'), false);
+    });
+
+    it('formats the quantity on hand as a whole number', () => {
+      const sheet = buildStockMovementsSheet([]);
+
+      assert.equal(formatOf(sheet, 'Stock on Hand'), '#,##0');
     });
 
     it('shows a decrease in red', () => {
@@ -341,6 +356,7 @@ describe('modules/export/export.service', () => {
           itemName: 'Paper, A4',
           sku: 'PPR-A4',
           quantity: 500,
+          stockOnHand: 500,
           reason: 'Delivery',
           actorName: null,
           createdAt: '2026-10-06T03:00:00.000Z',

@@ -204,15 +204,27 @@ export interface StockMovementRecord {
   itemName: string;
   sku: string;
   quantity: number;
+  /**
+   * The item's level **now** — the owner asked to see how many are on hand.
+   *
+   * ⚠ Not a running balance: every movement of the same item carries the same
+   * number. A true balance would need the quantity before the window opened,
+   * which an export of one day does not contain.
+   */
+  stockOnHand: number;
   reason: string;
   actorName: string | null;
   createdAt: string;
 }
 
 /** PostgREST returns a to-one embed as an object; read it defensively. */
-function readEmbeddedItem(value: unknown): { name: string; sku: string } {
+function readEmbeddedItem(value: unknown): { name: string; sku: string; stock: number } {
   const row = (value ?? {}) as Record<string, unknown>;
-  return { name: String(row.name ?? ''), sku: String(row.sku ?? '') };
+  return {
+    name: String(row.name ?? ''),
+    sku: String(row.sku ?? ''),
+    stock: Number(row.stock ?? 0),
+  };
 }
 
 /**
@@ -255,7 +267,7 @@ export async function exportStockMovements(
   const rows = await fetchAllPages(async (start, end) => {
     const { data, error } = await supabase
       .from('inventory_movements')
-      .select('id, quantity, reason, actor_id, created_at, inventory_items!inner(name, sku, branch_id)')
+      .select('id, quantity, reason, actor_id, created_at, inventory_items!inner(name, sku, stock, branch_id)')
       .eq('inventory_items.branch_id', branchId)
       .gte('created_at', from)
       .lte('created_at', to)
@@ -281,6 +293,7 @@ export async function exportStockMovements(
       itemName: item.name,
       sku: item.sku,
       quantity: Number(row.quantity),
+      stockOnHand: item.stock,
       reason: String(row.reason),
       actorName: actorId ? actorNames.get(actorId) ?? null : null,
       createdAt: String(row.created_at),

@@ -492,7 +492,7 @@ describe('inventory.service', () => {
       reason: 'Sold at the till',
       actor_id: 'user-1',
       created_at: '2026-10-06T02:15:00.000Z',
-      inventory_items: { name: 'Glossy Paper', sku: 'INV-0001', branch_id: BRANCH },
+      inventory_items: { name: 'Glossy Paper', sku: 'INV-0001', stock: 25, branch_id: BRANCH },
     };
 
     it('filters to the window it was given', async () => {
@@ -541,6 +541,9 @@ describe('inventory.service', () => {
           itemName: 'Glossy Paper',
           sku: 'INV-0001',
           quantity: -3,
+          // The item's level now, so the owner can see what is on hand beside
+          // what changed.
+          stockOnHand: 25,
           reason: 'Sold at the till',
           actorName: 'Ana Reyes',
           createdAt: '2026-10-06T02:15:00.000Z',
