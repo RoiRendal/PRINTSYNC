@@ -1,4 +1,4 @@
-import { Input, Label, Modal, Textarea } from '../../../../shared/components/ui';
+import { DateField, Label, Modal, Textarea } from '../../../../shared/components/ui';
 import { CustomerSelector } from '../../../customers/components/CustomerSelector';
 import type { Customer } from '../../../customers/types';
 import type { PosMode } from '../../hooks/usePOSCart';
@@ -102,18 +102,21 @@ export function POSOrderDetailsModal({
           <label className="block space-y-1.5">
             <Label as="span">Due Date</Label>
             {/*
-              A native date input: the platform's own calendar, `YYYY-MM-DD` out
-              of the box (exactly what the column and the API's schema want), and
-              keyboard entry for free. Empty means "no date promised", which is a
-              legitimate state — the service turns a blank into an absent field
-              rather than into a value, so it never clears a date by accident.
+              PrintSync's own calendar rather than the browser's — ERPNext does
+              the same, and a native picker cannot be styled to match the app.
+              The wire format is unchanged (`YYYY-MM-DD`, exactly what the column
+              and the API's schema want), and the field is still typeable, so
+              staff who know the date can key it straight in.
+
+              Empty means "no date promised", which is a legitimate state — the
+              service turns a blank into an absent field rather than into a value,
+              so it never clears a date by accident.
             */}
-            <Input
-              type="date"
-              className="text-sm"
+            <DateField
               value={dueDate}
-              onChange={(e) => onDueDateChange(e.target.value)}
-              aria-label="Due date"
+              onChange={onDueDateChange}
+              placeholder="YYYY-MM-DD"
+              ariaLabel="Due date"
             />
           </label>
         )}

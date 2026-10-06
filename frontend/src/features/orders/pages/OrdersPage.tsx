@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { ErrorState } from '../../../shared/components/feedback/ErrorState';
 import { TableSkeleton } from '../../../shared/components/feedback/TableSkeleton';
 import { InlineAlert } from '../../../shared/components/feedback/InlineAlert';
-import { Button, DeleteConfirmModal, Input, Pagination, SegmentedControl } from '../../../shared/components/ui';
+import { Button, DateField, DeleteConfirmModal, Pagination, SegmentedControl } from '../../../shared/components/ui';
 import { cn } from '../../../shared/lib/cn';
 import { ApiError } from '../../../shared/api/errors';
 import { useRowSelection } from '../../../shared/hooks/useRowSelection';
@@ -324,20 +324,28 @@ export default function Orders() {
                   })}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Input
-                    type="date"
+                  {/*
+                    Two single-date fields, not one range picker. The toolbar
+                    keeps the shape it already had, and the pair is cross-bound
+                    through min/max instead: "to" cannot be set before "from",
+                    which is the only thing a range picker would have bought.
+                  */}
+                  <DateField
                     value={dateFrom}
-                    onChange={(e) => setDateFrom(e.target.value)}
-                    className="w-auto text-2xs"
+                    onChange={setDateFrom}
+                    max={dateTo || undefined}
+                    ariaLabel="Date from"
                     placeholder="From"
+                    className="w-24 text-2xs"
                   />
                   <span className="text-2xs text-app-text-muted dark:text-zinc-500">to</span>
-                  <Input
-                    type="date"
+                  <DateField
                     value={dateTo}
-                    onChange={(e) => setDateTo(e.target.value)}
-                    className="w-auto text-2xs"
+                    onChange={setDateTo}
+                    min={dateFrom || undefined}
+                    ariaLabel="Date to"
                     placeholder="To"
+                    className="w-24 text-2xs"
                   />
                   {(dateFrom || dateTo) && (
                     <Button type="button" variant="ghost" onClick={() => { setDateFrom(''); setDateTo(''); }}>

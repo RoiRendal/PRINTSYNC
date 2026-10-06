@@ -127,7 +127,15 @@ describe('POSCart — the due date field', () => {
     openDetails();
     const input = screen.getByLabelText('Due date');
     expect(input).toBeInTheDocument();
-    expect(input).toHaveAttribute('type', 'date');
+    /*
+      Not `type="date"` any more. The browser's own calendar was replaced by
+      PrintSync's — a text field that opens the app's own panel — because a
+      native picker cannot be styled to match, which is also why ERPNext ships
+      its own. What is pinned is that the field is still TYPED, so staff who
+      know the date can key it in rather than hunt for it in a grid.
+    */
+    expect(input).toHaveAttribute('type', 'text');
+    expect(input).toHaveAttribute('aria-haspopup', 'dialog');
   });
 
   it('is not offered on a counter sale — there is no date to promise', () => {

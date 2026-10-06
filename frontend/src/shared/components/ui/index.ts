@@ -6,6 +6,8 @@ export { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, 
 export type { CardPadding, CardProps, CardVariant } from './Card';
 export { Checkbox } from './Checkbox';
 export type { CheckboxProps } from './Checkbox';
+export { DateField } from './DateField';
+export type { DateFieldProps } from './DateField';
 export { DeleteConfirmModal } from './DeleteConfirmModal';
 export type { DeleteConfirmModalProps } from './DeleteConfirmModal';
 export { DropdownMenu } from './DropdownMenu';

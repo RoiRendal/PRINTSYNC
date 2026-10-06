@@ -30,6 +30,7 @@ import {
   TableSelectCell,
   TableSelectHead,
   cellTitle,
+  DateField,
 } from '../../../shared/components/ui';
 import { describeApiError } from '../../../shared/api/errors';
 import { useUserContext } from '../../../app/stores/useUserStore';
@@ -456,7 +457,12 @@ export default function UserManagement() {
               ))}
             </Select>
             <Input required value={form.position} onChange={(e) => setForm((prev) => ({ ...prev, position: e.target.value }))} placeholder="Position" />
-            <Input type="date" value={form.createdAt} onChange={(e) => setForm((prev) => ({ ...prev, createdAt: e.target.value }))} />
+            <DateField
+              value={form.createdAt}
+              onChange={(value) => setForm((prev) => ({ ...prev, createdAt: value }))}
+              ariaLabel="Date created"
+              placeholder="YYYY-MM-DD"
+            />
             <Input className="md:col-span-2" required={!editingUserId} type="password" value={form.password} onChange={(e) => setForm((prev) => ({ ...prev, password: e.target.value }))} placeholder="Password" />
           </div>
 
