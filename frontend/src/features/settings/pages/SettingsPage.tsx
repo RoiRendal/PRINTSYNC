@@ -3,9 +3,42 @@ import { useTheme } from '../../../app/providers/ThemeProvider';
 import { useBusinessBranding } from '../../../app/providers/BusinessBrandingProvider';
 import { useNotifications } from '../../../app/providers/NotificationProvider';
 import { businessInitials, BUSINESS_LOGO_CONTENT_TYPES, DEFAULT_BUSINESS_DISPLAY_NAME } from '../../../shared/constants/branding';
-import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, SurfaceCard, Checkbox, Input, Label, Select, SegmentedControl, Textarea } from '../../../shared/components/ui';
+import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, SurfaceCard, Checkbox, DropdownMenu, Input, Label, Select, SegmentedControl, Textarea } from '../../../shared/components/ui';
+import type { DropdownOption } from '../../../shared/components/ui';
 import { InlineAlert } from '../../../shared/components/feedback/InlineAlert';
-import { exportApi } from '../api/exportApi';
+import { exportApi, type ExportPeriod, type ExportSummary } from '../api/exportApi';
+
+/** A dropdown, not a switcher — the Boss's standing call for every new picker. */
+const PERIOD_OPTIONS: readonly DropdownOption<ExportPeriod>[] = [
+  { value: 'all', label: 'All time' },
+  { value: 'today', label: 'Today' },
+];
+
+/**
+ * One row of the export list: what it downloads, what is inside it, and the
+ * format.
+ *
+ * The detail line is where the totals appear, so the figure sits with the button
+ * that produces it rather than in a separate block that has to be matched up by
+ * eye.
+ */
+function ExportButton({ label, detail, onClick }: { label: string; detail: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-[var(--radius-card)] border p-3 text-left hover:border-[var(--app-border-control)] hover:bg-[var(--app-state-hover)] dark:hover:bg-[var(--app-tint-neutral)]"
+    >
+      <span className="min-w-0">
+        <span className="block text-xs font-semibold text-app-ink dark:text-zinc-200">{label}</span>
+        {detail && (
+          <span className="block text-2xs text-app-text-muted dark:text-zinc-500">{detail}</span>
+        )}
+      </span>
+      <span className="shrink-0 text-2xs text-app-text-muted dark:text-zinc-500">XLSX</span>
+    </button>
+  );
+}
 
 export default function Settings() {
   const { theme, setTheme } = useTheme();
@@ -32,6 +65,16 @@ export default function Settings() {
   const [isUploadingLogo, setIsUploadingLogo] = useState(false);
   const [defaultsError, setDefaultsError] = useState('');
   const [exportError, setExportError] = useState('');
+  /**
+   * How much history the downloads cover.
+   *
+   * Defaults to the whole history on purpose: a backup tool that quietly handed
+   * over one day of data and called it a success would be worse than useless.
+   * Narrowing the download is something you ask for.
+   */
+  const [exportPeriod, setExportPeriod] = useState<ExportPeriod>('all');
+  /** The totals the files themselves carry. `null` while loading, or not permitted. */
+  const [exportSummary, setExportSummary] = useState<ExportSummary | null>(null);
   const logoFileInputRef = useRef<HTMLInputElement>(null);
   /**
    * The logo row can fail from either side — the upload, or the branding
@@ -111,30 +154,69 @@ export default function Settings() {
     }
   };
 
+  /**
+   * The totals shown beside the buttons, refreshed when the period changes.
+   *
+   * A failure is swallowed rather than shown as an error: the totals are a
+   * convenience, and a banner saying "totals unavailable" over three buttons
+   * that still work perfectly would read as a broken page.
+   */
+  useEffect(() => {
+    let cancelled = false;
+    exportApi
+      .fetchSummary(exportPeriod)
+      .then((summary) => {
+        if (!cancelled) setExportSummary(summary);
+      })
+      .catch(() => {
+        if (!cancelled) setExportSummary(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [exportPeriod]);
+
+  /** `₱173,126.00` — the shop's own symbol, from branding. */
+  const formatMoney = (value: number) =>
+    `${currencySymbol}${value.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+  /** `25 orders · ₱173,126.00`, or `3 sales · ₱4,500.00`. */
+  const describeTotal = (total: { count: number; total: number } | null, noun: string) => {
+    if (!total) return '';
+    const label = total.count === 1 ? noun : `${noun}s`;
+    return `${total.count} ${label} · ${formatMoney(total.total)}`;
+  };
+
   const handleExportOrders = async () => {
     setExportError('');
     try {
-      await exportApi.downloadOrders();
+      await exportApi.downloadOrders(exportPeriod);
     } catch (error) {
-      setExportError(error instanceof Error ? error.message : 'Orders could not be exported.');
+      setExportError(
+        error instanceof Error ? error.message : "We couldn't prepare the orders download. Please try again.",
+      );
     }
   };
 
   const handleExportInventory = async () => {
     setExportError('');
     try {
-      await exportApi.downloadInventory();
+      await exportApi.downloadInventory(exportPeriod);
     } catch (error) {
-      setExportError(error instanceof Error ? error.message : 'Inventory could not be exported.');
+      setExportError(
+        error instanceof Error ? error.message : "We couldn't prepare the inventory download. Please try again.",
+      );
     }
   };
 
   const handleExportTransactions = async () => {
     setExportError('');
     try {
-      await exportApi.downloadTransactions();
+      await exportApi.downloadTransactions(exportPeriod);
     } catch (error) {
-      setExportError(error instanceof Error ? error.message : 'Transactions could not be exported.');
+      setExportError(
+        error instanceof Error ? error.message : "We couldn't prepare the sales download. Please try again.",
+      );
     }
   };
 
@@ -323,30 +405,35 @@ export default function Settings() {
           </CardHeader>
           <CardContent className="space-y-3 pt-5">
             {exportError && <InlineAlert variant="inline" message={exportError} />}
-            <button
-              type="button"
+            <div className="flex items-center justify-between gap-3">
+              <Label as="span">Download period</Label>
+              <DropdownMenu
+                value={exportPeriod}
+                options={PERIOD_OPTIONS}
+                onChange={setExportPeriod}
+                ariaLabel="Download period"
+              />
+            </div>
+            <ExportButton
+              label="Export Orders"
+              detail={describeTotal(exportSummary?.orders ?? null, 'order')}
               onClick={handleExportOrders}
-              className="flex w-full cursor-pointer items-center justify-between rounded-[var(--radius-card)] border p-3 text-left hover:border-[var(--app-border-control)] hover:bg-[var(--app-state-hover)] dark:hover:bg-[var(--app-tint-neutral)]"
-            >
-              <span className="text-xs font-semibold text-app-ink dark:text-zinc-200">Export Orders</span>
-              <span className="text-2xs text-app-text-muted dark:text-zinc-500">XLSX</span>
-            </button>
-            <button
-              type="button"
+            />
+            {/*
+              The period means something different here, and the detail line says
+              so: inventory has no history to trim, so "Today" answers what
+              happened to the stock rather than what is on the shelf.
+            */}
+            <ExportButton
+              label="Export Inventory"
+              detail={exportPeriod === 'today' ? "Today's stock changes" : 'Current stock list'}
               onClick={handleExportInventory}
-              className="flex w-full cursor-pointer items-center justify-between rounded-[var(--radius-card)] border p-3 text-left hover:border-[var(--app-border-control)] hover:bg-[var(--app-state-hover)] dark:hover:bg-[var(--app-tint-neutral)]"
-            >
-              <span className="text-xs font-semibold text-app-ink dark:text-zinc-200">Export Inventory</span>
-              <span className="text-2xs text-app-text-muted dark:text-zinc-500">XLSX</span>
-            </button>
-            <button
-              type="button"
+            />
+            <ExportButton
+              label="Export Transactions"
+              detail={describeTotal(exportSummary?.transactions ?? null, 'sale')}
               onClick={handleExportTransactions}
-              className="flex w-full cursor-pointer items-center justify-between rounded-[var(--radius-card)] border p-3 text-left hover:border-[var(--app-border-control)] hover:bg-[var(--app-state-hover)] dark:hover:bg-[var(--app-tint-neutral)]"
-            >
-              <span className="text-xs font-semibold text-app-ink dark:text-zinc-200">Export Transactions</span>
-              <span className="text-2xs text-app-text-muted dark:text-zinc-500">XLSX</span>
-            </button>
+            />
           </CardContent>
         </Card>
 

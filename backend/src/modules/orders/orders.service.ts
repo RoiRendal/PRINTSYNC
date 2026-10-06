@@ -10,7 +10,7 @@ import { AppError } from '../../shared/errors.js';
 import { loadInChunks } from '../../shared/chunkedQuery.js';
 import { logger } from '../../shared/logger.js';
 import { calculateRange, createPaginatedResponse, fetchAllPages } from '../../shared/pagination.js';
-import { getShopTimeZone, toShopDateKey } from '../../shared/shopClock.js';
+import { getShopTimeZone, toShopDateKey, type ShopDayWindow } from '../../shared/shopClock.js';
 import { auditRpcArguments } from '../../shared/requestContext.js';
 import { ORDER_STATUSES } from './orderStatuses.js';
 
@@ -583,7 +583,17 @@ export async function deleteOrder(supabase: SupabaseClient, id: string, actorId:
   if (error) throw new AppError(404, 'ORDER_DELETE_FAILED', error.message || 'The order could not be deleted.');
 }
 
-export async function exportOrders(supabase: SupabaseClient, branchId: string): Promise<OrderRecord[]> {
+export async function exportOrders(
+  supabase: SupabaseClient,
+  branchId: string,
+  /**
+   * A window to narrow the export to, or omitted for the whole history.
+   *
+   * Optional rather than required so "everything" stays the default a caller
+   * gets by saying nothing — the safe direction for a backup.
+   */
+  window?: ShopDayWindow,
+): Promise<OrderRecord[]> {
   // Read ASCENDING, then reverse below, so the export still presents newest
   // first. The direction is deliberate: paging an ascending read is stable
   // while the shop is trading, because a newly created order lands at the END,
@@ -594,10 +604,12 @@ export async function exportOrders(supabase: SupabaseClient, branchId: string): 
   // `id` breaks ties: two orders can share a `created_at`, and offset paging
   // needs a total order to be correct.
   const rows = await fetchAllPages(async (start, end) => {
-    const { data, error } = await supabase
+    let query = supabase
       .from('orders')
       .select(orderSelect)
-      .eq('branch_id', branchId)
+      .eq('branch_id', branchId);
+    if (window) query = query.gte('created_at', window.from).lte('created_at', window.to);
+    const { data, error } = await query
       .order('created_at', { ascending: true })
       .order('id', { ascending: true })
       .range(start, end);
@@ -611,4 +623,36 @@ export async function exportOrders(supabase: SupabaseClient, branchId: string): 
     return data;
   });
   return mapOrders(supabase, [...rows].reverse(), branchId);
+}
+
+/**
+ * Just the money column, for the totals shown on the Settings page.
+ *
+ * A projection rather than `exportOrders`, because the summary needs one number
+ * and not several hundred fully-mapped records with their line items. The rule
+ * that turns these rows into a total lives in exactly one place
+ * (`totalOrderValue` in the export service), so this cannot drift from the
+ * figure written into the spreadsheet.
+ *
+ * Ordering by `id` alone is enough: this only sums, and a total order is what
+ * offset paging needs.
+ */
+export async function listOrderAmounts(
+  supabase: SupabaseClient,
+  branchId: string,
+  window?: ShopDayWindow,
+): Promise<Array<{ amount: number }>> {
+  return fetchAllPages(async (start, end) => {
+    let query = supabase.from('orders').select('amount').eq('branch_id', branchId);
+    if (window) query = query.gte('created_at', window.from).lte('created_at', window.to);
+    const { data, error } = await query.order('id', { ascending: true }).range(start, end);
+    if (error) {
+      throw new AppError(
+        503,
+        'ORDERS_LOOKUP_FAILED',
+        "We couldn't read the order totals. Please try again. If it keeps happening, contact your administrator.",
+      );
+    }
+    return data.map((row) => ({ amount: Number(row.amount) }));
+  });
 }

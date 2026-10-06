@@ -6,6 +6,7 @@ import {
   createInventoryItem,
   deleteInventoryItem,
   exportInventory,
+  exportStockMovements,
   listInventory,
   updateInventoryItem,
 } from '../../src/modules/inventory/inventory.service.js';
@@ -478,6 +479,110 @@ describe('inventory.service', () => {
       db.queueTable('inventory_items', { data: null, error: { message: 'down' } });
 
       await assertAppError(() => exportInventory(db.client, BRANCH), 503, 'INVENTORY_LOOKUP_FAILED');
+    });
+  });
+
+  describe('exportStockMovements', () => {
+    const FROM = '2026-10-05T16:00:00.000Z';
+    const TO = '2026-10-06T15:59:59.999Z';
+
+    const MOVEMENT_ROW = {
+      id: 'mv-1',
+      quantity: -3,
+      reason: 'Sold at the till',
+      actor_id: 'user-1',
+      created_at: '2026-10-06T02:15:00.000Z',
+      inventory_items: { name: 'Glossy Paper', sku: 'INV-0001', branch_id: BRANCH },
+    };
+
+    it('filters to the window it was given', async () => {
+      const db = createFakeSupabase();
+      db.queueTable('inventory_movements', { data: [MOVEMENT_ROW], error: null });
+      db.queueTable('profiles', { data: [], error: null });
+
+      await exportStockMovements(db.client, BRANCH, FROM, TO);
+
+      const call = db.callsFor('inventory_movements')[0];
+      assert.ok(FakeSupabase.hasFilter(call, 'gte', ['created_at', FROM]));
+      assert.ok(FakeSupabase.hasFilter(call, 'lte', ['created_at', TO]));
+    });
+
+    /*
+     * `inventory_movements` has no `branch_id` — the branch lives on the item —
+     * so the only thing keeping one shop's stock adjustments out of the other's
+     * export is this join filter. Without it the file would look fine and be
+     * wrong, which is the failure mode nobody catches by reading the output.
+     */
+    it('narrows to the caller\'s branch through the item join', async () => {
+      const db = createFakeSupabase();
+      db.queueTable('inventory_movements', { data: [MOVEMENT_ROW], error: null });
+      db.queueTable('profiles', { data: [], error: null });
+
+      await exportStockMovements(db.client, BRANCH, FROM, TO);
+
+      const call = db.callsFor('inventory_movements')[0];
+      assert.ok(
+        FakeSupabase.hasFilter(call, 'eq', ['inventory_items.branch_id', BRANCH]),
+        'the branch filter must go through the joined item',
+      );
+      assert.match(String(call?.columns), /inventory_items!inner/, 'and it must be an inner join');
+    });
+
+    it('reads the item name and sku off the joined row', async () => {
+      const db = createFakeSupabase();
+      db.queueTable('inventory_movements', { data: [MOVEMENT_ROW], error: null });
+      db.queueTable('profiles', { data: [{ id: 'user-1', name: 'Ana Reyes' }], error: null });
+
+      const movements = await exportStockMovements(db.client, BRANCH, FROM, TO);
+
+      assert.deepEqual(movements, [
+        {
+          id: 'mv-1',
+          itemName: 'Glossy Paper',
+          sku: 'INV-0001',
+          quantity: -3,
+          reason: 'Sold at the till',
+          actorName: 'Ana Reyes',
+          createdAt: '2026-10-06T02:15:00.000Z',
+        },
+      ]);
+    });
+
+    // Best-effort, exactly like the audit log's actor lookup: a failed name read
+    // must not hide the ledger.
+    it('still returns the movements when the actor names cannot be read', async () => {
+      const db = createFakeSupabase();
+      db.queueTable('inventory_movements', { data: [MOVEMENT_ROW], error: null });
+      db.queueTable('profiles', { data: null, error: { message: 'down' } });
+
+      const movements = await exportStockMovements(db.client, BRANCH, FROM, TO);
+
+      assert.equal(movements.length, 1);
+      assert.equal(movements[0]?.actorName, null);
+    });
+
+    it('does not query for names when no movement has an actor', async () => {
+      const db = createFakeSupabase();
+      db.queueTable('inventory_movements', {
+        data: [{ ...MOVEMENT_ROW, actor_id: null }],
+        error: null,
+      });
+
+      const movements = await exportStockMovements(db.client, BRANCH, FROM, TO);
+
+      assert.equal(movements[0]?.actorName, null);
+      assert.equal(db.callsFor('profiles').length, 0);
+    });
+
+    it('maps a lookup failure to a 503', async () => {
+      const db = createFakeSupabase();
+      db.queueTable('inventory_movements', { data: null, error: { message: 'down' } });
+
+      await assertAppError(
+        () => exportStockMovements(db.client, BRANCH, FROM, TO),
+        503,
+        'INVENTORY_MOVEMENTS_LOOKUP_FAILED',
+      );
     });
   });
 });

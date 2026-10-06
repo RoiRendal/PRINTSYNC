@@ -487,6 +487,32 @@ describe('payments.service', () => {
       assert.deepEqual(transactions.map((transaction) => transaction.id), ['txn-new', 'txn-old']);
     });
 
+    it('narrows to the window it was given', async () => {
+      const db = createFakeSupabase();
+      queueTransactionList(db, [TRANSACTION_ROW]);
+      queueShopTimeZone(db);
+      const from = '2026-10-05T16:00:00.000Z';
+      const to = '2026-10-06T15:59:59.999Z';
+
+      await exportTransactions(db.client, BRANCH, { from, to });
+
+      const call = db.callsFor('sales_transactions')[0];
+      assert.ok(FakeSupabase.hasFilter(call, 'gte', ['created_at', from]));
+      assert.ok(FakeSupabase.hasFilter(call, 'lte', ['created_at', to]));
+    });
+
+    it('reads the whole history when no window is given', async () => {
+      const db = createFakeSupabase();
+      queueTransactionList(db, [TRANSACTION_ROW]);
+      queueShopTimeZone(db);
+
+      await exportTransactions(db.client, BRANCH);
+
+      const call = db.callsFor('sales_transactions')[0];
+      assert.equal(FakeSupabase.filterOf(call, 'gte'), undefined);
+      assert.equal(FakeSupabase.filterOf(call, 'lte'), undefined);
+    });
+
     it('maps a lookup failure to a 503', async () => {
       const db = createFakeSupabase();
       db.queueTable('sales_transactions', { data: null, error: { message: 'down' } });

@@ -26,6 +26,8 @@ const HEADER_HEIGHT = 22;
 export const INTEGER_FORMAT = '#,##0';
 export const DATE_FORMAT = 'yyyy-mm-dd';
 export const DATETIME_FORMAT = 'yyyy-mm-dd hh:mm';
+/** A quantity that may go either way — a stock increase reads plainly, a decrease shows red. */
+export const SIGNED_FORMAT = '#,##0;[Red]-#,##0';
 
 export type CellValue = string | number | Date | null;
 
@@ -37,10 +39,28 @@ export interface SheetColumn {
   align?: 'left' | 'right';
 }
 
+/**
+ * A total written one row **below** the data, separated from it by a blank row.
+ *
+ * ⚠ The blank row is not decoration. An Excel filter's range has to be told
+ * where the records stop, and a sort run from that filter moves whatever sits
+ * inside the range — so a total placed flush against the last record can be
+ * sorted into the middle of the table. The gap ends the contiguous region, and
+ * `buildWorkbook` also names the data range explicitly.
+ */
+export interface SheetTotal {
+  /** The header of the column the number belongs under. */
+  column: string;
+  /** What the total is *of* — it has to be honest about what it excludes. */
+  label: string;
+  value: number;
+}
+
 export interface SheetSpec {
   name: string;
   columns: SheetColumn[];
   rows: CellValue[][];
+  total?: SheetTotal;
 }
 
 /**
@@ -108,12 +128,37 @@ export function buildWorkbook(spec: SheetSpec): ExcelJS.Workbook {
     worksheet.getColumn(index + 1).width = column.width;
   });
 
+  const lastDataRow = spec.rows.length + 1;
+
+  if (spec.total) {
+    const totalColumnIndex = spec.columns.findIndex((column) => column.header === spec.total?.column);
+    if (totalColumnIndex !== -1) {
+      // The blank row ends the contiguous block, so Excel cannot treat the total
+      // as one more record to sort.
+      worksheet.addRow([]);
+      const totalRow = worksheet.addRow([]);
+      totalRow.getCell(1).value = spec.total.label;
+      const valueCell = totalRow.getCell(totalColumnIndex + 1);
+      valueCell.value = spec.total.value;
+      const columnFormat = spec.columns[totalColumnIndex]?.numFmt;
+      if (columnFormat) valueCell.numFmt = columnFormat;
+
+      totalRow.eachCell({ includeEmpty: false }, (cell) => {
+        cell.font = { bold: true };
+        cell.border = { top: { style: 'thin' } };
+      });
+      totalRow.getCell(1).alignment = { vertical: 'middle', horizontal: 'right' };
+    }
+  }
+
   // Only worth a filter when there is something to filter; Excel is unhappy with
-  // an autofilter declared over a header and nothing else.
+  // an autofilter declared over a header and nothing else. The range is named
+  // explicitly and stops at the last record, so a sort cannot pull the total row
+  // into the middle of the table.
   if (spec.rows.length > 0) {
     worksheet.autoFilter = {
       from: 'A1',
-      to: `${columnLetter(spec.columns.length)}1`,
+      to: `${columnLetter(spec.columns.length)}${lastDataRow}`,
     };
   }
 

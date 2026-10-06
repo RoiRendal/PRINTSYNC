@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { InventoryItem, PaginationParams, PaginatedResponse } from '@printsync/shared-types';
 import { AppError } from '../../shared/errors.js';
 import { calculateRange, createPaginatedResponse, fetchAllPages } from '../../shared/pagination.js';
+import { loadInChunks } from '../../shared/chunkedQuery.js';
 
 /**
  * Re-exported so existing importers keep their path, but the shape itself now
@@ -190,6 +191,101 @@ export async function adjustInventoryStock(
   });
   if (error || !data) throw new AppError(400, 'INVENTORY_ADJUSTMENT_FAILED', 'The inventory stock could not be adjusted.');
   return toItem(data as Record<string, unknown>);
+}
+
+/**
+ * One line of the stock ledger.
+ *
+ * `quantity` is **signed**: negative is stock leaving. The table's own constraint
+ * is `quantity <> 0`, so a movement always means something happened.
+ */
+export interface StockMovementRecord {
+  id: string;
+  itemName: string;
+  sku: string;
+  quantity: number;
+  reason: string;
+  actorName: string | null;
+  createdAt: string;
+}
+
+/** PostgREST returns a to-one embed as an object; read it defensively. */
+function readEmbeddedItem(value: unknown): { name: string; sku: string } {
+  const row = (value ?? {}) as Record<string, unknown>;
+  return { name: String(row.name ?? ''), sku: String(row.sku ?? '') };
+}
+
+/**
+ * Who did it, by name.
+ *
+ * Best-effort on purpose, exactly like the audit log's actor lookup: a failed
+ * name read must not hide the ledger. An unresolved id renders as a blank cell
+ * rather than failing the download.
+ */
+async function loadActorNames(supabase: SupabaseClient, actorIds: unknown[]): Promise<Map<string, string>> {
+  const names = new Map<string, string>();
+  const ids = [...new Set(actorIds.filter((id): id is string => typeof id === 'string' && id !== ''))];
+  if (ids.length === 0) return names;
+  const rows = await loadInChunks(ids, async (chunk) => {
+    const { data, error } = await supabase.from('profiles').select('id, name').in('id', chunk);
+    return error ? [] : data;
+  });
+  for (const row of rows) names.set(String(row.id), String(row.name));
+  return names;
+}
+
+/**
+ * The stock ledger for a window — what went in and out, why, and who did it.
+ *
+ * This is what "today" means for inventory. The item list is a snapshot and has
+ * no history to trim, so a period filter on it would be meaningless; a day's
+ * activity is a row in `inventory_movements`.
+ *
+ * ⚠ `inventory_movements` has **no `branch_id`** — the branch lives on the item.
+ * So the branch filter goes through an inner join on `inventory_items`, the same
+ * `!inner` embed `analytics.service.ts` uses. Without it, one branch's stock
+ * adjustments would appear in another branch's export.
+ */
+export async function exportStockMovements(
+  supabase: SupabaseClient,
+  branchId: string,
+  from: string,
+  to: string,
+): Promise<StockMovementRecord[]> {
+  const rows = await fetchAllPages(async (start, end) => {
+    const { data, error } = await supabase
+      .from('inventory_movements')
+      .select('id, quantity, reason, actor_id, created_at, inventory_items!inner(name, sku, branch_id)')
+      .eq('inventory_items.branch_id', branchId)
+      .gte('created_at', from)
+      .lte('created_at', to)
+      .order('created_at', { ascending: true })
+      .order('id', { ascending: true })
+      .range(start, end);
+    if (error) {
+      throw new AppError(
+        503,
+        'INVENTORY_MOVEMENTS_LOOKUP_FAILED',
+        "We couldn't read the stock changes for this export. Please try again. If it keeps happening, contact your administrator.",
+      );
+    }
+    return data;
+  });
+
+  const actorNames = await loadActorNames(supabase, rows.map((row) => row.actor_id));
+  return rows.map((row) => {
+    const item = readEmbeddedItem(row.inventory_items);
+    const actorId = row.actor_id ? String(row.actor_id) : '';
+    return {
+      id: String(row.id),
+      itemName: item.name,
+      sku: item.sku,
+      quantity: Number(row.quantity),
+      reason: String(row.reason),
+      actorName: actorId ? actorNames.get(actorId) ?? null : null,
+      createdAt: String(row.created_at),
+    };
+  });
 }
 
 export async function exportInventory(supabase: SupabaseClient, branchId: string): Promise<InventoryItem[]> {

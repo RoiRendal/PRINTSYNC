@@ -3,7 +3,7 @@ import type { InsufficientStockDetails, PaginationParams, PaginatedResponse } fr
 import { AppError } from '../../shared/errors.js';
 import { loadInChunks } from '../../shared/chunkedQuery.js';
 import { calculateRange, createPaginatedResponse, fetchAllPages } from '../../shared/pagination.js';
-import { getShopTimeZone, toShopDateKey } from '../../shared/shopClock.js';
+import { getShopTimeZone, toShopDateKey, type ShopDayWindow } from '../../shared/shopClock.js';
 import { auditRpcArguments } from '../../shared/requestContext.js';
 
 export type PaymentMethod = 'Cash' | 'Card' | 'Custom Order';
@@ -319,14 +319,21 @@ export async function voidTransaction(supabase: SupabaseClient, id: string, acto
   return getTransaction(supabase, String((data as Record<string, unknown>).id), branchId);
 }
 
-export async function exportTransactions(supabase: SupabaseClient, branchId: string): Promise<TransactionRecord[]> {
+export async function exportTransactions(
+  supabase: SupabaseClient,
+  branchId: string,
+  /** A window to narrow the export to, or omitted for the whole history. */
+  window?: ShopDayWindow,
+): Promise<TransactionRecord[]> {
   // Ascending then reversed — newest first, as before, but stable while the
   // till is running. See the matching comment in `exportOrders`.
   const rows = await fetchAllPages(async (start, end) => {
-    const { data, error } = await supabase
+    let query = supabase
       .from('sales_transactions')
       .select(transactionSelect)
-      .eq('branch_id', branchId)
+      .eq('branch_id', branchId);
+    if (window) query = query.gte('created_at', window.from).lte('created_at', window.to);
+    const { data, error } = await query
       .order('created_at', { ascending: true })
       .order('id', { ascending: true })
       .range(start, end);
@@ -340,4 +347,33 @@ export async function exportTransactions(supabase: SupabaseClient, branchId: str
     return data;
   });
   return mapTransactions(supabase, [...rows].reverse(), branchId);
+}
+
+/**
+ * Status and total only, for the totals shown on the Settings page.
+ *
+ * ⚠ Deliberately **not** filtered to `completed` here. The rule that decides
+ * which sales count as revenue lives in one place (`totalCompletedSales`), and
+ * pushing it into the query as well would be the second implementation this
+ * design exists to avoid — the kind that lets a total quietly disagree with the
+ * dashboard.
+ */
+export async function listSaleTotals(
+  supabase: SupabaseClient,
+  branchId: string,
+  window?: ShopDayWindow,
+): Promise<Array<{ status: string; total: number }>> {
+  return fetchAllPages(async (start, end) => {
+    let query = supabase.from('sales_transactions').select('status, total').eq('branch_id', branchId);
+    if (window) query = query.gte('created_at', window.from).lte('created_at', window.to);
+    const { data, error } = await query.order('id', { ascending: true }).range(start, end);
+    if (error) {
+      throw new AppError(
+        503,
+        'TRANSACTIONS_LOOKUP_FAILED',
+        "We couldn't read the sales totals. Please try again. If it keeps happening, contact your administrator.",
+      );
+    }
+    return data.map((row) => ({ status: String(row.status), total: Number(row.total) }));
+  });
 }

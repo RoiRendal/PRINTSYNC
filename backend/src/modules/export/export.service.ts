@@ -1,12 +1,14 @@
 import type { InventoryItem } from '@printsync/shared-types';
 import type { OrderRecord } from '../orders/orders.service.js';
 import type { TransactionRecord } from '../payments/payments.service.js';
+import type { StockMovementRecord } from '../inventory/inventory.service.js';
 import {
   excelDate,
   moneyFormat,
   DATE_FORMAT,
   DATETIME_FORMAT,
   INTEGER_FORMAT,
+  SIGNED_FORMAT,
   type CellValue,
   type SheetColumn,
   type SheetSpec,
@@ -58,7 +60,72 @@ export function buildOrdersSheet(orders: OrderRecord[], currencySymbol: string):
     excelDate(order.dueDate),
     order.isCustom ? 'Yes' : 'No',
   ]);
-  return { name: 'Orders', columns, rows };
+  const totals = totalOrderValue(orders);
+  return {
+    name: 'Orders',
+    columns,
+    rows,
+    total: {
+      column: 'Amount',
+      label: `Total order value (${countLabel(totals.count, 'order')})`,
+      value: totals.total,
+    },
+  };
+}
+
+export interface ExportTotal {
+  count: number;
+  total: number;
+}
+
+/**
+ * The value of a set of orders.
+ *
+ * Exported and shared with the on-screen summary so the number in the file and
+ * the number on the Settings page are produced by **one** rule. Two
+ * implementations of "total sales" is how a shop ends up with a figure it does
+ * not know whether to trust.
+ *
+ * Takes the minimum shape it needs, so a caller that only wants a total can pass
+ * a projection rather than every column of every row.
+ */
+export function totalOrderValue(orders: ReadonlyArray<{ amount: number }>): ExportTotal {
+  return {
+    count: orders.length,
+    total: roundMoney(orders.reduce((sum, order) => sum + order.amount, 0)),
+  };
+}
+
+/**
+ * Sales revenue — `sum(total)` over **completed** sales only.
+ *
+ * This is deliberately the same definition the Analytics summary uses (see
+ * `get_analytics_summary`), so the export cannot disagree with the dashboard.
+ * Voided sales are rows in the file but they are not money.
+ */
+export function totalCompletedSales(
+  transactions: ReadonlyArray<{ status: string; total: number }>,
+): ExportTotal {
+  const completed = transactions.filter((transaction) => transaction.status === 'completed');
+  return {
+    count: completed.length,
+    total: roundMoney(completed.reduce((sum, transaction) => sum + transaction.total, 0)),
+  };
+}
+
+/** `25 orders` / `1 order` / `no orders` — the label has to read like English. */
+function countLabel(count: number, noun: string): string {
+  if (count === 0) return `no ${noun}s`;
+  return `${count} ${noun}${count === 1 ? '' : 's'}`;
+}
+
+/**
+ * Money is summed as floating point, so `0.1 + 0.2` would put
+ * `0.30000000000000004` in the cell. The number format hides it on screen but
+ * the stored value would still be wrong to anything that reads the file back.
+ */
+function roundMoney(value: number): number {
+  return Math.round(value * 100) / 100;
 }
 
 /**
@@ -142,5 +209,48 @@ export function buildTransactionsSheet(
     transaction.paymentAmount,
     transaction.items.map((i) => `${i.quantity}x ${i.name}`).join('; '),
   ]);
-  return { name: 'Transactions', columns, rows };
+  /*
+   * The label names what the total excludes rather than leaving someone to
+   * wonder why the `Total` column does not add up — voided sales are rows in
+   * this file, because the owner wants the record of them, but they are not
+   * money.
+   */
+  const totals = totalCompletedSales(transactions);
+  return {
+    name: 'Transactions',
+    columns,
+    rows,
+    total: {
+      column: 'Total',
+      label: `Total sales, completed only (${totals.count} of ${transactions.length} rows)`,
+      value: totals.total,
+    },
+  };
+}
+
+/**
+ * Today's stock ledger: what went in and out, why, and who did it.
+ *
+ * This is the "Today" answer for inventory. The item list is a *snapshot* — it
+ * has no history to trim, so a period filter on it would be meaningless. What
+ * actually happened on a given day is a row in `inventory_movements`.
+ */
+export function buildStockMovementsSheet(movements: StockMovementRecord[]): SheetSpec {
+  const columns: SheetColumn[] = [
+    { header: 'Recorded At', width: 18, numFmt: DATETIME_FORMAT },
+    { header: 'Item', width: 30 },
+    { header: 'SKU', width: 16 },
+    { header: 'Change', width: 10, numFmt: SIGNED_FORMAT, align: 'right' },
+    { header: 'Reason', width: 34 },
+    { header: 'Recorded By', width: 22 },
+  ];
+  const rows: CellValue[][] = movements.map((movement) => [
+    excelDate(movement.createdAt),
+    movement.itemName,
+    movement.sku,
+    movement.quantity,
+    movement.reason,
+    movement.actorName ?? '',
+  ]);
+  return { name: 'Stock movements', columns, rows };
 }
