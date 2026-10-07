@@ -53,7 +53,9 @@ export interface InventoryForecastItem {
   sku: string;
   currentStock: number;
   reorderLevel: number;
+  /** Units actually sold per day across the historical range — the observed rate. */
   avgDailyDemand: number;
+  /** Units the fitted trend line predicts will be needed across the horizon. */
   forecastDemand: number;
   recommendedReorder: number;
   unitPrice: number;
@@ -458,10 +460,131 @@ export async function getProductTrends(
 /* ---------------------------------------------------------------------------
  * Feature 3 — Inventory Requirement Forecasting (Predictive Analytics)
  *
- * Computes average daily demand per inventory item from historical
- * transactions, projects future demand over a configurable horizon, and
- * recommends reorder quantities. Uses simple moving-average method.
+ * Projects demand per inventory item over a configurable horizon and recommends
+ * reorder quantities.
+ *
+ * ### The projection is a linear regression, and that is the paper's choice
+ *
+ * §1.3: "the amount sold for a particular time period, for weeks, months,
+ * quarters, etc., is the x (independent) variable, and the amount sold for the
+ * garment or material is the y (dependent) variable… thanks to the identification
+ * of the trend line through the numbers from the past sales." §3.4 repeats it: "a
+ * regression analysis algorithm implemented in the system." The RRL uses the same
+ * word to say what makes this system different from the studies it sits beside.
+ *
+ * ### Why it stopped being a moving average
+ *
+ * The previous implementation divided total quantity by the range and multiplied
+ * by the horizon — a flat rate scaled forward. That answers "what did we sell per
+ * day recently", and it cannot tell a growing item from a dying one: a line rising
+ * from 2 to 20 and one falling from 20 to 2 have the same mean and so produced the
+ * same reorder number. The study's claim is specifically about the *trend*, which
+ * is the part a mean discards.
  * ------------------------------------------------------------------------ */
+
+/**
+ * The width of one historical period, in days.
+ *
+ * §1.3 names "weeks, months, quarters, etc." as the granularity of the independent
+ * variable. A week is the default because it is the finest period that still
+ * smooths this shop's day-to-day noise — a Tuesday with one walk-in sitting
+ * beside a Saturday with twenty.
+ */
+const FORECAST_PERIOD_DAYS = 7;
+
+/**
+ * The fewest periods a line is fitted over.
+ *
+ * Two points always define a line, and a line through two noisy weeks is a
+ * confident answer built on almost nothing: one busy week reads as "growing fast".
+ * Three is the smallest sample in which a single outlier cannot be the trend.
+ */
+const MIN_FORECAST_PERIODS = 3;
+
+/**
+ * Least-squares fit of `y = slope · x + intercept` over `x = 0 … n-1`.
+ *
+ * `values` holds one entry per historical period, so `x` is the period index — the
+ * paper's independent variable — and `y` is the quantity sold in that period, its
+ * dependent variable.
+ *
+ * A sample with no spread (every period identical) has no variance to divide by; a
+ * flat line at the mean is returned instead of `NaN`, because one `NaN` here would
+ * propagate silently through every figure computed from it.
+ */
+function fitLinearTrend(values: readonly number[]): { slope: number; intercept: number } {
+  const count = values.length;
+  const meanX = (count - 1) / 2;
+  const meanY = values.reduce((sum, value) => sum + value, 0) / count;
+
+  let covariance = 0;
+  let variance = 0;
+  for (let x = 0; x < count; x += 1) {
+    const dx = x - meanX;
+    covariance += dx * ((values[x] ?? 0) - meanY);
+    variance += dx * dx;
+  }
+
+  if (variance === 0) return { slope: 0, intercept: meanY };
+
+  const slope = covariance / variance;
+  return { slope, intercept: meanY - slope * meanX };
+}
+
+/**
+ * Total demand the fitted line predicts across the next `periods` periods.
+ *
+ * `startPeriod` is the index of the first period *after* the observed ones, so a
+ * four-period history projecting forward evaluates at `x = 4, 5, 6…` — the line is
+ * continued, not re-fitted onto the future.
+ *
+ * Each period is floored at zero. A steeply falling item would otherwise
+ * contribute a negative requirement, quietly cancelling out an item that is
+ * growing.
+ *
+ * A fractional tail is carried as a fraction rather than rounded up: the horizon
+ * is expressed in days and rarely lands exactly on a period boundary, so 4.3
+ * periods contributes 0.3 of the fifth rather than a whole one.
+ */
+function projectDemand(
+  line: { slope: number; intercept: number },
+  startPeriod: number,
+  periods: number,
+): number {
+  const wholePeriods = Math.floor(periods);
+  let total = 0;
+
+  for (let offset = 0; offset < wholePeriods; offset += 1) {
+    total += Math.max(0, line.slope * (startPeriod + offset) + line.intercept);
+  }
+
+  const remainder = periods - wholePeriods;
+  if (remainder > 0) {
+    total += Math.max(0, line.slope * (startPeriod + wholePeriods) + line.intercept) * remainder;
+  }
+
+  return total;
+}
+
+/**
+ * Which historical period a sale falls in.
+ *
+ * Clamped rather than discarded. The query already bounds the rows to the range,
+ * so an index outside `0 … periodCount-1` can only be a rounding artefact at an
+ * edge — and dropping such a sale would understate that item's demand.
+ */
+function periodIndexFor(
+  createdAt: string | undefined,
+  from: Date,
+  periodDays: number,
+  periodCount: number,
+): number {
+  if (!createdAt) return 0;
+  const at = new Date(createdAt).getTime();
+  if (!Number.isFinite(at)) return 0;
+  const index = Math.floor((at - from.getTime()) / 86_400_000 / periodDays);
+  return Math.min(periodCount - 1, Math.max(0, index));
+}
 
 export async function getInventoryForecast(
   supabase: SupabaseClient,
@@ -475,6 +598,20 @@ export async function getInventoryForecast(
   const from = new Date(normalizedRange.from);
   const to = new Date(normalizedRange.to);
   const rangeSpanDays = Math.max(1, Math.round((to.getTime() - from.getTime()) / 86_400_000));
+
+  /*
+   * The historical periods the line is fitted over.
+   *
+   * `periodDays` is derived from the count rather than fixed at 7, so the periods
+   * tile the range exactly: a 30-day range is four 7.5-day periods, and its last
+   * day is inside a period instead of in a ragged remainder no period claims.
+   */
+  const periodCount = Math.max(
+    MIN_FORECAST_PERIODS,
+    Math.floor(rangeSpanDays / FORECAST_PERIOD_DAYS),
+  );
+  const periodDays = rangeSpanDays / periodCount;
+  const horizonPeriods = horizonDays / periodDays;
 
   const [itemsResult, inventoryResult] = await Promise.all([
     // Demand comes from the branch's own completed sales; stock on hand from the
@@ -503,20 +640,31 @@ export async function getInventoryForecast(
   const items = itemsResult.data as unknown as ForecastItemRow[];
   const inventoryItems = inventoryResult.data as InventoryItemRow[];
 
-  // Aggregate total quantity sold per inventory_item_id
-  const demandByItemId = new Map<string, { totalQuantity: number; name: string; unitPrice: number }>();
+  // Aggregate quantity sold per inventory_item_id, kept **per period** — the
+  // per-period series is what the regression is fitted to, so collapsing it to a
+  // total here would throw away the trend the projection exists to measure.
+  const demandByItemId = new Map<string, {
+    name: string;
+    unitPrice: number;
+    periodTotals: number[];
+    totalQuantity: number;
+  }>();
   for (const item of items) {
     if (!item.inventory_item_id) continue;
-    const existing = demandByItemId.get(item.inventory_item_id);
-    if (existing) {
-      existing.totalQuantity += Number(item.quantity);
-    } else {
-      demandByItemId.set(item.inventory_item_id, {
-        totalQuantity: Number(item.quantity),
+    let existing = demandByItemId.get(item.inventory_item_id);
+    if (!existing) {
+      existing = {
         name: item.name,
         unitPrice: Number(item.unit_price),
-      });
+        periodTotals: new Array<number>(periodCount).fill(0),
+        totalQuantity: 0,
+      };
+      demandByItemId.set(item.inventory_item_id, existing);
     }
+    const quantity = Number(item.quantity);
+    const period = periodIndexFor(item.transaction?.created_at, from, periodDays, periodCount);
+    existing.periodTotals[period] = (existing.periodTotals[period] ?? 0) + quantity;
+    existing.totalQuantity += quantity;
   }
 
   let projectedRevenue = 0;
@@ -524,8 +672,21 @@ export async function getInventoryForecast(
 
   const forecastItems: InventoryForecastItem[] = inventoryItems.map((inv) => {
     const demand = demandByItemId.get(inv.id);
+
+    // The observed rate, unchanged in meaning: what this item actually sold per
+    // day over the range. It sits beside the forecast on screen, and the two are
+    // different numbers on purpose — comparing them is how a manager sees whether
+    // an item is accelerating or fading.
     const avgDailyDemand = demand ? demand.totalQuantity / rangeSpanDays : 0;
-    const forecastDemand = Math.round(avgDailyDemand * horizonDays);
+
+    // The projection: the trend line fitted to the per-period series, evaluated
+    // across the horizon. An item with no sales history fits a flat line at zero
+    // and forecasts nothing, rather than borrowing another item's rate.
+    const periodTotals = demand?.periodTotals ?? new Array<number>(periodCount).fill(0);
+    const forecastDemand = Math.round(
+      projectDemand(fitLinearTrend(periodTotals), periodCount, horizonPeriods),
+    );
+
     const currentStock = Number(inv.stock);
     const reorderLevel = Number(inv.reorder_level);
     const unitPrice = Number(inv.price);
