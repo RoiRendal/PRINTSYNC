@@ -281,7 +281,7 @@ export default function POS() {
        * to the Orders page, where records belong, and with it went the state
        * that only it read.
        */}
-      <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto xl:grid xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:grid-rows-1 xl:overflow-hidden">
+      <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto xl:grid xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:items-start">
         <POSCatalog
           inventory={inventory}
           filteredProducts={filteredProducts}

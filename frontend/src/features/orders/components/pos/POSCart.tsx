@@ -154,7 +154,7 @@ export function POSCart({
    * list answers to that instead.
    */
   return (
-    <SurfaceCard className="flex w-full min-w-0 shrink-0 flex-col overflow-hidden p-0 xl:h-full xl:shrink">
+    <SurfaceCard className="flex w-full min-w-0 shrink-0 flex-col overflow-hidden p-0">
       {/*
         The heading carries three things: what this panel is, how many lines are
         in it, and — on a second line — whose order it is and when it is promised.
@@ -247,7 +247,7 @@ export function POSCart({
         line is what holds that line, and it is never folded away.
       */}
 
-      <div className="scrollbar-thin max-h-[60vh] space-y-2.5 overflow-y-auto px-4 pb-4 xl:max-h-none xl:min-h-0 xl:flex-1">
+      <div className="scrollbar-thin max-h-[60vh] space-y-2.5 overflow-y-auto px-4 pb-4">
         {/*
           One occupant at a time inside a fixed span — the list and Item Details
           swap, they never stack. That is the mechanism ERPNext uses for its
