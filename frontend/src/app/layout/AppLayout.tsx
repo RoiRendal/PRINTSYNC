@@ -382,6 +382,19 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
             and right edge down the column. The 8px of top padding is the same 8px
             that sits above the toolbar.
 
+            The card used to carry `min-h-full`, which forced its height to track
+            the scroll container — itself `flex-1` of the viewport. On a tall
+            window that leaves the card as a stretched rectangle with a long
+            bordered gap below the table; on a low-zoom window the card grows
+            taller still because the CSS viewport grows with it. ERPNext does not
+            do this: `.layout-main-section` sizes to its content (`page.scss` /
+            `desktop.scss` in the Frappe reference set it without `min-height`),
+            so the bordered frame ends where the content does and the area beneath
+            is the bare `--bg-color` surface, not a stretched card. The card here
+            therefore sizes to its content; if the table is short the bordered
+            area is short and the page continues as empty surface, matching the
+            reference. The scroll container above it still owns the overflow.
+
             `/pos` is the one route that opts out of that card. It is a till: it
             fills whatever height is left and never scrolls as a page, because a
             cashier's panels (catalog, cart, totals) have to stay put while only
@@ -396,7 +409,7 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
             </div>
           ) : (
             <div className="flex-1 overflow-y-auto p-3 pt-2 scrollbar-hide lg:p-5 lg:pt-2 xl:p-6 xl:pt-2">
-              <section className="min-h-full rounded-[1.5rem] border border-[var(--app-border-frame)] bg-[var(--app-surface)] p-3 lg:p-4">
+              <section className="rounded-[1.5rem] border border-[var(--app-border-frame)] bg-[var(--app-surface)] p-3 lg:p-4">
                 {children}
               </section>
             </div>
