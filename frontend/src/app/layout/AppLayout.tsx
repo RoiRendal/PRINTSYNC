@@ -134,19 +134,8 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
        height of the window, and everything else stacks in the column to its
        right. The flex default `align-items: stretch` is what makes the sidebar
        reach from the top of the window to the bottom — it is never given a
-       height of its own.
-
-       `mx-auto` + `max-w-[var(--app-content-max-width)]` is the ERPNext
-       stretch limit. On a wide monitor the desk stops growing at 1290px and
-       centres, exactly as ERPNext's `.container` does; below that width the
-       `max-width` never binds and this is the same full-bleed shell it always
-       was. The cap sits on THIS row rather than on the content column on
-       purpose — in ERPNext the sidebar lives inside `.container.page-body`
-       (`ui/page.html`), so the sidebar centres along with the content instead
-       of being pinned to the window's left edge. The gutters either side are
-       painted by `html`/`body`, which already carry the same
-       `var(--app-surface)` fill, so nothing new has to be drawn behind it. */
-    <div className="relative mx-auto flex h-screen w-full max-w-[var(--app-content-max-width)] overflow-hidden bg-[var(--app-surface)] text-[var(--app-text)] font-sans dark:text-zinc-100">
+       height of its own. */
+    <div className="relative flex h-screen w-full overflow-hidden bg-[var(--app-surface)] text-[var(--app-text)] font-sans dark:text-zinc-100">
       {/* Left sidebar — full height, and the home of the business LOGO (the name
           now lives in the top header's left). On small screens it becomes an
           overlay drawer. It has to sit ABOVE the header (`z-[70]` vs the header's
@@ -382,19 +371,6 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
             and right edge down the column. The 8px of top padding is the same 8px
             that sits above the toolbar.
 
-            The card used to carry `min-h-full`, which forced its height to track
-            the scroll container — itself `flex-1` of the viewport. On a tall
-            window that leaves the card as a stretched rectangle with a long
-            bordered gap below the table; on a low-zoom window the card grows
-            taller still because the CSS viewport grows with it. ERPNext does not
-            do this: `.layout-main-section` sizes to its content (`page.scss` /
-            `desktop.scss` in the Frappe reference set it without `min-height`),
-            so the bordered frame ends where the content does and the area beneath
-            is the bare `--bg-color` surface, not a stretched card. The card here
-            therefore sizes to its content; if the table is short the bordered
-            area is short and the page continues as empty surface, matching the
-            reference. The scroll container above it still owns the overflow.
-
             `/pos` is the one route that opts out of that card. It is a till: it
             fills whatever height is left and never scrolls as a page, because a
             cashier's panels (catalog, cart, totals) have to stay put while only
@@ -409,7 +385,7 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
             </div>
           ) : (
             <div className="flex-1 overflow-y-auto p-3 pt-2 scrollbar-hide lg:p-5 lg:pt-2 xl:p-6 xl:pt-2">
-              <section className="rounded-[1.5rem] border border-[var(--app-border-frame)] bg-[var(--app-surface)] p-3 lg:p-4">
+              <section className="min-h-full rounded-[1.5rem] border border-[var(--app-border-frame)] bg-[var(--app-surface)] p-3 lg:p-4">
                 {children}
               </section>
             </div>
