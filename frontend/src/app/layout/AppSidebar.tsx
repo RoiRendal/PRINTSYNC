@@ -125,8 +125,24 @@ export const Sidebar = ({
             Minimized, each row is just its icon, centred. The label is kept as
             `sr-only` — removing it would leave the links with no accessible name
             at all — and repeated as a `title` so a pointer user can still read
-            what an icon is. */}
-        <nav className="flex-1 overflow-y-auto overflow-x-hidden px-1 pb-3 pt-2 scrollbar-hide">
+            what an icon is.
+
+            `min-h-0` and NOT `flex-1`. With `flex-1` the list filled the whole
+            column and pushed the minimize toggle to the foot of the window, so
+            on a tall column the button sat hundreds of pixels below the last
+            tab with empty sidebar between them. Left at its default flex
+            (`0 1 auto`, base size = content) the list takes only the height it
+            needs and the toggle moves up directly beneath it — the button now
+            sits close to the navigation it changes, and the leftover space
+            collects below both instead of between them.
+
+            `min-h-0` is what keeps the SHORT case correct: it is the one
+            shrinkable child in the column (the brand and the toggle are both
+            `shrink-0`), so when the tabs will not fit the list is still the
+            thing that gives way — it shrinks and scrolls, rather than
+            overflowing the column. Removing `flex-1` on its own would have
+            broken that. */}
+        <nav className="min-h-0 overflow-y-auto overflow-x-hidden px-1 pb-3 pt-2 scrollbar-hide">
           {/* The loading state of the SAME list, not a second list. One pill per
               `NAV_ITEMS` entry is the most rows the column can ever hold, which
               is the honest ceiling while the session's access list is unknown.

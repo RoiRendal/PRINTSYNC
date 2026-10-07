@@ -149,12 +149,25 @@ export function POSCart({
    * row in the same place whether the cart holds one line or forty — a cashier
    * should not have to hunt for the button that finishes the sale.
    *
-   * The footer no longer needs a `max-h` guess: below `xl` the panel keeps the
-   * 60vh cap it always had, from `xl` up the grid gives it a real height and the
-   * list answers to that instead.
+   * `xl:sticky xl:top-0` makes the cart travel with the scroll. The catalogue
+   * beside it can run to hundreds of products, so the row is usually far taller
+   * than the till; without this the cart was pinned to the top of that row and
+   * scrolled straight out of sight the moment the cashier moved down the
+   * catalogue. Sticking it to the top of the scroll box keeps the running total
+   * and the pay button on screen for the whole scroll.
+   *
+   * It is `xl:` only, because that is the only breakpoint where the cart is a
+   * SIDE column — below it the two panels stack and the cart is the last thing
+   * in the flow, where pinning it would trap it over the catalogue.
+   *
+   * The list keeps the flat `max-h-[60vh]` cap at every breakpoint now. It used
+   * to drop the cap from `xl` up and take `flex-1` instead, which is what let
+   * the panel stretch with the window; that was removed with the stretch fix,
+   * so the cart is content-sized and the sticky block is small enough to sit in
+   * the visible area rather than being cut off by it.
    */
   return (
-    <SurfaceCard className="flex w-full min-w-0 shrink-0 flex-col overflow-hidden p-0">
+    <SurfaceCard className="flex w-full min-w-0 shrink-0 flex-col overflow-hidden p-0 xl:sticky xl:top-0">
       {/*
         The heading carries three things: what this panel is, how many lines are
         in it, and — on a second line — whose order it is and when it is promised.
