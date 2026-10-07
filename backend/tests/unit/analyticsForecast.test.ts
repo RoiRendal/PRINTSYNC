@@ -157,6 +157,24 @@ describe('inventory forecast fits a trend line to past periods', () => {
     assert.equal(idle.avgDailyDemand, 0);
   });
 
+  it('reports units only — no financial projection rides along', async () => {
+    /*
+     * The panel this feeds used to draw an Income/Expenses chart. The "expenses"
+     * series was `avgDailyDemand × unitPrice × 0.63 × 30`, where 0.63 was a
+     * hardcoded cost ratio that nothing in the system produced, and it disagreed
+     * with the forecast expenses beside it (which used the real `cost_price`).
+     * Both projections were removed with the panel.
+     *
+     * Asserted rather than left to the type checker, because a money figure
+     * reappearing here is the first step of the same mistake, and it would
+     * type-check perfectly well.
+     */
+    const { forecast } = await forecastWith(SALES);
+
+    assert.equal('projectedRevenue' in forecast, false);
+    assert.equal('projectedCogs' in forecast, false);
+  });
+
   it('still scopes both reads to the caller branch', async () => {
     const { supabase } = await forecastWith(SALES);
 

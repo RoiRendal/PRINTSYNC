@@ -53,8 +53,6 @@ export interface InventoryForecast {
   range: { from: string; to: string };
   horizonDays: number;
   items: InventoryForecastItem[];
-  projectedRevenue: number;
-  projectedCogs: number;
 }
 
 export interface BranchComparisonBranch {
@@ -113,11 +111,11 @@ export type InsightRequest =
     }
   | {
       feature: 'forecast';
-      metric: string;
-      actual: number;
-      forecast: number;
-      expectedGrowth: number;
-      forecastConfidence: number;
+      horizonDays: number;
+      totalForecastDemand: number;
+      unitsToReorder: number;
+      itemsToReorder: number;
+      leadingItem: string;
     };
 
 /** The report shape the panel renders — identical to the backend's. */

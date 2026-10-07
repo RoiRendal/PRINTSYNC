@@ -332,11 +332,11 @@ describe('modules/analytics/insight — the B3 prompt rule', () => {
       },
       {
         feature: 'forecast',
-        metric: 'Income',
-        actual: 98000,
-        forecast: 104000,
-        expectedGrowth: 6.1,
-        forecastConfidence: 88,
+        horizonDays: 30,
+        totalForecastDemand: 1250,
+        unitsToReorder: 310,
+        itemsToReorder: 4,
+        leadingItem: 'Tarpaulin 3x5',
       },
     ];
 

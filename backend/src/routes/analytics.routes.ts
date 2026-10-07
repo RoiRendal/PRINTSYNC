@@ -125,11 +125,11 @@ const insightBodySchema = z.discriminatedUnion('feature', [
   }),
   z.object({
     feature: z.literal('forecast'),
-    metric: z.string().min(1).max(60),
-    actual: z.number(),
-    forecast: z.number(),
-    expectedGrowth: z.number(),
-    forecastConfidence: z.number(),
+    horizonDays: z.number().int().min(1).max(365),
+    totalForecastDemand: z.number(),
+    unitsToReorder: z.number(),
+    itemsToReorder: z.number(),
+    leadingItem: z.string().min(1).max(200),
   }),
 ]);
 
