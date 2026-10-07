@@ -38,8 +38,15 @@ import { generateGeminiContent, GeminiUnavailableError } from '../../integration
  * fields by hand rather than pass a row through.
  */
 
-/** The four analytics sections that offer an insight report. */
-export type InsightFeature = 'sales' | 'profit' | 'trend' | 'forecast';
+/**
+ * The analytics sections that offer an insight report.
+ *
+ * One per clause of Objective 3: historical sales, product demand trends, and
+ * the inventory forecast. A `profit` category used to sit here; it was removed
+ * with the Profit Margin panel, because the thesis names neither profit nor
+ * margin and the panel was the only source of its figures.
+ */
+export type InsightFeature = 'sales' | 'trend' | 'forecast';
 
 /**
  * The report shape the frontend already renders.
@@ -72,14 +79,6 @@ export type InsightContext =
       growth: number;
       selectionA: string;
       selectionB: string;
-    }
-  | {
-      feature: 'profit';
-      avgMargin: number;
-      totalProfit: number;
-      totalRevenue: number;
-      bestLabel: string;
-      lowestLabel: string;
     }
   | {
       feature: 'trend';
@@ -120,7 +119,6 @@ const REPORT_SCHEMA: Record<string, unknown> = {
 /** One sentence per feature, naming the role the reader should adopt. */
 const FEATURE_BRIEF: Record<InsightFeature, string> = {
   sales: 'You are interpreting a comparison of two sales periods for a small print shop.',
-  profit: 'You are interpreting a profit-margin breakdown for a small print shop.',
   trend: 'You are interpreting a product-demand breakdown for a small print shop.',
   forecast: 'You are interpreting a financial forecast for a small print shop.',
 };

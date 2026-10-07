@@ -17,9 +17,6 @@ export type AnalyticsBucket = 'day' | 'week' | 'quarter';
 export interface SalesTimelineBucket {
   label: string;
   revenue: number;
-  cogs: number;
-  grossProfit: number;
-  margin: number;
   transactionCount: number;
 }
 
@@ -106,14 +103,6 @@ export type InsightRequest =
       growth: number;
       selectionA: string;
       selectionB: string;
-    }
-  | {
-      feature: 'profit';
-      avgMargin: number;
-      totalProfit: number;
-      totalRevenue: number;
-      bestLabel: string;
-      lowestLabel: string;
     }
   | {
       feature: 'trend';

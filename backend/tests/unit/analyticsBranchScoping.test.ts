@@ -99,13 +99,18 @@ describe('getAnalyticsSummary — the RPC is branch-scoped', () => {
   });
 });
 
-describe('getSalesTimeline — every read is branch-scoped', () => {
-  it('narrows sales_transactions, the joined items and inventory to the branch', async () => {
+/*
+ * The timeline used to read `sales_transaction_items` and `inventory_items` as
+ * well, to build a branch-scoped cost map for COGS. Those figures went with the
+ * Profit Margin panel — the thesis names neither profit nor margin — so the
+ * timeline is a single query now, and there is no cost map left to mis-scope.
+ * What remains to prove is that the one read that is left is still narrowed.
+ */
+describe('getSalesTimeline — the remaining read is branch-scoped', () => {
+  it('narrows sales_transactions to the branch', async () => {
     const fake = createFakeSupabase()
       .onTable('business_settings', { data: { time_zone: 'Asia/Manila' } })
-      .onTable('sales_transactions', { data: [] })
-      .onTable('sales_transaction_items', { data: [] })
-      .onTable('inventory_items', { data: [] });
+      .onTable('sales_transactions', { data: [] });
 
     await getSalesTimeline(fake.client, RANGE, 'day', BALAYAN);
 
@@ -113,22 +118,17 @@ describe('getSalesTimeline — every read is branch-scoped', () => {
       FakeSupabase.hasFilter(fake.lastCall('sales_transactions'), 'eq', ['branch_id', BALAYAN]),
       'sales_transactions must be scoped by its own branch_id',
     );
-    assert.ok(
-      FakeSupabase.hasFilter(fake.lastCall('sales_transaction_items'), 'eq', ['transaction.branch_id', BALAYAN]),
-      'sales_transaction_items must be scoped through its parent — it has no branch_id column',
-    );
-    assert.ok(
-      FakeSupabase.hasFilter(fake.lastCall('inventory_items'), 'eq', ['branch_id', BALAYAN]),
-      'the cost map must be branch-scoped, or COGS is computed against the other shop',
-    );
+
+    // The decisive half: the two reads that existed only for COGS are gone, so a
+    // cost map cannot be built against the wrong shop because there isn't one.
+    assert.equal(fake.callsFor('sales_transaction_items').length, 0);
+    assert.equal(fake.callsFor('inventory_items').length, 0);
   });
 
   it('adds no branch predicate for the combined view', async () => {
     const fake = createFakeSupabase()
       .onTable('business_settings', { data: { time_zone: 'Asia/Manila' } })
-      .onTable('sales_transactions', { data: [] })
-      .onTable('sales_transaction_items', { data: [] })
-      .onTable('inventory_items', { data: [] });
+      .onTable('sales_transactions', { data: [] });
 
     await getSalesTimeline(fake.client, RANGE, 'day', null);
 

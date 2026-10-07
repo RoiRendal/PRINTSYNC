@@ -8,7 +8,6 @@ import { BranchSelect } from '../components/BranchSelect';
 import { ForecastSection } from '../components/ForecastSection';
 import { PeriodSelector } from '../components/PeriodSelector';
 import { ProductTrendSection } from '../components/ProductTrendSection';
-import { ProfitMarginSection } from '../components/ProfitMarginSection';
 import { SalesComparisonSection } from '../components/SalesComparisonSection';
 import type { Period } from '../components/analytics-types';
 import { useAnalyticsData } from '../hooks/useAnalyticsData';
@@ -16,7 +15,6 @@ import { useAnalyticsData } from '../hooks/useAnalyticsData';
 export default function AnalyticsPage() {
   const [globalPeriod, setGlobalPeriod] = useState<Period>('monthly');
   const [salesPeriod, setSalesPeriod] = useState<Period>('monthly');
-  const [profitPeriod, setProfitPeriod] = useState<Period>('monthly');
   const [trendPeriod, setTrendPeriod] = useState<Period>('monthly');
   const [forecastPeriod, setForecastPeriod] = useState<Period>('monthly');
 
@@ -44,9 +42,6 @@ export default function AnalyticsPage() {
     salesTimeline,
     salesTimelineError,
     isSalesTimelineLoading,
-    profitTimeline,
-    profitTimelineError,
-    isProfitTimelineLoading,
     productTrends,
     productTrendsError,
     isProductTrendsLoading,
@@ -58,7 +53,6 @@ export default function AnalyticsPage() {
     isBranchComparisonLoading,
   } = useAnalyticsData(
     salesPeriod,
-    profitPeriod,
     trendPeriod,
     forecastPeriod,
     branchScope,
@@ -68,13 +62,11 @@ export default function AnalyticsPage() {
   const applyGlobalPeriod = (nextPeriod: Period) => {
     setGlobalPeriod(nextPeriod);
     setSalesPeriod(nextPeriod);
-    setProfitPeriod(nextPeriod);
     setTrendPeriod(nextPeriod);
     setForecastPeriod(nextPeriod);
   };
 
   const handleSalesPeriodChange = (nextPeriod: Period) => setSalesPeriod(nextPeriod);
-  const handleProfitPeriodChange = (nextPeriod: Period) => setProfitPeriod(nextPeriod);
   const handleTrendPeriodChange = (nextPeriod: Period) => setTrendPeriod(nextPeriod);
   const handleForecastPeriodChange = (nextPeriod: Period) => setForecastPeriod(nextPeriod);
 
@@ -127,14 +119,6 @@ export default function AnalyticsPage() {
             onSalesPeriodChange={handleSalesPeriodChange}
           />
         </div>
-
-        <ProfitMarginSection
-          profitTimeline={profitTimeline}
-          error={profitTimelineError}
-          isLoading={isProfitTimelineLoading}
-          profitPeriod={profitPeriod}
-          onProfitPeriodChange={handleProfitPeriodChange}
-        />
 
         <ProductTrendSection
           productTrends={productTrends}
