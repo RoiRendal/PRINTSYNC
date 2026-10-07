@@ -59,12 +59,20 @@ export interface InventoryForecastItem {
   status: 'healthy' | 'warning' | 'critical';
 }
 
+/**
+ * The forecast answers one question — *how much stock will be needed* — so it
+ * carries units, not money.
+ *
+ * `projectedRevenue` and `projectedCogs` used to ride along. Both were financial
+ * projections, which is not what Objective 3 asks for ("forecast future inventory
+ * requirements"), and the panel that showed them derived its "expenses" series
+ * from a hardcoded `0.63` cost ratio rather than from any real cost. Units are
+ * what the trend line actually produces.
+ */
 export interface InventoryForecast {
   range: AnalyticsRange;
   horizonDays: number;
   items: InventoryForecastItem[];
-  projectedRevenue: number;
-  projectedCogs: number;
 }
 
 interface TransactionRow {
@@ -95,7 +103,6 @@ interface InventoryItemRow {
   stock: number;
   reorder_level: number;
   price: number;
-  cost_price: number;
 }
 
 /**
@@ -592,7 +599,7 @@ export async function getInventoryForecast(
       'transaction.branch_id',
     ),
     applyBranch(
-      supabase.from('inventory_items').select('id, name, sku, stock, reorder_level, price, cost_price'),
+      supabase.from('inventory_items').select('id, name, sku, stock, reorder_level, price'),
       branchId,
     ),
   ]);
@@ -631,9 +638,6 @@ export async function getInventoryForecast(
     existing.totalQuantity += quantity;
   }
 
-  let projectedRevenue = 0;
-  let projectedCogs = 0;
-
   const forecastItems: InventoryForecastItem[] = inventoryItems.map((inv) => {
     const demand = demandByItemId.get(inv.id);
 
@@ -654,7 +658,6 @@ export async function getInventoryForecast(
     const currentStock = Number(inv.stock);
     const reorderLevel = Number(inv.reorder_level);
     const unitPrice = Number(inv.price);
-    const costPrice = Number(inv.cost_price ?? 0);
 
     const recommendedReorder = Math.max(0, reorderLevel + forecastDemand - currentStock);
 
@@ -664,9 +667,6 @@ export async function getInventoryForecast(
     } else if (currentStock <= forecastDemand) {
       status = 'warning';
     }
-
-    projectedRevenue += forecastDemand * unitPrice;
-    projectedCogs += forecastDemand * costPrice;
 
     return {
       name: inv.name,
@@ -690,11 +690,5 @@ export async function getInventoryForecast(
     return b.recommendedReorder - a.recommendedReorder;
   });
 
-  return {
-    range,
-    horizonDays,
-    items: forecastItems,
-    projectedRevenue: Math.round(projectedRevenue * 100) / 100,
-    projectedCogs: Math.round(projectedCogs * 100) / 100,
-  };
+  return { range, horizonDays, items: forecastItems };
 }

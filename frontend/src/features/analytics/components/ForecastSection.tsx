@@ -1,9 +1,9 @@
 import { useCallback, useMemo, useState } from 'react';
 import {
+  Bar,
+  BarChart,
   CartesianGrid,
-  ComposedChart,
   Legend,
-  Line,
   ResponsiveContainer,
   Tooltip as RechartsTooltip,
   XAxis,
@@ -13,7 +13,6 @@ import type { InventoryForecast } from '../api/analyticsApi';
 import { ErrorState } from '../../../shared/components/feedback/ErrorState';
 import { AnalyticsSectionSkeleton } from './AnalyticsSectionSkeleton';
 import {
-  SegmentedControl,
   StatusLabel,
   Table,
   TableBody,
@@ -28,7 +27,6 @@ import {
   chartTooltipStyle,
   createEmptyInsightState,
   getChartColors,
-  money,
   runInsightRequest,
   type InsightState,
   type Period,
@@ -46,6 +44,39 @@ interface ForecastSectionProps {
   onForecastPeriodChange: (period: Period) => void;
 }
 
+/**
+ * Objective 3's third clause: "forecast future inventory requirements".
+ *
+ * ### What this panel used to be, and why it is not that any more
+ *
+ * It was titled "Financial Forecasting" and opened on an Income/Expenses toggle
+ * that switched between two money series. Neither series was real:
+ *
+ *   - **"Actual expenses"** was `avgDailyDemand × unitPrice × 0.63 × 30`. The
+ *     `0.63` was a hardcoded cost ratio. Nothing in the system produced it, and it
+ *     disagreed with the *forecast* expenses beside it, which used the inventory
+ *     row's real `cost_price`. Two numbers from one panel, computed two different
+ *     ways, presented as a comparison.
+ *   - **"Forecast Confidence"** was `100 - |delta| / forecast × 100` — a measure of
+ *     how far the projection sits from the recent average, wearing the name of a
+ *     statistical confidence. A projection that agreed with the past scored 100%.
+ *
+ * A panelist asking "where does 0.63 come from?" or "how is that confidence
+ * computed?" had no good answer, and the honest answer was worse than the
+ * question. Both are gone, along with the ±8% band that was drawn as if it were a
+ * prediction interval.
+ *
+ * ### What is left
+ *
+ * Units. Every figure below is counted from the forecast the trend line produced:
+ * how many units are expected, how many are short, and for which items. The chart
+ * plots each item's stock against its projected need, which is the comparison the
+ * panel exists to make; the table says what to reorder.
+ *
+ * Money is deliberately absent — not because the shop does not care about it, but
+ * because the forecast does not produce it. A cost figure would have to be
+ * invented, and inventing one is what this panel is being fixed for.
+ */
 export function ForecastSection({
   inventoryForecast,
   error,
@@ -53,76 +84,88 @@ export function ForecastSection({
   forecastPeriod,
   onForecastPeriodChange,
 }: ForecastSectionProps) {
-  const [forecastMetric, setForecastMetric] = useState<'income' | 'expenses'>('income');
   const [forecastInsight, setForecastInsight] = useState<InsightState>(createEmptyInsightState());
   const colors = getChartColors();
 
-  const financialForecastChartData = useMemo(() => {
-    if (!inventoryForecast) return [];
-    const items = inventoryForecast.items.slice(0, 10);
-    const presentCutoffIndex = Math.max(0, items.length - 2);
-    return items.map((item, index) => {
-      const actualValue = forecastMetric === 'income' ? item.avgDailyDemand * item.unitPrice * 30 : item.avgDailyDemand * item.unitPrice * 0.63 * 30;
-      const forecastValue = forecastMetric === 'income' ? item.forecastDemand * item.unitPrice : item.forecastDemand * item.unitPrice * 0.63;
-      return {
-        label: item.name,
-        actualSeries: index <= presentCutoffIndex ? Math.round(actualValue) : null,
-        forecastSeries: index < presentCutoffIndex ? null : index === presentCutoffIndex ? Math.round(actualValue) : Math.round(forecastValue),
-      };
-    });
-  }, [inventoryForecast, forecastMetric]);
+  const forecastStats = useMemo(() => {
+    const empty = {
+      totalDemand: 0,
+      unitsToReorder: 0,
+      itemsToReorder: 0,
+      belowReorderLevel: 0,
+      leadingItem: '—',
+    };
+    if (!inventoryForecast || inventoryForecast.items.length === 0) return empty;
 
-  const financialForecastStats = useMemo(() => {
-    if (!inventoryForecast) return { actual: 0, forecast: 0, lower: 0, upper: 0, expectedDelta: 0, expectedGrowth: 0, uncertaintyBand: 0, forecastAccuracyProxy: 0 };
-    const actual = forecastMetric === 'income'
-      ? inventoryForecast.items.reduce((sum, i) => sum + i.avgDailyDemand * i.unitPrice * 30, 0)
-      : inventoryForecast.items.reduce((sum, i) => sum + i.avgDailyDemand * i.unitPrice * 0.63 * 30, 0);
-    const forecast = forecastMetric === 'income' ? inventoryForecast.projectedRevenue : inventoryForecast.projectedCogs;
-    const lower = forecast * 0.92;
-    const upper = forecast * 1.08;
-    const expectedDelta = forecast - actual;
-    const expectedGrowth = actual === 0 ? 0 : (expectedDelta / actual) * 100;
-    const uncertaintyBand = upper - lower;
-    const forecastAccuracyProxy = forecast === 0 ? 0 : 100 - (Math.abs(expectedDelta) / forecast) * 100;
-    return { actual, forecast, lower, upper, expectedDelta, expectedGrowth, uncertaintyBand, forecastAccuracyProxy };
-  }, [inventoryForecast, forecastMetric]);
+    const items = inventoryForecast.items;
+    return {
+      totalDemand: items.reduce((sum, item) => sum + item.forecastDemand, 0),
+      unitsToReorder: items.reduce((sum, item) => sum + item.recommendedReorder, 0),
+      itemsToReorder: items.filter((item) => item.recommendedReorder > 0).length,
+      belowReorderLevel: items.filter((item) => item.status === 'critical').length,
+      leadingItem: items.reduce((best, item) => (item.forecastDemand > best.forecastDemand ? item : best), items[0]!).name,
+    };
+  }, [inventoryForecast]);
+
+  /*
+   * The ten items with the most projected demand, in that order. Sorted here
+   * rather than taken from `items` because the service sorts by status priority —
+   * right for the table, wrong for a chart, where the tallest bar should be first.
+   */
+  const chartData = useMemo(() => {
+    if (!inventoryForecast) return [];
+    return [...inventoryForecast.items]
+      .sort((a, b) => b.forecastDemand - a.forecastDemand)
+      .slice(0, 10)
+      .map((item) => ({
+        label: item.name,
+        inStock: item.currentStock,
+        forecast: item.forecastDemand,
+      }));
+  }, [inventoryForecast]);
 
   const generateForecastInsight = useCallback(async () => {
-    const confidence = Math.max(0, Math.min(100, financialForecastStats.forecastAccuracyProxy));
     await runInsightRequest(
-      { feature: 'forecast', metric: forecastMetric === 'income' ? 'Income' : 'Expenses', expectedGrowth: financialForecastStats.expectedGrowth, forecastConfidence: confidence, actual: financialForecastStats.actual, forecast: financialForecastStats.forecast },
+      {
+        feature: 'forecast',
+        horizonDays: inventoryForecast?.horizonDays ?? 0,
+        totalForecastDemand: forecastStats.totalDemand,
+        unitsToReorder: forecastStats.unitsToReorder,
+        itemsToReorder: forecastStats.itemsToReorder,
+        leadingItem: forecastStats.leadingItem,
+      },
       setForecastInsight,
     );
-  }, [financialForecastStats.expectedGrowth, financialForecastStats.forecastAccuracyProxy, financialForecastStats.actual, financialForecastStats.forecast, forecastMetric]);
+  }, [inventoryForecast?.horizonDays, forecastStats]);
 
   return (
     <SectionCard
-      title="Financial Forecasting"
-      description="Forecasted inventory requirements using linear regression over past sales periods with confidence bounds."
-      controls={<div className="space-y-2"><SegmentedControl aria-label="Forecast metric" value={forecastMetric} onChange={setForecastMetric} options={[{ value: 'income', label: 'Income', selectedClassName: 'bg-app-success text-white' }, { value: 'expenses', label: 'Expenses', selectedClassName: 'bg-app-warning text-white' }]} /><PeriodSelector value={forecastPeriod} onChange={onForecastPeriodChange} prefix="forecast" /></div>}
+      title="Inventory Requirements Forecast"
+      description={`Units expected over the next ${inventoryForecast?.horizonDays ?? 0} days, projected from the fitted trend line, against what is on the shelf now.`}
+      controls={<PeriodSelector value={forecastPeriod} onChange={onForecastPeriodChange} prefix="forecast" />}
     >
       {isLoading ? <AnalyticsSectionSkeleton chartHeight={390} /> : error ? <ErrorState message={error} /> : !inventoryForecast || inventoryForecast.items.length === 0 ? <p className="text-xs text-app-text-muted dark:text-zinc-400">No inventory forecast data available for this period.</p> : (
         <>
           <InsightPanel state={forecastInsight} onGenerate={generateForecastInsight} />
           <div className="my-4">
             <StatTileRow columns={4}>
-              <StatTile label={`Actual ${forecastMetric === 'income' ? 'Income' : 'Expenses'}`} value={money.format(financialForecastStats.actual)} />
-              <StatTile label={`Forecast ${forecastMetric === 'income' ? 'Income' : 'Expenses'}`} value={money.format(financialForecastStats.forecast)} />
-              <StatTile label="Expected Growth" value={`${financialForecastStats.expectedGrowth.toFixed(1)}%`} />
-              <StatTile label="Forecast Confidence" value={`${Math.max(0, Math.min(100, financialForecastStats.forecastAccuracyProxy)).toFixed(1)}%`} />
+              <StatTile label="Forecast demand" value={forecastStats.totalDemand.toLocaleString()} />
+              <StatTile label="Units to reorder" value={forecastStats.unitsToReorder.toLocaleString()} />
+              <StatTile label="Items to reorder" value={forecastStats.itemsToReorder.toLocaleString()} />
+              <StatTile label="Below reorder level" value={forecastStats.belowReorderLevel.toLocaleString()} />
             </StatTileRow>
           </div>
           <div className="h-[390px] w-full min-w-0">
             <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={financialForecastChartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+              <BarChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                 <CartesianGrid stroke="rgba(142,142,147,0.24)" strokeDasharray="4 4" vertical={false} />
                 <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: colors.axis }} />
-                <YAxis yAxisId="amount" axisLine={false} tickLine={false} tickFormatter={(value) => `₱${(value / 1000).toFixed(0)}k`} tick={{ fontSize: 11, fill: colors.axis }} />
-                <RechartsTooltip formatter={(value, name) => [money.format(Number(value ?? 0)), String(name)]} labelStyle={{ color: 'var(--app-text)', fontSize: 12 }} contentStyle={chartTooltipStyle} />
+                <YAxis yAxisId="units" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: colors.axis }} />
+                <RechartsTooltip formatter={(value, name) => [Number(value ?? 0).toLocaleString(), String(name)]} labelStyle={{ color: 'var(--app-text)', fontSize: 12 }} contentStyle={chartTooltipStyle} />
                 <Legend />
-                <Line yAxisId="amount" type="monotone" dataKey="actualSeries" name={`Actual ${forecastMetric === 'income' ? 'Income' : 'Expenses'}`} stroke={colors.neutral} strokeWidth={3} dot={{ r: 4 }} connectNulls={false} isAnimationActive={false} />
-                <Line yAxisId="amount" type="monotone" dataKey="forecastSeries" name={`Forecast ${forecastMetric === 'income' ? 'Income' : 'Expenses'}`} stroke={colors.positive} strokeWidth={3} dot={{ r: 4 }} connectNulls={false} isAnimationActive={false} />
-              </ComposedChart>
+                <Bar yAxisId="units" dataKey="inStock" name="In stock" fill={colors.neutral} radius={[8, 8, 0, 0]} isAnimationActive={false} />
+                <Bar yAxisId="units" dataKey="forecast" name="Projected need" fill={colors.positive} radius={[8, 8, 0, 0]} isAnimationActive={false} />
+              </BarChart>
             </ResponsiveContainer>
           </div>
           <TableContainer className="mt-4">

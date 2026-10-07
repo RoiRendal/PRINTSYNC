@@ -87,13 +87,22 @@ export type InsightContext =
       leadingUnits: number;
       lowestProduct: string;
     }
+  /**
+   * Units and counts, not money.
+   *
+   * The previous shape carried `actual`/`forecast` revenue and a
+   * `forecastConfidence` that was really `100 - |delta| / forecast × 100` — a
+   * deviation dressed as a confidence score, computed from a projection that was
+   * itself scaled from a hardcoded 0.63 cost ratio. Everything here is something
+   * the system counted.
+   */
   | {
       feature: 'forecast';
-      metric: string;
-      actual: number;
-      forecast: number;
-      expectedGrowth: number;
-      forecastConfidence: number;
+      horizonDays: number;
+      totalForecastDemand: number;
+      unitsToReorder: number;
+      itemsToReorder: number;
+      leadingItem: string;
     };
 
 /**
@@ -120,7 +129,7 @@ const REPORT_SCHEMA: Record<string, unknown> = {
 const FEATURE_BRIEF: Record<InsightFeature, string> = {
   sales: 'You are interpreting a comparison of two sales periods for a small print shop.',
   trend: 'You are interpreting a product-demand breakdown for a small print shop.',
-  forecast: 'You are interpreting a financial forecast for a small print shop.',
+  forecast: 'You are interpreting an inventory requirements forecast for a small print shop.',
 };
 
 /**
