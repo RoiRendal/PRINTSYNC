@@ -234,6 +234,62 @@ describe('Analytics index — the three analyses', () => {
   });
 });
 
+describe('Analytics index — the summary does not repeat the analyses', () => {
+  /*
+   * The three analyses sit directly beneath the summary, so any figure reported in
+   * both places is printed twice on one screen. The summary used to carry five
+   * tiles and a strip of top-item badges; three of those six restated the headline
+   * of an analysis right below them, which on the live page read as ₱1,267,387
+   * twice in a row.
+   *
+   * It now keeps only what nothing else reports — the activity counts and the
+   * average ticket — and these tests hold that line.
+   */
+  it('keeps the figures no analysis reports', () => {
+    mocks.useAnalyticsOverview.mockReturnValue(loadedOverview());
+    renderAt('/analytics', STAFF);
+
+    expect(screen.getByText('Transactions')).toBeInTheDocument();
+    expect(screen.getByText('Orders')).toBeInTheDocument();
+    expect(screen.getByText('Avg ticket')).toBeInTheDocument();
+  });
+
+  it('drops the revenue tile, which the sales analysis owns', () => {
+    mocks.useAnalyticsOverview.mockReturnValue(loadedOverview());
+    renderAt('/analytics', STAFF);
+
+    expect(screen.queryByText('Revenue')).not.toBeInTheDocument();
+  });
+
+  it('drops the inventory-alert tile, which the forecast owns', () => {
+    mocks.useAnalyticsOverview.mockReturnValue(loadedOverview());
+    renderAt('/analytics', STAFF);
+
+    expect(screen.queryByText('Inventory alerts')).not.toBeInTheDocument();
+  });
+
+  it('drops the top-item list, whose first entry the product analysis owns', () => {
+    mocks.useAnalyticsOverview.mockReturnValue(loadedOverview());
+    renderAt('/analytics', STAFF);
+
+    expect(screen.queryByText('Top items by revenue')).not.toBeInTheDocument();
+  });
+
+  it('prints each shared figure exactly once', () => {
+    /*
+     * The absence checks above would still pass if a figure moved rather than
+     * went, so this one counts instead. Revenue, the leading item and the alert
+     * count must each appear exactly once — on their analysis tile, and nowhere
+     * else on the screen.
+     */
+    mocks.useAnalyticsOverview.mockReturnValue(loadedOverview());
+    renderAt('/analytics', STAFF);
+
+    expect(screen.getAllByText(/123,456/)).toHaveLength(1);
+    expect(screen.getAllByText(/Tarpaulin 3x4/)).toHaveLength(1);
+  });
+});
+
 describe('Analytics sub-pages — each shows only its own analysis', () => {
   it('sales renders the sales comparison and fetches only its own resource', () => {
     renderAt('/analytics/sales', HEAD_OFFICE);

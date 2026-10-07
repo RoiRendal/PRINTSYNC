@@ -11,31 +11,46 @@ interface AnalyticsSummaryProps {
   isLoading: boolean;
 }
 
+/**
+ * The operational snapshot: how much activity there was, and nothing else.
+ *
+ * ### Why these three figures and not the other three
+ *
+ * This card used to carry five tiles and a row of top-item badges — Revenue,
+ * Transactions, Orders, Avg ticket, Inventory alerts, and "Top items by revenue".
+ *
+ * Three of those six were the headline of an analysis that now sits directly
+ * beneath them on the same screen, and they said it twice: the revenue figure was
+ * the "Sales performance" tile, the alert count was the "Inventory forecast"
+ * tile, and the first badge was the "Product trends" tile. On the live page that
+ * read as ₱1,267,387 printed twice, a few centimetres apart.
+ *
+ * So the card keeps only the figures nothing else on the screen reports — the
+ * activity counts and the average ticket — and the three analyses own their own
+ * headlines. Nothing here is a number a reader can find again further down.
+ *
+ * The top-item list went with them. It was a ranking by revenue, and its first
+ * entry was exactly what the Product trends tile showed; the full per-product
+ * ranking lives on that page now, where it has room and can be read properly
+ * rather than as a strip of badges.
+ *
+ * `topItems` is still on the payload and still used — the index reads its first
+ * entry for the Product trends tile. It is only this card that no longer repeats
+ * it.
+ */
 export function AnalyticsSummary({ summary, error, isLoading }: AnalyticsSummaryProps) {
   return (
     <SectionCard
       title="Operational Summary"
-      description="Live reporting snapshot from current year-to-date data."
+      description="Order activity for the current year to date."
       controls={summary && <Badge variant="accent">{summary.range.from} → {summary.range.to}</Badge>}
     >
-      {isLoading ? <TileRowSkeleton columns={5} /> : error ? <ErrorState message={error} /> : summary ? (
-        <>
-          <StatTileRow columns={5}>
-            <StatTile label="Revenue" value={money.format(summary.revenue)} />
-            <StatTile label="Transactions" value={summary.transactionCount.toLocaleString()} />
-            <StatTile label="Orders" value={summary.orderCount.toLocaleString()} />
-            <StatTile label="Avg ticket" value={money.format(summary.averageTransactionValue)} />
-            <StatTile label="Inventory alerts" value={summary.inventoryAlerts.toLocaleString()} />
-          </StatTileRow>
-          {summary.topItems.length > 0 && (
-            <div className="mt-4 border-t pt-3">
-              <p className="mb-2 label-caps text-app-text-muted dark:text-zinc-500">Top items by revenue</p>
-              <div className="flex flex-wrap gap-2">
-                {summary.topItems.slice(0, 5).map((item) => <Badge key={item.name} variant="gray">{item.name} · {money.format(item.revenue)}</Badge>)}
-              </div>
-            </div>
-          )}
-        </>
+      {isLoading ? <TileRowSkeleton columns={3} /> : error ? <ErrorState message={error} /> : summary ? (
+        <StatTileRow columns={3}>
+          <StatTile label="Transactions" value={summary.transactionCount.toLocaleString()} />
+          <StatTile label="Orders" value={summary.orderCount.toLocaleString()} />
+          <StatTile label="Avg ticket" value={money.format(summary.averageTransactionValue)} />
+        </StatTileRow>
       ) : null}
     </SectionCard>
   );
