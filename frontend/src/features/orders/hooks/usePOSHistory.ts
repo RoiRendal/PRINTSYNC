@@ -19,9 +19,9 @@ export interface CombinedHistoryRow {
    *
    * Deliberately read here rather than re-derived by the table: a custom order
    * has no status at all (it has not been voided or completed — it is a
-   * production job), and a sale that has been voided must never be selectable
-   * again, because `void_transaction` refuses anything not still `completed`
-   * and would fail the row.
+   * production job), and the two terminal states decide which action a row is
+   * offered. A `completed` sale can be voided; a `voided` one can be deleted.
+   * Getting this wrong either way hands an action a row it will refuse.
    */
   status: TransactionStatus | null;
 }
@@ -225,13 +225,29 @@ export function usePOSHistory({
   );
 
   /**
-   * Only a completed sale can be reversed.
+   * The subset of `filteredRows` a bulk action may legitimately act on.
    *
-   * A voided sale is already reversed and the RPC refuses it; a custom order is
-   * not a sale at all, so there is nothing for a payment reversal to do to it.
+   * This is what feeds `useRowSelection`, not `filteredRows`, so "select all"
+   * never claims a row an action would refuse.
+   *
+   * Two actions share the list and divide it by status, which is why **both**
+   * terminal states are here:
+   *
+   *  - a `completed` sale can be **voided** — reversed, its stock returned, the
+   *    record kept;
+   *  - a `voided` sale can be **deleted** — erased from the history outright.
+   *
+   * A voided row being tickable is the point of this list rather than an
+   * oversight: before it, a voided receipt had no checkbox and therefore no
+   * action at all, so once a sale had been reversed there was no way to take the
+   * record out of the list. A custom order is still excluded — it is a production
+   * job, not a sale, so neither a payment reversal nor a receipt delete applies.
    */
   const selectableRows = useMemo(
-    () => filteredRows.filter((row) => row.source === 'trx' && row.status === 'completed'),
+    () =>
+      filteredRows.filter(
+        (row) => row.source === 'trx' && (row.status === 'completed' || row.status === 'voided'),
+      ),
     [filteredRows],
   );
 

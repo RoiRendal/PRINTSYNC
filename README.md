@@ -442,7 +442,7 @@ The canonical capability catalogue is seeded in `supabase/migrations`:
 | Point of sale | `pos.read` |
 | Orders | `orders.read`, `orders.create`, `orders.update`, `orders.delete` |
 | Order payments | `order_payments.read`, `order_payments.create` |
-| Transactions | `payments.read`, `payments.create`, `payments.void` |
+| Transactions | `payments.read`, `payments.create`, `payments.void`, `payments.delete` |
 | Inventory | `inventory.read`, `inventory.manage` |
 | Designs | `designs.read`, `designs.manage` |
 | Customers | `customers.read`, `customers.manage` |

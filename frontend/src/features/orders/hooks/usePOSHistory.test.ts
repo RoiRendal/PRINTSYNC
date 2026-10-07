@@ -265,13 +265,16 @@ describe('usePOSHistory', () => {
   });
 
   /**
-   * Only a completed sale has a reversal to offer. A custom order is a
-   * production job, and a voided sale is already reversed — the RPC refuses it.
-   * Offering either a tick would let a bulk void fail on a row the user chose
-   * in good faith, so they are withheld from the selectable list instead.
+   * What a tick can be used for depends on the row's state, and both terminal
+   * states offer something: a completed sale can be voided, a voided one deleted.
+   * So both are selectable — the voided half is the one that used to be inert.
+   *
+   * A custom order is a production job, not a sale, so neither a payment reversal
+   * nor a receipt delete applies to it and it stays out of the list. Offering it
+   * a tick would let a bulk action fail on a row the user chose in good faith.
    */
   describe('what a bulk action may act on', () => {
-    it('offers only completed sales', () => {
+    it('offers completed and voided sales, and nothing else', () => {
       const { result } = renderHistory(
         [
           makeTransaction({ id: 'TRX-ok', status: 'completed' }),
@@ -281,7 +284,9 @@ describe('usePOSHistory', () => {
       );
 
       expect(result.current.filteredRows).toHaveLength(3);
-      expect(result.current.selectableRows.map((row) => row.trx?.id)).toEqual(['TRX-ok']);
+      // Both sales, in list order: the completed one to void, the voided one to
+      // delete. The custom order is the one left out.
+      expect(result.current.selectableRows.map((row) => row.trx?.id)).toEqual(['TRX-ok', 'TRX-void']);
     });
 
     it('treats a sale with no status as not selectable', () => {

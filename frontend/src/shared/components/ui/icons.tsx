@@ -25,6 +25,12 @@ export const ArrowRight = ({ className, ...props }: SVGProps<SVGSVGElement>) => 
   </svg>
 );
 
+export const Ban = ({ className, ...props }: SVGProps<SVGSVGElement>) => (
+  <svg viewBox="0 0 512 512" width="24" height="24" fill="currentColor" className={className} {...props}>
+    <circle cx="256" cy="256" r="208" fill="none" stroke="currentColor" strokeMiterlimit="10" strokeWidth="32"/><path fill="none" stroke="currentColor" strokeMiterlimit="10" strokeWidth="32" d="m108.92 108.92 294.16 294.16"/>
+  </svg>
+);
+
 export const BarChart3 = ({ className, ...props }: SVGProps<SVGSVGElement>) => (
   <svg viewBox="0 0 512 512" width="24" height="24" fill="currentColor" className={className} {...props}>
     <path d="M32 32v432a16 16 0 0 0 16 16h432" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="32px"/><rect width="80" height="192" x="96" y="224" rx="20" ry="20" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="32px"/><rect width="80" height="240" x="240" y="176" rx="20" ry="20" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="32px"/><rect width="80" height="304" x="383.64" y="112" rx="20" ry="20" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="32px"/>
