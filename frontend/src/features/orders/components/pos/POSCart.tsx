@@ -275,7 +275,7 @@ export function POSCart({
            * Retail / Custom, and the totals below already read zero. A picture
            * of an empty tray said nothing the sentence does not.
            */
-          <EmptyState title="No items in cart." icon={null} className="py-10" />
+          <EmptyState title="No items in cart." className="py-10" />
         ) : (
           cart.map((item, idx) => (
             <div key={`${item.id}-${idx}`} className="rounded-[var(--radius-card)] border p-2.5">
