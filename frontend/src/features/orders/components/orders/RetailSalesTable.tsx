@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Ban, Plus, RefreshCw, Trash2 } from '../../../../shared/components/ui/icons';
-import type { Transaction } from '../../types';
+import type { Order, Transaction } from '../../types';
 import {
   Badge, Button, Card, CardContent, CardHeader, Checkbox, DeleteConfirmModal, Modal,
   Pagination, SearchInput, StatusLabel, Table, TableBody, TableCell, TableContainer,
@@ -30,6 +30,35 @@ const HISTORY_PAGE_SIZE = DEFAULT_PAGE_SIZE;
  * second copy that drifted would name a receipt the user does not recognise.
  */
 const saleRef = (sale: Transaction) => `#${sale.id.replace('TRX-', '').slice(-8)}`;
+
+/**
+ * What the confirmation names a custom order by.
+ *
+ * The customer, because that is how a job is thought about, plus the short
+ * reference so it ties back to the row on screen — this table has no Customer
+ * column, so a name on its own would point at something the user cannot see.
+ */
+const orderLabel = (order: Order) => {
+  const ref = `#${order.id.replace('TRX-', '').slice(-8)}`;
+  return order.customer ? `${order.customer} (${ref})` : ref;
+};
+
+/**
+ * One row the delete square will remove.
+ *
+ * The two kinds are removed by different endpoints — a receipt through
+ * `DELETE /payments/transactions/:id`, a custom order through `DELETE /orders/:id`
+ * — so the batch carries which is which rather than the table re-deriving it from
+ * the id at delete time.
+ */
+interface DeletableRecord {
+  kind: 'receipt' | 'order';
+  id: string;
+  /** What the confirmation names it by. */
+  label: string;
+  /** A receipt that has not been voided yet, so deleting it reverses it first. */
+  reverses: boolean;
+}
 
 interface RetailSalesTableProps {
   /**
@@ -77,22 +106,29 @@ interface RetailSalesTableProps {
  * sale hidden by the search box or sitting on another page cannot be voided by
  * accident.
  *
- * ### Two actions, two halves of the list
+ * ### Two actions, and every row has one
  *
- * A sale has two terminal states and each has exactly one thing left to do to it:
- * a `completed` sale is **voided** — reversed, its stock returned, the record
- * kept so the slip in the customer's hand still has something to be checked
- * against — and a `voided` one is **deleted**, erased from the history outright.
+ * The toolbar carries a square for each thing that can be done to a record in
+ * this list:
  *
- * So both states are tickable, and the toolbar carries one square for each, each
- * acting only on its own half of the selection. Before this a voided receipt had
- * no checkbox at all, which meant that once a sale had been reversed there was no
- * way to take the record out of the list: the row was inert, and it stayed there
- * forever. That is the gap this closes.
+ *  - **Void** reverses a sale — the stock goes back and the record stays, marked
+ *    voided, so the slip in the customer's hand still has something to be checked
+ *    against. Offered for a `completed` sale only; there is nothing left to
+ *    reverse on one that has already been voided.
+ *  - **Delete** removes the record for good. Offered for **everything** in the
+ *    list: a voided receipt, a live receipt (which is reversed on the way out, so
+ *    the stock is not quietly lost), and a custom order, which is removed through
+ *    the orders endpoint because it is a job rather than a sale.
+ *
+ * So every row is tickable, and the delete square acts on whatever is ticked. The
+ * void square narrows to its own half, so a mixed selection cannot make it fail
+ * on a row it would refuse. Before this, a voided receipt and a custom order had
+ * no checkbox at all — once a sale had been reversed, or a job had been booked,
+ * there was no action in this list that could reach the record.
  */
 export function RetailSalesTable({ onNewOrder, onRefresh, isRefreshing = false }: RetailSalesTableProps) {
   const { items: inventory } = useInventory();
-  const { orders } = useOrders();
+  const { orders, deleteOrder } = useOrders();
   const { transactions, error: transactionError, voidTransaction, deleteTransaction } = usePOSTransactions({ inventory });
   /** Every piece of paper this list can reopen, frozen at the moment of sale. */
   const receipts = usePOSReceipts();
@@ -119,7 +155,7 @@ export function RetailSalesTable({ onNewOrder, onRefresh, isRefreshing = false }
    *  `transactionError`, which reports a load/void failure generically. */
   const [voidError, setVoidError] = useState<string | null>(null);
 
-  const [salesToDelete, setSalesToDelete] = useState<Transaction[]>([]);
+  const [salesToDelete, setSalesToDelete] = useState<DeletableRecord[]>([]);
   const [isDeleting, setIsDeleting] = useState(false);
   /** Which of a batch could not be erased, and are therefore still in the list. */
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -129,15 +165,31 @@ export function RetailSalesTable({ onNewOrder, onRefresh, isRefreshing = false }
    *
    * Read off `filteredRows` rather than the whole store list, and intersected
    * with the ticks, so an action can only ever name rows that are both on screen
-   * and ticked — the guarantee `useRowSelection` gives, restated per status
-   * because the two actions take different halves of the selection.
+   * and ticked — the guarantee `useRowSelection` gives, restated per action
+   * because the void square takes only its own half of the selection while the
+   * delete square takes all of it.
    */
   const selectedCompleted = history.filteredRows
     .filter((row) => row.source === 'trx' && row.status === 'completed' && selection.selectedIds.has(row.trx!.id))
     .map((row) => row.trx!);
-  const selectedVoided = history.filteredRows
-    .filter((row) => row.source === 'trx' && row.status === 'voided' && selection.selectedIds.has(row.trx!.id))
-    .map((row) => row.trx!);
+
+  /** Every ticked row, tagged with the endpoint that will remove it. */
+  const selectedDeletable: DeletableRecord[] = history.filteredRows
+    .filter((row) => selection.selectedIds.has(row.source === 'trx' ? row.trx!.id : row.order!.id))
+    .map((row) =>
+      row.source === 'trx'
+        ? {
+            kind: 'receipt' as const,
+            id: row.trx!.id,
+            label: saleRef(row.trx!),
+            // A live sale is reversed on the way out; one already voided is not.
+            reverses: row.status === 'completed',
+          }
+        : { kind: 'order' as const, id: row.order!.id, label: orderLabel(row.order!), reverses: false },
+    );
+
+  /** How many of the pending batch are live receipts, so are reversed on the way out. */
+  const reversingCount = salesToDelete.filter((record) => record.reverses).length;
 
   // A new search term is a new result set, so go back to its first page. The
   // hook clamps anyway; this is what *returns* the user to page 1 rather than
@@ -203,28 +255,30 @@ export function RetailSalesTable({ onNewOrder, onRefresh, isRefreshing = false }
   };
 
   /**
-   * Captures the ticked voided receipts and opens the delete confirmation.
+   * Captures the ticked records and opens the delete confirmation.
    *
    * Snapshotted for the same reason the void batch is: the list can refresh
-   * underneath an open dialog, and the dialog has to name the receipts that were
+   * underneath an open dialog, and the dialog has to name the records that were
    * actually ticked.
    */
   const openDeleteConfirm = () => {
-    if (selectedVoided.length === 0) return;
-    setSalesToDelete(selectedVoided);
+    if (selectedDeletable.length === 0) return;
+    setSalesToDelete(selectedDeletable);
   };
 
   /**
-   * Erases every voided receipt named in the confirmation, one at a time.
+   * Erases every record named in the confirmation, one at a time.
    *
-   * `deleteTransaction` is a single-row endpoint and a bulk route would be a
-   * backend change this screen does not need.
+   * Each endpoint is single-row and a bulk route would be a backend change this
+   * screen does not need, so the loop dispatches by kind: a receipt goes through
+   * `deleteTransaction` (which reverses it first if it is still live, returning
+   * its stock), a custom order through `deleteOrder`.
    *
-   * This loop can see its own failures, unlike the void one: `deleteTransaction`
-   * rejects per row rather than reporting through the store, so the rows that
-   * survived are known here rather than inferred from a re-read. That is what
-   * lets the message name them, and a partial failure leave the user able to
-   * retry just the ones still on screen.
+   * This loop can see its own failures, unlike the void one: both actions reject
+   * per row rather than reporting through a store, so the records that survived
+   * are known here rather than inferred from a re-read. That is what lets the
+   * message name them, and a partial failure leave the user able to retry just
+   * the ones still on screen.
    */
   const confirmDeleteSelected = async () => {
     if (salesToDelete.length === 0 || isDeleting) return;
@@ -233,13 +287,14 @@ export function RetailSalesTable({ onNewOrder, onRefresh, isRefreshing = false }
     setIsDeleting(true);
     const failed: string[] = [];
     try {
-      for (const sale of targets) {
+      for (const record of targets) {
         try {
-          await deleteTransaction(sale.id);
+          if (record.kind === 'receipt') await deleteTransaction(record.id);
+          else await deleteOrder(record.id);
         } catch {
-          // Named by reference rather than by total: the reference is what the
-          // slip in the customer's hand carries, and what the row shows.
-          failed.push(saleRef(sale));
+          // Named the way the dialog named it, so the user can find the row that
+          // is still there.
+          failed.push(record.label);
         }
       }
     } finally {
@@ -253,7 +308,7 @@ export function RetailSalesTable({ onNewOrder, onRefresh, isRefreshing = false }
     if (failed.length > 0) {
       const verb = failed.length === 1 ? 'is' : 'are';
       setDeleteError(
-        `We couldn't delete ${failed.length} of ${targets.length} receipts: ${failed.join(', ')}. ${failed.length === 1 ? 'It' : 'They'} ${verb} still in the history — please try again. If it keeps happening, contact your administrator.`,
+        `We couldn't delete ${failed.length} of ${targets.length} records: ${failed.join(', ')}. ${failed.length === 1 ? 'It' : 'They'} ${verb} still in the list — please try again. If it keeps happening, contact your administrator.`,
       );
     }
   };
@@ -311,21 +366,21 @@ export function RetailSalesTable({ onNewOrder, onRefresh, isRefreshing = false }
               <Ban className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
             {/*
-              The delete control, and the table's only way to take a receipt out
-              of the history for good. It lights up for voided receipts only,
-              because only a reversed sale is safe to erase: the stock has already
-              gone back and the audit log says who reversed it. A completed sale
-              has to be voided first, which is why ticking one leaves this square
-              disabled rather than offering a delete that would be refused.
+              The delete control, and the table's only way to take a record out of
+              the history for good. It lights up for ANY ticked row, because
+              everything in this list can be removed: a voided receipt, a live
+              receipt (reversed on the way out, so its stock goes back), and a
+              custom order, which is removed through the orders endpoint because
+              it is a job rather than a sale.
             */}
             <Button
               type="button"
               variant="secondary"
               size="icon"
-              disabled={selectedVoided.length === 0}
+              disabled={selectedDeletable.length === 0}
               onClick={openDeleteConfirm}
-              aria-label={selectedVoided.length > 0 ? `Delete ${selectedVoided.length} selected receipt${selectedVoided.length === 1 ? '' : 's'}` : 'Delete selected receipts'}
-              title={selectedVoided.length === 0 ? 'Tick the voided receipts you want to delete first.' : `Delete ${selectedVoided.length} receipt${selectedVoided.length === 1 ? '' : 's'}`}
+              aria-label={selectedDeletable.length > 0 ? `Delete ${selectedDeletable.length} selected record${selectedDeletable.length === 1 ? '' : 's'}` : 'Delete selected records'}
+              title={selectedDeletable.length === 0 ? 'Tick the records you want to delete first.' : `Delete ${selectedDeletable.length} record${selectedDeletable.length === 1 ? '' : 's'}`}
               className="shrink-0"
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -401,13 +456,12 @@ export function RetailSalesTable({ onNewOrder, onRefresh, isRefreshing = false }
                     const key = row.source === 'trx' ? row.trx!.id : row.order!.id;
                     const refDisplay = row.source === 'trx' ? saleRef(row.trx!) : row.order!.id;
                     /*
-                     * A sale is tickable in either terminal state, and which one it
-                     * is decides what the tick can be used for: a completed sale is
-                     * voided, a voided one deleted. A custom order is neither — it is
-                     * a production job, not a sale — so it gets no box at all, and
-                     * "select all" never claims it.
+                     * Every row is tickable, because everything here can be
+                     * deleted — a receipt, a job, whatever state it is in. The
+                     * status only decides two things the row itself shows: whether
+                     * it is marked "Voided", and (through `selectedCompleted`)
+                     * whether a tick can ALSO be used for a reversal.
                      */
-                    const isCompleted = row.source === 'trx' && row.status === 'completed';
                     const isVoided = row.source === 'trx' && row.status === 'voided';
                     /*
                       Built once each and handed to both the cell and its tooltip,
@@ -425,18 +479,11 @@ export function RetailSalesTable({ onNewOrder, onRefresh, isRefreshing = false }
                           modal on top of the tick the user was aiming for.
                         */}
                         <TableSelectCell onClick={(event) => event.stopPropagation()}>
-                          {isCompleted || isVoided ? (
-                            <Checkbox
-                              checked={selection.has(key)}
-                              onChange={() => selection.toggle(key)}
-                              aria-label={`Select sale ${refDisplay}`}
-                            />
-                          ) : (
-                            // No box at all rather than a disabled one: a grayed box
-                            // reads as "you may not", which invites the user to work
-                            // out why. The column stays even so the rows line up.
-                            <span aria-hidden="true" className="block h-4 w-4" />
-                          )}
+                          <Checkbox
+                            checked={selection.has(key)}
+                            onChange={() => selection.toggle(key)}
+                            aria-label={`Select ${refDisplay}`}
+                          />
                         </TableSelectCell>
                         <TableCell className="text-app-text-muted dark:text-zinc-500" title={cellTitle('Ref ID', refDisplay)}>
                           <span className="flex min-w-0 items-center gap-2">
@@ -564,14 +611,16 @@ export function RetailSalesTable({ onNewOrder, onRefresh, isRefreshing = false }
       </Modal>
 
       {/*
-        Reversing a sale is not a delete: the record stays, marked voided, and
-        the stock it consumed goes back on the shelf. The shared dialog says
-        "This action cannot be undone", which is true of a void but reads at
-        first glance like the row is about to be destroyed — and a cashier who
-        believes that will not use the control when they should. The extra line
-        says what actually happens, and the reference ids are named rather than
-        the totals, because the id is what the slip in the customer's hand
-        carries.
+        The void confirmation, and it has to say "void" everywhere.
+
+        It routes through the shared delete dialog, which is titled "Confirm
+        Deletion" and asks "Are you sure you want to delete?" by default. A void is
+        not a delete — the record stays and the stock comes back — so those words
+        told the user the row was about to be destroyed, which is the opposite of
+        what happens and the reason a cashier would refuse to use the control. The
+        title, the verb and the closing sentence are all overridden, and the
+        closing sentence says what actually happens rather than "this cannot be
+        undone", which is true of a void but reads as a warning about destruction.
       */}
       <DeleteConfirmModal
         isOpen={salesToVoid.length > 0}
@@ -579,29 +628,40 @@ export function RetailSalesTable({ onNewOrder, onRefresh, isRefreshing = false }
         isBusy={isVoiding}
         onClose={() => setSalesToVoid([])}
         onConfirm={confirmVoidSelected}
-      >
-        <p className="text-sm text-app-ink dark:text-zinc-100">
-          The sale is voided and the stock it used is returned to inventory. The record itself stays in the history, marked voided.
-        </p>
-      </DeleteConfirmModal>
+        title="Confirm Void"
+        verb="void"
+        note="The sale is voided and the stock it used is returned to inventory. The record stays in the history, marked voided — and a void cannot be reversed."
+      />
 
       {/*
         The plain delete dialog, with no qualifying line — and that is the point.
 
         The void confirmation above has to talk the user out of reading it as a
-        delete, because it is not one. This one is: the receipt and its lines go
-        for good. "This action cannot be undone" is the shared dialog's own
-        sentence and here it is literally true, so there is nothing to add to it.
-        Only voided receipts can reach this, so what is being erased is a sale
-        whose stock was already returned.
+        delete, because it is not one. This one is: the record goes for good.
+        "This action cannot be undone" is the shared dialog's own sentence and here
+        it is literally true, so there is nothing to add to it — except when a
+        receipt that has not been voided yet is in the batch, because then
+        something DOES happen on the way out that the user should know about: the
+        sale is reversed first, so its stock goes back.
       */}
       <DeleteConfirmModal
         isOpen={salesToDelete.length > 0}
-        itemLabels={salesToDelete.map(saleRef)}
+        itemLabels={salesToDelete.map((record) => record.label)}
         isBusy={isDeleting}
         onClose={() => setSalesToDelete([])}
         onConfirm={confirmDeleteSelected}
-      />
+      >
+        {reversingCount > 0 && (
+          <p className="text-sm text-app-ink dark:text-zinc-100">
+            {reversingCount === 1
+              ? 'One of these sales has not been voided yet'
+              : `${reversingCount} of these sales have not been voided yet`}
+            {' — '}
+            {reversingCount === 1 ? 'it is' : 'they are'} reversed first, so the stock goes back to
+            inventory. Everything named above is then removed for good.
+          </p>
+        )}
+      </DeleteConfirmModal>
 
       {/*
         Reads the frozen document, never live state — a historical record has no

@@ -265,16 +265,15 @@ describe('usePOSHistory', () => {
   });
 
   /**
-   * What a tick can be used for depends on the row's state, and both terminal
-   * states offer something: a completed sale can be voided, a voided one deleted.
-   * So both are selectable — the voided half is the one that used to be inert.
+   * Every row in this list has an action, so every row is tickable.
    *
-   * A custom order is a production job, not a sale, so neither a payment reversal
-   * nor a receipt delete applies to it and it stays out of the list. Offering it
-   * a tick would let a bulk action fail on a row the user chose in good faith.
+   * A sale can be voided (if it is still completed) and deleted; a custom order
+   * can be deleted. Withholding a tick is how a row would be made inert, and the
+   * two kinds that used to be inert — a voided receipt and a custom order — are
+   * exactly what this list was reported as unable to get rid of.
    */
   describe('what a bulk action may act on', () => {
-    it('offers completed and voided sales, and nothing else', () => {
+    it('offers every row, because every row has an action', () => {
       const { result } = renderHistory(
         [
           makeTransaction({ id: 'TRX-ok', status: 'completed' }),
@@ -284,23 +283,29 @@ describe('usePOSHistory', () => {
       );
 
       expect(result.current.filteredRows).toHaveLength(3);
-      // Both sales, in list order: the completed one to void, the voided one to
-      // delete. The custom order is the one left out.
-      expect(result.current.selectableRows.map((row) => row.trx?.id)).toEqual(['TRX-ok', 'TRX-void']);
+      expect(result.current.selectableRows).toHaveLength(3);
+      // Newest first: the two sales (2026-09-21) then the order (2026-09-01).
+      expect(result.current.selectableRows.map((row) => row.trx?.id ?? row.order?.id)).toEqual([
+        'TRX-ok',
+        'TRX-void',
+        'order-1',
+      ]);
     });
 
-    it('treats a sale with no status as not selectable', () => {
+    it('offers a sale that carries no status at all', () => {
+      // Nothing reads the status to decide whether a row is tickable any more; it
+      // only decides whether a reversal is on offer alongside the delete.
       const { result } = renderHistory([makeTransaction({ id: 'TRX-nostatus', status: undefined })], []);
 
       expect(result.current.filteredRows).toHaveLength(1);
-      expect(result.current.selectableRows).toEqual([]);
+      expect(result.current.selectableRows.map((row) => row.trx?.id)).toEqual(['TRX-nostatus']);
     });
 
-    it('never offers a custom order, whatever else it looks like', () => {
+    it('offers a custom order, which is deletable here even though it is not a sale', () => {
       const { result } = renderHistory([], [makeOrder({ id: 'order-1' })]);
 
       expect(result.current.filteredRows).toHaveLength(1);
-      expect(result.current.selectableRows).toEqual([]);
+      expect(result.current.selectableRows.map((row) => row.order?.id)).toEqual(['order-1']);
     });
 
     it('scopes the offer to the page being rendered', () => {

@@ -122,4 +122,40 @@ describe('DeleteConfirmModal', () => {
 
     expect(screen.queryByRole('dialog')).toBeNull();
   });
+
+  /*
+   * A void is confirmed through this dialog too, and it is not a delete: the
+   * record stays and the stock comes back. Saying "delete" there told the user the
+   * row was about to be destroyed, which is the opposite of what happens.
+   */
+  it('lets a caller confirming a different act replace the delete wording', () => {
+    render(
+      <DeleteConfirmModal
+        isOpen
+        itemLabels={['#f242646f']}
+        onClose={noop}
+        onConfirm={noop}
+        title="Confirm Void"
+        verb="void"
+        note="The sale is voided and its stock returned."
+      />,
+    );
+
+    expect(screen.getByText('Confirm Void')).toBeTruthy();
+    expect(screen.getByText('Are you sure you want to void:')).toBeTruthy();
+    expect(screen.getByText('The sale is voided and its stock returned.')).toBeTruthy();
+    // And none of the delete wording survives to contradict it.
+    expect(screen.queryByText('Confirm Deletion')).toBeNull();
+    expect(screen.queryByText('Are you sure you want to delete:')).toBeNull();
+    expect(screen.queryByText('This action cannot be undone.')).toBeNull();
+  });
+
+  it('keeps the Confirm button labelled Confirm whatever the verb is', () => {
+    // The button's accessible name is deliberately verb-free and pinned above;
+    // the dialog's title and question are what say which act is being confirmed.
+    render(<DeleteConfirmModal isOpen itemLabels={['#f242646f']} onClose={noop} onConfirm={noop} title="Confirm Void" verb="void" />);
+
+    expect(screen.getByRole('button', { name: 'Confirm' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /confirm void/i })).toBeNull();
+  });
 });

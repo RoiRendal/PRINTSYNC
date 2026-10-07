@@ -109,16 +109,20 @@ paymentsRouter.post('/transactions/:id/void', authenticate, requirePermission('p
 });
 
 /**
- * Permanently removes a voided sale from the branch's history.
+ * Permanently removes a sale from the branch's history.
  *
  * Gated on `payments.delete`, not `payments.void`: erasing a receipt is a
  * bookkeeping act rather than a checkout one, and the two have to be grantable
- * separately — the split `order_payments.delete` exists for.
+ * separately — the split `order_payments.delete` exists for. Nothing is escalated
+ * by the service reversing a live sale on the way out, because every account that
+ * holds `payments.delete` also holds `payments.void`.
  *
- * The service refuses anything not already `voided`, so the sale is reversed
- * before it is removed: the stock is back, and the trail says who voided it. That
- * is also why this route announces `payments` alone — voiding already returned
- * the stock, so deleting a voided row moves no inventory.
+ * The service voids a sale that is still `completed` before removing it, so the
+ * stock it consumed goes back and the reversal is recorded. That is why this
+ * route announces **both** domains: deleting a live receipt moves inventory, while
+ * deleting one that was already voided does not — and announcing `inventory` for
+ * a move that did not happen costs a refetch, whereas missing it leaves the stock
+ * ledger stale.
  *
  * This is the one payment action that writes its own audit row. The sale and the
  * void audit from inside their RPCs, but a table delete has no RPC to do that,
@@ -132,13 +136,13 @@ paymentsRouter.delete('/transactions/:id', authenticate, requirePermission('paym
   if (!request.auth) throw new AppError(401, 'AUTHENTICATION_REQUIRED', 'Authentication is required.');
   const transactionId = getTransactionId(request);
   const branchId = getCallerBranch(request);
-  await deleteTransaction(getSupabase(), transactionId, branchId);
+  await deleteTransaction(getSupabase(), transactionId, request.auth.user.id, branchId);
   await writeAuditLog(getSupabase(), {
     actorId: request.auth.user.id,
     action: 'transaction.deleted',
     entityType: 'sales_transaction',
     entityId: transactionId,
   });
-  publishDataChange(branchId, 'payments');
+  publishDataChange(branchId, 'payments', 'inventory');
   response.status(204).send();
 });

@@ -320,28 +320,40 @@ export async function voidTransaction(supabase: SupabaseClient, id: string, acto
 }
 
 /**
- * Permanently removes a voided sale from the branch's history.
+ * Permanently removes a sale from the branch's history.
  *
  * Voiding is a *reversal*: the record stays and is marked `voided`, which is what
  * lets the counter reprint the slip proving which sale was undone. This is the
- * other thing a shop needs, and the one a void cannot do — taking a reversed
- * receipt out of the list altogether, so a history does not accumulate every
- * mistake ever rung up.
+ * other thing a shop needs — taking a receipt out of the list altogether, so a
+ * history does not accumulate every mistake ever rung up.
  *
- * ### Why a completed sale is refused rather than removed
+ * ### A sale that is still live is reversed on the way out
  *
- * Deleting a live sale would erase the only record that money was taken and
- * stock left the shelf, and nothing would have been reversed. Voiding first is
- * not red tape: it returns the stock and writes who reversed the sale and when.
- * Only then is the row safe to erase, so the caller is told to void first rather
- * than quietly allowed to skip it.
+ * A `completed` sale has money behind it and has already taken stock off the
+ * shelf. Erasing the row on its own would delete the only record of both and
+ * leave the stock deducted forever, so the sale is **voided first** — the same
+ * `void_transaction` the till's own reversal uses, which puts the stock back,
+ * voids the payment and writes a `transaction.voided` audit row.
  *
- * ### Why this is a plain delete and not an RPC
+ * The user sees one action ("delete this receipt"), and that is the point: the
+ * reversal is not something they should have to remember to do first. But it is
+ * not skipped either, because a shop whose inventory silently loses units every
+ * time a mistake is deleted has a worse problem than a two-step dialog.
+ *
+ * The two writes are deliberately **not** wrapped in a new RPC. If the delete
+ * fails after the void succeeded, the sale is left `voided` — stock already
+ * correct, the record still present and still deletable — so the retry is simply
+ * "delete it again". That is a safe resting place, and it is worth the second
+ * call rather than adding an RPC for one caller. Note that the `transaction.voided`
+ * audit row survives the delete: `audit_logs` is not foreign-keyed to the sale, so
+ * the trail of what was reversed outlives the record itself.
+ *
+ * ### Why the delete itself is a plain statement and not an RPC
  *
  * `sales_transaction_items` and `payments` both reference the parent with
  * `on delete cascade` (20260910001100), so one statement removes the sale and its
- * children together. There is no multi-step write here for an RPC to make atomic
- * — unlike the sale and the void, which move stock as well.
+ * children together. There is no multi-step write left for an RPC to make atomic
+ * once the reversal has happened.
  *
  * The branch is checked first because the delete arrives with an id alone and
  * `.delete()` on the id would otherwise reach any branch's row — the same shape
@@ -350,6 +362,7 @@ export async function voidTransaction(supabase: SupabaseClient, id: string, acto
 export async function deleteTransaction(
   supabase: SupabaseClient,
   id: string,
+  actorId: string,
   branchId: string,
 ): Promise<void> {
   const { data: owned, error: lookupError } = await supabase
@@ -367,12 +380,27 @@ export async function deleteTransaction(
   }
   if (!owned) throw new AppError(404, 'TRANSACTION_NOT_FOUND', 'The transaction was not found.');
 
-  if (String((owned as Record<string, unknown>).status) !== 'voided') {
-    throw new AppError(
-      409,
-      'TRANSACTION_NOT_VOIDED',
-      'Only a voided sale can be deleted. Void it first, then delete it.',
-    );
+  /*
+   * Reverse it first if it is still live. `void_transaction` refuses anything not
+   * `completed`, so this is skipped for a sale that has already been voided —
+   * which is also the state a half-finished delete leaves behind.
+   */
+  if (String((owned as Record<string, unknown>).status) === 'completed') {
+    const { data: voided, error: voidError } = await supabase.rpc('void_transaction', {
+      p_transaction_id: id,
+      p_voided_by: actorId,
+      ...auditRpcArguments(),
+    });
+    if (voidError || !voided) {
+      // The sale is NOT deleted. Deleting it now would erase a live sale's only
+      // record and leave its stock deducted — the one outcome this whole path
+      // exists to prevent — so the failure is surfaced instead.
+      throw new AppError(
+        400,
+        'TRANSACTION_DELETE_FAILED',
+        "We couldn't reverse this sale, so it was not deleted. Please try again. If it keeps happening, contact your administrator.",
+      );
+    }
   }
 
   const { error } = await supabase.from('sales_transactions').delete().eq('id', id).eq('branch_id', branchId);
@@ -380,7 +408,7 @@ export async function deleteTransaction(
     throw new AppError(
       400,
       'TRANSACTION_DELETE_FAILED',
-      "We couldn't delete this sale. Please try again. If it keeps happening, contact your administrator.",
+      "We couldn't delete this sale. It has been reversed and is still in the history — please try again. If it keeps happening, contact your administrator.",
     );
   }
 }
