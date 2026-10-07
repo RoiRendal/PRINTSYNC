@@ -324,14 +324,6 @@ describe('modules/analytics/insight — the B3 prompt rule', () => {
     const everyFeature: InsightContext[] = [
       salesContext,
       {
-        feature: 'profit',
-        avgMargin: 34.5,
-        totalProfit: 41000,
-        totalRevenue: 118000,
-        bestLabel: '2026-09',
-        lowestLabel: '2026-07',
-      },
-      {
         feature: 'trend',
         totalUnits: 1250,
         leadingProduct: 'Tarpaulin 3x5',

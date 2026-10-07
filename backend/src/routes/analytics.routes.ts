@@ -117,14 +117,6 @@ const insightBodySchema = z.discriminatedUnion('feature', [
     selectionB: z.string().min(1).max(120),
   }),
   z.object({
-    feature: z.literal('profit'),
-    avgMargin: z.number(),
-    totalProfit: z.number(),
-    totalRevenue: z.number(),
-    bestLabel: z.string().min(1).max(120),
-    lowestLabel: z.string().min(1).max(120),
-  }),
-  z.object({
     feature: z.literal('trend'),
     totalUnits: z.number(),
     leadingProduct: z.string().min(1).max(200),
@@ -276,7 +268,7 @@ export { ALL_BRANCHES };
  * ### What it does and does not do
  *
  * It does **not** read data. The figures arrive in the body because the browser
- * already holds them — they are the same totals the four analytics sections have
+ * already holds them — they are the same totals the analytics sections have
  * been displaying. Asking the server to recompute them would mean a second
  * aggregation that could disagree with the screen the manager is looking at.
  *

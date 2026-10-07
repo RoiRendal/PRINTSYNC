@@ -25,9 +25,6 @@ export interface AnalyticsSummary {
 export interface SalesTimelineBucket {
   label: string;
   revenue: number;
-  cogs: number;
-  grossProfit: number;
-  margin: number;
   transactionCount: number;
 }
 
@@ -246,9 +243,13 @@ export async function getAnalyticsSummary(
 /* ---------------------------------------------------------------------------
  * Feature 1 — Historical POS Data (Descriptive Analytics)
  *
- * Buckets completed sales transactions by day/week/quarter and computes
- * revenue, COGS (sum of quantity * unit_price from transaction items), gross
- * profit, and margin for each bucket.
+ * Buckets completed sales transactions by day/week/quarter and reports revenue
+ * and transaction count per bucket.
+ *
+ * COGS, gross profit and margin used to be computed here as well. They were
+ * removed with the Profit Margin panel that consumed them: the thesis names
+ * neither profit nor margin anywhere, so a figure the study never asked for was
+ * being computed on every request and shipped to a screen that is now gone.
  * ------------------------------------------------------------------------ */
 
 /**
@@ -300,50 +301,28 @@ export async function getSalesTimeline(
 ): Promise<SalesTimeline> {
   const timeZone = await getShopTimeZone(supabase, branchId ?? undefined);
   const normalizedRange = normalizeRange(range, timeZone);
-  const [transactionsResult, itemsResult, inventoryResult] = await Promise.all([
-    /*
-     * `.eq('branch_id', branchId)` only when a branch was chosen.
-     *
-     * `sales_transactions` carries its own `branch_id`; `sales_transaction_items`
-     * does not (20261002000300_branch_scoping.sql) and is scoped through its joined
-     * parent instead. The inventory cost map is branch-scoped too, or a Nasugbu
-     * item's cost could be matched against a Balayan sale — the COGS would be wrong
-     * with no visible symptom.
-     *
-     * For the combined view (`branchId === null`) no predicate is added at all,
-     * which is exactly the "all branches" read. This is safe only because the
-     * resolver has already refused `null` for anyone without `canViewAllBranches`.
-     */
-    applyBranch(
-      supabase
-        .from('sales_transactions')
-        .select('total, created_at')
-        .eq('status', 'completed')
-        .gte('created_at', normalizedRange.from)
-        .lte('created_at', normalizedRange.to)
-        .order('created_at', { ascending: true }),
-      branchId,
-    ),
-    applyBranch(
-      supabase
-        .from('sales_transaction_items')
-        .select('name, quantity, unit_price, inventory_item_id, transaction:sales_transactions!inner(total, created_at)')
-        .eq('transaction.status', 'completed')
-        .gte('transaction.created_at', normalizedRange.from)
-        .lte('transaction.created_at', normalizedRange.to),
-      branchId,
-      'transaction.branch_id',
-    ),
-    applyBranch(supabase.from('inventory_items').select('id, cost_price'), branchId),
-  ]);
+  /*
+   * Revenue and transaction counts come from the transactions alone. The item and
+   * inventory reads that used to run alongside were there to build a cost map for
+   * COGS, and both went when the margin figures did — this is one query now
+   * instead of three.
+   */
+  const transactionsResult = await applyBranch(
+    supabase
+      .from('sales_transactions')
+      .select('total, created_at')
+      .eq('status', 'completed')
+      .gte('created_at', normalizedRange.from)
+      .lte('created_at', normalizedRange.to)
+      .order('created_at', { ascending: true }),
+    branchId,
+  );
 
-  if (transactionsResult.error || itemsResult.error || inventoryResult.error) {
+  if (transactionsResult.error) {
     throw new AppError(503, 'ANALYTICS_LOOKUP_FAILED', 'Sales timeline could not be generated.');
   }
 
   const transactions = transactionsResult.data as TransactionRow[];
-  const items = itemsResult.data as unknown as TransactionItemRow[];
-  const costMap = new Map((inventoryResult.data as Array<{ id: string; cost_price: number }>).map((i) => [i.id, Number(i.cost_price)]));
 
   const revenueByBucket = new Map<string, { revenue: number; transactionCount: number; firstDate: Date }>();
   for (const txn of transactions) {
@@ -356,15 +335,6 @@ export async function getSalesTimeline(
     revenueByBucket.set(key, current);
   }
 
-  const cogsByBucket = new Map<string, number>();
-  for (const item of items) {
-    if (!item.transaction) continue;
-    const date = new Date(item.transaction.created_at);
-    const key = bucketKey(date, bucket, timeZone);
-    const costPrice = item.inventory_item_id ? (costMap.get(item.inventory_item_id) ?? 0) : 0;
-    cogsByBucket.set(key, (cogsByBucket.get(key) ?? 0) + Number(item.quantity) * costPrice);
-  }
-
   const sortedKeys = [...revenueByBucket.keys()].sort((a, b) => {
     const dateA = revenueByBucket.get(a)!.firstDate;
     const dateB = revenueByBucket.get(b)!.firstDate;
@@ -373,15 +343,9 @@ export async function getSalesTimeline(
 
   const buckets: SalesTimelineBucket[] = sortedKeys.map((key) => {
     const entry = revenueByBucket.get(key)!;
-    const cogs = cogsByBucket.get(key) ?? 0;
-    const grossProfit = entry.revenue - cogs;
-    const margin = entry.revenue === 0 ? 0 : (grossProfit / entry.revenue) * 100;
     return {
       label: bucketKey(entry.firstDate, bucket, timeZone),
       revenue: Math.round(entry.revenue * 100) / 100,
-      cogs: Math.round(cogs * 100) / 100,
-      grossProfit: Math.round(grossProfit * 100) / 100,
-      margin: Math.round(margin * 100) / 100,
       transactionCount: entry.transactionCount,
     };
   });

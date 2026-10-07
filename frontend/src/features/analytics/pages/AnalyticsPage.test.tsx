@@ -47,9 +47,6 @@ function emptyDataState() {
     salesTimeline: null,
     salesTimelineError: null,
     isSalesTimelineLoading: true,
-    profitTimeline: null,
-    profitTimelineError: null,
-    isProfitTimelineLoading: true,
     productTrends: null,
     productTrendsError: null,
     isProductTrendsLoading: true,
@@ -105,10 +102,31 @@ describe('AnalyticsPage — branch selector visibility', () => {
 });
 
 describe('AnalyticsPage — what is requested', () => {
+  /*
+   * The page reports exactly what Objective 3 names: historical sales, product
+   * demand trends, and the inventory forecast. A profit margin panel used to sit
+   * here as well; the thesis mentions neither profit nor margin anywhere, so it
+   * was removed. These two assertions keep it from being quietly restored, and
+   * the period count below keeps the hook's signature honest.
+   */
+  it('offers no profit margin panel', () => {
+    renderAs({ canViewAllBranches: true, branchId: 'bal' });
+
+    expect(screen.queryByText('Profit Margin Analysis')).not.toBeInTheDocument();
+    expect(screen.queryByText('Margin Ranking Table')).not.toBeInTheDocument();
+  });
+
+  it('asks the hook for three periods, not four', () => {
+    renderAs({ canViewAllBranches: false, branchId: 'bal' });
+
+    const args = mocks.useAnalyticsData.mock.calls[0]!;
+    expect(args).toHaveLength(5);
+  });
+
   it('staff request their own branch (no explicit scope) and no comparison', () => {
     renderAs({ canViewAllBranches: false, branchId: 'bal' });
 
-    const [, , , , branchScope, includeComparison] = mocks.useAnalyticsData.mock.calls[0]!;
+    const [, , , branchScope, includeComparison] = mocks.useAnalyticsData.mock.calls[0]!;
     expect(branchScope).toBeUndefined();
     expect(includeComparison).toBe(false);
   });
@@ -118,7 +136,7 @@ describe('AnalyticsPage — what is requested', () => {
     // number someone screenshots as "this month's sales".
     renderAs({ canViewAllBranches: true, branchId: 'bal' });
 
-    const [, , , , branchScope, includeComparison] = mocks.useAnalyticsData.mock.calls[0]!;
+    const [, , , branchScope, includeComparison] = mocks.useAnalyticsData.mock.calls[0]!;
     expect(branchScope).toBeUndefined();
     expect(includeComparison).toBe(true);
   });

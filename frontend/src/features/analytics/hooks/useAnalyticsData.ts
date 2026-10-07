@@ -18,7 +18,7 @@ import { periodToBucket, periodToHorizonDays, type Period } from '../components/
 
 /**
  * Domains that can move a number on this page. Analytics is fully derived from
- * the operational tables, so any of them changing invalidates all five panels.
+ * the operational tables, so any of them changing invalidates every panel.
  */
 const ANALYTICS_DOMAINS: readonly DataDomain[] = [
   'orders',
@@ -45,9 +45,6 @@ export interface AnalyticsDataState {
   salesTimeline: SalesTimeline | null;
   salesTimelineError: string | null;
   isSalesTimelineLoading: boolean;
-  profitTimeline: SalesTimeline | null;
-  profitTimelineError: string | null;
-  isProfitTimelineLoading: boolean;
   productTrends: ProductTrends | null;
   productTrendsError: string | null;
   isProductTrendsLoading: boolean;
@@ -72,7 +69,6 @@ export interface AnalyticsDataState {
  */
 export function useAnalyticsData(
   salesPeriod: Period,
-  profitPeriod: Period,
   trendPeriod: Period,
   forecastPeriod: Period,
   branchScope: BranchScope = undefined,
@@ -84,9 +80,6 @@ export function useAnalyticsData(
   const [salesTimeline, setSalesTimeline] = useState<SalesTimeline | null>(null);
   const [salesTimelineError, setSalesTimelineError] = useState<string | null>(null);
   const [isSalesTimelineLoading, setIsSalesTimelineLoading] = useState(true);
-  const [profitTimeline, setProfitTimeline] = useState<SalesTimeline | null>(null);
-  const [profitTimelineError, setProfitTimelineError] = useState<string | null>(null);
-  const [isProfitTimelineLoading, setIsProfitTimelineLoading] = useState(true);
   const [productTrends, setProductTrends] = useState<ProductTrends | null>(null);
   const [productTrendsError, setProductTrendsError] = useState<string | null>(null);
   const [isProductTrendsLoading, setIsProductTrendsLoading] = useState(true);
@@ -105,7 +98,7 @@ export function useAnalyticsData(
   }, []);
 
   /*
-   * Bumping this token re-runs all five fetches below.
+   * Bumping this token re-runs every fetch below.
    *
    * The panels are mounted for as long as the admin stays on the page, so
    * without a trigger they would keep rendering whatever the numbers were at
@@ -175,25 +168,6 @@ export function useAnalyticsData(
       });
     return () => { mounted = false; };
   }, [dateRange.from, dateRange.to, salesPeriod, branchScope, reloadToken]);
-
-  useEffect(() => {
-    let mounted = true;
-    setIsProfitTimelineLoading(true);
-    void analyticsApi.salesTimeline(dateRange.from, dateRange.to, periodToBucket[profitPeriod], branchScope)
-      .then((data) => {
-        if (mounted) {
-          setProfitTimeline(data);
-          setProfitTimelineError(null);
-        }
-      })
-      .catch((error: unknown) => {
-        if (mounted) setProfitTimelineError(error instanceof ApiError ? error.message : 'Profit timeline could not be loaded.');
-      })
-      .finally(() => {
-        if (mounted) setIsProfitTimelineLoading(false);
-      });
-    return () => { mounted = false; };
-  }, [dateRange.from, dateRange.to, profitPeriod, branchScope, reloadToken]);
 
   useEffect(() => {
     let mounted = true;
@@ -278,9 +252,6 @@ export function useAnalyticsData(
     salesTimeline,
     salesTimelineError,
     isSalesTimelineLoading,
-    profitTimeline,
-    profitTimelineError,
-    isProfitTimelineLoading,
     productTrends,
     productTrendsError,
     isProductTrendsLoading,
