@@ -580,7 +580,7 @@ export function DesignRepository() {
             </ImageGrid>
           ) : (
             <div className="rounded-[var(--radius-card)] border border-dashed py-20">
-              <EmptyState title="No designs found" message="Try adjusting your search or upload a new design." icon={<ImageIcon className="h-12 w-12 opacity-15" aria-hidden="true" />} className="gap-3" />
+              <EmptyState title="No designs found" message="Try adjusting your search or upload a new design." className="gap-3" />
             </div>
           )}
         </CardContent>

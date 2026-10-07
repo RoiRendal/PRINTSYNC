@@ -105,9 +105,6 @@ export const NotificationPanel = React.forwardRef<
             <div
               className="flex flex-col items-center justify-center gap-2 px-4 py-8 text-center"
             >
-              {/* Solid now: at 40% this icon measured 2.0:1 on the panel, and
-                  zinc-600 measured 1.80:1 in dark — both under the 3:1 floor. */}
-              <Bell className="h-8 w-8 text-[var(--app-text-muted)]" aria-hidden="true" />
               <p className="text-xs font-semibold text-app-text-muted dark:text-zinc-500">No notifications yet</p>
               <p className="text-2xs text-[var(--app-text-muted)]">Alerts for stock and orders appear here.</p>
             </div>

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Package, Plus, RefreshCw, Trash2 } from '../../../shared/components/ui/icons';
+import { Plus, RefreshCw, Trash2 } from '../../../shared/components/ui/icons';
 import { EmptyState } from '../../../shared/components/feedback/EmptyState';
 import {
   Button,
@@ -228,7 +228,6 @@ export function InventoryImageGrid({
             <EmptyState
               title="No stock items found"
               message="Try adjusting your search or add a new stock item."
-              icon={<Package className="h-12 w-12 opacity-15" aria-hidden="true" />}
               className="gap-3"
             />
           </div>

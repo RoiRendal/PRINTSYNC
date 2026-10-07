@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { Image as ImageIcon } from '../../../shared/components/ui/icons';
 import { EmptyState } from '../../../shared/components/feedback/EmptyState';
 import {
   Checkbox,
@@ -133,7 +132,7 @@ export function DesignTable({ designs, onEdit, selection, footer }: DesignTableP
             {designs.length === 0 && (
               <TableRow className="hover:bg-transparent">
                 <TableCell colSpan={DATA_COLUMNS + 1} className="whitespace-normal py-14 text-center">
-                  <EmptyState title="No designs found" icon={<ImageIcon className="h-8 w-8 opacity-20" aria-hidden="true" />} />
+                  <EmptyState title="No designs found" />
                 </TableCell>
               </TableRow>
             )}
