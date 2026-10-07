@@ -11,7 +11,11 @@ import { PageSkeleton } from '../shared/components/feedback/PageSkeleton';
 const Dashboard = lazy(() => import('../features/dashboard/pages/DashboardPage'));
 const Inventory = lazy(() => import('../features/inventory/pages/InventoryPage'));
 const POS = lazy(() => import('../features/orders/pages/POSPage'));
+const AnalyticsLayout = lazy(() => import('../features/analytics/pages/AnalyticsLayout'));
 const Analytics = lazy(() => import('../features/analytics/pages/AnalyticsPage'));
+const SalesPerformance = lazy(() => import('../features/analytics/pages/SalesPerformancePage'));
+const ProductTrends = lazy(() => import('../features/analytics/pages/ProductTrendPage'));
+const AnalyticsForecast = lazy(() => import('../features/analytics/pages/ForecastPage'));
 const UserManagement = lazy(() => import('../features/users/pages/UserManagementPage'));
 const Orders = lazy(() => import('../features/orders/pages/OrdersPage'));
 const Settings = lazy(() => import('../features/settings/pages/SettingsPage'));
@@ -84,7 +88,25 @@ export default function App() {
               <Route path="/orders" element={<RequirePageAccess><Orders /></RequirePageAccess>} />
               <Route path="/inventory" element={<RequirePageAccess><Inventory /></RequirePageAccess>} />
               <Route path="/pos" element={<RequirePageAccess><POS /></RequirePageAccess>} />
-              <Route path="/analytics" element={<RequirePageAccess><Analytics /></RequirePageAccess>} />
+              {/*
+                Analytics is a parent route with four screens under it: the index,
+                then one per objective. The guard sits on the PARENT so all four
+                are covered by one check — and `RequirePageAccess` reads the full
+                location, so a child resolves through `getPageAccessKey`'s parent
+                lookup to the same `analytics` key. Without that lookup a child
+                would resolve to `undefined`, which `canAccess` reads as "allowed",
+                and a staff account could have opened one by typing its address.
+
+                None of these children is a `NAV_ITEMS` entry: that array is both
+                the sidebar's contents and the access vocabulary, and a sub-page
+                gets no row of its own.
+              */}
+              <Route path="/analytics" element={<RequirePageAccess><AnalyticsLayout /></RequirePageAccess>}>
+                <Route index element={<Analytics />} />
+                <Route path="sales" element={<SalesPerformance />} />
+                <Route path="products" element={<ProductTrends />} />
+                <Route path="forecast" element={<AnalyticsForecast />} />
+              </Route>
               <Route path="/customers" element={<RequirePageAccess><Customers /></RequirePageAccess>} />
               <Route path="/users" element={<RequirePageAccess><UserManagement /></RequirePageAccess>} />
               <Route path="/audit" element={<RequirePageAccess><AuditLog /></RequirePageAccess>} />
