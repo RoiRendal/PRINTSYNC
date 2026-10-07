@@ -63,6 +63,19 @@ export function createPaymentsApi(client: ApiClient = apiClient) {
     create: (payload: CreatePaymentTransaction) => client.post<PaymentTransaction, CreatePaymentTransaction>('/payments/transactions', payload),
     void: (id: string) => client.post<PaymentTransaction, Record<string, never>>(`/payments/transactions/${id}/void`, {}),
     /**
+     * Erases a voided sale outright.
+     *
+     * The deliberate sibling of `void`, not a second name for it: voiding reverses
+     * a sale and keeps the record, so the slip in the customer's hand still has
+     * something to be checked against; this removes the receipt from the history
+     * altogether. The server refuses anything not already `voided`, so a caller
+     * cannot reach it with a live sale by mistake.
+     *
+     * Answers `204`, so there is no body to map — the row's absence from the next
+     * read is the confirmation.
+     */
+    remove: (id: string) => client.delete<void>(`/payments/transactions/${id}`),
+    /**
      * Finds the sale a checkout attempt committed under `key`, if it committed.
      *
      * Resolves to `null` when nothing carries the key, which is an ordinary

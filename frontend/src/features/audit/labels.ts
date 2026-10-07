@@ -57,6 +57,7 @@ const ACTION_LABELS: Record<string, string> = {
   'supplier.deleted': 'Supplier deleted',
   'transaction.created': 'Sale recorded',
   'transaction.voided': 'Sale voided',
+  'transaction.deleted': 'Sale deleted',
   'user.created': 'User created',
   'user.updated': 'User updated',
   'user.deleted': 'User deleted',

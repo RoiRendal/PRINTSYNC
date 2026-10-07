@@ -182,7 +182,7 @@ describe('audit/labels — filter options', () => {
     const entities = buildEntityOptions();
 
     // "All Actions" / "All Records" plus one entry per label.
-    expect(actions).toHaveLength(35);
+    expect(actions).toHaveLength(36);
     expect(entities).toHaveLength(14);
     expect(actions[0]).toEqual({ value: '', label: 'All Actions' });
   });

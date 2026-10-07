@@ -3,11 +3,12 @@ import { z } from 'zod';
 import { getSupabaseAdminClient } from '../integrations/supabase/adminClient.js';
 import { authenticate } from '../middleware/authenticate.js';
 import { requirePermission } from '../middleware/authorize.js';
-import { createTransaction, findTransactionByIdempotencyKey, getTransaction, listTransactions, voidTransaction } from '../modules/payments/payments.service.js';
+import { createTransaction, deleteTransaction, findTransactionByIdempotencyKey, getTransaction, listTransactions, voidTransaction } from '../modules/payments/payments.service.js';
 import { AppError } from '../shared/errors.js';
 import { sendSuccess } from '../shared/apiResponse.js';
 import { getCallerBranch } from '../shared/branchContext.js';
 import { publishDataChange } from '../services/domainEventBus.js';
+import { writeAuditLog } from '../services/auditLogService.js';
 import { parsePaginationQuery } from '../shared/pagination.js';
 
 export const paymentsRouter = Router();
@@ -105,4 +106,39 @@ paymentsRouter.post('/transactions/:id/void', authenticate, requirePermission('p
   // Voiding restores the deducted stock and voids the payment.
   publishDataChange(getCallerBranch(request), 'payments', 'inventory');
   sendSuccess(response, transaction);
+});
+
+/**
+ * Permanently removes a voided sale from the branch's history.
+ *
+ * Gated on `payments.delete`, not `payments.void`: erasing a receipt is a
+ * bookkeeping act rather than a checkout one, and the two have to be grantable
+ * separately — the split `order_payments.delete` exists for.
+ *
+ * The service refuses anything not already `voided`, so the sale is reversed
+ * before it is removed: the stock is back, and the trail says who voided it. That
+ * is also why this route announces `payments` alone — voiding already returned
+ * the stock, so deleting a voided row moves no inventory.
+ *
+ * This is the one payment action that writes its own audit row. The sale and the
+ * void audit from inside their RPCs, but a table delete has no RPC to do that,
+ * and the audit log is the only record that a hard delete happened — there is no
+ * soft delete anywhere in this schema.
+ *
+ * Requires `20261007000100_payments_delete_permission.sql` to be applied first:
+ * without the grant this 403s for everyone, owner included.
+ */
+paymentsRouter.delete('/transactions/:id', authenticate, requirePermission('payments.delete'), async (request, response) => {
+  if (!request.auth) throw new AppError(401, 'AUTHENTICATION_REQUIRED', 'Authentication is required.');
+  const transactionId = getTransactionId(request);
+  const branchId = getCallerBranch(request);
+  await deleteTransaction(getSupabase(), transactionId, branchId);
+  await writeAuditLog(getSupabase(), {
+    actorId: request.auth.user.id,
+    action: 'transaction.deleted',
+    entityType: 'sales_transaction',
+    entityId: transactionId,
+  });
+  publishDataChange(branchId, 'payments');
+  response.status(204).send();
 });

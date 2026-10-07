@@ -12,6 +12,7 @@
 export const ICON_MAP = {
   AlertCircle: 'alert-circle',
   ArrowRight: 'arrow-forward',
+  Ban: 'ban',
   BarChart3: 'bar-chart',
   Bell: 'notifications',
   Box: 'cube',

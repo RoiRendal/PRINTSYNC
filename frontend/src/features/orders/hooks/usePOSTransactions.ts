@@ -74,6 +74,14 @@ export interface POSTransactionsController {
   error: string | null;
   /** Reverses a recorded sale. Voiding restores the stock it consumed. */
   voidTransaction: (id: string) => Promise<void>;
+  /**
+   * Erases a voided sale from the history.
+   *
+   * Distinct from `voidTransaction`, and it rejects rather than reporting through
+   * the store: the retail table deletes in a loop and has to name the rows that
+   * failed. See `deleteTransaction` in `usePaymentStore`.
+   */
+  deleteTransaction: (id: string) => Promise<void>;
   /** Shows a just-recorded sale immediately, before the next refetch. */
   recordCommitted: (transaction: PaymentTransaction) => void;
   /** Shows a reconciled sale immediately, before the next refetch. */
@@ -92,7 +100,7 @@ export interface POSTransactionsController {
  * subscribes to the bus itself.
  */
 export function usePOSTransactions({ inventory }: UsePOSTransactionsOptions): POSTransactionsController {
-  const { transactions: raw, error, ensureLoaded, voidTransaction, prependTransaction } = usePayments();
+  const { transactions: raw, error, ensureLoaded, voidTransaction, deleteTransaction, prependTransaction } = usePayments();
 
   useEffect(() => {
     void ensureLoaded();
@@ -113,5 +121,5 @@ export function usePOSTransactions({ inventory }: UsePOSTransactionsOptions): PO
     [prependTransaction],
   );
 
-  return { transactions, error, voidTransaction, recordCommitted, recordReconciled };
+  return { transactions, error, voidTransaction, deleteTransaction, recordCommitted, recordReconciled };
 }

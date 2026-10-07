@@ -319,6 +319,72 @@ export async function voidTransaction(supabase: SupabaseClient, id: string, acto
   return getTransaction(supabase, String((data as Record<string, unknown>).id), branchId);
 }
 
+/**
+ * Permanently removes a voided sale from the branch's history.
+ *
+ * Voiding is a *reversal*: the record stays and is marked `voided`, which is what
+ * lets the counter reprint the slip proving which sale was undone. This is the
+ * other thing a shop needs, and the one a void cannot do — taking a reversed
+ * receipt out of the list altogether, so a history does not accumulate every
+ * mistake ever rung up.
+ *
+ * ### Why a completed sale is refused rather than removed
+ *
+ * Deleting a live sale would erase the only record that money was taken and
+ * stock left the shelf, and nothing would have been reversed. Voiding first is
+ * not red tape: it returns the stock and writes who reversed the sale and when.
+ * Only then is the row safe to erase, so the caller is told to void first rather
+ * than quietly allowed to skip it.
+ *
+ * ### Why this is a plain delete and not an RPC
+ *
+ * `sales_transaction_items` and `payments` both reference the parent with
+ * `on delete cascade` (20260910001100), so one statement removes the sale and its
+ * children together. There is no multi-step write here for an RPC to make atomic
+ * — unlike the sale and the void, which move stock as well.
+ *
+ * The branch is checked first because the delete arrives with an id alone and
+ * `.delete()` on the id would otherwise reach any branch's row — the same shape
+ * as `voidTransaction` and `deleteOrder`.
+ */
+export async function deleteTransaction(
+  supabase: SupabaseClient,
+  id: string,
+  branchId: string,
+): Promise<void> {
+  const { data: owned, error: lookupError } = await supabase
+    .from('sales_transactions')
+    .select('id, status')
+    .eq('id', id)
+    .eq('branch_id', branchId)
+    .maybeSingle();
+  if (lookupError) {
+    throw new AppError(
+      503,
+      'TRANSACTIONS_LOOKUP_FAILED',
+      "We couldn't read this sale. Please try again. If it keeps happening, contact your administrator.",
+    );
+  }
+  if (!owned) throw new AppError(404, 'TRANSACTION_NOT_FOUND', 'The transaction was not found.');
+
+  if (String((owned as Record<string, unknown>).status) !== 'voided') {
+    throw new AppError(
+      409,
+      'TRANSACTION_NOT_VOIDED',
+      'Only a voided sale can be deleted. Void it first, then delete it.',
+    );
+  }
+
+  const { error } = await supabase.from('sales_transactions').delete().eq('id', id).eq('branch_id', branchId);
+  if (error) {
+    throw new AppError(
+      400,
+      'TRANSACTION_DELETE_FAILED',
+      "We couldn't delete this sale. Please try again. If it keeps happening, contact your administrator.",
+    );
+  }
+}
+
 export async function exportTransactions(
   supabase: SupabaseClient,
   branchId: string,

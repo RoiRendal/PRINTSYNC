@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 
 import {
   createTransaction,
+  deleteTransaction,
   exportTransactions,
   findTransactionByIdempotencyKey,
   getTransaction,
@@ -450,6 +451,68 @@ describe('payments.service', () => {
       db.queueRpc('void_transaction', { data: null, error: { message: 'already voided' } });
 
       await assertAppError(() => voidTransaction(db.client, 'txn-1', 'actor-1', BRANCH), 400, 'TRANSACTION_VOID_FAILED', 'already voided');
+    });
+  });
+
+  /**
+   * Erasing a receipt outright, which is a different act from reversing it.
+   *
+   * The two rules that keep it safe are pinned here: the row has to belong to the
+   * caller's branch (the delete arrives with an id alone), and it has to be
+   * `voided` already — a live sale has money and stock behind it, so it is
+   * reversed first.
+   */
+  describe('deleteTransaction', () => {
+    it('deletes a voided sale, scoped to the caller\'s branch', async () => {
+      const db = createFakeSupabase();
+      db.queueTable('sales_transactions', { data: { id: 'txn-1', status: 'voided' }, error: null });
+      db.queueTable('sales_transactions', { data: null, error: null });
+
+      await deleteTransaction(db.client, 'txn-1', BRANCH);
+
+      const [ownershipRead, removal] = db.callsFor('sales_transactions');
+      assert.ok(FakeSupabase.hasFilter(ownershipRead, 'eq', ['branch_id', BRANCH]));
+      assert.equal(removal?.kind, 'delete');
+      // The branch predicate is repeated on the delete itself: the ownership read
+      // and the write must not be able to disagree about which row is meant.
+      assert.ok(FakeSupabase.hasFilter(removal, 'eq', ['id', 'txn-1']));
+      assert.ok(FakeSupabase.hasFilter(removal, 'eq', ['branch_id', BRANCH]));
+    });
+
+    it('refuses a sale outside the caller\'s branch, and deletes nothing', async () => {
+      // A 404 rather than a 403: answering differently for "exists elsewhere" and
+      // "does not exist" would let a caller probe the other branch's receipts.
+      const db = createFakeSupabase();
+      db.queueTable('sales_transactions', { data: null, error: null });
+
+      await assertAppError(() => deleteTransaction(db.client, 'txn-1', BRANCH), 404, 'TRANSACTION_NOT_FOUND');
+      assert.equal(db.callsFor('sales_transactions', 'delete').length, 0);
+    });
+
+    it('refuses a sale that has not been voided yet', async () => {
+      // Deleting a live sale would erase the only record that money was taken and
+      // stock moved, with nothing reversed. Voiding first is what returns the
+      // stock and writes the trail.
+      const db = createFakeSupabase();
+      db.queueTable('sales_transactions', { data: { id: 'txn-1', status: 'completed' }, error: null });
+
+      await assertAppError(() => deleteTransaction(db.client, 'txn-1', BRANCH), 409, 'TRANSACTION_NOT_VOIDED');
+      assert.equal(db.callsFor('sales_transactions', 'delete').length, 0);
+    });
+
+    it('maps a lookup failure to a 503 TRANSACTIONS_LOOKUP_FAILED', async () => {
+      const db = createFakeSupabase();
+      db.queueTable('sales_transactions', { data: null, error: { message: 'timeout' } });
+
+      await assertAppError(() => deleteTransaction(db.client, 'txn-1', BRANCH), 503, 'TRANSACTIONS_LOOKUP_FAILED');
+    });
+
+    it('maps a delete failure to a 400 TRANSACTION_DELETE_FAILED', async () => {
+      const db = createFakeSupabase();
+      db.queueTable('sales_transactions', { data: { id: 'txn-1', status: 'voided' }, error: null });
+      db.queueTable('sales_transactions', { data: null, error: { message: 'foreign key violation' } });
+
+      await assertAppError(() => deleteTransaction(db.client, 'txn-1', BRANCH), 400, 'TRANSACTION_DELETE_FAILED');
     });
   });
 

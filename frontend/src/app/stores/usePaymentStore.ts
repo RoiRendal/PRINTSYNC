@@ -7,6 +7,14 @@ interface PaymentActions {
   /** Reverses a sale. Voiding restores the stock the sale consumed, so the
    *  inventory domain is announced alongside the payment one. */
   voidTransaction: (id: string) => Promise<void>;
+  /**
+   * Erases a voided sale from the history.
+   *
+   * Not `voidTransaction` under another name: a void reverses the sale and keeps
+   * the record, while this removes the receipt entirely — which is why the server
+   * refuses anything not already voided.
+   */
+  deleteTransaction: (id: string) => Promise<void>;
   /** Shows a just-recorded sale immediately, before the next refetch lands. */
   prependTransaction: (transaction: PaymentTransaction) => void;
 }
@@ -47,6 +55,25 @@ export const usePaymentStore = createListStore<PaymentTransaction, PaymentAction
       mutateItems((items) => [transaction, ...items]);
       setError(null);
     },
+
+    /**
+     * Rejections are **rethrown**, unlike `voidTransaction`'s.
+     *
+     * The caller is a bulk loop that has to say *which* receipts survived, and it
+     * can only do that if each row's failure reaches it. Swallowing here — as the
+     * void path does, because a void is observed by re-reading the row's status —
+     * would leave the loop with nothing to report and the user with a dialog that
+     * simply closed.
+     *
+     * Only `payments` is announced. Voiding already returned the stock, so
+     * deleting a voided receipt moves no inventory.
+     */
+    deleteTransaction: async (id) => {
+      await paymentsApi.remove(id);
+      mutateItems((items) => items.filter((item) => item.id !== id));
+      setError(null);
+      emitDataChange('payments');
+    },
   }),
 });
 
@@ -59,6 +86,7 @@ export function usePayments() {
       hasLoaded: state.hasLoaded,
       ensureLoaded: state.ensureLoaded,
       voidTransaction: state.voidTransaction,
+      deleteTransaction: state.deleteTransaction,
       prependTransaction: state.prependTransaction,
     })),
   );
