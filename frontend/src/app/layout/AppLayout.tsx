@@ -7,7 +7,7 @@ import { useNotifications } from '../providers/NotificationProvider';
 import { NotificationPanel } from '../components/NotificationPanel';
 import { ConnectionStatus } from '../components/ConnectionStatus';
 import { cn } from '../../shared/lib/cn';
-import { NAV_ITEMS } from '../../shared/constants/navigation';
+import { getNavItem, getPageLabel } from '../../shared/constants/navigation';
 import { useAuth } from '../../app/stores/useAuthStore';
 import { useBusinessBranding } from '../providers/BusinessBrandingProvider';
 import { Button, Skeleton } from '../../shared/components/ui';
@@ -46,8 +46,13 @@ const ThemeIcon: React.FC<{ theme: 'light' | 'dark' | 'system'; isDark: boolean 
 export const Layout = ({ children, navLoading = false }: { children: React.ReactNode; navLoading?: boolean }) => {
   const location = useLocation();
   const currentPath = location.pathname;
-  const currentItem = NAV_ITEMS.find(item => item.path === currentPath);
-  const currentLabel = currentItem?.label || 'Dashboard';
+  /* Resolved through the shared helpers rather than a bare `find`, so a nested
+     route reports the page it belongs to. A sub-page that matched nothing here
+     used to fall through to the "Dashboard" default below — the toolbar would
+     have named the wrong screen outright, and `isPosRoute` would have gone
+     false for any child of `/pos` as well. */
+  const currentItem = getNavItem(currentPath);
+  const currentLabel = getPageLabel(currentPath) || 'Dashboard';
   /* Read off the nav item rather than a hard-coded '/pos' string, so the route
      and the layout that special-cases it cannot drift apart. */
   const isPosRoute = currentItem?.key === 'pos';

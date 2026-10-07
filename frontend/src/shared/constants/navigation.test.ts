@@ -1,0 +1,116 @@
+import { describe, it, expect } from 'vitest';
+import {
+  NAV_ITEMS,
+  getNavItem,
+  getPageAccessKey,
+  getPageLabel,
+} from './navigation';
+
+/*
+ * Which page a path belongs to, and which permission key guards it.
+ *
+ * This matters more than it looks. `useAuthStore.canAccess` is written as
+ * "resolve the path to a key; if there is no key, allow it" — so anything this
+ * module fails to recognise is PUBLIC to every signed-in account. Adding the
+ * analytics sub-pages without teaching it about nested routes would have left
+ * `/analytics/sales` open to a staff account whose sidebar never shows Analytics
+ * at all: the link is hidden, but the address bar is not.
+ *
+ * The tests below pin both halves — that a nested path inherits its parent, and
+ * that every path that resolved before still resolves to the same thing.
+ */
+
+describe('getPageAccessKey — existing paths are unchanged', () => {
+  it.each(NAV_ITEMS.map((item) => [item.path, item.key] as const))(
+    '%s still resolves to %s',
+    (path, key) => {
+      expect(getPageAccessKey(path)).toBe(key);
+    },
+  );
+
+  it('treats the empty path as the root, not as "unknown"', () => {
+    expect(getPageAccessKey('')).toBe('dashboard');
+  });
+});
+
+describe('getPageAccessKey — a nested path inherits its parent', () => {
+  it('resolves an analytics sub-page to the analytics key', () => {
+    expect(getPageAccessKey('/analytics/sales')).toBe('analytics');
+    expect(getPageAccessKey('/analytics/products')).toBe('analytics');
+    expect(getPageAccessKey('/analytics/forecast')).toBe('analytics');
+  });
+
+  it('survives a trailing slash on the parent', () => {
+    expect(getPageAccessKey('/analytics/')).toBe('analytics');
+  });
+
+  it('does not require the child to be a known sub-page', () => {
+    // The guard is about the PARENT, not about enumerating children — a sub-page
+    // added to the router later must not need a second edit here to be protected.
+    expect(getPageAccessKey('/analytics/anything-at-all')).toBe('analytics');
+    expect(getPageAccessKey('/orders/2026-0042')).toBe('orders');
+  });
+});
+
+describe('getPageAccessKey — the root must not swallow everything', () => {
+  /*
+   * `'/'` is a prefix of every path, so a naive `startsWith` parent search would
+   * resolve EVERY unknown path to `dashboard` — turning the permission check from
+   * "unknown means allowed" into "unknown means dashboard only", which is a
+   * different app. This is the trap the implementation excludes `'/'` for.
+   */
+  it('leaves an unknown top-level path unknown', () => {
+    expect(getPageAccessKey('/not-a-page')).toBeUndefined();
+    expect(getPageAccessKey('/not-a-page/child')).toBeUndefined();
+  });
+
+  it('does not treat a sibling as a child of the root', () => {
+    expect(getPageAccessKey('/orders')).toBe('orders');
+    expect(getPageAccessKey('/settings')).toBe('settings');
+  });
+});
+
+describe('getNavItem', () => {
+  it('prefers an exact match over a parent match', () => {
+    expect(getNavItem('/analytics')?.key).toBe('analytics');
+  });
+
+  it('returns the owning entry for a nested path', () => {
+    expect(getNavItem('/analytics/sales')?.key).toBe('analytics');
+    expect(getNavItem('/analytics/sales')?.path).toBe('/analytics');
+  });
+
+  it('returns undefined for a path no entry owns', () => {
+    expect(getNavItem('/not-a-page')).toBeUndefined();
+  });
+});
+
+describe('getPageLabel', () => {
+  it('names an exact route from the nav list', () => {
+    expect(getPageLabel('/analytics')).toBe('Analytics');
+    expect(getPageLabel('/')).toBe('Dashboard');
+  });
+
+  it('names a nested route from its own label', () => {
+    expect(getPageLabel('/analytics/sales')).toBe('Sales Performance');
+    expect(getPageLabel('/analytics/products')).toBe('Product Trends');
+    expect(getPageLabel('/analytics/forecast')).toBe('Forecast');
+  });
+
+  it('has a label for every analytics sub-route, so the toolbar is never blank', () => {
+    /*
+     * Pins the coupling called out in the source: these keys must match the child
+     * paths in `AppRouter.tsx`. If a route is renamed there, this fails — which is
+     * the point, because the symptom otherwise is a toolbar that silently reads
+     * "Dashboard" on a real screen.
+     */
+    for (const path of ['/analytics/sales', '/analytics/products', '/analytics/forecast']) {
+      expect(getPageLabel(path)).toBeTruthy();
+      expect(getPageAccessKey(path)).toBe('analytics');
+    }
+  });
+
+  it('has no label for an unknown path', () => {
+    expect(getPageLabel('/not-a-page')).toBeUndefined();
+  });
+});

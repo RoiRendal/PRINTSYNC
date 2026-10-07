@@ -61,7 +61,61 @@ export const NAV_ITEMS: NavItem[] = [
   { key: 'settings', label: 'Settings', path: '/settings', icon: SettingsIcon },
 ];
 
-export function getPageAccessKey(path: string): PageAccessKey | undefined {
+/**
+ * The nav entry that owns a path.
+ *
+ * An exact match wins. Failing that, the path is treated as a CHILD of a nav
+ * entry — `/analytics/sales` belongs to `/analytics` — so a sub-page inherits
+ * everything its parent has, including who may open it.
+ *
+ * `'/'` is deliberately excluded from the parent search. Every path starts with
+ * it, so leaving it in would resolve every unrecognised route to `dashboard` and
+ * quietly widen the permission check below to "everyone". The exact match
+ * already covers the root.
+ */
+export function getNavItem(path: string): NavItem | undefined {
   const normalizedPath = path === '' ? '/' : path;
-  return NAV_ITEMS.find((item) => item.path === normalizedPath)?.key;
+  const exact = NAV_ITEMS.find((item) => item.path === normalizedPath);
+  if (exact) return exact;
+  return NAV_ITEMS.find(
+    (item) => item.path !== '/' && normalizedPath.startsWith(`${item.path}/`),
+  );
+}
+
+/**
+ * Which permission key guards a path.
+ *
+ * The parent lookup is not a convenience. `canAccess` treats an UNRECOGNISED
+ * path as allowed, so a sub-page that resolved to `undefined` here would be
+ * reachable by anyone who typed its address — while the sidebar went on hiding
+ * the parent link from them. The guard would have been missing exactly where the
+ * new routes appear.
+ */
+export function getPageAccessKey(path: string): PageAccessKey | undefined {
+  return getNavItem(path)?.key;
+}
+
+/**
+ * The name of the screen a path is on, for the page toolbar.
+ *
+ * Nested routes are listed here rather than in `NAV_ITEMS` because that array is
+ * two things at once — the sidebar's contents AND the access vocabulary — and a
+ * sub-page belongs in neither: it gets no sidebar row of its own, and it inherits
+ * its parent's key instead of having one.
+ *
+ * ⚠ These keys must match the child paths declared in `AppRouter.tsx`. A rename
+ * there without a rename here costs the toolbar its label, not the route.
+ */
+const NESTED_PAGE_LABELS: Record<string, string> = {
+  '/analytics/sales': 'Sales Performance',
+  '/analytics/products': 'Product Trends',
+  '/analytics/forecast': 'Forecast',
+};
+
+export function getPageLabel(path: string): string | undefined {
+  const normalizedPath = path === '' ? '/' : path;
+  return (
+    NAV_ITEMS.find((item) => item.path === normalizedPath)?.label ??
+    NESTED_PAGE_LABELS[normalizedPath]
+  );
 }

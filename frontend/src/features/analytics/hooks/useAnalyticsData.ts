@@ -17,8 +17,9 @@ import {
 import { periodToBucket, periodToHorizonDays, type Period } from '../components/analytics-types';
 
 /**
- * Domains that can move a number on this page. Analytics is fully derived from
- * the operational tables, so any of them changing invalidates every panel.
+ * Domains that can move a number on any analytics screen. Analytics is fully
+ * derived from the operational tables, so any of them changing invalidates
+ * whichever panel is on screen.
  */
 const ANALYTICS_DOMAINS: readonly DataDomain[] = [
   'orders',
@@ -33,79 +34,46 @@ const ANALYTICS_DOMAINS: readonly DataDomain[] = [
  * One user action can announce several domains in quick succession (a POS sale
  * touches payments and inventory; saving an order touches orders and
  * inventory). Coalescing them into a single reload keeps one action from firing
- * five parallel dashboard queries twice over.
+ * several parallel analytics queries twice over.
  */
 const RELOAD_DEBOUNCE_MS = 400;
 
-export interface AnalyticsDataState {
-  dateRange: { from: string; to: string };
-  liveSummary: AnalyticsSummary | null;
-  liveSummaryError: string | null;
-  isLiveSummaryLoading: boolean;
-  salesTimeline: SalesTimeline | null;
-  salesTimelineError: string | null;
-  isSalesTimelineLoading: boolean;
-  productTrends: ProductTrends | null;
-  productTrendsError: string | null;
-  isProductTrendsLoading: boolean;
-  inventoryForecast: InventoryForecast | null;
-  inventoryForecastError: string | null;
-  isInventoryForecastLoading: boolean;
-  /** Head office only: the per-branch breakdown. `null` for a staff account. */
-  branchComparison: BranchComparison | null;
-  branchComparisonError: string | null;
-  isBranchComparisonLoading: boolean;
+/**
+ * One fetched panel: the value, the sentence to show if it failed, and whether
+ * it is still in flight.
+ */
+export interface AnalyticsResource<T> {
+  data: T | null;
+  error: string | null;
+  isLoading: boolean;
 }
 
 /**
- * @param branchScope Which branch the page is reporting on. `undefined` means "my
- *   own" and is the only value a staff account ever passes — the server refuses the
- *   rest. `'all'` or another branch id is passed only for a head-office account,
- *   and the server 403s it for anyone else, so the client cannot widen its own
- *   access by sending one.
- * @param includeBranchComparison Whether to fetch the per-branch breakdown. True
- *   only when the signed-in account is head office, so a staff session never issues
- *   a request it would be refused.
+ * The window every analytics figure is reported over.
+ *
+ * Year-to-date, and **not a control** — which is why there is no period state
+ * here. The summary and the branch comparison are both defined over this window,
+ * so there has never been anything for a reader to choose; the per-panel period
+ * pickers change the *bucketing* of a series, not the window it is drawn from.
  */
-export function useAnalyticsData(
-  salesPeriod: Period,
-  trendPeriod: Period,
-  forecastPeriod: Period,
-  branchScope: BranchScope = undefined,
-  includeBranchComparison = false,
-): AnalyticsDataState {
-  const [liveSummary, setLiveSummary] = useState<AnalyticsSummary | null>(null);
-  const [liveSummaryError, setLiveSummaryError] = useState<string | null>(null);
-  const [isLiveSummaryLoading, setIsLiveSummaryLoading] = useState(true);
-  const [salesTimeline, setSalesTimeline] = useState<SalesTimeline | null>(null);
-  const [salesTimelineError, setSalesTimelineError] = useState<string | null>(null);
-  const [isSalesTimelineLoading, setIsSalesTimelineLoading] = useState(true);
-  const [productTrends, setProductTrends] = useState<ProductTrends | null>(null);
-  const [productTrendsError, setProductTrendsError] = useState<string | null>(null);
-  const [isProductTrendsLoading, setIsProductTrendsLoading] = useState(true);
-  const [inventoryForecast, setInventoryForecast] = useState<InventoryForecast | null>(null);
-  const [inventoryForecastError, setInventoryForecastError] = useState<string | null>(null);
-  const [isInventoryForecastLoading, setIsInventoryForecastLoading] = useState(true);
-  const [branchComparison, setBranchComparison] = useState<BranchComparison | null>(null);
-  const [branchComparisonError, setBranchComparisonError] = useState<string | null>(null);
-  const [isBranchComparisonLoading, setIsBranchComparisonLoading] = useState(includeBranchComparison);
-
-  const dateRange = useMemo(() => {
+function useAnalyticsDateRange(): { from: string; to: string } {
+  return useMemo(() => {
     const now = new Date();
     const from = new Date(Date.UTC(now.getUTCFullYear(), 0, 1)).toISOString().slice(0, 10);
     const to = now.toISOString().slice(0, 10);
     return { from, to };
   }, []);
+}
 
-  /*
-   * Bumping this token re-runs every fetch below.
-   *
-   * The panels are mounted for as long as the admin stays on the page, so
-   * without a trigger they would keep rendering whatever the numbers were at
-   * mount time. Previously the only way to refresh them was to navigate away
-   * and back — which is exactly the "restart the page" behaviour we are
-   * removing.
-   */
+/**
+ * A token that changes when the underlying data changes, so whichever fetch is
+ * watching it re-runs.
+ *
+ * The panels stay mounted while the reader is on a screen, so without a trigger
+ * they would keep rendering whatever the numbers were at mount time — and the
+ * only way to refresh them would be to navigate away and back.
+ */
+function useAnalyticsReloadToken(): number {
   const [reloadToken, setReloadToken] = useState(0);
   const reloadTimerRef = useRef<number | null>(null);
 
@@ -132,134 +100,179 @@ export function useAnalyticsData(
     };
   }, []);
 
-  useEffect(() => {
-    let mounted = true;
-    void analyticsApi.summary(dateRange.from, dateRange.to, branchScope)
-      .then((summary) => {
-        if (mounted) {
-          setLiveSummary(summary);
-          setLiveSummaryError(null);
-        }
-      })
-      .catch((error: unknown) => {
-        if (mounted) setLiveSummaryError(error instanceof ApiError ? error.message : 'Analytics could not be loaded.');
-      })
-      .finally(() => {
-        if (mounted) setIsLiveSummaryLoading(false);
-      });
-    return () => { mounted = false; };
-  }, [dateRange.from, dateRange.to, branchScope, reloadToken]);
+  return reloadToken;
+}
 
-  useEffect(() => {
-    let mounted = true;
-    setIsSalesTimelineLoading(true);
-    void analyticsApi.salesTimeline(dateRange.from, dateRange.to, periodToBucket[salesPeriod], branchScope)
-      .then((data) => {
-        if (mounted) {
-          setSalesTimeline(data);
-          setSalesTimelineError(null);
-        }
-      })
-      .catch((error: unknown) => {
-        if (mounted) setSalesTimelineError(error instanceof ApiError ? error.message : 'Sales timeline could not be loaded.');
-      })
-      .finally(() => {
-        if (mounted) setIsSalesTimelineLoading(false);
-      });
-    return () => { mounted = false; };
-  }, [dateRange.from, dateRange.to, salesPeriod, branchScope, reloadToken]);
-
-  useEffect(() => {
-    let mounted = true;
-    setIsProductTrendsLoading(true);
-    void analyticsApi.productTrends(dateRange.from, dateRange.to, periodToBucket[trendPeriod], branchScope)
-      .then((data) => {
-        if (mounted) {
-          setProductTrends(data);
-          setProductTrendsError(null);
-        }
-      })
-      .catch((error: unknown) => {
-        if (mounted) setProductTrendsError(error instanceof ApiError ? error.message : 'Product trends could not be loaded.');
-      })
-      .finally(() => {
-        if (mounted) setIsProductTrendsLoading(false);
-      });
-    return () => { mounted = false; };
-  }, [dateRange.from, dateRange.to, trendPeriod, branchScope, reloadToken]);
-
-  useEffect(() => {
-    let mounted = true;
-    setIsInventoryForecastLoading(true);
-    void analyticsApi.inventoryForecast(dateRange.from, dateRange.to, periodToHorizonDays[forecastPeriod], branchScope)
-      .then((data) => {
-        if (mounted) {
-          setInventoryForecast(data);
-          setInventoryForecastError(null);
-        }
-      })
-      .catch((error: unknown) => {
-        if (mounted) setInventoryForecastError(error instanceof ApiError ? error.message : 'Inventory forecast could not be loaded.');
-      })
-      .finally(() => {
-        if (mounted) setIsInventoryForecastLoading(false);
-      });
-    return () => { mounted = false; };
-  }, [dateRange.from, dateRange.to, forecastPeriod, branchScope, reloadToken]);
+/**
+ * Runs one analytics request and folds the outcome into an `AnalyticsResource`.
+ *
+ * Shared by every panel because they differ only in *what* they ask for — the
+ * loading flag, the error sentence and the "only apply this if we are still
+ * mounted" guard behave identically, and four copies of that is four places for
+ * the error path to be forgotten in.
+ *
+ * `deps` is the caller's dependency list; `enabled` gates the request entirely
+ * (used for the head-office-only comparison, so a staff session never issues a
+ * request the server would refuse). It is folded into the dependency list rather
+ * than checked inside the effect so that flipping it re-runs the fetch.
+ */
+function useAnalyticsResource<T>(
+  load: () => Promise<T>,
+  deps: readonly unknown[],
+  fallbackMessage: string,
+  enabled = true,
+): AnalyticsResource<T> {
+  const [data, setData] = useState<T | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(enabled);
 
   /*
-   * The per-branch breakdown is head-office only, so the request is not made at all
-   * for a staff session — a staff account would be refused with a 403 and the page
-   * would show an error for a panel it is not supposed to have. Gating the *fetch*
-   * rather than the *render* is what keeps the network log honest: no request is
-   * issued that the server would reject.
-   *
-   * It deliberately does not depend on `branchScope`: the comparison shows every
-   * branch regardless of which one the selector is on, because "compare" is the
-   * question it answers. The combined figure in its payload is fetched by the server
-   * itself, not derived from the selected branch.
+   * The loader is read through a ref so the effect can depend on `deps` alone.
+   * A caller passing an inline arrow would otherwise get a fresh function on
+   * every render, and a re-run here is a network request.
    */
+  const loadRef = useRef(load);
+  loadRef.current = load;
+
   useEffect(() => {
-    if (!includeBranchComparison) {
-      setIsBranchComparisonLoading(false);
+    if (!enabled) {
+      setIsLoading(false);
       return;
     }
     let mounted = true;
-    setIsBranchComparisonLoading(true);
-    void analyticsApi.branchComparison(dateRange.from, dateRange.to)
-      .then((data) => {
+    setIsLoading(true);
+    void loadRef
+      .current()
+      .then((next) => {
         if (mounted) {
-          setBranchComparison(data);
-          setBranchComparisonError(null);
+          setData(next);
+          setError(null);
         }
       })
-      .catch((error: unknown) => {
-        if (mounted) {
-          setBranchComparisonError(error instanceof ApiError ? error.message : 'The branch comparison could not be loaded.');
-        }
+      .catch((cause: unknown) => {
+        if (mounted) setError(cause instanceof ApiError ? cause.message : fallbackMessage);
       })
       .finally(() => {
-        if (mounted) setIsBranchComparisonLoading(false);
+        if (mounted) setIsLoading(false);
       });
-    return () => { mounted = false; };
-  }, [dateRange.from, dateRange.to, includeBranchComparison, reloadToken]);
+    return () => {
+      mounted = false;
+    };
+  }, [...deps, enabled]);
+
+  return { data, error, isLoading };
+}
+
+export interface AnalyticsOverviewState {
+  liveSummary: AnalyticsSummary | null;
+  liveSummaryError: string | null;
+  isLiveSummaryLoading: boolean;
+  branchComparison: BranchComparison | null;
+  branchComparisonError: string | null;
+  isBranchComparisonLoading: boolean;
+}
+
+/**
+ * The two panels that belong to the analytics INDEX rather than to any one
+ * analysis: the operational summary and the per-branch comparison.
+ *
+ * This is the whole of what the index page fetches. The three headline figures
+ * on its link cards are read out of the summary payload, so opening Analytics
+ * costs two requests, not five — which was the point of splitting the page.
+ *
+ * @param includeBranchComparison True only for a head-office account. The request
+ *   is not made at all otherwise, rather than made and refused, so the network log
+ *   never shows a call the server was always going to reject.
+ */
+export function useAnalyticsOverview(
+  branchScope: BranchScope = undefined,
+  includeBranchComparison = false,
+): AnalyticsOverviewState {
+  const range = useAnalyticsDateRange();
+  const reloadToken = useAnalyticsReloadToken();
+
+  const summary = useAnalyticsResource(
+    () => analyticsApi.summary(range.from, range.to, branchScope),
+    [range.from, range.to, branchScope, reloadToken],
+    'Analytics could not be loaded.',
+  );
+
+  /*
+   * Deliberately not keyed on `branchScope`: the comparison shows every branch
+   * regardless of which one the selector is on, because "compare" is the question
+   * it answers. The combined figure in its payload is computed by the server, not
+   * derived from the selected branch.
+   */
+  const comparison = useAnalyticsResource(
+    () => analyticsApi.branchComparison(range.from, range.to),
+    [range.from, range.to, reloadToken],
+    'The branch comparison could not be loaded.',
+    includeBranchComparison,
+  );
 
   return {
-    dateRange,
-    liveSummary,
-    liveSummaryError,
-    isLiveSummaryLoading,
-    salesTimeline,
-    salesTimelineError,
-    isSalesTimelineLoading,
-    productTrends,
-    productTrendsError,
-    isProductTrendsLoading,
-    inventoryForecast,
-    inventoryForecastError,
-    isInventoryForecastLoading,
-    branchComparison,
-    branchComparisonError,
-    isBranchComparisonLoading,
+    liveSummary: summary.data,
+    liveSummaryError: summary.error,
+    isLiveSummaryLoading: summary.isLoading,
+    branchComparison: comparison.data,
+    branchComparisonError: comparison.error,
+    isBranchComparisonLoading: comparison.isLoading,
   };
+}
+
+/**
+ * The three per-analysis fetches.
+ *
+ * Each is its own hook so a sub-page issues only the request it is about.
+ * Previously one hook fired all five for the single page, so opening "Product
+ * trends" would also have pulled the sales timeline, the forecast and the branch
+ * comparison — work nothing on screen was going to use.
+ *
+ * @param branchScope `undefined` means "my own branch" and is the only value a
+ *   staff account ever passes; the server refuses the rest with a 403, so the
+ *   client cannot widen its own access by sending another branch.
+ */
+export function useSalesTimeline(
+  period: Period,
+  branchScope: BranchScope = undefined,
+): AnalyticsResource<SalesTimeline> {
+  const range = useAnalyticsDateRange();
+  const reloadToken = useAnalyticsReloadToken();
+  return useAnalyticsResource(
+    () => analyticsApi.salesTimeline(range.from, range.to, periodToBucket[period], branchScope),
+    [range.from, range.to, period, branchScope, reloadToken],
+    'Sales timeline could not be loaded.',
+  );
+}
+
+export function useProductTrends(
+  period: Period,
+  branchScope: BranchScope = undefined,
+): AnalyticsResource<ProductTrends> {
+  const range = useAnalyticsDateRange();
+  const reloadToken = useAnalyticsReloadToken();
+  return useAnalyticsResource(
+    () => analyticsApi.productTrends(range.from, range.to, periodToBucket[period], branchScope),
+    [range.from, range.to, period, branchScope, reloadToken],
+    'Product trends could not be loaded.',
+  );
+}
+
+export function useInventoryForecast(
+  period: Period,
+  branchScope: BranchScope = undefined,
+): AnalyticsResource<InventoryForecast> {
+  const range = useAnalyticsDateRange();
+  const reloadToken = useAnalyticsReloadToken();
+  return useAnalyticsResource(
+    () =>
+      analyticsApi.inventoryForecast(
+        range.from,
+        range.to,
+        periodToHorizonDays[period],
+        branchScope,
+      ),
+    [range.from, range.to, period, branchScope, reloadToken],
+    'Inventory forecast could not be loaded.',
+  );
 }
