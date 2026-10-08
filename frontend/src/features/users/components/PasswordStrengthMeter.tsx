@@ -12,6 +12,22 @@ import { estimatePasswordStrength, type PasswordStrengthBand } from '../utils/pa
  * meaning and the bar is `aria-hidden` — a picture of the label, not a second
  * channel.
  *
+ * ### Four segments, four bands, one filled each
+ *
+ * The track is a four-step ramp with one band per step, so `score` is *how many
+ * segments are lit*: 0 for an empty field, then 1..4 as it strengthens, so the
+ * fourth segment lights only for Strong. Two things had to agree for the top
+ * segment to be reachable and both were wrong together:
+ *
+ * - Segment `i` carries band `i`'s colour, NOT the colour of the reading. This
+ *   used to paint every lit segment with the current band's own colour, so a
+ *   Strong password was four identical greens and the ramp never showed.
+ * - The score scale has to reach the segment count. It used to top out at 3
+ *   while the track had four segments, which left the last one permanently dark.
+ *
+ * Band colour is a property of the *segment*, so a lit run reads as a ramp
+ * (red → orange → lime → green) and the highest band fills all four.
+ *
  * ### Why the colours are not `--app-*`
  *
  * The strength band is the one place in the app that needs a four-step ramp, and
@@ -21,6 +37,16 @@ import { estimatePasswordStrength, type PasswordStrengthBand } from '../utils/pa
  * uses `red-700` / `red-300` instead. The fills are backgrounds rather than text
  * and are held to no ratio, but they follow the same ramp so the two agree.
  */
+
+/**
+ * Segment `i`'s fill and the band it stands for.
+ *
+ * Positional, one entry per segment: segment 0 is always red and means Very
+ * weak, segment 3 is always green and means Strong. A password lights the first
+ * `score` of them, so the fill is read by position and never by the current band
+ * — which is what lets a Strong password show the whole ramp.
+ */
+const SEGMENT_BANDS: PasswordStrengthBand[] = ['very-weak', 'weak', 'fair', 'strong'];
 
 const FILL_CLASS: Record<PasswordStrengthBand, string> = {
   'very-weak': 'bg-red-600',
@@ -38,18 +64,16 @@ const LABEL_CLASS: Record<PasswordStrengthBand, string> = {
 
 const TRACK_CLASS = 'bg-zinc-200 dark:bg-zinc-700';
 
-const SEGMENTS = [0, 1, 2, 3];
-
 export function PasswordStrengthMeter({ password }: { password: string }) {
   const strength = estimatePasswordStrength(password);
 
   return (
     <div className="mt-2 flex items-center gap-2">
       <div className="flex flex-1 gap-1" aria-hidden="true">
-        {SEGMENTS.map((index) => (
+        {SEGMENT_BANDS.map((band, index) => (
           <span
-            key={index}
-            className={cn('h-1 flex-1 rounded-full', index < strength.score ? FILL_CLASS[strength.band] : TRACK_CLASS)}
+            key={band}
+            className={cn('h-1 flex-1 rounded-full', index < strength.score ? FILL_CLASS[band] : TRACK_CLASS)}
           />
         ))}
       </div>

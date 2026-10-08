@@ -33,17 +33,28 @@ export type PasswordStrengthBand = 'very-weak' | 'weak' | 'fair' | 'strong';
 
 export interface PasswordStrength {
   /** How many of the meter's four segments to fill. */
-  score: 0 | 1 | 2 | 3;
+  score: 0 | 1 | 2 | 3 | 4;
   band: PasswordStrengthBand;
   /** The word shown beside the meter. */
   label: string;
 }
 
-const BAND_BY_SCORE: Record<0 | 1 | 2 | 3, PasswordStrengthBand> = {
+/*
+ * Four bands, five scores: the empty state plus one step into each band.
+ *
+ * This used to top out at 3, with one band per score 0..3 — and the meter drew
+ * four segments, so the last one could never light. The scale was one short of
+ * the track, not the painting wrong: `score` is "how many segments", an empty
+ * password is not Very weak *and falling*, it is Very weak and empty, and Very
+ * weak's own step is the red first segment. So the top band needs score 4 to
+ * reach the fourth segment, and an empty password is 0.
+ */
+const BAND_BY_SCORE: Record<0 | 1 | 2 | 3 | 4, PasswordStrengthBand> = {
   0: 'very-weak',
-  1: 'weak',
-  2: 'fair',
-  3: 'strong',
+  1: 'very-weak',
+  2: 'weak',
+  3: 'fair',
+  4: 'strong',
 };
 
 const LABEL_BY_BAND: Record<PasswordStrengthBand, string> = {
@@ -88,15 +99,23 @@ function estimateBits(password: string): number {
   return HAS_RUN.test(password) ? bits * 0.7 : bits;
 }
 
-function scoreFor(password: string): 0 | 1 | 2 | 3 {
+/**
+ * The score for a password, on the 0..4 scale the meter's four segments need.
+ *
+ * The thresholds are unchanged from when the top of the scale was 3; what moved
+ * is which band each step lands on. A password that used to come out at the top
+ * of the range still does — it simply now fills all four segments instead of
+ * three, which is what it always claimed to be.
+ */
+function scoreFor(password: string): 0 | 1 | 2 | 3 | 4 {
   if (password.length === 0) return 0;
-  if (isKnownPassword(password)) return 0;
+  if (isKnownPassword(password)) return 1;
 
   const bits = estimateBits(password);
-  if (bits < 28) return 0;
-  if (bits < 40) return 1;
-  if (bits < 56) return 2;
-  return 3;
+  if (bits < 28) return 1;
+  if (bits < 40) return 2;
+  if (bits < 56) return 3;
+  return 4;
 }
 
 /** The strength of `password`, for display. An empty password is Very weak. */
