@@ -209,6 +209,10 @@ export function ArchivedRecordsTable({ onRefresh, isRefreshing = false }: Archiv
                 <colgroup>
                   <col style={{ width: '44px' }} />
                   <col style={{ width: '190px' }} />
+                  {/* The customer column, sized and placed exactly as the live
+                      list's is — these are the same records, so a column that sat
+                      somewhere else would read as a different one. */}
+                  <col style={{ width: '160px' }} />
                   <col style={{ width: '140px' }} />
                   <col style={{ width: '150px' }} />
                   <col style={{ width: '140px' }} />
@@ -228,13 +232,14 @@ export function ArchivedRecordsTable({ onRefresh, isRefreshing = false }: Archiv
                     {selection.count === 0 ? (
                       <>
                         <TableHead>Ref ID</TableHead>
+                        <TableHead>Customer</TableHead>
                         <TableHead>Date</TableHead>
                         <TableHead>Items</TableHead>
                         <TableHead>Method</TableHead>
                         <TableHead className="text-right">Total</TableHead>
                       </>
                     ) : (
-                      <TableHead colSpan={5} className="!font-medium">
+                      <TableHead colSpan={6} className="!font-medium">
                         {formatSelectedCount(selection.count)}
                       </TableHead>
                     )}
@@ -256,6 +261,15 @@ export function ArchivedRecordsTable({ onRefresh, isRefreshing = false }: Archiv
                     const itemsText = `${units} Units`;
                     const methodText = row.source === 'trx' ? row.trx!.paymentMethod : 'Order';
                     const totalText = `₱${trx.total.toFixed(2)}`;
+                    /*
+                      The live list's rule, kept identical here on purpose: a blank
+                      customer is a walk-in, not a missing value, and it wears the
+                      word the receipt prints. These are the same records, so a row
+                      that read differently once it was archived would look like it
+                      had changed.
+                    */
+                    const customerName = trx.customer.trim();
+                    const customerText = customerName || 'Walk-in';
                     return (
                       <TableRow key={key} className="hover:bg-transparent">
                         <TableSelectCell>
@@ -275,6 +289,15 @@ export function ArchivedRecordsTable({ onRefresh, isRefreshing = false }: Archiv
                             )}
                           </span>
                         </TableCell>
+                        {/* Muted for a walk-in, ink for a named customer — the
+                            live list's treatment, so an archived row reads the
+                            same way it did before it was archived. */}
+                        <TableCell
+                          className={customerName ? 'text-app-ink dark:text-zinc-100' : 'text-app-text-muted dark:text-zinc-500'}
+                          title={cellTitle('Customer', customerText)}
+                        >
+                          {customerText}
+                        </TableCell>
                         <TableCell className="text-app-text-muted dark:text-zinc-400" title={cellTitle('Date', trx.date)}>{trx.date}</TableCell>
                         <TableCell title={cellTitle('Items', itemsText)}>
                           <span className="tabular-nums text-app-ink dark:text-zinc-100">{itemsText}</span>
@@ -286,7 +309,7 @@ export function ArchivedRecordsTable({ onRefresh, isRefreshing = false }: Archiv
                   })}
                   {history.filteredRows.length === 0 && (
                     <TableRow className="hover:bg-transparent">
-                      <TableCell colSpan={6} className="whitespace-normal py-12">
+                      <TableCell colSpan={7} className="whitespace-normal py-12">
                         <EmptyState
                           title={
                             archive.isLoading
