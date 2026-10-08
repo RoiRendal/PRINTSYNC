@@ -842,6 +842,19 @@ describe('PRINTSYNC API integration', () => {
   it('creates, updates, and deletes a user through the API', async (context) => {
     if (skipIfUnauthenticated(context, 'user lifecycle')) return;
 
+    /*
+     * `branchId` is required, and was not when this test was written.
+     *
+     * Every account belongs to exactly one branch, so `POST /users` refuses a
+     * request without one rather than defaulting a new hire into Balayan. The
+     * body here omitted it, which is a schema failure — `Invalid input: expected
+     * string, received undefined` — not a database one, so it fails before
+     * anything is created. Reading a real branch id keeps this test measuring the
+     * lifecycle it is named for.
+     */
+    const branchId = dataOf<{ id: string }[]>(await request('/branches'))[0]?.id;
+    assert.ok(branchId, 'the project has no branches, so a user cannot be created');
+
     const uniqueEmail = `itest-${Date.now()}@printsync.test`;
     const created = await request<{ id: string; name: string; email: string; role: string }>('/users', {
       method: 'POST',
@@ -850,6 +863,7 @@ describe('PRINTSYNC API integration', () => {
         email: uniqueEmail,
         role: 'staff',
         position: 'Test Position',
+        branchId,
         password: 'TestPassword123',
       }),
     });
@@ -867,6 +881,7 @@ describe('PRINTSYNC API integration', () => {
         email: uniqueEmail,
         role: 'staff',
         position: 'Updated Position',
+        branchId,
       }),
     });
     assert.equal(updated.status, 200);

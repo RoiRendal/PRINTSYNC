@@ -1,6 +1,125 @@
 export type UserRole = 'admin' | 'staff' | 'owner';
 
 /**
+ * The password length bounds, published as *types* rather than values.
+ *
+ * ### Why a type carries a number
+ *
+ * The password rule has to be the same on both sides: the backend enforces it,
+ * and the Users form states it and sets `minLength` from it. Two copies of the
+ * number `8` would agree today and nothing would force them to agree tomorrow —
+ * the failure is quiet and it bites the manager, who gets a rejection for a
+ * password the form just told them was fine.
+ *
+ * It cannot be shared as a value, because this package is consumed as **types
+ * only**: the frontend builds with no alias for it (`vite.config.ts`), so a
+ * value import type-checks and then throws `MODULE_NOT_FOUND` at runtime, and
+ * the backend's `tsconfig` points straight at `dist/index.d.ts`. There is no
+ * runtime channel between the two, so there is nothing to export into.
+ *
+ * A literal type is the one channel that exists. Each side writes
+ * `const PASSWORD_MIN_LENGTH: PasswordMinLength = 8`, and the annotation is what
+ * binds them: raise the literal here and *both* assignments stop compiling,
+ * naming the file that still holds the old number. The constant stays a real
+ * value so `z.string().min(...)` and `minLength={...}` can take it.
+ *
+ * ### Why 8 and 72
+ *
+ * 8 is the floor the API already enforced — this publishes it rather than
+ * raising it. 72 is bcrypt's input limit: Supabase hashes with bcrypt, which
+ * silently ignores everything past the 72nd byte, so a longer password would be
+ * accepted and then quietly truncated. Rejecting it is honest; accepting it
+ * would tell a manager their 100-character passphrase is set when 28 characters
+ * of it are protecting nothing.
+ */
+export type PasswordMinLength = 8;
+export type PasswordMaxLength = 72;
+
+/**
+ * Passwords that must be rejected regardless of length.
+ *
+ * ### Why a union of strings, and not a list
+ *
+ * The blocklist has to exist on both sides. The backend enforces it. The
+ * strength meter on the Users form has to *know* it, because a meter that rates
+ * `sunshine` as "Good" and then lets the API reject it is telling the manager
+ * something false.
+ *
+ * And it cannot be shared as a value, for the reason given above: this package is
+ * consumed as types only. So the list is published the way `ORDER_STATUSES` is —
+ * a literal union in the contract, a runtime array on each side, and a
+ * compile-time assertion on each array that it covers the union and adds nothing
+ * the union does not know. Three spellings of the same words, held together by
+ * `tsc` rather than by whoever edits them next.
+ *
+ * ### What is on it
+ *
+ * Two groups. The first is the usual top-of-the-list set — passwords that account
+ * for a large share of real-world breaches. The second is specific to this
+ * business: `printsync`, `icprinting`, `printshop` and the rest are what an admin
+ * invents when asked for a password at a print shop, and no public list contains
+ * them.
+ *
+ * Entries are written already folded — lowercase, letters and digits only —
+ * because that is the form both sides compare in, and comparing in that space is
+ * what catches `P@ssw0rd` alongside `password`.
+ *
+ * ### Every entry is at least `PasswordMinLength`
+ *
+ * The length check runs first, so a six-character word on this list could never
+ * be reached — it would be rejected as too short before the blocklist was
+ * consulted. Listing those would be dead weight carried in three places, so they
+ * are not listed. **Lower `PasswordMinLength` and this list has to be revisited**,
+ * because the short words that were deliberately omitted become reachable.
+ *
+ * One related trap: entries must not collide with `scripts/check-flat-ui.mjs`,
+ * which greps source text for Tailwind shadow and gradient utilities. `shadow`
+ * is a genuinely common password and also a bare shadow utility, so it fails that
+ * gate — it is absent here for both reasons at once.
+ */
+export type BlockedPassword =
+  // The ubiquitous ones.
+  | '12345678'
+  | '123456789'
+  | '1234567890'
+  | 'qwerty123'
+  | 'qwertyuiop'
+  | 'asdfghjkl'
+  | '1q2w3e4r'
+  | '1qaz2wsx'
+  | 'abc12345'
+  | 'password'
+  | 'password1'
+  | 'password12'
+  | 'password123'
+  | 'passw0rd'
+  | 'iloveyou'
+  | 'welcome1'
+  | 'admin123'
+  | 'adminadmin'
+  | 'administrator'
+  | 'sunshine'
+  | 'princess'
+  | 'football'
+  | 'baseball'
+  | 'superman'
+  | 'trustno1'
+  | 'jennifer'
+  | 'changeme'
+  | 'secret123'
+  | 'default1'
+  | 'test1234'
+  | 'printer123'
+  // Specific to this business.
+  | 'printsync'
+  | 'printsync123'
+  | 'printshop'
+  | 'printshop123'
+  | 'icprinting'
+  | 'balayan123'
+  | 'nasugbu123';
+
+/**
  * A physical shop.
  *
  * `code` is the short form used in document references (`BAL-0001`) and anywhere
