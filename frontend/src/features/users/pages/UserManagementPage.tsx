@@ -253,7 +253,7 @@ export default function UserManagement() {
    * without the row check a reload would replace the whole directory, toolbar
    * and all, with a placeholder.
    */
-  if (isUsersLoading && users.length === 0) return <TableSkeleton columns={5} className="min-h-64" />;
+  if (isUsersLoading && users.length === 0) return <TableSkeleton columns={6} className="min-h-64" />;
   if (userError && users.length === 0) return <ErrorState message={userError} onRetry={refreshUsers} className="min-h-64" />;
 
   return (
@@ -321,19 +321,35 @@ export default function UserManagement() {
                 <TableContainer className="rounded-none border-0 bg-transparent">
                   <Table>
                     {/*
-                      Six columns: the tick box and five data columns. "Date
+                      Seven columns: the tick box and six data columns. "Date
                       Created" was cut — an account's creation date is trivia in a
-                      staff list nobody sorts by it, and the five that remain are
+                      staff list nobody sorts by it, and the six that remain are
                       the ones an administrator actually reads to decide who
                       someone is and what they may do.
+
+                      Branch arrived after that cut, in the same pass that made
+                      PrintSync branch-aware, and came in through the body only:
+                      the cell rendered, but its label and its `<col>` did not. An
+                      unlabelled column is worse than a narrow one — a manager sees
+                      "Nasugbu" under an empty header and cannot tell whether it is
+                      a shop, a position or a role.
+
+                      The five survivors were re-proportioned to pay for it, so the
+                      sum stays at 1144px and this table's footprint is unchanged.
+                      That sum is a FLOOR, not a preference: `table-fixed` will not
+                      shrink below it, so bolting on a 150px column without taking
+                      150px back would have made this the widest table in the app
+                      (Orders is 1084) and put a horizontal scrollbar under the
+                      directory at 1280 — where it has never had one.
                     */}
                     <colgroup>
                       <col style={{ width: '44px' }} />
-                      <col style={{ width: '240px' }} />
-                      <col style={{ width: '300px' }} />
-                      <col style={{ width: '180px' }} />
-                      <col style={{ width: '160px' }} />
-                      <col style={{ width: '220px' }} />
+                      <col style={{ width: '200px' }} />
+                      <col style={{ width: '260px' }} />
+                      <col style={{ width: '150px' }} />
+                      <col style={{ width: '140px' }} />
+                      <col style={{ width: '200px' }} />
+                      <col style={{ width: '150px' }} />
                     </colgroup>
                     <TableHeader>
                       <TableRow className="hover:bg-transparent">
@@ -349,7 +365,8 @@ export default function UserManagement() {
                         {/*
                           When rows are ticked the whole header collapses to just the
                           "# items selected" message (ERPNext item-list behaviour);
-                          every column label disappears. colSpan 5 = all five data columns.
+                          every column label disappears. The span is every data
+                          column — the select cell above is outside it.
                         */}
                         {selection.count === 0 ? (
                           <>
@@ -358,9 +375,10 @@ export default function UserManagement() {
                             <TableHead>Phone</TableHead>
                             <TableHead>RBAC Role</TableHead>
                             <TableHead>Position</TableHead>
+                            <TableHead>Branch</TableHead>
                           </>
                         ) : (
-                          <TableHead colSpan={5} className="!font-medium">
+                          <TableHead colSpan={6} className="!font-medium">
                             {formatSelectedCount(selection.count)}
                           </TableHead>
                         )}
@@ -401,7 +419,7 @@ export default function UserManagement() {
                       ))}
                       {filteredUsers.length === 0 && (
                         <TableRow className="hover:bg-transparent">
-                          <TableCell colSpan={6} className="whitespace-normal py-10 text-center text-sm text-app-text-muted dark:text-zinc-500">No users match your search.</TableCell>
+                          <TableCell colSpan={7} className="whitespace-normal py-10 text-center text-sm text-app-text-muted dark:text-zinc-500">No users match your search.</TableCell>
                         </TableRow>
                       )}
                     </TableBody>
