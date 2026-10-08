@@ -168,6 +168,9 @@ export function usePOSHistory({
         tax: 0,
         total: order.amount,
         paymentMethod: 'Custom Order',
+        // A job is always for someone, so the order's own customer is what the
+        // history row shows — the same name the ticket and the order list carry.
+        customer: order.customer,
       };
     },
     [inventory],

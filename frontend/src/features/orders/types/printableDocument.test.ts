@@ -53,6 +53,8 @@ function makeTransaction(overrides: Partial<Transaction> = {}): Transaction {
     tax: 24,
     total: 224,
     paymentMethod: 'Cash',
+    // An anonymous walk-in is the unremarkable default for a counter sale.
+    customer: '',
     ...overrides,
   };
 }

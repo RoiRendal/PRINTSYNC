@@ -60,6 +60,10 @@ export function mapPaymentTransaction(
     tax: transaction.tax,
     total: transaction.total,
     paymentMethod: transaction.paymentMethod,
+    // Carried through, not dropped: the history table names the sale's customer
+    // in its own column, and a record that arrived without the field would show
+    // every named sale as a walk-in.
+    customer: transaction.customer,
     status: transaction.status,
   };
 }

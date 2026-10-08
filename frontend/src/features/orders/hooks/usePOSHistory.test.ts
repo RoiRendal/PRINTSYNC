@@ -27,6 +27,8 @@ function makeTransaction(overrides: Partial<Transaction> = {}): Transaction {
     tax: 24,
     total: 224,
     paymentMethod: 'Cash',
+    // An anonymous walk-in is the unremarkable default for a counter sale.
+    customer: '',
     ...overrides,
   };
 }
@@ -78,6 +80,13 @@ describe('usePOSHistory', () => {
         { id: 'item-1', qty: 3, designId: 'design-1', isCustom: true, notes: 'Rush job' },
         { id: 'item-2', qty: 2, isCustom: true },
       ]);
+    });
+
+    it('carries the order customer, which the history row shows', () => {
+      const { result } = renderHistory([]);
+      const order = makeOrder({ customer: 'Acme Trading' });
+
+      expect(result.current.orderToHistoryTransaction(order).customer).toBe('Acme Trading');
     });
 
     it('falls back to the item name when a line carries no id', () => {
