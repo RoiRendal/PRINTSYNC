@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AppError } from '../../shared/errors.js';
 import { assertRowBelongsToBranch } from '../../shared/branchContext.js';
+import { loadOutstandingBalance } from '../../shared/orderTotals.js';
 
 export type OrderPaymentMethod = 'Cash' | 'Card' | 'Other';
 
@@ -116,33 +117,21 @@ export async function listOrderPayments(
 }
 
 /**
- * The order's outstanding balance, computed from the row the way the API reads
- * it: `max(0, amount - sum(payments))`.
+ * The order's outstanding balance, from the shared rule.
  *
- * It is computed here rather than taken from a client-supplied figure on purpose.
- * The client's idea of the balance is a screen that may be minutes stale, and a
- * ceiling enforced against a stale number is not a ceiling.
+ * This used to hold its own copy of the arithmetic — and so did `orders.service`'s
+ * read path, which is the drift this module was extracted to end. See
+ * `shared/orderTotals.ts`. The 404 stays here rather than in the helper: a
+ * missing order is a *branch* refusal at this call site, and that wording belongs
+ * to the caller that knows why it was looking.
  */
 async function outstandingBalance(
   supabase: SupabaseClient,
   orderId: string,
 ): Promise<number> {
-  const { data: order, error: orderError } = await supabase
-    .from('orders')
-    .select('amount')
-    .eq('id', orderId)
-    .maybeSingle();
-  if (orderError) throw new AppError(503, 'ORDER_LOOKUP_FAILED', 'The order could not be checked.');
-  if (!order) throw new AppError(404, 'ORDER_NOT_FOUND', 'The order was not found.');
-
-  const { data: payments, error: paymentsError } = await supabase
-    .from('order_payments')
-    .select('amount')
-    .eq('order_id', orderId);
-  if (paymentsError) throw new AppError(503, 'ORDER_PAYMENTS_LOOKUP_FAILED', 'Order payments could not be loaded.');
-
-  const paid = (payments ?? []).reduce((total, row) => total + Number((row as Record<string, unknown>).amount), 0);
-  return Math.max(0, Number((order as Record<string, unknown>).amount) - paid);
+  const balance = await loadOutstandingBalance(supabase, orderId);
+  if (balance === null) throw new AppError(404, 'ORDER_NOT_FOUND', 'The order was not found.');
+  return balance;
 }
 
 export async function createOrderPayment(

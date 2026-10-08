@@ -11,6 +11,7 @@ import { loadInChunks } from '../../shared/chunkedQuery.js';
 import { logger } from '../../shared/logger.js';
 import { calculateRange, createPaginatedResponse, fetchAllPages } from '../../shared/pagination.js';
 import { getShopTimeZone, toShopDateKey, type ShopDayWindow } from '../../shared/shopClock.js';
+import { balanceFromTotals, sumPaymentsByOrder } from '../../shared/orderTotals.js';
 import { auditRpcArguments } from '../../shared/requestContext.js';
 import { ORDER_STATUSES } from './orderStatuses.js';
 
@@ -121,7 +122,11 @@ function toRecord(
     updatedAt: String(row.updated_at),
     amount: Number(row.amount),
     totalPaid,
-    balanceDue: Math.max(0, Number(row.amount) - totalPaid),
+    // The same rule the payment ceiling applies before writing a row — see
+    // `shared/orderTotals.ts`. Deliberately not written out again here: two
+    // copies of one money rule is exactly how the screen and the ceiling would
+    // come to disagree.
+    balanceDue: balanceFromTotals(Number(row.amount), totalPaid),
     designId: items.find((item) => item.designId)?.designId,
     notes: String(row.notes ?? ''),
     isCustom: Boolean(row.is_custom),
@@ -161,29 +166,13 @@ async function loadItems(supabase: SupabaseClient, orderIds: string[]): Promise<
   return result;
 }
 
-async function loadPayments(supabase: SupabaseClient, orderIds: string[]): Promise<Map<string, number>> {
-  const result = new Map<string, number>();
-  if (orderIds.length === 0) return result;
-  const rows = await loadInChunks(orderIds, async (chunk) => {
-    const { data, error } = await supabase
-      .from('order_payments')
-      .select('order_id, amount')
-      .in('order_id', chunk);
-    if (error) {
-      throw new AppError(
-        503,
-        'ORDER_PAYMENTS_LOOKUP_FAILED',
-        "We couldn't read the payments on these orders. Please try again. If it keeps happening, contact your administrator.",
-      );
-    }
-    return data;
-  });
-  for (const row of rows) {
-    const orderId = String(row.order_id);
-    result.set(orderId, (result.get(orderId) ?? 0) + Number(row.amount));
-  }
-  return result;
-}
+/**
+ * `totalPaid` is summed by the shared rule in `shared/orderTotals.ts` — the same
+ * one the payment ceiling applies before it writes a row. This file used to hold
+ * its own copy of the sum, which is why the ceiling and the screen could have
+ * disagreed about what an order owes. See that module for why the arithmetic is
+ * shared while the queries are not.
+ */
 
 /**
  * The one place rows become `OrderRecord`s, so the shop's time zone is resolved
@@ -205,7 +194,7 @@ async function mapOrders(
   const ids = rows.map((row) => String(row.id));
   const [itemMap, paymentMap, timeZone] = await Promise.all([
     loadItems(supabase, ids),
-    loadPayments(supabase, ids),
+    sumPaymentsByOrder(supabase, ids),
     getShopTimeZone(supabase, branchId),
   ]);
   return rows.map((row) =>
