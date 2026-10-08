@@ -72,6 +72,15 @@ describe('mapPaymentTransaction', () => {
     expect(mapPaymentTransaction(makeRaw({ status: 'voided' }), [PAPER]).status).toBe('voided');
   });
 
+  it('carries the customer, so the list can name who the sale was for', () => {
+    expect(mapPaymentTransaction(makeRaw({ customer: 'Ada Lovelace' }), [PAPER]).customer).toBe(
+      'Ada Lovelace',
+    );
+    // Blank stays blank — it is the walk-in the column is `not null default ''`
+    // for, and the table is what turns it into the word.
+    expect(mapPaymentTransaction(makeRaw({ customer: '' }), [PAPER]).customer).toBe('');
+  });
+
   it('round-trips every top-level money field', () => {
     const result = mapPaymentTransaction(
       makeRaw({ subtotal: 500, discount: 50, tax: 54, total: 504, paymentMethod: 'Card' }),

@@ -35,8 +35,9 @@ const saleRef = (sale: Transaction) => `#${sale.id.replace('TRX-', '').slice(-8)
  * What the confirmation names a custom order by.
  *
  * The customer, because that is how a job is thought about, plus the short
- * reference so it ties back to the row on screen — this table has no Customer
- * column, so a name on its own would point at something the user cannot see.
+ * reference so it ties back to the row on screen — the Customer column shows
+ * the name alone, so the reference is what tells two of the same customer's
+ * jobs apart when a batch names several at once.
  */
 const orderLabel = (order: Order) => {
   const ref = `#${order.id.replace('TRX-', '').slice(-8)}`;
@@ -409,6 +410,10 @@ export function RetailSalesTable({ onNewOrder, onRefresh, isRefreshing = false }
                   {/* Wide enough for the reference and the "Voided" marker
                       together, which is the widest this cell ever gets. */}
                   <col style={{ width: '190px' }} />
+                  {/* A customer name clips rather than wraps, like every other
+                      cell; the column is sized to a comfortable name and the
+                      tooltip carries anything longer. */}
+                  <col style={{ width: '160px' }} />
                   <col style={{ width: '140px' }} />
                   <col style={{ width: '150px' }} />
                   <col style={{ width: '140px' }} />
@@ -428,19 +433,21 @@ export function RetailSalesTable({ onNewOrder, onRefresh, isRefreshing = false }
                     {/*
                       When rows are ticked the whole header collapses to just the
                       "# items selected" message (ERPNext item-list behaviour) — every
-                      column label disappears. colSpan 5 = all five data columns, the
-                      Action column having been folded into the header control.
+                      column label disappears. The span covers every data column, so
+                      the message reads as the row's own heading rather than as a
+                      label for whichever column it happens to sit under.
                     */}
                     {selection.count === 0 ? (
                       <>
                         <TableHead>Ref ID</TableHead>
+                        <TableHead>Customer</TableHead>
                         <TableHead>Date</TableHead>
                         <TableHead>Items</TableHead>
                         <TableHead>Method</TableHead>
                         <TableHead className="text-right">Total</TableHead>
                       </>
                     ) : (
-                      <TableHead colSpan={5} className="!font-medium">
+                      <TableHead colSpan={6} className="!font-medium">
                         {formatSelectedCount(selection.count)}
                       </TableHead>
                     )}
@@ -467,6 +474,15 @@ export function RetailSalesTable({ onNewOrder, onRefresh, isRefreshing = false }
                     const itemsText = `${units} Units`;
                     const methodText = row.source === 'trx' ? row.trx!.paymentMethod : 'Order';
                     const totalText = `₱${trx.total.toFixed(2)}`;
+                    /*
+                      A blank customer is a walk-in, not a missing value: the
+                      column is `not null default ''`, and the receipt prints the
+                      same word for it (see `PrintableDocumentView`), so the list
+                      and the paper agree about an anonymous sale. Split so the
+                      cell can ink a real name and mute the placeholder.
+                    */
+                    const customerName = trx.customer.trim();
+                    const customerText = customerName || 'Walk-in';
                     return (
                       <TableRow key={key} className="cursor-pointer" onClick={() => history.selectTransaction(trx)}>
                         {/*
@@ -501,6 +517,18 @@ export function RetailSalesTable({ onNewOrder, onRefresh, isRefreshing = false }
                             )}
                           </span>
                         </TableCell>
+                        {/*
+                          Muted for a walk-in, ink for a named customer: a name is
+                          information, the placeholder is the absence of it — the
+                          same distinction the orders table draws for its own
+                          customer column.
+                        */}
+                        <TableCell
+                          className={customerName ? 'text-app-ink dark:text-zinc-100' : 'text-app-text-muted dark:text-zinc-500'}
+                          title={cellTitle('Customer', customerText)}
+                        >
+                          {customerText}
+                        </TableCell>
                         <TableCell className="text-app-text-muted dark:text-zinc-400" title={cellTitle('Date', trx.date)}>{trx.date}</TableCell>
                         <TableCell title={cellTitle('Items', itemsText)}>
                           <span className="tabular-nums text-app-ink dark:text-zinc-100">{itemsText}</span>
@@ -512,7 +540,7 @@ export function RetailSalesTable({ onNewOrder, onRefresh, isRefreshing = false }
                   })}
                   {history.filteredRows.length === 0 && (
                     <TableRow className="hover:bg-transparent">
-                      <TableCell colSpan={6} className="whitespace-normal py-12">
+                      <TableCell colSpan={7} className="whitespace-normal py-12">
                         <EmptyState title={history.historySearchTerm ? 'No entries match filters' : 'No retail sales yet'} />
                       </TableCell>
                     </TableRow>

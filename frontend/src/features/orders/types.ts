@@ -59,6 +59,15 @@ export interface Transaction {
   tax: number;
   total: number;
   paymentMethod: 'Cash' | 'Card' | 'Custom Order';
+  /**
+   * Who the sale was for.
+   *
+   * Carried through from the contract rather than looked up, because the server
+   * stores it on the sale itself (`not null default ''`): a blank value means a
+   * walk-in, never "unknown". The Retail Sales list shows it in its own column,
+   * and a custom order synthesises it from the order it came from.
+   */
+  customer: string;
   status?: 'completed' | 'voided';
 }
 
