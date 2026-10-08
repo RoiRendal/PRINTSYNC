@@ -33,11 +33,14 @@ export interface TableSkeletonProps {
  * rectangles would look approximately right and be wrong in every measurement,
  * and it would drift the first time the table primitives changed.
  *
- * The column counts are the caller's, because the count is the caller's fact:
- * Orders and Customers have four data columns each after the column pass, Users
- * five, Audit Log five and no select column at all. Pass the number the real
- * table has — a skeleton with the wrong count loads into a table of a different
- * shape, which is the one thing a placeholder must never do.
+ * The column counts are the caller's, because the count is the caller's fact —
+ * it is how many data columns the real table renders, so read it off that table
+ * rather than from a list here. A hand-kept census is exactly the thing that
+ * goes stale when a column is added: the Users directory gained a Branch column
+ * through the body alone, and every number derived from the count stayed one
+ * behind, silently. Pass the number the real table has — a skeleton with the
+ * wrong count loads into a table of a different shape, which is the one thing a
+ * placeholder must never do.
  *
  * A row is deliberately NOT the full height of a data row on its own — the bars
  * are `h-5`, one line of the table's text. Measured against the live stack at
