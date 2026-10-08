@@ -159,6 +159,19 @@ class FakeQuery implements PromiseLike<FakeResult> {
     return this;
   }
 
+  /**
+   * `is(column, null)`, recorded like every other filter.
+   *
+   * Added when the archived flag arrived: the list endpoints hide archived rows
+   * with `.is('archived_at', null)`, and a test has to be able to assert that the
+   * predicate is actually there — a list that forgot it would still return rows,
+   * so nothing else in a test could reveal the omission.
+   */
+  is(column: string, value: unknown): this {
+    this.call.filters.push({ method: 'is', args: [column, value] });
+    return this;
+  }
+
   order(column: string, options?: unknown): this {
     this.call.filters.push({ method: 'order', args: options === undefined ? [column] : [column, options] });
     return this;

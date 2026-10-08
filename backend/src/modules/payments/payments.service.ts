@@ -166,6 +166,10 @@ export async function listTransactions(
     // A branch's till history is its own. `count: 'exact'` keeps `total` the
     // filtered count, so the pager is honest for this branch's rows.
     .eq('branch_id', branchId)
+    // Archived receipts are hidden from the history. They are still counted by
+    // analytics and exports, which read this table directly rather than through
+    // the list — see `archiveTransaction` for why the row is kept at all.
+    .is('archived_at', null)
     .order('created_at', { ascending: false })
     .range(start, end);
   if (error) throw new AppError(503, 'TRANSACTIONS_LOOKUP_FAILED', 'Transactions could not be loaded.');
@@ -409,6 +413,64 @@ export async function deleteTransaction(
       400,
       'TRANSACTION_DELETE_FAILED',
       "We couldn't delete this sale. It has been reversed and is still in the history — please try again. If it keeps happening, contact your administrator.",
+    );
+  }
+}
+
+/**
+ * Takes a receipt off the history without destroying it.
+ *
+ * ### Why this is not `deleteTransaction`
+ *
+ * Deleting a sale reverses it first, which returns the stock it consumed. That is
+ * right when the sale was a mistake — but the shop asked to clear out *piled-up
+ * receipts*, which are real sales whose goods went out months ago. Returning that
+ * stock would put goods back on a shelf they are not on, silently, and the only
+ * clue would be an inventory count that nobody can reconcile.
+ *
+ * A real delete also drops the sale out of revenue, because `totalCompletedSales`
+ * counts rows that exist. Tidying a list should not change a shop's sales figures.
+ *
+ * So this sets a flag instead. The sale keeps its stock exactly as it is, is
+ * excluded from `listTransactions`, and still counts in analytics, reporting and
+ * exports — because those read `sales_transactions` directly rather than through
+ * this list. Nothing is destroyed, so it can be brought back.
+ *
+ * Branch-scoped first, because the id arrives alone — the same shape as the delete
+ * and the void.
+ */
+export async function archiveTransaction(
+  supabase: SupabaseClient,
+  id: string,
+  branchId: string,
+): Promise<void> {
+  const { data: owned, error: lookupError } = await supabase
+    .from('sales_transactions')
+    .select('id')
+    .eq('id', id)
+    .eq('branch_id', branchId)
+    .maybeSingle();
+  if (lookupError) {
+    throw new AppError(
+      503,
+      'TRANSACTIONS_LOOKUP_FAILED',
+      "We couldn't read this sale. Please try again. If it keeps happening, contact your administrator.",
+    );
+  }
+  if (!owned) throw new AppError(404, 'TRANSACTION_NOT_FOUND', 'The transaction was not found.');
+
+  // Re-archiving just refreshes the timestamp rather than failing, so a double
+  // click is harmless.
+  const { error } = await supabase
+    .from('sales_transactions')
+    .update({ archived_at: new Date().toISOString() })
+    .eq('id', id)
+    .eq('branch_id', branchId);
+  if (error) {
+    throw new AppError(
+      400,
+      'TRANSACTION_ARCHIVE_FAILED',
+      "We couldn't archive this receipt. Please try again. If it keeps happening, contact your administrator.",
     );
   }
 }

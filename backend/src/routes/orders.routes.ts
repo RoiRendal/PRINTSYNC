@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { getSupabaseAdminClient } from '../integrations/supabase/adminClient.js';
 import { authenticate } from '../middleware/authenticate.js';
 import { requirePermission } from '../middleware/authorize.js';
-import { createOrder, deleteOrder, getOrder, getOrdersSummary, listOrders, updateOrder } from '../modules/orders/orders.service.js';
+import { archiveOrder, createOrder, deleteOrder, getOrder, getOrdersSummary, listOrders, updateOrder } from '../modules/orders/orders.service.js';
 import { ORDER_STATUSES } from '../modules/orders/orderStatuses.js';
 import { AppError } from '../shared/errors.js';
 import { sendSuccess } from '../shared/apiResponse.js';
@@ -170,5 +170,36 @@ ordersRouter.delete('/:id', authenticate, requirePermission('orders.delete'), as
   await deleteOrder(getSupabase(), orderId, request.auth.user.id, getCallerBranch(request));
   // `delete_order_with_items` releases the reserved stock back to inventory.
   publishDataChange(getCallerBranch(request), 'orders', 'inventory');
+  response.status(204).send();
+});
+
+/**
+ * Hides a finished job from the board without touching the books.
+ *
+ * Gated on `orders.delete`, not a new `orders.archive`: archiving is the weaker
+ * act, so anyone allowed to erase an order may certainly hide one. Split it out
+ * if archive is ever wanted for a role that must not delete.
+ *
+ * Registered AFTER `GET /:id` and `PUT /:id` so the literal `archive` segment is
+ * never mistaken for an order id — the same ordering reason `by-key` has on the
+ * payments router.
+ *
+ * No stock moves and the job still counts in reporting, so `inventory` is
+ * deliberately NOT announced: `deleteOrder` releases stock and does, but this does
+ * not, and announcing a change that did not happen would wake every stock page for
+ * nothing.
+ */
+ordersRouter.post('/:id/archive', authenticate, requirePermission('orders.delete'), async (request, response) => {
+  if (!request.auth) throw new AppError(401, 'AUTHENTICATION_REQUIRED', 'Authentication is required.');
+  const orderId = getOrderId(request);
+  const branchId = getCallerBranch(request);
+  await archiveOrder(getSupabase(), orderId, branchId);
+  await writeAuditLog(getSupabase(), {
+    actorId: request.auth.user.id,
+    action: 'order.archived',
+    entityType: 'order',
+    entityId: orderId,
+  });
+  publishDataChange(branchId, 'orders');
   response.status(204).send();
 });

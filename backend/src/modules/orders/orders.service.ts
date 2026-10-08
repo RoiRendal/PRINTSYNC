@@ -317,7 +317,20 @@ export async function listOrders(
    * it for `planned` or dropping it would silently restore the old lie, because the
    * rows would still be filtered while the total went back to counting everything.
    */
-  let query = supabase.from('orders').select(orderSelect, { count: 'exact' }).eq('branch_id', branchId);
+  /*
+   * Archived jobs are hidden from the board. This is the counterpart of
+   * `archiveOrder`: archiving is how a finished job is cleared off the list, and
+   * it deliberately does NOT delete it — see the note on `archiveOrder` for why
+   * returning the stock (which a real delete does) would be wrong here.
+   *
+   * `count: 'exact'` keeps `total` the filtered count, so the pager does not offer
+   * pages of archived rows that are no longer shown.
+   */
+  let query = supabase
+    .from('orders')
+    .select(orderSelect, { count: 'exact' })
+    .eq('branch_id', branchId)
+    .is('archived_at', null);
   if (status) query = query.eq('status', status);
   const { data, error, count } = await query
     .order('created_at', { ascending: false })
@@ -581,6 +594,51 @@ export async function deleteOrder(supabase: SupabaseClient, id: string, actorId:
     ...auditRpcArguments(),
   });
   if (error) throw new AppError(404, 'ORDER_DELETE_FAILED', error.message || 'The order could not be deleted.');
+}
+
+/**
+ * Takes a job off the board without destroying it.
+ *
+ * ### Why this is not `deleteOrder`
+ *
+ * `delete_order_with_items` returns the order's stock to inventory and writes an
+ * 'Order stock release for deletion' movement. That is right when the job was a
+ * mistake and the material never went out — but wrong when the job simply finished
+ * and the shop is tidying its board. The goods were used and are gone; putting
+ * them back inflates inventory above what is physically on the shelf, and it does
+ * so silently.
+ *
+ * A real delete has a second cost as well: the order stops existing, so it stops
+ * counting in reporting. Clearing a board should not change a shop's numbers.
+ *
+ * So this sets a flag instead. The row and its stock stay exactly as they are, it
+ * is excluded from `listOrders`, and it can be brought back.
+ *
+ * Branch-scoped first, because the id arrives alone — the same shape as
+ * `deleteOrder`.
+ */
+export async function archiveOrder(
+  supabase: SupabaseClient,
+  id: string,
+  branchId: string,
+): Promise<void> {
+  const { data: owned, error: lookupError } = await supabase
+    .from('orders')
+    .select('id')
+    .eq('id', id)
+    .eq('branch_id', branchId)
+    .maybeSingle();
+  if (lookupError) throw new AppError(503, 'ORDERS_LOOKUP_FAILED', 'The order could not be checked.');
+  if (!owned) throw new AppError(404, 'ORDER_NOT_FOUND', 'The order was not found.');
+
+  // An archived job stays archived; re-archiving just refreshes the timestamp
+  // rather than failing, so a double click is harmless.
+  const { error } = await supabase
+    .from('orders')
+    .update({ archived_at: new Date().toISOString() })
+    .eq('id', id)
+    .eq('branch_id', branchId);
+  if (error) throw new AppError(400, 'ORDER_ARCHIVE_FAILED', "We couldn't archive this job. Please try again. If it keeps happening, contact your administrator.");
 }
 
 export async function exportOrders(

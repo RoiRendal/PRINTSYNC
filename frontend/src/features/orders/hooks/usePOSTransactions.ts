@@ -82,6 +82,13 @@ export interface POSTransactionsController {
    * failed. See `deleteTransaction` in `usePaymentStore`.
    */
   deleteTransaction: (id: string) => Promise<void>;
+  /**
+   * Hides a receipt from the history without touching stock or revenue.
+   *
+   * Distinct from `deleteTransaction`, which reverses the sale first and returns
+   * its stock — right for a mistake, wrong for a real sale being tidied away.
+   */
+  archiveTransaction: (id: string) => Promise<void>;
   /** Shows a just-recorded sale immediately, before the next refetch. */
   recordCommitted: (transaction: PaymentTransaction) => void;
   /** Shows a reconciled sale immediately, before the next refetch. */
@@ -100,7 +107,7 @@ export interface POSTransactionsController {
  * subscribes to the bus itself.
  */
 export function usePOSTransactions({ inventory }: UsePOSTransactionsOptions): POSTransactionsController {
-  const { transactions: raw, error, ensureLoaded, voidTransaction, deleteTransaction, prependTransaction } = usePayments();
+  const { transactions: raw, error, ensureLoaded, voidTransaction, deleteTransaction, archiveTransaction, prependTransaction } = usePayments();
 
   useEffect(() => {
     void ensureLoaded();
@@ -121,5 +128,5 @@ export function usePOSTransactions({ inventory }: UsePOSTransactionsOptions): PO
     [prependTransaction],
   );
 
-  return { transactions, error, voidTransaction, deleteTransaction, recordCommitted, recordReconciled };
+  return { transactions, error, voidTransaction, deleteTransaction, archiveTransaction, recordCommitted, recordReconciled };
 }
