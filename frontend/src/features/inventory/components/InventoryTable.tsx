@@ -26,7 +26,7 @@ import { formatSelectedCount } from '../../../shared/lib/selectionLabels';
 import { TOOLBAR_ROW_CLASS, TOOLBAR_SEARCH_WIDTH_CLASS } from '../../../shared/lib/toolbar';
 import type { RowSelection } from '../../../shared/hooks/useRowSelection';
 import type { InventoryItem } from '../types';
-import { stockFigureClass } from '../utils/stockLevel';
+import { stockPillClass } from '../utils/stockLevel';
 
 interface InventoryTableProps {
   items: InventoryItem[];
@@ -203,11 +203,13 @@ export function InventoryTable({
               <TableBody>
                 {items.map((item) => {
                   /*
-                   * The alert colour for this level, or `null` when the figure is
-                   * healthy and wears the cell's own ink. See `stockFigureClass`:
-                   * out of stock is red, merely low is the warning tone.
+                   * The pill this level wears — fill, ink and shape in one
+                   * string. See `stockPillClass`: amber below the reorder level,
+                   * a filled red at zero. Every branch is a complete treatment,
+                   * so unlike the bare-text helper this one has no `null` case
+                   * and the cell carries no fallback colour.
                    */
-                  const stockAlert = stockFigureClass(item);
+                  const stockPill = stockPillClass(item);
                   return (
                     <TableRow key={item.id} className="cursor-pointer" onClick={() => onEditItem(item)}>
                       <TableSelectCell onClick={(event) => event.stopPropagation()}>
@@ -220,8 +222,19 @@ export function InventoryTable({
                       <TableCell className="text-app-text-muted dark:text-zinc-500" title={cellTitle('SKU', item.sku)}>{item.sku}</TableCell>
                       <TableCell className="text-app-ink dark:text-zinc-100" title={cellTitle('Material Description', item.name)}>{item.name}</TableCell>
                       <TableCell className="text-center" title={cellTitle('Category', item.category)}><StatusLabel tone="gray">{item.category}</StatusLabel></TableCell>
-                      <TableCell className="text-right tabular-nums" title={cellTitle('Stock', item.stock)}>
-                        <span className={stockAlert ?? 'text-app-ink dark:text-zinc-100'}>{item.stock}</span>
+                      {/*
+                        A pill, matching the POS tile's own corner badge.
+
+                        A bare figure in a right-aligned numeric column is hard
+                        to find — the eye tracks the decimal points, and stock is
+                        the one column here printed as a whole number with nothing
+                        to anchor it. The pill gives it an edge to sit against.
+                        It is drawn at the cell's own type size and weight, so it
+                        reads as the row's number with a shape behind it rather
+                        than as a chip that was pasted in.
+                      */}
+                      <TableCell className="text-right" title={cellTitle('Stock', item.stock)}>
+                        <span className={stockPill}>{item.stock}</span>
                       </TableCell>
                       <TableCell
                         className="text-right tabular-nums text-app-ink dark:text-zinc-200"

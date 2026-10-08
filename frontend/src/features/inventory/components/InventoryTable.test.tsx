@@ -243,14 +243,18 @@ describe('InventoryTable — the toolbar row', () => {
 });
 
 /*
- * The stock figure's colour.
+ * The stock figure's colour and shape.
  *
  * Red is reserved for "there is none left"; an item that is merely at or below
- * its reorder level wears the warning tone. Both come from `stockFigureClass`,
- * so this pins the table's own rendering of the rule — the rule itself is
- * covered by `stockLevel.test.ts`.
+ * its reorder level wears amber. Both come from `stockPillClass`, so this pins
+ * the table's own rendering of the rule — the rule itself is covered by
+ * `stockLevel.test.ts`.
+ *
+ * ⚠ The table draws a PILL now (2026-10-08), not the bare text it used to. Ask
+ * the manager's question when changing this: a figure you can see from across
+ * the room, or a number that quietly changes colour where nobody notices.
  */
-describe('InventoryTable — the stock figure colour', () => {
+describe('InventoryTable — the stock figure treatment', () => {
   /** The figure inside the cell the table titles "Stock: N". */
   function stockFigure(stock: number): HTMLElement {
     const cell = screen.getByTitle(`Stock: ${stock}`);
@@ -259,22 +263,42 @@ describe('InventoryTable — the stock figure colour', () => {
     return figure;
   }
 
-  it('leaves a healthy figure in ink', () => {
-    render(<Harness items={[item('i1', 'SKU-1', { stock: 20, reorderLevel: 5 })]} />);
-    expect(stockFigure(20).className).toContain('text-app-ink');
+  it('draws every level as a pill, the healthy one included', () => {
+    render(
+      <Harness
+        items={[
+          item('i1', 'SKU-1', { stock: 20, reorderLevel: 5 }),
+          item('i2', 'SKU-2', { stock: 5, reorderLevel: 5 }),
+          item('i3', 'SKU-3', { stock: 0, reorderLevel: 5 }),
+        ]}
+      />,
+    );
+    for (const stock of [20, 5, 0]) {
+      expect(stockFigure(stock).className).toContain('rounded-[var(--radius-pill)]');
+    }
   });
 
-  it('colours a figure at or below the reorder level as bare text, with no fill', () => {
+  it('leaves a healthy figure in ink on the raised surface', () => {
+    render(<Harness items={[item('i1', 'SKU-1', { stock: 20, reorderLevel: 5 })]} />);
+    const figure = stockFigure(20).className;
+    expect(figure).toContain('text-app-ink');
+    // ⚠ Not the row's own background — on the row the pill would vanish.
+    expect(figure).toContain('bg-[var(--app-surface-raised)]');
+  });
+
+  it('fills a figure at or below the reorder level with amber', () => {
     render(<Harness items={[item('i1', 'SKU-1', { stock: 5, reorderLevel: 5 })]} />);
     const figure = stockFigure(5).className;
-    expect(figure).toContain('text-app-low-stock');
-    // ⚠ No fill: an amber chip was tried and rejected for standing out too much.
-    expect(figure).not.toContain('bg-');
-    expect(figure).not.toContain('text-app-danger');
+    expect(figure).toContain('bg-app-low-stock');
+    // Dark ink on the amber. Amber TYPE is what the manager rejected earlier.
+    expect(figure).toContain('text-app-low-stock-ink');
+    expect(figure).not.toContain('bg-red-600');
   });
 
-  it('marks an out-of-stock figure in the danger red', () => {
+  it('marks an out-of-stock figure as a filled red pill', () => {
     render(<Harness items={[item('i1', 'SKU-1', { stock: 0, reorderLevel: 5 })]} />);
-    expect(stockFigure(0).className).toContain('text-app-danger');
+    const figure = stockFigure(0).className;
+    expect(figure).toContain('bg-red-600');
+    expect(figure).toContain('text-white');
   });
 });
