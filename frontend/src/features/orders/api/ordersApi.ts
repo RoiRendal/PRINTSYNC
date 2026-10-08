@@ -63,6 +63,17 @@ export function createOrdersApi(client: ApiClient = apiClient) {
         expectedUpdatedAt,
       }),
     remove: (id: string) => client.delete<void>(`/orders/${id}`),
+    /**
+     * Hides a finished job from the board without destroying it.
+     *
+     * The deliberate sibling of `remove`, not a softer name for it: `remove` runs
+     * `delete_order_with_items`, which returns the job's stock to inventory. That
+     * is right for a job that was a mistake and never went out, but wrong for one
+     * that simply finished — the material was used and is gone, and putting it
+     * back would overstate what is on the shelf. A delete also drops the job out
+     * of reporting; this does not.
+     */
+    archive: (id: string) => client.post<void, Record<string, never>>(`/orders/${id}/archive`, {}),
   };
 }
 

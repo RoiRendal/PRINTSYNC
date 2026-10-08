@@ -267,10 +267,10 @@ describe('usePOSHistory', () => {
   /**
    * Every row in this list has an action, so every row is tickable.
    *
-   * A sale can be voided (if it is still completed) and deleted; a custom order
-   * can be deleted. Withholding a tick is how a row would be made inert, and the
+   * A sale can be voided (if it is still completed) and archived; a custom order
+   * can be archived. Withholding a tick is how a row would be made inert, and the
    * two kinds that used to be inert — a voided receipt and a custom order — are
-   * exactly what this list was reported as unable to get rid of.
+   * exactly what this list was reported as impossible to clear out.
    */
   describe('what a bulk action may act on', () => {
     it('offers every row, because every row has an action', () => {
@@ -301,7 +301,7 @@ describe('usePOSHistory', () => {
       expect(result.current.selectableRows.map((row) => row.trx?.id)).toEqual(['TRX-nostatus']);
     });
 
-    it('offers a custom order, which is deletable here even though it is not a sale', () => {
+    it('offers a custom order, which can be archived here even though it is not a sale', () => {
       const { result } = renderHistory([], [makeOrder({ id: 'order-1' })]);
 
       expect(result.current.filteredRows).toHaveLength(1);

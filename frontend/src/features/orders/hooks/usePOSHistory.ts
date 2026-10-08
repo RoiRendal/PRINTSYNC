@@ -21,7 +21,7 @@ export interface CombinedHistoryRow {
    * has no status at all (it has not been voided or completed — it is a
    * production job), and the two terminal states decide which *reversal* a row is
    * offered. A `completed` sale can be voided; a `voided` one cannot. Everything
-   * in the list can be deleted, whatever its status.
+   * in the list can be archived, whatever its status.
    */
   status: TransactionStatus | null;
 }
@@ -235,10 +235,12 @@ export function usePOSHistory({
    * done to it:
    *
    *  - a `completed` sale can be **voided** (reversed, its stock returned, the
-   *    record kept) and **deleted** (erased, reversed on the way out);
-   *  - a `voided` sale can be **deleted**;
-   *  - a custom order can be **deleted** — it is not a sale, so there is no
-   *    reversal to offer, but it is a record in this list and it can be removed.
+   *    record kept — the "that was a mistake" action);
+   *  - any sale, live or voided, can be **archived** (taken off the list, with no
+   *    stock movement and no change to revenue — the "clear out old receipts"
+   *    action);
+   *  - a custom order can be **archived** — it is not a sale, so there is no
+   *    reversal to offer, but it is a record in this list and it can be cleared.
    *
    * The list stays a filter rather than collapsing into `filteredRows` because
    * that is the seam a future row type with no action would be withheld at, and

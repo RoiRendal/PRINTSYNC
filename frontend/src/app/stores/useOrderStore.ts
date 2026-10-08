@@ -15,6 +15,14 @@ interface OrderActions {
    */
   updateOrder: (id: string, order: UpdateOrder, expectedUpdatedAt: string) => Promise<Order>;
   deleteOrder: (id: string) => Promise<void>;
+  /**
+   * Hides a finished job from the board without returning its stock.
+   *
+   * Distinct from `deleteOrder`: that runs `delete_order_with_items`, which
+   * releases the job's stock back to inventory. Right for a job that was a
+   * mistake, wrong for one that simply finished.
+   */
+  archiveOrder: (id: string) => Promise<void>;
   recordPayment: (payment: CreateOrderPayment) => Promise<OrderPayment>;
   refreshOrder: (id: string) => Promise<Order>;
   reset: () => void;
@@ -94,6 +102,19 @@ export const useOrderStore = createListStore<Order, OrderActions, OrderListFilte
       emitDataChange('orders');
     },
 
+    /**
+     * The job leaves the board, and no stock moves.
+     *
+     * Only `orders` is announced, unlike `deleteOrder`, which releases reserved
+     * stock and therefore wakes inventory too.
+     */
+    archiveOrder: async (id) => {
+      await ordersApi.archive(id);
+      mutateItems((items) => items.filter((current) => current.id !== id));
+      setError(null);
+      emitDataChange('orders');
+    },
+
     recordPayment: async (payment) => {
       const created = await orderPaymentsApi.create(payment);
       setError(null);
@@ -139,6 +160,7 @@ export function useOrders() {
       addOrder: state.addOrder,
       updateOrder: state.updateOrder,
       deleteOrder: state.deleteOrder,
+      archiveOrder: state.archiveOrder,
       recordPayment: state.recordPayment,
       refreshOrder: state.refreshOrder,
     })),

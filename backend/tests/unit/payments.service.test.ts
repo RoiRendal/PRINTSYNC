@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import {
+  archiveTransaction,
   createTransaction,
   deleteTransaction,
   exportTransactions,
@@ -159,6 +160,19 @@ describe('payments.service', () => {
       await listTransactions(db.client, { page: 4, limit: 15 }, BRANCH);
 
       assert.deepEqual(FakeSupabase.filterOf(db.callsFor('sales_transactions')[0], 'range'), [45, 59]);
+    });
+
+    it('hides archived receipts from the history', async () => {
+      // The whole point of archiving: the row leaves the list. A list that forgot
+      // this predicate would still return the archived sale, and no other
+      // assertion could tell — the rows would look perfectly normal.
+      const db = createFakeSupabase();
+      queueTransactionList(db, [TRANSACTION_ROW]);
+      queueShopTimeZone(db);
+
+      await listTransactions(db.client, { page: 1, limit: 20 }, BRANCH);
+
+      assert.ok(FakeSupabase.hasFilter(db.callsFor('sales_transactions')[0], 'is', ['archived_at', null]));
     });
 
     it('skips child lookups for an empty page', async () => {
@@ -559,6 +573,55 @@ describe('payments.service', () => {
       db.queueTable('sales_transactions', { data: null, error: { message: 'foreign key violation' } });
 
       await assertAppError(() => deleteTransaction(db.client, 'txn-1', 'actor-1', BRANCH), 400, 'TRANSACTION_DELETE_FAILED');
+    });
+  });
+
+  /**
+   * Taking a receipt off the list without touching the books.
+   *
+   * The property that matters most is what this does NOT do: it must never move
+   * stock, because the sale it is archiving is a real one whose goods are long
+   * gone. Returning that stock would overstate the shelf, silently.
+   */
+  describe('archiveTransaction', () => {
+    it('stamps archived_at, scoped to the caller\'s branch, and touches nothing else', async () => {
+      const db = createFakeSupabase();
+      db.queueTable('sales_transactions', { data: { id: 'txn-1' }, error: null });
+      db.queueTable('sales_transactions', { data: null, error: null });
+
+      await archiveTransaction(db.client, 'txn-1', BRANCH);
+
+      const update = db.lastCall('sales_transactions', 'update');
+      const payload = update?.payload as Record<string, unknown>;
+      assert.ok(typeof payload.archived_at === 'string' && payload.archived_at.length > 0);
+      // Only the flag: no status change, no stock figure, nothing money-shaped.
+      assert.deepEqual(Object.keys(payload), ['archived_at']);
+      assert.ok(FakeSupabase.hasFilter(update, 'eq', ['branch_id', BRANCH]));
+      // The reversal path is NOT taken — that is the whole difference from delete.
+      assert.equal(db.callsFor('void_transaction').length, 0);
+    });
+
+    it('refuses a sale outside the caller\'s branch, and writes nothing', async () => {
+      const db = createFakeSupabase();
+      db.queueTable('sales_transactions', { data: null, error: null });
+
+      await assertAppError(() => archiveTransaction(db.client, 'txn-1', BRANCH), 404, 'TRANSACTION_NOT_FOUND');
+      assert.equal(db.callsFor('sales_transactions', 'update').length, 0);
+    });
+
+    it('maps a lookup failure to a 503 TRANSACTIONS_LOOKUP_FAILED', async () => {
+      const db = createFakeSupabase();
+      db.queueTable('sales_transactions', { data: null, error: { message: 'timeout' } });
+
+      await assertAppError(() => archiveTransaction(db.client, 'txn-1', BRANCH), 503, 'TRANSACTIONS_LOOKUP_FAILED');
+    });
+
+    it('maps an update failure to a 400 TRANSACTION_ARCHIVE_FAILED', async () => {
+      const db = createFakeSupabase();
+      db.queueTable('sales_transactions', { data: { id: 'txn-1' }, error: null });
+      db.queueTable('sales_transactions', { data: null, error: { message: 'undefined column' } });
+
+      await assertAppError(() => archiveTransaction(db.client, 'txn-1', BRANCH), 400, 'TRANSACTION_ARCHIVE_FAILED');
     });
   });
 

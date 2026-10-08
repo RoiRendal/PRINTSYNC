@@ -15,6 +15,14 @@ interface PaymentActions {
    * refuses anything not already voided.
    */
   deleteTransaction: (id: string) => Promise<void>;
+  /**
+   * Hides a receipt from the history without touching stock or revenue.
+   *
+   * Distinct from `deleteTransaction`: that one reverses the sale first, returning
+   * its stock, which is right for a mistake and wrong for a real sale the shop is
+   * tidying away.
+   */
+  archiveTransaction: (id: string) => Promise<void>;
   /** Shows a just-recorded sale immediately, before the next refetch lands. */
   prependTransaction: (transaction: PaymentTransaction) => void;
 }
@@ -74,6 +82,20 @@ export const usePaymentStore = createListStore<PaymentTransaction, PaymentAction
       setError(null);
       emitDataChange('payments');
     },
+
+    /**
+     * The row leaves the list, and nothing else moves.
+     *
+     * Only `payments` is announced: no stock is returned (so inventory must not
+     * refetch) and the sale still counts in reporting. Rejects per row, like
+     * `deleteTransaction`, so a bulk run can name what survived.
+     */
+    archiveTransaction: async (id) => {
+      await paymentsApi.archive(id);
+      mutateItems((items) => items.filter((item) => item.id !== id));
+      setError(null);
+      emitDataChange('payments');
+    },
   }),
 });
 
@@ -87,6 +109,7 @@ export function usePayments() {
       ensureLoaded: state.ensureLoaded,
       voidTransaction: state.voidTransaction,
       deleteTransaction: state.deleteTransaction,
+      archiveTransaction: state.archiveTransaction,
       prependTransaction: state.prependTransaction,
     })),
   );

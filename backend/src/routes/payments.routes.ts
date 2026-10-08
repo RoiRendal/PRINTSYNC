@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { getSupabaseAdminClient } from '../integrations/supabase/adminClient.js';
 import { authenticate } from '../middleware/authenticate.js';
 import { requirePermission } from '../middleware/authorize.js';
-import { createTransaction, deleteTransaction, findTransactionByIdempotencyKey, getTransaction, listTransactions, voidTransaction } from '../modules/payments/payments.service.js';
+import { archiveTransaction, createTransaction, deleteTransaction, findTransactionByIdempotencyKey, getTransaction, listTransactions, voidTransaction } from '../modules/payments/payments.service.js';
 import { AppError } from '../shared/errors.js';
 import { sendSuccess } from '../shared/apiResponse.js';
 import { getCallerBranch } from '../shared/branchContext.js';
@@ -144,5 +144,33 @@ paymentsRouter.delete('/transactions/:id', authenticate, requirePermission('paym
     entityId: transactionId,
   });
   publishDataChange(branchId, 'payments', 'inventory');
+  response.status(204).send();
+});
+
+/**
+ * Hides a receipt from the till history without touching the books.
+ *
+ * Gated on `payments.delete` rather than a new `payments.archive`: archiving is
+ * the weaker act, so anyone allowed to erase a receipt may certainly hide one, and
+ * a second key would only have to be granted to the same two roles. Split it out
+ * if archive is ever wanted for a role that must not delete.
+ *
+ * Nothing about stock or revenue moves, so only `payments` is announced — the list
+ * has to drop the row, and that is all. `inventory` is deliberately NOT included:
+ * announcing a stock change that did not happen would make every till refetch its
+ * catalogue for nothing.
+ */
+paymentsRouter.post('/transactions/:id/archive', authenticate, requirePermission('payments.delete'), async (request, response) => {
+  if (!request.auth) throw new AppError(401, 'AUTHENTICATION_REQUIRED', 'Authentication is required.');
+  const transactionId = getTransactionId(request);
+  const branchId = getCallerBranch(request);
+  await archiveTransaction(getSupabase(), transactionId, branchId);
+  await writeAuditLog(getSupabase(), {
+    actorId: request.auth.user.id,
+    action: 'transaction.archived',
+    entityType: 'sales_transaction',
+    entityId: transactionId,
+  });
+  publishDataChange(branchId, 'payments');
   response.status(204).send();
 });

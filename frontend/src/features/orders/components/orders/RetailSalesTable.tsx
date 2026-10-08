@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Ban, Plus, RefreshCw, Trash2 } from '../../../../shared/components/ui/icons';
+import { Archive, Ban, Plus, RefreshCw } from '../../../../shared/components/ui/icons';
 import type { Order, Transaction } from '../../types';
 import {
   Badge, Button, Card, CardContent, CardHeader, Checkbox, DeleteConfirmModal, Modal,
@@ -44,20 +44,18 @@ const orderLabel = (order: Order) => {
 };
 
 /**
- * One row the delete square will remove.
+ * One row the archive square will take off the list.
  *
- * The two kinds are removed by different endpoints — a receipt through
- * `DELETE /payments/transactions/:id`, a custom order through `DELETE /orders/:id`
- * — so the batch carries which is which rather than the table re-deriving it from
- * the id at delete time.
+ * The two kinds go through different endpoints — a receipt through
+ * `POST /payments/transactions/:id/archive`, a custom order through
+ * `POST /orders/:id/archive` — so the batch carries which is which rather than the
+ * table re-deriving it from the id at archive time.
  */
-interface DeletableRecord {
+interface ArchivableRecord {
   kind: 'receipt' | 'order';
   id: string;
   /** What the confirmation names it by. */
   label: string;
-  /** A receipt that has not been voided yet, so deleting it reverses it first. */
-  reverses: boolean;
 }
 
 interface RetailSalesTableProps {
@@ -114,22 +112,27 @@ interface RetailSalesTableProps {
  *  - **Void** reverses a sale — the stock goes back and the record stays, marked
  *    voided, so the slip in the customer's hand still has something to be checked
  *    against. Offered for a `completed` sale only; there is nothing left to
- *    reverse on one that has already been voided.
- *  - **Delete** removes the record for good. Offered for **everything** in the
- *    list: a voided receipt, a live receipt (which is reversed on the way out, so
- *    the stock is not quietly lost), and a custom order, which is removed through
- *    the orders endpoint because it is a job rather than a sale.
+ *    reverse on one that has already been voided. This is the "that was a
+ *    mistake" action.
+ *  - **Archive** takes the record off the list. Offered for **everything** — a
+ *    receipt or a custom order, live or voided. It moves nothing: no stock is
+ *    returned and no sale stops counting as revenue. This is the "clear out
+ *    piled-up receipts" action, and it is the one the shop asked for.
  *
- * So every row is tickable, and the delete square acts on whatever is ticked. The
+ * So every row is tickable, and the archive square acts on whatever is ticked. The
  * void square narrows to its own half, so a mixed selection cannot make it fail
- * on a row it would refuse. Before this, a voided receipt and a custom order had
- * no checkbox at all — once a sale had been reversed, or a job had been booked,
- * there was no action in this list that could reach the record.
+ * on a row it would refuse.
+ *
+ * Archiving replaced a delete here on purpose. Deleting a sale reversed it first,
+ * which returned its stock, and deleting an order released its stock — both right
+ * for a mistake, and both wrong for a real sale whose goods went out months ago:
+ * returning that stock overstates the shelf, silently. A delete also dropped the
+ * sale out of revenue, so tidying a list quietly changed the books.
  */
 export function RetailSalesTable({ onNewOrder, onRefresh, isRefreshing = false }: RetailSalesTableProps) {
   const { items: inventory } = useInventory();
-  const { orders, deleteOrder } = useOrders();
-  const { transactions, error: transactionError, voidTransaction, deleteTransaction } = usePOSTransactions({ inventory });
+  const { orders, archiveOrder } = useOrders();
+  const { transactions, error: transactionError, voidTransaction, archiveTransaction } = usePOSTransactions({ inventory });
   /** Every piece of paper this list can reopen, frozen at the moment of sale. */
   const receipts = usePOSReceipts();
 
@@ -155,10 +158,10 @@ export function RetailSalesTable({ onNewOrder, onRefresh, isRefreshing = false }
    *  `transactionError`, which reports a load/void failure generically. */
   const [voidError, setVoidError] = useState<string | null>(null);
 
-  const [salesToDelete, setSalesToDelete] = useState<DeletableRecord[]>([]);
-  const [isDeleting, setIsDeleting] = useState(false);
-  /** Which of a batch could not be erased, and are therefore still in the list. */
-  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [recordsToArchive, setRecordsToArchive] = useState<ArchivableRecord[]>([]);
+  const [isArchiving, setIsArchiving] = useState(false);
+  /** Which of a batch could not be archived, and are therefore still in the list. */
+  const [archiveError, setArchiveError] = useState<string | null>(null);
 
   /**
    * The ticked rows, split by what can be done to each.
@@ -173,23 +176,14 @@ export function RetailSalesTable({ onNewOrder, onRefresh, isRefreshing = false }
     .filter((row) => row.source === 'trx' && row.status === 'completed' && selection.selectedIds.has(row.trx!.id))
     .map((row) => row.trx!);
 
-  /** Every ticked row, tagged with the endpoint that will remove it. */
-  const selectedDeletable: DeletableRecord[] = history.filteredRows
+  /** Every ticked row, tagged with the endpoint that will archive it. */
+  const selectedArchivable: ArchivableRecord[] = history.filteredRows
     .filter((row) => selection.selectedIds.has(row.source === 'trx' ? row.trx!.id : row.order!.id))
     .map((row) =>
       row.source === 'trx'
-        ? {
-            kind: 'receipt' as const,
-            id: row.trx!.id,
-            label: saleRef(row.trx!),
-            // A live sale is reversed on the way out; one already voided is not.
-            reverses: row.status === 'completed',
-          }
-        : { kind: 'order' as const, id: row.order!.id, label: orderLabel(row.order!), reverses: false },
+        ? { kind: 'receipt' as const, id: row.trx!.id, label: saleRef(row.trx!) }
+        : { kind: 'order' as const, id: row.order!.id, label: orderLabel(row.order!) },
     );
-
-  /** How many of the pending batch are live receipts, so are reversed on the way out. */
-  const reversingCount = salesToDelete.filter((record) => record.reverses).length;
 
   // A new search term is a new result set, so go back to its first page. The
   // hook clamps anyway; this is what *returns* the user to page 1 rather than
@@ -255,24 +249,22 @@ export function RetailSalesTable({ onNewOrder, onRefresh, isRefreshing = false }
   };
 
   /**
-   * Captures the ticked records and opens the delete confirmation.
+   * Captures the ticked records and opens the archive confirmation.
    *
    * Snapshotted for the same reason the void batch is: the list can refresh
    * underneath an open dialog, and the dialog has to name the records that were
    * actually ticked.
    */
-  const openDeleteConfirm = () => {
-    if (selectedDeletable.length === 0) return;
-    setSalesToDelete(selectedDeletable);
+  const openArchiveConfirm = () => {
+    if (selectedArchivable.length === 0) return;
+    setRecordsToArchive(selectedArchivable);
   };
 
   /**
-   * Erases every record named in the confirmation, one at a time.
+   * Takes every record named in the confirmation off the list, one at a time.
    *
    * Each endpoint is single-row and a bulk route would be a backend change this
-   * screen does not need, so the loop dispatches by kind: a receipt goes through
-   * `deleteTransaction` (which reverses it first if it is still live, returning
-   * its stock), a custom order through `deleteOrder`.
+   * screen does not need, so the loop dispatches by kind.
    *
    * This loop can see its own failures, unlike the void one: both actions reject
    * per row rather than reporting through a store, so the records that survived
@@ -280,17 +272,17 @@ export function RetailSalesTable({ onNewOrder, onRefresh, isRefreshing = false }
    * message name them, and a partial failure leave the user able to retry just
    * the ones still on screen.
    */
-  const confirmDeleteSelected = async () => {
-    if (salesToDelete.length === 0 || isDeleting) return;
-    const targets = salesToDelete;
-    setDeleteError(null);
-    setIsDeleting(true);
+  const confirmArchiveSelected = async () => {
+    if (recordsToArchive.length === 0 || isArchiving) return;
+    const targets = recordsToArchive;
+    setArchiveError(null);
+    setIsArchiving(true);
     const failed: string[] = [];
     try {
       for (const record of targets) {
         try {
-          if (record.kind === 'receipt') await deleteTransaction(record.id);
-          else await deleteOrder(record.id);
+          if (record.kind === 'receipt') await archiveTransaction(record.id);
+          else await archiveOrder(record.id);
         } catch {
           // Named the way the dialog named it, so the user can find the row that
           // is still there.
@@ -300,15 +292,15 @@ export function RetailSalesTable({ onNewOrder, onRefresh, isRefreshing = false }
     } finally {
       // A throw before the close below would otherwise leave Confirm spinning on
       // a dialog that never goes away.
-      setIsDeleting(false);
+      setIsArchiving(false);
     }
-    setSalesToDelete([]);
+    setRecordsToArchive([]);
     selection.clear();
 
     if (failed.length > 0) {
       const verb = failed.length === 1 ? 'is' : 'are';
-      setDeleteError(
-        `We couldn't delete ${failed.length} of ${targets.length} records: ${failed.join(', ')}. ${failed.length === 1 ? 'It' : 'They'} ${verb} still in the list — please try again. If it keeps happening, contact your administrator.`,
+      setArchiveError(
+        `We couldn't archive ${failed.length} of ${targets.length} records: ${failed.join(', ')}. ${failed.length === 1 ? 'It' : 'They'} ${verb} still in the list — please try again. If it keeps happening, contact your administrator.`,
       );
     }
   };
@@ -317,7 +309,7 @@ export function RetailSalesTable({ onNewOrder, onRefresh, isRefreshing = false }
     <>
       {transactionError && <InlineAlert message={transactionError} className="text-2xs" />}
       {voidError && <InlineAlert message={voidError} onDismiss={() => setVoidError(null)} className="text-2xs" />}
-      {deleteError && <InlineAlert message={deleteError} onDismiss={() => setDeleteError(null)} className="text-2xs" />}
+      {archiveError && <InlineAlert message={archiveError} onDismiss={() => setArchiveError(null)} className="text-2xs" />}
 
       <Card padding="none" className="overflow-hidden">
         <CardHeader className="mb-0 flex-col gap-3 border-b p-4 md:flex-row md:items-center md:justify-end">
@@ -366,24 +358,28 @@ export function RetailSalesTable({ onNewOrder, onRefresh, isRefreshing = false }
               <Ban className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
             {/*
-              The delete control, and the table's only way to take a record out of
-              the history for good. It lights up for ANY ticked row, because
-              everything in this list can be removed: a voided receipt, a live
-              receipt (reversed on the way out, so its stock goes back), and a
-              custom order, which is removed through the orders endpoint because
-              it is a job rather than a sale.
+              The archive control, and the table's way of clearing out piled-up
+              records. It lights up for ANY ticked row — a receipt or a custom
+              order, live or voided — because archiving works the same for every
+              kind: the row leaves the list and nothing else moves.
+
+              It deliberately does NOT reverse a sale or release an order's stock.
+              Deleting did, and that is wrong for the record this control exists
+              for: an old receipt whose goods went out months ago. Returning that
+              stock would overstate what is on the shelf, and removing the sale
+              outright would drop it out of revenue.
             */}
             <Button
               type="button"
               variant="secondary"
               size="icon"
-              disabled={selectedDeletable.length === 0}
-              onClick={openDeleteConfirm}
-              aria-label={selectedDeletable.length > 0 ? `Delete ${selectedDeletable.length} selected record${selectedDeletable.length === 1 ? '' : 's'}` : 'Delete selected records'}
-              title={selectedDeletable.length === 0 ? 'Tick the records you want to delete first.' : `Delete ${selectedDeletable.length} record${selectedDeletable.length === 1 ? '' : 's'}`}
+              disabled={selectedArchivable.length === 0}
+              onClick={openArchiveConfirm}
+              aria-label={selectedArchivable.length > 0 ? `Archive ${selectedArchivable.length} selected record${selectedArchivable.length === 1 ? '' : 's'}` : 'Archive selected records'}
+              title={selectedArchivable.length === 0 ? 'Tick the records you want to archive first.' : `Archive ${selectedArchivable.length} record${selectedArchivable.length === 1 ? '' : 's'}`}
               className="shrink-0"
             >
-              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <Archive className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
             {/*
               The same "+" the other list tables carry, to the right of the action
@@ -634,34 +630,32 @@ export function RetailSalesTable({ onNewOrder, onRefresh, isRefreshing = false }
       />
 
       {/*
-        The plain delete dialog, with no qualifying line — and that is the point.
+        The archive confirmation, and it says "archive" everywhere for the same
+        reason the void one says "void".
 
-        The void confirmation above has to talk the user out of reading it as a
-        delete, because it is not one. This one is: the record goes for good.
-        "This action cannot be undone" is the shared dialog's own sentence and here
-        it is literally true, so there is nothing to add to it — except when a
-        receipt that has not been voided yet is in the batch, because then
-        something DOES happen on the way out that the user should know about: the
-        sale is reversed first, so its stock goes back.
+        The closing sentence is what makes this control trustworthy: it states
+        outright that stock and sales figures do not move. Both of the destructive
+        paths used to move them — deleting returned a sale's stock and dropped it
+        out of revenue — so a user clearing out old receipts had no way to know
+        that tidying a list was quietly rewriting their books. Archiving does not,
+        and the dialog says so.
+
+        It stops short of promising the user can undo it themselves, because there
+        is no restore control yet. The record IS kept — the flag can be cleared —
+        but saying "you can bring these back" would point at a button that does not
+        exist, and this dialog is the one place the user is being told the truth
+        about what is about to happen.
       */}
       <DeleteConfirmModal
-        isOpen={salesToDelete.length > 0}
-        itemLabels={salesToDelete.map((record) => record.label)}
-        isBusy={isDeleting}
-        onClose={() => setSalesToDelete([])}
-        onConfirm={confirmDeleteSelected}
-      >
-        {reversingCount > 0 && (
-          <p className="text-sm text-app-ink dark:text-zinc-100">
-            {reversingCount === 1
-              ? 'One of these sales has not been voided yet'
-              : `${reversingCount} of these sales have not been voided yet`}
-            {' — '}
-            {reversingCount === 1 ? 'it is' : 'they are'} reversed first, so the stock goes back to
-            inventory. Everything named above is then removed for good.
-          </p>
-        )}
-      </DeleteConfirmModal>
+        isOpen={recordsToArchive.length > 0}
+        itemLabels={recordsToArchive.map((record) => record.label)}
+        isBusy={isArchiving}
+        onClose={() => setRecordsToArchive([])}
+        onConfirm={confirmArchiveSelected}
+        title="Confirm Archive"
+        verb="archive"
+        note="These leave the list. Their stock and sales figures are not changed, and the record itself is kept — nothing is deleted."
+      />
 
       {/*
         Reads the frozen document, never live state — a historical record has no

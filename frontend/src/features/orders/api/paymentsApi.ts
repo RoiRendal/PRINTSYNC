@@ -76,6 +76,17 @@ export function createPaymentsApi(client: ApiClient = apiClient) {
      */
     remove: (id: string) => client.delete<void>(`/payments/transactions/${id}`),
     /**
+     * Hides a receipt from the till history without touching the books.
+     *
+     * The deliberate sibling of `remove`, not a softer name for it: `remove`
+     * reverses the sale first, which returns its stock. That is right for a
+     * mis-rung sale but wrong for a real one the shop is simply tidying away — the
+     * goods went out months ago, and putting them back would overstate the shelf.
+     * A delete also drops the sale out of revenue; this keeps it counting.
+     */
+    archive: (id: string) =>
+      client.post<void, Record<string, never>>(`/payments/transactions/${id}/archive`, {}),
+    /**
      * Finds the sale a checkout attempt committed under `key`, if it committed.
      *
      * Resolves to `null` when nothing carries the key, which is an ordinary

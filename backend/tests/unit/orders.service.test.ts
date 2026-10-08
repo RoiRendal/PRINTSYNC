@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import {
+  archiveOrder,
   createOrder,
   deleteOrder,
   exportOrders,
@@ -269,6 +270,18 @@ describe('orders.service', () => {
       db.queueTable('order_payments', { data: [], error: null });
 
       await assertAppError(() => listOrders(db.client, { page: 1, limit: 20 }, BRANCH), 503, 'ORDER_ITEMS_LOOKUP_FAILED');
+    });
+
+    it('hides archived jobs from the board', async () => {
+      // The whole point of archiving: the job leaves the list. A list that forgot
+      // this predicate would still return it, and no other assertion could tell.
+      const db = createFakeSupabase();
+      queueOrderList(db, [ORDER_ROW]);
+      queueShopTimeZone(db);
+
+      await listOrders(db.client, { page: 1, limit: 20 }, BRANCH);
+
+      assert.ok(FakeSupabase.hasFilter(db.callsFor('orders')[0], 'is', ['archived_at', null]));
     });
   });
 
@@ -754,6 +767,49 @@ describe('orders.service', () => {
       assert.equal(rpcPayload.p_audit_request_id, 'req-test-1');
       assert.equal(rpcPayload.p_audit_ip_address, '203.0.113.9');
       assert.equal(rpcPayload.p_audit_user_agent, 'till/1.0');
+    });
+  });
+
+  /**
+   * Taking a job off the board without destroying it.
+   *
+   * The property that matters most is the one it does NOT share with `deleteOrder`:
+   * it must never call the delete RPC, because that releases the job's stock back
+   * to inventory. For a finished job the material is gone, and putting it back
+   * would overstate the shelf.
+   */
+  describe('archiveOrder', () => {
+    it('stamps archived_at, scoped to the caller\'s branch, and releases no stock', async () => {
+      const db = createFakeSupabase();
+      db.queueTable('orders', { data: { id: 'order-1' }, error: null });
+      db.queueTable('orders', { data: null, error: null });
+
+      await archiveOrder(db.client, 'order-1', BRANCH);
+
+      const update = db.lastCall('orders', 'update');
+      const payload = update?.payload as Record<string, unknown>;
+      assert.ok(typeof payload.archived_at === 'string' && payload.archived_at.length > 0);
+      // Only the flag — no status change, and nothing that could move stock.
+      assert.deepEqual(Object.keys(payload), ['archived_at']);
+      assert.ok(FakeSupabase.hasFilter(update, 'eq', ['branch_id', BRANCH]));
+      // The stock-releasing RPC is the whole difference from delete.
+      assert.equal(db.callsFor('delete_order_with_items').length, 0);
+    });
+
+    it('refuses an order outside the caller\'s branch, and writes nothing', async () => {
+      const db = createFakeSupabase();
+      db.queueTable('orders', { data: null, error: null });
+
+      await assertAppError(() => archiveOrder(db.client, 'order-1', BRANCH), 404, 'ORDER_NOT_FOUND');
+      assert.equal(db.callsFor('orders', 'update').length, 0);
+    });
+
+    it('maps an update failure to a 400 ORDER_ARCHIVE_FAILED', async () => {
+      const db = createFakeSupabase();
+      db.queueTable('orders', { data: { id: 'order-1' }, error: null });
+      db.queueTable('orders', { data: null, error: { message: 'undefined column' } });
+
+      await assertAppError(() => archiveOrder(db.client, 'order-1', BRANCH), 400, 'ORDER_ARCHIVE_FAILED');
     });
   });
 

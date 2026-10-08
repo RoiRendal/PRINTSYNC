@@ -21,11 +21,15 @@ describe('audit/labels — actionLabel', () => {
 
   /**
    * The load-bearing case. The backend can emit an action this frontend has not
-   * been updated for, and a row showing `order.archived` is the exact thing this
+   * been updated for, and a row showing `order.reopened` is the exact thing this
    * module exists to prevent — so the fallback must be English, never the code.
+   *
+   * ⚠ These two verbs must stay OUT of the label map. `order.archived` was the
+   * example here until archiving was added, at which point this test correctly
+   * started failing: it is a check on the fallback, not on that action's wording.
    */
   it('falls back to English for an action it does not know', () => {
-    expect(actionLabel('order.archived')).toBe('Order Archived');
+    expect(actionLabel('order.reopened')).toBe('Order Reopened');
     expect(actionLabel('supplier.price_list_updated')).toBe('Supplier Price List Updated');
   });
 
@@ -182,7 +186,7 @@ describe('audit/labels — filter options', () => {
     const entities = buildEntityOptions();
 
     // "All Actions" / "All Records" plus one entry per label.
-    expect(actions).toHaveLength(36);
+    expect(actions).toHaveLength(38);
     expect(entities).toHaveLength(14);
     expect(actions[0]).toEqual({ value: '', label: 'All Actions' });
   });
