@@ -66,6 +66,10 @@ const ACTION_LABELS: Record<string, string> = {
   'user.updated': 'User updated',
   'user.deleted': 'User deleted',
   'user.provisioned': 'User provisioned',
+  // A password change, split out from `user.updated` so the log can answer
+  // "who reset whose password" — the one edit here that grants access to
+  // somebody else's account.
+  'user.password_reset': 'Password reset',
 };
 
 /** Plain-English label for every entity type the backend can write. */

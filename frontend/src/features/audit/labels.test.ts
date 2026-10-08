@@ -185,8 +185,10 @@ describe('audit/labels — filter options', () => {
     const actions = buildActionOptions();
     const entities = buildEntityOptions();
 
-    // "All Actions" / "All Records" plus one entry per label.
-    expect(actions).toHaveLength(40);
+    // "All Actions" / "All Records" plus one entry per label. The count is the
+    // point: adding an action to ACTION_LABELS without adding its filter would
+    // silently make it unfilterable, which is the drift this test replaced.
+    expect(actions).toHaveLength(41);
     expect(entities).toHaveLength(14);
     expect(actions[0]).toEqual({ value: '', label: 'All Actions' });
   });

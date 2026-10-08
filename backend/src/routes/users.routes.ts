@@ -5,29 +5,74 @@ import { authenticate } from '../middleware/authenticate.js';
 import { requirePermission } from '../middleware/authorize.js';
 import { AppError } from '../shared/errors.js';
 import { createUser, deleteUser, getUserBranch, listUsers, updateUser } from '../modules/users/users.service.js';
+import { passwordRuleViolation } from '../modules/users/passwordPolicy.js';
 import { writeAuditLog } from '../services/auditLogService.js';
 import { publishDataChange } from '../services/domainEventBus.js';
 import { parsePaginationQuery } from '../shared/pagination.js';
 
 export const usersRouter = Router();
 
+/*
+ * Every field that can be rejected carries its own sentence.
+ *
+ * They used to share one: `INVALID_USER_REQUEST` with "The user details are
+ * invalid." That names neither the field nor the problem, so an eight-character
+ * password one character short and an email with no `@` produced the same
+ * message, and a manager re-read the whole form looking for the fault. The
+ * messages below are what the dialog shows, so each one has to stand on its own.
+ *
+ * `password` is deliberately only `string | undefined` here: its rule lives in
+ * `passwordPolicy.ts`, which answers with a sentence of its own. Length in the
+ * schema as well would mean two places to change the floor, and the second one
+ * would be the one that gets forgotten.
+ */
 const userSchema = z.object({
-  name: z.string().trim().min(1),
-  email: z.string().trim().email(),
+  name: z.string().trim().min(1, { message: "Enter the staff member's name." }),
+  email: z.string().trim().email({ message: 'Enter a valid email address.' }),
   phone: z.string().trim().default(''),
   // 'owner' is the head-office role the owner asked for. It is assignable, not a
   // hidden flag: choosing it is what sets `can_view_all_branches`, so the
   // cross-branch exception is granted by a deliberate role change rather than by a
   // boolean anyone could flip.
-  role: z.enum(['admin', 'staff', 'owner']),
+  // Carries its own sentence for the same reason the others do. Zod's default
+  // for a failed enum is `Invalid option: expected one of "admin"|"staff"|"owner"`,
+  // which is the schema's vocabulary rather than the form's — and the header
+  // above promises a sentence for every field that can be rejected.
+  role: z.enum(['admin', 'staff', 'owner'], { message: 'Choose a role for this account.' }),
   position: z.string().trim().default(''),
   // Required: every account belongs to exactly one branch (the owner's rule).
   // There is no sensible default — silently filing a new hire under Balayan is how
   // a Nasugbu staff member ends up seeing the wrong stock.
-  branchId: z.string().uuid(),
+  branchId: z.string().uuid({ message: 'Choose a branch for this account.' }),
   createdAt: z.string().trim().optional(),
-  password: z.string().min(8).optional(),
+  password: z.string().optional(),
 });
+
+/**
+ * Refuses a request the schema rejected, saying which field is wrong.
+ *
+ * Zod lists every field it dislikes. Only the first is used: a dialog that opens
+ * with six complaints reads as a wall, and fixing the name does not also require
+ * hearing that the email is malformed.
+ */
+function rejectInvalidUser(error: z.ZodError): never {
+  throw new AppError(400, 'INVALID_USER_REQUEST', error.issues[0]?.message ?? 'The user details are invalid.');
+}
+
+/**
+ * Applies the password rule to a submitted password.
+ *
+ * Absent means "leave it alone" — the store drops an empty password before it
+ * reaches the API, so `undefined` is how an edit that changes a name but not the
+ * password arrives, and it is not a violation. A create that arrives without one
+ * is caught later by `createUser`, which has the better sentence for it
+ * ("A password is required when creating a user.").
+ */
+function assertPasswordAllowed(password: string | undefined): void {
+  if (password === undefined) return;
+  const violation = passwordRuleViolation(password);
+  if (violation) throw new AppError(400, 'INVALID_USER_REQUEST', violation);
+}
 
 function getSupabase() {
   const supabase = getSupabaseAdminClient();
@@ -73,7 +118,8 @@ usersRouter.get('/', authenticate, requirePermission('users.read'), async (reque
 
 usersRouter.post('/', authenticate, requirePermission('users.manage'), async (request, response) => {
   const parsed = userSchema.safeParse(request.body);
-  if (!parsed.success) throw new AppError(400, 'INVALID_USER_REQUEST', 'The user details are invalid.');
+  if (!parsed.success) rejectInvalidUser(parsed.error);
+  assertPasswordAllowed(parsed.data.password);
   const createdUser = await createUser(getSupabase(), parsed.data);
   await writeAuditLog(getSupabase(), {
     actorId: request.auth?.user.id,
@@ -95,14 +141,29 @@ usersRouter.post('/', authenticate, requirePermission('users.manage'), async (re
 
 usersRouter.patch('/:id', authenticate, requirePermission('users.manage'), async (request, response) => {
   const parsed = userSchema.safeParse(request.body);
-  if (!parsed.success) throw new AppError(400, 'INVALID_USER_REQUEST', 'The user details are invalid.');
+  if (!parsed.success) rejectInvalidUser(parsed.error);
+  assertPasswordAllowed(parsed.data.password);
   const updatedUser = await updateUser(getSupabase(), getUserId(request), parsed.data);
+  /*
+   * A password change gets its own action rather than hiding inside
+   * `user.updated`.
+   *
+   * It used to be recorded as `user.updated` with `metadata: { role }`, which is
+   * the same row an edit to somebody's job title writes. So the one thing an
+   * admin can do here that lets them *into* somebody else's account was
+   * indistinguishable, in the only record the system keeps, from correcting a
+   * typo — and there is no other place to look, because a staff member cannot
+   * change their own password and there is no reset flow. Naming it separately
+   * is what makes "who reset whose password, and when" a question the audit log
+   * can answer.
+   */
+  const passwordChanged = parsed.data.password !== undefined;
   await writeAuditLog(getSupabase(), {
     actorId: request.auth?.user.id,
-    action: 'user.updated',
+    action: passwordChanged ? 'user.password_reset' : 'user.updated',
     entityType: 'user',
     entityId: updatedUser.id,
-    metadata: { role: updatedUser.role },
+    metadata: passwordChanged ? { role: updatedUser.role, passwordChanged: true } : { role: updatedUser.role },
     ipAddress: request.ip,
     userAgent: request.get('user-agent'),
   });

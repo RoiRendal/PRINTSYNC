@@ -40,6 +40,14 @@ import { TOOLBAR_ROW_CLASS, TOOLBAR_SEARCH_WIDTH_CLASS } from '../../../shared/l
 import type { RbacRole, UserSummary } from '../types';
 import { useBranches } from '../hooks/useBranches';
 import { isAdminTier, normalizeAccess } from '../utils/access';
+import {
+  PASSWORD_HINT_CREATE,
+  PASSWORD_HINT_EDIT,
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  passwordRuleViolation,
+} from '../utils/passwordRule';
+import { PasswordStrengthMeter } from '../components/PasswordStrengthMeter';
 import { useAuth } from '../../../app/stores/useAuthStore';
 
 interface FormState {
@@ -234,6 +242,15 @@ export default function UserManagement() {
   };
 
   const roleAccessOptions = isAdminTier(form.role) ? ADMIN_PAGE_ACCESS : STAFF_PAGE_ACCESS;
+
+  /*
+   * The password, judged by the same rule the API applies.
+   *
+   * `null` for an empty field, which on edit means "do not change it" — that is
+   * not a violation, and this is the only place that distinction is visible to
+   * the manager.
+   */
+  const passwordProblem = form.password === '' ? null : passwordRuleViolation(form.password);
 
   /**
    * A branch id as its name, for the directory.
@@ -481,7 +498,43 @@ export default function UserManagement() {
               ariaLabel="Date created"
               placeholder="YYYY-MM-DD"
             />
-            <Input className="md:col-span-2" required={!editingUserId} type="password" value={form.password} onChange={(e) => setForm((prev) => ({ ...prev, password: e.target.value }))} placeholder="Password" />
+            {/*
+              The one field on this form that says what it wants, before the
+              manager submits.
+
+              Everything else is a placeholder — including this one, until now —
+              and a placeholder stops being visible the moment you start typing,
+              which is exactly when the rule matters. So the requirement lives
+              underneath the field as real text, and it changes with the mode:
+              on create it is the rule, on edit it is "leave blank to keep",
+              because an empty password here means "do not touch it" and the
+              dialog gives no other hint of that.
+
+              While the password is unacceptable the hint is replaced by the
+              reason — one sentence, in the place the eye already is — and the
+              submit button is disabled. Both are the same `passwordRuleViolation`
+              the API applies, run against the same blocklist, so nothing here
+              promises a password that will be refused a moment later.
+            */}
+            <div className="md:col-span-2">
+              <Input
+                required={!editingUserId}
+                minLength={PASSWORD_MIN_LENGTH}
+                maxLength={PASSWORD_MAX_LENGTH}
+                type="password"
+                value={form.password}
+                onChange={(e) => setForm((prev) => ({ ...prev, password: e.target.value }))}
+                placeholder={editingUserId ? 'New password' : 'Password'}
+              />
+              {passwordProblem ? (
+                <p className="mt-1.5 text-xs text-red-700 dark:text-red-300">{passwordProblem}</p>
+              ) : (
+                <p className="mt-1.5 text-xs text-app-text-muted dark:text-zinc-500">
+                  {editingUserId ? PASSWORD_HINT_EDIT : PASSWORD_HINT_CREATE}
+                </p>
+              )}
+              {form.password !== '' && <PasswordStrengthMeter password={form.password} />}
+            </div>
           </div>
 
           <SurfaceCard className="space-y-3 p-3">
@@ -512,7 +565,9 @@ export default function UserManagement() {
 
           <div className="flex justify-end gap-2 border-t pt-4">
             <Button type="button" variant="secondary" onClick={closeModal} disabled={isSaving}>Cancel</Button>
-            <Button type="submit" variant="primary" isLoading={isSaving}>{editingUserId ? 'Save Changes' : 'Create User'}</Button>
+            <Button type="submit" variant="primary" isLoading={isSaving} disabled={passwordProblem !== null}>
+              {editingUserId ? 'Save Changes' : 'Create User'}
+            </Button>
           </div>
         </form>
       </Modal>
