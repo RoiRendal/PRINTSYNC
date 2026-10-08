@@ -153,16 +153,20 @@ export function ArchivedRecordsTable({ onRefresh, isRefreshing = false }: Archiv
       {restoreError && <InlineAlert message={restoreError} onDismiss={() => setRestoreError(null)} className="text-2xs" />}
 
       <Card padding="none" className="overflow-hidden">
-        <CardHeader className="mb-0 flex-col gap-3 border-b p-4 md:flex-row md:items-center md:justify-between">
-          {/*
-            The one sentence that explains this screen. It is worth the line: this
-            is the only place a user can learn that archiving did NOT delete
-            anything and did NOT move stock, which is the whole reason they can
-            safely clear out receipts at all.
-          */}
-          <p className="text-2xs text-app-text-muted dark:text-zinc-400">
-            Receipts and jobs taken off their lists. Restoring puts a record back where it was — nothing here was deleted, and no stock or sales figure was ever changed.
-          </p>
+        {/*
+          The header is the toolbar alone — the same class list the retail card
+          uses, verified identical in the browser rather than assumed.
+
+          Note the toolbar is a full-width row inside it, so `justify-end` has
+          nothing to push and the controls read from the left; that is how the
+          retail card behaves too, and matching it is the point.
+
+          The header briefly carried a sentence explaining the archive and what
+          restoring does. Removed on request: the tabs beside this one say what
+          they hold, the Restore square says what it does, and the confirmation
+          says what changes.
+        */}
+        <CardHeader className="mb-0 flex-col gap-3 border-b p-4 md:flex-row md:items-center md:justify-end">
           <div className={TOOLBAR_ROW_CLASS}>
             <SearchInput className={TOOLBAR_SEARCH_WIDTH_CLASS} aria-label="Filter the archive" value={history.historySearchTerm} onChange={(e) => history.setHistorySearchTerm(e.target.value)} />
             <Button
