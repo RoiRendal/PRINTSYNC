@@ -8,6 +8,7 @@ import {
   exportOrders,
   getOrder,
   listOrders,
+  restoreOrder,
   updateOrder,
   type OrderLineItem,
 } from '../../src/modules/orders/orders.service.js';
@@ -281,7 +282,22 @@ describe('orders.service', () => {
 
       await listOrders(db.client, { page: 1, limit: 20 }, BRANCH);
 
-      assert.ok(FakeSupabase.hasFilter(db.callsFor('orders')[0], 'is', ['archived_at', null]));
+      const call = db.callsFor('orders')[0];
+      assert.ok(FakeSupabase.hasFilter(call, 'is', ['archived_at', null]));
+      // And not the opposite one: carrying both would return nothing at all.
+      assert.equal(FakeSupabase.filterOf(call, 'not'), undefined);
+    });
+
+    it('reads the archive when asked, with the opposite predicate', async () => {
+      const db = createFakeSupabase();
+      queueOrderList(db, [{ ...ORDER_ROW, archived_at: '2026-10-08T00:00:00.000Z' }]);
+      queueShopTimeZone(db);
+
+      await listOrders(db.client, { page: 1, limit: 20 }, BRANCH, undefined, true);
+
+      const call = db.callsFor('orders')[0];
+      assert.ok(FakeSupabase.hasFilter(call, 'not', ['archived_at', 'is', null]));
+      assert.equal(FakeSupabase.filterOf(call, 'is'), undefined);
     });
   });
 
@@ -810,6 +826,42 @@ describe('orders.service', () => {
       db.queueTable('orders', { data: null, error: { message: 'undefined column' } });
 
       await assertAppError(() => archiveOrder(db.client, 'order-1', BRANCH), 400, 'ORDER_ARCHIVE_FAILED');
+    });
+  });
+
+  /**
+   * Putting a job back on the board — the counterpart that makes archiving
+   * reversible, and the reason it is not a delete with extra steps.
+   */
+  describe('restoreOrder', () => {
+    it('clears archived_at, scoped to the caller\'s branch, and releases no stock', async () => {
+      const db = createFakeSupabase();
+      db.queueTable('orders', { data: { id: 'order-1' }, error: null });
+      db.queueTable('orders', { data: null, error: null });
+
+      await restoreOrder(db.client, 'order-1', BRANCH);
+
+      const update = db.lastCall('orders', 'update');
+      assert.deepEqual(update?.payload, { archived_at: null });
+      assert.ok(FakeSupabase.hasFilter(update, 'eq', ['branch_id', BRANCH]));
+      // Archiving never released the job's stock, so restoring must not touch it.
+      assert.equal(db.callsFor('delete_order_with_items').length, 0);
+    });
+
+    it('refuses an order outside the caller\'s branch, and writes nothing', async () => {
+      const db = createFakeSupabase();
+      db.queueTable('orders', { data: null, error: null });
+
+      await assertAppError(() => restoreOrder(db.client, 'order-1', BRANCH), 404, 'ORDER_NOT_FOUND');
+      assert.equal(db.callsFor('orders', 'update').length, 0);
+    });
+
+    it('maps an update failure to a 400 ORDER_RESTORE_FAILED', async () => {
+      const db = createFakeSupabase();
+      db.queueTable('orders', { data: { id: 'order-1' }, error: null });
+      db.queueTable('orders', { data: null, error: { message: 'undefined column' } });
+
+      await assertAppError(() => restoreOrder(db.client, 'order-1', BRANCH), 400, 'ORDER_RESTORE_FAILED');
     });
   });
 

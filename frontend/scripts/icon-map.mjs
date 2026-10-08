@@ -53,6 +53,7 @@ export const ICON_MAP = {
   ShoppingCart: 'cart',
   Sun: 'sunny',
   Trash2: 'trash',
+  Undo: 'arrow-undo',
   User: 'person',
   UserCircle: 'person-circle',
   Users: 'people',

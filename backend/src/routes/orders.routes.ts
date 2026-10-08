@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { getSupabaseAdminClient } from '../integrations/supabase/adminClient.js';
 import { authenticate } from '../middleware/authenticate.js';
 import { requirePermission } from '../middleware/authorize.js';
-import { archiveOrder, createOrder, deleteOrder, getOrder, getOrdersSummary, listOrders, updateOrder } from '../modules/orders/orders.service.js';
+import { archiveOrder, createOrder, deleteOrder, getOrder, getOrdersSummary, listOrders, restoreOrder, updateOrder } from '../modules/orders/orders.service.js';
 import { ORDER_STATUSES } from '../modules/orders/orderStatuses.js';
 import { AppError } from '../shared/errors.js';
 import { sendSuccess } from '../shared/apiResponse.js';
@@ -67,6 +67,15 @@ export const orderSchema = z.object({
  */
 const listOrdersQuerySchema = paginationQuerySchema.extend({
   status: z.enum(ORDER_STATUSES).optional(),
+  /**
+   * Reads the archive instead of the board.
+   *
+   * A string, not a boolean, because it arrives as a query parameter and
+   * `z.coerce.boolean()` would read the literal `"false"` as `true` — every
+   * non-empty string is truthy. Only `"true"` means the archive; anything else,
+   * including its absence, means the live board.
+   */
+  archived: z.literal('true').optional(),
 });
 
 export const updateSchema = orderSchema.partial().extend({
@@ -96,8 +105,8 @@ ordersRouter.get('/', authenticate, requirePermission('orders.read'), async (req
   if (!parsed.success) {
     throw new AppError(400, 'INVALID_ORDER_QUERY', 'The order filters are invalid.');
   }
-  const { status, ...pagination } = parsed.data;
-  sendSuccess(response, await listOrders(getSupabase(), pagination, getCallerBranch(request), status));
+  const { status, archived, ...pagination } = parsed.data;
+  sendSuccess(response, await listOrders(getSupabase(), pagination, getCallerBranch(request), status, archived === 'true'));
 });
 
 /*
@@ -197,6 +206,31 @@ ordersRouter.post('/:id/archive', authenticate, requirePermission('orders.delete
   await writeAuditLog(getSupabase(), {
     actorId: request.auth.user.id,
     action: 'order.archived',
+    entityType: 'order',
+    entityId: orderId,
+  });
+  publishDataChange(branchId, 'orders');
+  response.status(204).send();
+});
+
+/**
+ * Puts an archived job back on the board.
+ *
+ * Gated on `orders.delete`, the same key as archive and delete. Restoring is the
+ * WEAKEST of the three acts, so anyone who may hide a job may certainly unhide
+ * one; a separate key would only have to be granted to the same two roles.
+ *
+ * No stock moves and the job never stopped counting in reporting, so `inventory`
+ * is deliberately not announced — the board only has to pick the row back up.
+ */
+ordersRouter.post('/:id/restore', authenticate, requirePermission('orders.delete'), async (request, response) => {
+  if (!request.auth) throw new AppError(401, 'AUTHENTICATION_REQUIRED', 'Authentication is required.');
+  const orderId = getOrderId(request);
+  const branchId = getCallerBranch(request);
+  await restoreOrder(getSupabase(), orderId, branchId);
+  await writeAuditLog(getSupabase(), {
+    actorId: request.auth.user.id,
+    action: 'order.restored',
     entityType: 'order',
     entityId: orderId,
   });

@@ -59,7 +59,22 @@ export function readInsufficientStock(error: unknown): InsufficientStockDetails 
 
 export function createPaymentsApi(client: ApiClient = apiClient) {
   return {
-    list: (query?: { page?: number; limit?: number }) => client.get<PaginatedResponse<PaymentTransaction>>('/payments/transactions', query),
+    /**
+     * `query.archived` reads the archive instead of the live history.
+     *
+     * The wire value is the string `'true'`: the server reads exactly that, and
+     * treats anything else — including a boolean `false` serialized as
+     * `archived=false` — as "the live history". Sending a value the endpoint does
+     * not model is a request that lies about itself, so the flag is omitted rather
+     * than sent as `false`. Translated here so no caller has to know.
+     */
+    list: (query?: { page?: number; limit?: number; archived?: boolean }) => {
+      const { archived, ...rest } = query ?? {};
+      return client.get<PaginatedResponse<PaymentTransaction>>(
+        '/payments/transactions',
+        archived ? { ...rest, archived: 'true' } : rest,
+      );
+    },
     create: (payload: CreatePaymentTransaction) => client.post<PaymentTransaction, CreatePaymentTransaction>('/payments/transactions', payload),
     void: (id: string) => client.post<PaymentTransaction, Record<string, never>>(`/payments/transactions/${id}/void`, {}),
     /**
@@ -86,6 +101,15 @@ export function createPaymentsApi(client: ApiClient = apiClient) {
      */
     archive: (id: string) =>
       client.post<void, Record<string, never>>(`/payments/transactions/${id}/archive`, {}),
+    /**
+     * Puts an archived receipt back in the history.
+     *
+     * The counterpart of `archive`, and why archiving is reversible: nothing was
+     * destroyed, so only the flag is cleared. No stock is returned — archiving never
+     * took any.
+     */
+    restore: (id: string) =>
+      client.post<void, Record<string, never>>(`/payments/transactions/${id}/restore`, {}),
     /**
      * Finds the sale a checkout attempt committed under `key`, if it committed.
      *

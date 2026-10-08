@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { getSupabaseAdminClient } from '../integrations/supabase/adminClient.js';
 import { authenticate } from '../middleware/authenticate.js';
 import { requirePermission } from '../middleware/authorize.js';
-import { archiveTransaction, createTransaction, deleteTransaction, findTransactionByIdempotencyKey, getTransaction, listTransactions, voidTransaction } from '../modules/payments/payments.service.js';
+import { archiveTransaction, createTransaction, deleteTransaction, findTransactionByIdempotencyKey, getTransaction, listTransactions, restoreTransaction, voidTransaction } from '../modules/payments/payments.service.js';
 import { AppError } from '../shared/errors.js';
 import { sendSuccess } from '../shared/apiResponse.js';
 import { getCallerBranch } from '../shared/branchContext.js';
@@ -56,8 +56,17 @@ function getTransactionId(request: { params: Record<string, string | string[] | 
   return id;
 }
 
+/**
+ * The till history, or the archive of it.
+ *
+ * `?archived=true` reads the archive — the same list with the opposite predicate,
+ * not a second endpoint, because a receipt is in exactly one of the two. It is
+ * `payments.read` either way: reading what was archived is not a stronger act than
+ * reading what is live.
+ */
 paymentsRouter.get('/transactions', authenticate, requirePermission('payments.read'), async (request, response) => {
-  sendSuccess(response, await listTransactions(getSupabase(), parsePaginationQuery(request.query), getCallerBranch(request)));
+  const archived = request.query.archived === 'true';
+  sendSuccess(response, await listTransactions(getSupabase(), parsePaginationQuery(request.query), getCallerBranch(request), archived));
 });
 
 const idempotencyKeySchema = z.string().uuid();
@@ -168,6 +177,31 @@ paymentsRouter.post('/transactions/:id/archive', authenticate, requirePermission
   await writeAuditLog(getSupabase(), {
     actorId: request.auth.user.id,
     action: 'transaction.archived',
+    entityType: 'sales_transaction',
+    entityId: transactionId,
+  });
+  publishDataChange(branchId, 'payments');
+  response.status(204).send();
+});
+
+/**
+ * Puts an archived receipt back in the till history.
+ *
+ * Gated on `payments.delete`, the same key as archive and delete. Restoring is the
+ * WEAKEST of the three acts, so anyone who may hide a receipt may certainly
+ * unhide one; a separate key would only have to be granted to the same two roles.
+ *
+ * Nothing about stock or revenue moves — archiving never touched them — so only
+ * `payments` is announced: the history has to pick the row back up, and that is all.
+ */
+paymentsRouter.post('/transactions/:id/restore', authenticate, requirePermission('payments.delete'), async (request, response) => {
+  if (!request.auth) throw new AppError(401, 'AUTHENTICATION_REQUIRED', 'Authentication is required.');
+  const transactionId = getTransactionId(request);
+  const branchId = getCallerBranch(request);
+  await restoreTransaction(getSupabase(), transactionId, branchId);
+  await writeAuditLog(getSupabase(), {
+    actorId: request.auth.user.id,
+    action: 'transaction.restored',
     entityType: 'sales_transaction',
     entityId: transactionId,
   });

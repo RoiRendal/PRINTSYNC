@@ -47,8 +47,18 @@ export type OrderListFilters = { status?: OrderStatus };
 
 export function createOrdersApi(client: ApiClient = apiClient) {
   return {
-    list: (query?: { page?: number; limit?: number } & OrderListFilters) =>
-      client.get<PaginatedResponse<Order>>('/orders', query),
+    /**
+     * `query.archived` reads the archive instead of the board.
+     *
+     * Kept OUT of `OrderListFilters` deliberately: the stores spread that type
+     * straight into the query string, and a boolean `false` would serialize as
+     * `archived=false` — which the server rejects, because only `archived=true` is
+     * a value it accepts. Translating here means a store filter can never carry it.
+     */
+    list: (query?: { page?: number; limit?: number } & OrderListFilters & { archived?: boolean }) => {
+      const { archived, ...rest } = query ?? {};
+      return client.get<PaginatedResponse<Order>>('/orders', archived ? { ...rest, archived: 'true' } : rest);
+    },
     get: (id: string) => client.get<Order>(`/orders/${id}`),
     create: (payload: CreateOrder) => client.post<Order, CreateOrder>('/orders', payload),
     /**
@@ -74,6 +84,14 @@ export function createOrdersApi(client: ApiClient = apiClient) {
      * of reporting; this does not.
      */
     archive: (id: string) => client.post<void, Record<string, never>>(`/orders/${id}/archive`, {}),
+    /**
+     * Puts an archived job back on the board.
+     *
+     * The counterpart of `archive`, and why archiving is reversible: nothing was
+     * destroyed, so only the flag is cleared. No stock moves — archiving never
+     * released any.
+     */
+    restore: (id: string) => client.post<void, Record<string, never>>(`/orders/${id}/restore`, {}),
   };
 }
 
