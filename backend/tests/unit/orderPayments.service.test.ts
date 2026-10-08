@@ -37,6 +37,46 @@ function withOrderIn(db: FakeSupabase, branchId: string): FakeSupabase {
   return db.onTable('orders', { data: { id: ORDER_ID, branch_id: branchId }, error: null });
 }
 
+/**
+ * The order lookup the ceiling needs.
+ *
+ * `createOrderPayment` reads the order twice — once through
+ * `assertRowBelongsToBranch` (which selects `id, branch_id`) and once to learn
+ * what it is worth. The fake hands every `orders` query the same row, which is
+ * harmless: the mapper ignores keys a caller did not ask for, so one `onTable`
+ * serves both and the row only has to carry `amount` as well.
+ */
+function withOrderWorth(db: FakeSupabase, branchId: string, amount: number): FakeSupabase {
+  return db.onTable('orders', { data: { id: ORDER_ID, branch_id: branchId, amount }, error: null });
+}
+
+/**
+ * One queued response from `order_payments`, consumed in call order.
+ *
+ * `createOrderPayment` touches that table twice — a `select` to total what is
+ * already paid, then the `insert` — and the fake serves a queue in the order it
+ * drains. `onTable` cannot express this: it is one shared default, so an insert
+ * response (an object) would be handed to the balance read (which needs an
+ * array) and vice versa. Two queued responses, in call order, is the only shape
+ * that serves both.
+ *
+ * **Exactly one entry is queued.** An extra placeholder here — a `{ data: null }`
+ * "for the insert" — is not ignored: the fake hands the *next* answer to whichever
+ * query arrives, so a spare entry is consumed by the insert and the real row is
+ * never reached.
+ */
+function withExistingPayments(db: FakeSupabase, payments: Array<{ amount: number }>): FakeSupabase {
+  return db.queueTable('order_payments', {
+    data: payments.map((payment) => ({ order_id: ORDER_ID, amount: payment.amount })),
+    error: null,
+  });
+}
+
+/** The `order_payments` insert result, queued after the balance read's answer. */
+function withInsertedPayment(db: FakeSupabase, row: Record<string, unknown>): FakeSupabase {
+  return db.queueTable('order_payments', { data: row, error: null });
+}
+
 describe('listOrderPayments', () => {
   it('returns the order’s payments in newest-first order', async () => {
     const db = withOrderIn(createFakeSupabase(), CALLER_BRANCH);
@@ -94,11 +134,14 @@ describe('createOrderPayment', () => {
   const input = { orderId: ORDER_ID, amount: 750, method: 'Cash' as const, notes: '  half  ' };
 
   it('records the payment against the caller’s own order, trimming notes', async () => {
-    const db = withOrderIn(createFakeSupabase(), CALLER_BRANCH);
-    db.onTable('order_payments', {
-      data: { id: 'pay-9', order_id: ORDER_ID, amount: 750, method: 'Cash', notes: 'half', created_by: 'u1', created_at: '2026-10-02T10:00:00Z' },
-      error: null,
-    });
+    const db = withOrderWorth(createFakeSupabase(), CALLER_BRANCH, 1000);
+    /*
+     * First `order_payments` response: the balance read — a fresh order with
+     * nothing paid. Second: the insert result. The fake serves a queue in the
+     * order it drains, so these two go in call order.
+     */
+    withExistingPayments(db, []);
+    withInsertedPayment(db, { id: 'pay-9', order_id: ORDER_ID, amount: 750, change: 0, method: 'Cash', notes: 'half', created_by: 'u1', created_at: '2026-10-02T10:00:00Z' });
 
     const payment = await createOrderPayment(db.client, input, 'u1', CALLER_BRANCH);
 
@@ -106,6 +149,9 @@ describe('createOrderPayment', () => {
     const insert = db.lastCall('order_payments', 'insert');
     assert.deepEqual((insert?.payload as Record<string, unknown>).notes, 'half');
     assert.deepEqual((insert?.payload as Record<string, unknown>).created_by, 'u1');
+    // An ordinary payment applies in full and gives nothing back.
+    assert.equal((insert?.payload as Record<string, unknown>).amount, 750);
+    assert.equal((insert?.payload as Record<string, unknown>).change, 0);
   });
 
   it('refuses to attach a payment to another branch’s order, and writes nothing', async () => {
@@ -120,6 +166,8 @@ describe('createOrderPayment', () => {
     await assertAppError(() => createOrderPayment(db.client, input, 'u1', CALLER_BRANCH), 404, 'ORDER_NOT_FOUND');
 
     assert.equal(db.callsFor('order_payments', 'insert').length, 0, 'no payment may be written without the order check');
+    // The ceiling reads the order too, so it must not have been reached either.
+    assert.equal(db.callsFor('order_payments', 'select').length, 0, 'the balance must not be read for a refused order');
   });
 
   it('refuses a payment for an order that does not exist', async () => {
@@ -128,6 +176,91 @@ describe('createOrderPayment', () => {
 
     await assertAppError(() => createOrderPayment(db.client, input, 'u1', CALLER_BRANCH), 404, 'ORDER_NOT_FOUND');
     assert.equal(db.callsFor('order_payments', 'insert').length, 0);
+  });
+
+  /*
+   * The ceiling, and the change.
+   *
+   * Before this, `amount` was whatever the caller sent. A ₱2,500 tender against
+   * a ₱2,300 order was written down as ₱2,500 paid: `balanceDue` clamps at zero
+   * while `totalPaid` does not, so the order read ₱2,500 paid against a ₱2,300
+   * value and the ₱200 the customer took back was counted as revenue it never
+   * was. The tests below pin both halves — the amount that reaches the ledger,
+   * and the change that must not.
+   */
+  describe('the ceiling', () => {
+    it('applies only what is owed when the tender is larger, and records the change', async () => {
+      const db = withOrderWorth(createFakeSupabase(), CALLER_BRANCH, 2300);
+      withExistingPayments(db, []);
+      withInsertedPayment(db, { id: 'pay-9', order_id: ORDER_ID, amount: 2300, change: 200, method: 'Cash', notes: '', created_by: 'u1', created_at: '2026-10-02T10:00:00Z' });
+
+      const payment = await createOrderPayment(
+        db.client,
+        { orderId: ORDER_ID, amount: 2500, tendered: 2500, method: 'Cash' },
+        'u1',
+        CALLER_BRANCH,
+      );
+
+      const insert = db.lastCall('order_payments', 'insert');
+      assert.equal((insert?.payload as Record<string, unknown>).amount, 2300, 'the ledger takes the balance, not the tender');
+      assert.equal((insert?.payload as Record<string, unknown>).change, 200, 'the excess is recorded as change');
+      assert.equal(payment.change, 200);
+      assert.equal(payment.tendered, 2500);
+    });
+
+    it('clamps to what is still owed, not to the order total, after a deposit', async () => {
+      /*
+       * The case a naive "compare with the order amount" rule gets wrong. ₱1,000
+       * has already been paid, so ₱1,300 is owed; a ₱2,500 tender gives back
+       * ₱1,200, not ₱200. Getting this wrong under-states the change and leaves a
+       * phantom unpaid balance on the books.
+       */
+      const db = withOrderWorth(createFakeSupabase(), CALLER_BRANCH, 2300);
+      withExistingPayments(db, [{ amount: 1000 }]);
+      withInsertedPayment(db, { id: 'pay-9', order_id: ORDER_ID, amount: 1300, change: 1200, method: 'Cash', notes: '', created_by: 'u1', created_at: '2026-10-02T10:00:00Z' });
+
+      await createOrderPayment(
+        db.client,
+        { orderId: ORDER_ID, amount: 2500, tendered: 2500, method: 'Cash' },
+        'u1',
+        CALLER_BRANCH,
+      );
+
+      const insert = db.lastCall('order_payments', 'insert');
+      assert.equal((insert?.payload as Record<string, unknown>).amount, 1300);
+      assert.equal((insert?.payload as Record<string, unknown>).change, 1200);
+    });
+
+    it('records the full amount and no change when the tender is exact', async () => {
+      const db = withOrderWorth(createFakeSupabase(), CALLER_BRANCH, 500);
+      withExistingPayments(db, []);
+      withInsertedPayment(db, { id: 'pay-9', order_id: ORDER_ID, amount: 500, change: 0, method: 'Cash', notes: '', created_by: 'u1', created_at: '2026-10-02T10:00:00Z' });
+
+      await createOrderPayment(
+        db.client,
+        { orderId: ORDER_ID, amount: 500, method: 'Cash' },
+        'u1',
+        CALLER_BRANCH,
+      );
+
+      const insert = db.lastCall('order_payments', 'insert');
+      assert.equal((insert?.payload as Record<string, unknown>).amount, 500);
+      assert.equal((insert?.payload as Record<string, unknown>).change, 0);
+    });
+
+    it('refuses a payment against an order that is already settled', async () => {
+      // Nothing is owed, so there is no balance for the money to apply to and no
+      // honest way to record it: `amount` would be zero, or a lie.
+      const db = withOrderWorth(createFakeSupabase(), CALLER_BRANCH, 500);
+      withExistingPayments(db, [{ amount: 500 }]);
+
+      await assertAppError(
+        () => createOrderPayment(db.client, { orderId: ORDER_ID, amount: 100, method: 'Cash' }, 'u1', CALLER_BRANCH),
+        409,
+        'ORDER_ALREADY_SETTLED',
+      );
+      assert.equal(db.callsFor('order_payments', 'insert').length, 0, 'nothing may be written against a settled order');
+    });
   });
 });
 

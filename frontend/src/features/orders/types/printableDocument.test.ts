@@ -174,6 +174,56 @@ describe('a job ticket carries the money still owed', () => {
     expect(document.balance).toEqual({ totalPaid: 0, balanceDue: 5000 });
   });
 
+  /*
+   * Change is read off the order's own payments and never derived from the
+   * difference between value and paid. Those two are not the same number: an
+   * order that is simply unpaid has a non-zero difference and no change at all,
+   * so a slip that printed the difference as change would tell a customer they
+   * were owed money they still owe.
+   */
+  it('prints the change given, summed across the order’s payments', () => {
+    const document = documentFromOrder(
+      makeOrder({
+        amount: 2300,
+        totalPaid: 2300,
+        balanceDue: 0,
+        payments: [
+          { id: 'p1', orderId: 'o1', amount: 1000, method: 'Cash', notes: '', change: 0, createdAt: '2026-10-01T00:00:00Z' },
+          { id: 'p2', orderId: 'o1', amount: 1300, method: 'Cash', notes: '', change: 200, createdAt: '2026-10-02T00:00:00Z' },
+        ],
+      }),
+    );
+
+    // Applied is still the order's own total — the change is *beside* it.
+    expect(document.balance?.totalPaid).toBe(2300);
+    expect(document.balance?.change).toBe(200);
+  });
+
+  it('omits the change line entirely when nothing was given back', () => {
+    const document = documentFromOrder(makeOrder({ amount: 500, totalPaid: 500, balanceDue: 0, payments: [] }));
+
+    // Absent, not zero: an ordinary ticket has to print exactly as it did before
+    // this field existed.
+    expect(document.balance).not.toHaveProperty('change');
+  });
+
+  it('does not read an unpaid difference as change', () => {
+    // ₱5,000 owed, ₱1,500 paid, no payment carried any change. The ₱3,500
+    // difference is a debt, not money owed back.
+    const document = documentFromOrder(
+      makeOrder({
+        amount: 5000,
+        totalPaid: 1500,
+        balanceDue: 3500,
+        payments: [
+          { id: 'p1', orderId: 'o1', amount: 1500, method: 'Cash', notes: '', change: 0, createdAt: '2026-10-01T00:00:00Z' },
+        ],
+      }),
+    );
+
+    expect(document.balance?.change).toBeUndefined();
+  });
+
   it('splits a multi-item job across its line items', () => {
     const document = documentFromOrder(
       makeOrder({

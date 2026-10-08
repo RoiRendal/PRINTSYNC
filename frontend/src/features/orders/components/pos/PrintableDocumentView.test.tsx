@@ -396,3 +396,36 @@ describe('the receipt is headed by the branch that printed it', () => {
     expect(screen.getByText('Nasugbu, Batangas')).toBeInTheDocument();
   });
 });
+
+/*
+ * Change on the printed slip.
+ *
+ * The paper is what the customer keeps, so it has to show the cash that went
+ * back without that cash reading as money paid. It sits *beside* Amount Paid,
+ * never folded into it — a slip that added the change to the paid figure would
+ * over-state what the customer settled, and the receipt is the record they will
+ * produce if the amount is ever disputed.
+ */
+describe('change on a printed order ticket', () => {
+  it('prints the change under the amount paid, never added to it', () => {
+    render(
+      <PrintableDocumentView
+        document={makeOrderDocument({
+          balance: { totalPaid: 2300, balanceDue: 0, change: 200 },
+          payment: { method: 'Custom Order', settled: true },
+        })}
+      />,
+    );
+
+    expect(screen.getByText('Change Given')).toBeInTheDocument();
+    expect(screen.getByText('₱200.00')).toBeInTheDocument();
+    // The paid figure is the order's own — the change is not in it.
+    expect(screen.getByText('₱2300.00')).toBeInTheDocument();
+  });
+
+  it('prints no change line when nothing was given back', () => {
+    render(<PrintableDocumentView document={makeOrderDocument({})} />);
+
+    expect(screen.queryByText('Change Given')).not.toBeInTheDocument();
+  });
+});
