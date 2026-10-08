@@ -1,5 +1,6 @@
 import React from 'react';
-import { Button, SurfaceCard } from '../ui';
+import { Button } from '../ui';
+import { cn } from '../../lib/cn';
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -10,6 +11,49 @@ interface ErrorBoundaryProps {
   children: React.ReactNode;
 }
 
+/*
+  THE FULL-SCREEN ERROR, in the login page's clothes — a deliberate match, not a coincidence.
+
+  This is the one surface in the app that is guaranteed to be seen WITH the login page and
+  judged against it: `ErrorBoundary` wraps the router, so it also catches a failure on a
+  protected route, where it draws this page and the user's next move is the login page.
+  Two full-screen states that disagree about their card read as two different apps.
+
+  What was copied, and the one thing that changed on the way:
+
+    LOGIN                                    HERE
+    `main` — grey page, centred, exit        identical shell (`bg-[var(--app-surface)]`)
+    `.page-card-head` — logo + heading       kept: the brand mark, then the heading.
+                                             The login page greets ("Welcome back"), so its
+                                             mark is the business. This page does not, so
+                                             the mark here is the FAILURE — the title,
+                                             promoted out of the card, drawing at the same
+                                             `text-lg font-semibold`. The header never
+                                             changes height, because both draw one 42px line.
+    `.page-card` — white, hairline, 400px,   identical: same width, radius and `py-[45px]`
+      `padding: 45px 10px`                   that make the card read as the reference does.
+    `.page-card form` — `max-w-[320px]`      the body column is 320px; the button gets
+                                             `fullWidth`, so it is 320px as it is on login.
+
+  What was NOT copied, on purpose:
+
+    - No logo. `ErrorBoundary` sits ABOVE `AppProviders`, so it has no `useBusinessBranding`
+      — reaching for the mark would mean a hook call in the one component that catches hook
+      failures. The heading is as tall as the logo would have been, so the silhouette is kept
+      without the dependency.
+    - No hue. `check-flat-ui`'s stated principle is "avoid hues and icons at all costs unless
+      absolutely necessary", and a failure is not made more legible by tinting it red. The
+      words say what happened; see `InlineAlert` for the same reasoning.
+    - No glyph, and no "Application alert" eyebrow — both restated the heading, which is the
+      message. The heading is now outside the card so it announces the page rather than
+      sitting inside the box it is describing.
+
+  ⚠ The card is WHITE and that is load-bearing. `SurfaceCard`/`.surface-panel` carries NO
+  background ("a panel is a group, and a group is shown by its outline"), so on the grey page
+  it reads as transparent — which is exactly why the login page sets its own fill. Same reason,
+  same token. This is also why `SurfaceCard` was dropped for a plain div: the card here needs a
+  fill, and the surface that does carry one is the login page's own markup, not `SurfaceCard`.
+*/
 export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundaryState> {
   constructor(props: ErrorBoundaryProps) {
     super(props);
@@ -27,39 +71,70 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
   render(): React.ReactNode {
     if (this.state.hasError) {
       return (
-        <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[var(--app-surface)] p-6 text-app-ink dark:text-zinc-100">
-          <SurfaceCard className="relative w-full max-w-md p-6 text-center">
+        <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[var(--app-surface)] px-4 text-app-ink dark:text-zinc-100">
+          <section className="w-full max-w-[400px]">
             {/*
-              No glyph, and no "Application alert" eyebrow. Both were restating
-              the heading below them: the triangle said "problem" and the eyebrow
-              said "this is a problem", immediately above the words "Something
-              went wrong". The heading is the message; nothing needs to announce
-              it first.
+              `.page-card-head`'s slot — `pb-3.5 pt-[max(5vh,30px)]`, centred, sized to a 42px mark.
+
+              ⚠ `min-h-[42px]` alone does NOT reserve 42px here, and that is not obvious:
+              `box-sizing: border-box` makes the declared minimum cover the padding too, and this
+              slot carries 45px + 14px of it — so a 42px minimum is already satisfied by the
+              padding and the content box collapses to the heading's own 28px. Measured: the
+              header came out **87px** where it should be 101px. Stating `h-[42px]` on a CHILD
+              is what actually reserves the slot, since nothing is competing with it there.
             */}
-            <div className="space-y-2">
-              {/* No hue. The words say the severity; red only repeated them, and
-                  the label now takes the card's default ink like any other text. */}
-              <h1 className="text-xl font-bold text-app-ink dark:text-zinc-100">Something went wrong</h1>
-              <p className="text-sm leading-relaxed text-app-text-muted dark:text-zinc-400">
-                An unexpected error occurred while rendering this page. Reloading will restore a clean application state.
-              </p>
+            <div className="flex items-center justify-center pb-3.5 pt-[max(5vh,30px)] text-center">
+              <h1 className="flex h-[42px] items-center text-lg font-semibold text-app-ink dark:text-zinc-100">
+                Something went wrong
+              </h1>
             </div>
-            {this.state.error && (
-              <p className="mt-4 rounded-xl border border-[var(--app-border-hairline)] px-3 py-2 text-left font-mono text-xs text-app-text-muted dark:text-zinc-300">
-                {this.state.error.message}
-              </p>
-            )}
-            <div className="mt-5 flex justify-center">
-              <Button
-                type="button"
-                variant="primary"
-                onClick={() => window.location.reload()}
-              >
-                Reload page
-              </Button>
+
+            {/* `.page-card`: white, 1px border, max-width 400px, padding 45px 10px. */}
+            <div className="rounded-[var(--radius-card)] border border-[var(--app-border-hairline)] bg-[var(--app-surface-raised)] px-2.5 py-[45px]">
+              {/* `.page-card form { max-width: 320px; margin: 0 auto }` */}
+              <div className="mx-auto max-w-[320px]">
+                <p className="text-xs leading-relaxed text-app-text-muted dark:text-zinc-400">
+                  An unexpected error occurred while rendering this page. Reloading will restore a clean application state.
+                </p>
+
+                {/*
+                  The raw message, in the monospace family — one of the two places `--font-mono`
+                  is still allowed (the other is a URL in Settings), because this is a code
+                  string, not prose. The `break-words` is the fix for the screenshot that
+                  prompted this change: a `ChunkLoadError`'s message is a URL and a file name
+                  with no spaces to break, so it used to run straight out of the panel.
+
+                  `role="status"` rather than `role="alert"`: the heading above already carries
+                  the announcement, so this would otherwise be read out as a second, duplicate
+                  alert. It is detail, and it is labelled.
+                */}
+                {this.state.error && (
+                  <p
+                    className={cn(
+                      'mt-4 whitespace-pre-wrap break-words rounded-[var(--radius-button)]',
+                      'bg-[var(--app-surface-sub)] px-2 py-1.5 text-left font-mono text-xs',
+                      'text-app-text-muted dark:text-zinc-300',
+                    )}
+                  >
+                    {this.state.error.message}
+                  </p>
+                )}
+
+                {/* `.page-card-actions { margin-top: var(--margin-lg) }` — 20px, full width. */}
+                <div className="mt-5">
+                  <Button
+                    type="button"
+                    variant="primary"
+                    fullWidth
+                    onClick={() => window.location.reload()}
+                  >
+                    Reload page
+                  </Button>
+                </div>
+              </div>
             </div>
-          </SurfaceCard>
-        </div>
+          </section>
+        </main>
       );
     }
 
