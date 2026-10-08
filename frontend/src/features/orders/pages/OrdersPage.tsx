@@ -232,6 +232,26 @@ export default function Orders() {
     });
   };
 
+  /**
+   * Re-reads one order and keeps the open modal in step with it.
+   *
+   * `refreshOrder` from the store updates the LIST's row, but the detail modal
+   * renders from `selectedOrder` — a separate copy taken when the row was
+   * opened. Recording a payment refreshed the store and left the modal showing
+   * the pre-payment figures, so the new balance only appeared after closing and
+   * reopening it. Writing the fresh row back into `selectedOrder` is what makes
+   * "Total Paid" and "Balance Due" move the moment the payment is recorded.
+   *
+   * Guarded on the id because the fetch is asynchronous: the user can close this
+   * modal (or open a different order) while it is in flight, and the answer must
+   * not land on whatever happens to be open by then.
+   */
+  const refreshSelectedOrder = async (id: string) => {
+    const refreshed = await refreshOrder(id);
+    setSelectedOrder((current) => (current?.id === id ? refreshed : current));
+    return refreshed;
+  };
+
   /*
    * Which list this page is showing.
    *
@@ -407,7 +427,7 @@ export default function Orders() {
                 onClose={() => setSelectedOrder(null)}
                 onEditOrder={handleEditOrder}
                 onAdvancePhase={updateOrderStatusByStep}
-                onRefreshOrder={refreshOrder}
+                onRefreshOrder={refreshSelectedOrder}
               />
 
               <DeleteConfirmModal
