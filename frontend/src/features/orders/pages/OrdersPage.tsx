@@ -9,6 +9,7 @@ import { ApiError } from '../../../shared/api/errors';
 import { useRowSelection } from '../../../shared/hooks/useRowSelection';
 import { OrderDetailModal } from '../components/orders/OrderDetailModal';
 import { OrdersTable } from '../components/orders/OrdersTable';
+import { ArchivedRecordsTable } from '../components/orders/ArchivedRecordsTable';
 import { RetailSalesTable } from '../components/orders/RetailSalesTable';
 import { readOrderConflict } from '../api/ordersApi';
 import { useOrderFilters } from '../hooks/useOrderFilters';
@@ -245,6 +246,22 @@ export default function Orders() {
    */
   const [listView, setListView] = useUrlFilter('view', 'custom');
   const isRetail = listView === 'retail';
+  /*
+   * The archive is a third list rather than a mode of either one, because it holds
+   * BOTH kinds: a receipt and a job are archived for the same reason and restored
+   * the same way, so splitting them across the two tabs would mean clearing out
+   * old records in two places. `value={listView}` below is what keeps this honest —
+   * the switch reports whichever of the three is actually on screen.
+   */
+  const isArchived = listView === 'archived';
+  /*
+   * What the switch should report. Derived rather than passing `listView` straight
+   * through, because that is `string | null` — the URL can carry no `view` at all,
+   * or one this page does not know — and a switch whose value matches no option
+   * renders with nothing selected. This collapses every unrecognised value onto
+   * `custom`, which is also what the page renders in that case.
+   */
+  const activeView = isArchived ? 'archived' : isRetail ? 'retail' : 'custom';
 
   return (
     <div className="space-y-5">
@@ -259,11 +276,12 @@ export default function Orders() {
         <SegmentedControl
           aria-label="Order list"
           size="sm"
-          value={isRetail ? 'retail' : 'custom'}
+          value={activeView}
           onChange={setListView}
           options={[
             { value: 'custom', label: 'Custom Orders' },
             { value: 'retail', label: 'Retail Sales' },
+            { value: 'archived', label: 'Archived' },
           ]}
         />
       </div>
@@ -275,7 +293,15 @@ export default function Orders() {
         would be four controls that do nothing. So the two lists are siblings,
         not a shared frame with a table swapped inside it.
       */}
-      {isRetail ? (
+      {isArchived ? (
+        /*
+         * The archive needs none of this page's state either — no status filter, no
+         * date range, no summary cards. `onRefresh` is passed so a restore, which
+         * puts a record back on one of the OTHER two lists, can tell this page to
+         * re-read them.
+         */
+        <ArchivedRecordsTable onRefresh={refresh} isRefreshing={isLoading} />
+      ) : isRetail ? (
         // No mode to ask for here: Retail is what the till opens as.
         <RetailSalesTable onNewOrder={() => navigate('/pos')} onRefresh={refresh} isRefreshing={isLoading} />
       ) : (

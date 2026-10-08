@@ -302,6 +302,8 @@ export async function listOrders(
   params: PaginationParams,
   branchId: string,
   status?: OrderStatus,
+  /** `true` reads the archive instead of the live board. */
+  archived = false,
 ): Promise<PaginatedResponse<OrderRecord>> {
   const { start, end } = calculateRange(params.page, params.limit);
   /*
@@ -318,19 +320,21 @@ export async function listOrders(
    * rows would still be filtered while the total went back to counting everything.
    */
   /*
-   * Archived jobs are hidden from the board. This is the counterpart of
-   * `archiveOrder`: archiving is how a finished job is cleared off the list, and
-   * it deliberately does NOT delete it — see the note on `archiveOrder` for why
-   * returning the stock (which a real delete does) would be wrong here.
+   * Archived jobs are hidden from the board, and shown only in the archive. This
+   * is the counterpart of `archiveOrder`: archiving is how a finished job is
+   * cleared off the list, and it deliberately does NOT delete it — see the note on
+   * `archiveOrder` for why returning the stock (which a real delete does) would be
+   * wrong here.
    *
-   * `count: 'exact'` keeps `total` the filtered count, so the pager does not offer
-   * pages of archived rows that are no longer shown.
+   * The predicate is a two-way choice rather than a flag that can be omitted: a
+   * job is either on the board or in the archive. `count: 'exact'` keeps `total`
+   * the filtered count, so the pager never offers pages that are not shown.
    */
   let query = supabase
     .from('orders')
     .select(orderSelect, { count: 'exact' })
-    .eq('branch_id', branchId)
-    .is('archived_at', null);
+    .eq('branch_id', branchId);
+  query = archived ? query.not('archived_at', 'is', null) : query.is('archived_at', null);
   if (status) query = query.eq('status', status);
   const { data, error, count } = await query
     .order('created_at', { ascending: false })
@@ -639,6 +643,41 @@ export async function archiveOrder(
     .eq('id', id)
     .eq('branch_id', branchId);
   if (error) throw new AppError(400, 'ORDER_ARCHIVE_FAILED', "We couldn't archive this job. Please try again. If it keeps happening, contact your administrator.");
+}
+
+/**
+ * Puts an archived job back on the board.
+ *
+ * The counterpart of `archiveOrder`, and the reason archiving is not just a delete
+ * with extra steps: nothing was destroyed, so the flag can simply be cleared. Only
+ * the flag is written — the job's stock was never released, so there is nothing to
+ * take back.
+ *
+ * Idempotent: restoring a job that is not archived clears a null rather than
+ * failing, so a double click is harmless.
+ *
+ * Branch-scoped first, because the id arrives alone.
+ */
+export async function restoreOrder(
+  supabase: SupabaseClient,
+  id: string,
+  branchId: string,
+): Promise<void> {
+  const { data: owned, error: lookupError } = await supabase
+    .from('orders')
+    .select('id')
+    .eq('id', id)
+    .eq('branch_id', branchId)
+    .maybeSingle();
+  if (lookupError) throw new AppError(503, 'ORDERS_LOOKUP_FAILED', 'The order could not be checked.');
+  if (!owned) throw new AppError(404, 'ORDER_NOT_FOUND', 'The order was not found.');
+
+  const { error } = await supabase
+    .from('orders')
+    .update({ archived_at: null })
+    .eq('id', id)
+    .eq('branch_id', branchId);
+  if (error) throw new AppError(400, 'ORDER_RESTORE_FAILED', "We couldn't put this job back. Please try again. If it keeps happening, contact your administrator.");
 }
 
 export async function exportOrders(

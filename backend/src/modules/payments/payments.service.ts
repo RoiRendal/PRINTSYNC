@@ -158,18 +158,30 @@ export async function listTransactions(
   supabase: SupabaseClient,
   params: PaginationParams,
   branchId: string,
+  /** `true` reads the archive instead of the live history. */
+  archived = false,
 ): Promise<PaginatedResponse<TransactionRecord>> {
   const { start, end } = calculateRange(params.page, params.limit);
-  const { data, error, count } = await supabase
+  /*
+   * A branch's till history is its own. `count: 'exact'` keeps `total` the
+   * filtered count, so the pager is honest for this branch's rows.
+   *
+   * The archived predicate is not optional and has no third state: a receipt is
+   * either in the history or in the archive, never both and never neither. That
+   * is what makes `archived: true` a view of the same list rather than a second
+   * endpoint, and it is why the two branches are written as one ternary — a query
+   * that forgot both would show archived rows as if they were live.
+   *
+   * Archived rows are still counted by analytics and exports, which read this
+   * table directly rather than through the list — see `archiveTransaction`.
+   */
+  const base = supabase
     .from('sales_transactions')
     .select(transactionSelect, { count: 'exact' })
-    // A branch's till history is its own. `count: 'exact'` keeps `total` the
-    // filtered count, so the pager is honest for this branch's rows.
-    .eq('branch_id', branchId)
-    // Archived receipts are hidden from the history. They are still counted by
-    // analytics and exports, which read this table directly rather than through
-    // the list — see `archiveTransaction` for why the row is kept at all.
-    .is('archived_at', null)
+    .eq('branch_id', branchId);
+  const { data, error, count } = await (archived
+    ? base.not('archived_at', 'is', null)
+    : base.is('archived_at', null))
     .order('created_at', { ascending: false })
     .range(start, end);
   if (error) throw new AppError(503, 'TRANSACTIONS_LOOKUP_FAILED', 'Transactions could not be loaded.');
@@ -471,6 +483,53 @@ export async function archiveTransaction(
       400,
       'TRANSACTION_ARCHIVE_FAILED',
       "We couldn't archive this receipt. Please try again. If it keeps happening, contact your administrator.",
+    );
+  }
+}
+
+/**
+ * Puts an archived receipt back in the history.
+ *
+ * The counterpart of `archiveTransaction`, and the reason archiving is not just a
+ * delete with extra steps: nothing was destroyed, so the flag can simply be
+ * cleared. Only the flag is written — stock and revenue were never touched, so
+ * there is nothing to put back.
+ *
+ * Idempotent: restoring a receipt that is not archived clears a null, which is a
+ * no-op rather than an error, so a double click is harmless.
+ *
+ * Branch-scoped first, because the id arrives alone.
+ */
+export async function restoreTransaction(
+  supabase: SupabaseClient,
+  id: string,
+  branchId: string,
+): Promise<void> {
+  const { data: owned, error: lookupError } = await supabase
+    .from('sales_transactions')
+    .select('id')
+    .eq('id', id)
+    .eq('branch_id', branchId)
+    .maybeSingle();
+  if (lookupError) {
+    throw new AppError(
+      503,
+      'TRANSACTIONS_LOOKUP_FAILED',
+      "We couldn't read this sale. Please try again. If it keeps happening, contact your administrator.",
+    );
+  }
+  if (!owned) throw new AppError(404, 'TRANSACTION_NOT_FOUND', 'The transaction was not found.');
+
+  const { error } = await supabase
+    .from('sales_transactions')
+    .update({ archived_at: null })
+    .eq('id', id)
+    .eq('branch_id', branchId);
+  if (error) {
+    throw new AppError(
+      400,
+      'TRANSACTION_RESTORE_FAILED',
+      "We couldn't put this receipt back. Please try again. If it keeps happening, contact your administrator.",
     );
   }
 }

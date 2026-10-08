@@ -1,0 +1,122 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { emitDataChange } from '../../../shared/store/dataEvents';
+import { useInventory } from '../../../app/stores/useInventoryStore';
+import { ordersApi } from '../api/ordersApi';
+import { paymentsApi } from '../api/paymentsApi';
+import type { PaymentTransaction } from '../api/paymentsApi';
+import type { Order, Transaction } from '../types';
+import { mapPaymentTransaction } from './usePOSTransactions';
+
+/**
+ * How many archived records of each kind are read in one go.
+ *
+ * Stated rather than hidden: the archive is paged in the browser from this window,
+ * exactly as the live lists are paged from the store's page. A shop whose archive
+ * grows past this needs server-side paging, and the honest thing is to say so here
+ * rather than to truncate in silence. It is deliberately larger than a page —
+ * the archive is read to find one record, not to work through.
+ */
+const ARCHIVE_LIMIT = 100;
+
+/**
+ * A record the archive can put back.
+ *
+ * Carries which endpoint will do it — a receipt and a job are restored by
+ * different routes — so the caller's batch does not have to re-derive the kind
+ * from the id at restore time.
+ */
+export interface RestorableRecord {
+  kind: 'receipt' | 'order';
+  id: string;
+}
+
+export interface ArchivedRecordsController {
+  /** Archived receipts, in the same shape the history table renders. */
+  transactions: Transaction[];
+  /** Archived jobs, shown alongside them. */
+  orders: Order[];
+  isLoading: boolean;
+  error: string | null;
+  /** Re-reads both halves of the archive. */
+  refresh: () => Promise<void>;
+  /**
+   * Puts a record back on its list, and rejects if the server refuses.
+   *
+   * Rethrown rather than swallowed for the same reason `archiveTransaction` is:
+   * the table restores a batch in a loop and has to name the rows that did not
+   * come back.
+   */
+  restoreRecord: (record: RestorableRecord) => Promise<void>;
+}
+
+/**
+ * The archive: receipts and jobs that have been taken off their lists.
+ *
+ * ### Why this does not read through the stores
+ *
+ * `usePaymentStore` and `useOrderStore` are module-level singletons holding the
+ * LIVE lists that the till, the board and the dashboard all read. Pointing either
+ * of them at the archive would clobber what every other screen is showing, and
+ * switching back would leave them refetching. The archive is a small,
+ * self-contained read that nothing else subscribes to, so it owns its own state
+ * here — and the two live stores stay exactly as they were.
+ *
+ * ### Why a restore announces a change
+ *
+ * A restored record has to reappear on the live list, and that list is somebody
+ * else's state. Emitting the domain change is how the archive tells it, without
+ * the two ever sharing a store.
+ */
+export function useArchivedRecords(): ArchivedRecordsController {
+  const { items: inventory } = useInventory();
+  const [rawTransactions, setRawTransactions] = useState<PaymentTransaction[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const [sales, jobs] = await Promise.all([
+        paymentsApi.list({ archived: true, limit: ARCHIVE_LIMIT }),
+        ordersApi.list({ archived: true, limit: ARCHIVE_LIMIT }),
+      ]);
+      setRawTransactions(sales.data);
+      setOrders(jobs.data);
+      setError(null);
+    } catch (caught) {
+      // The archive is a secondary screen, so a failed read must not throw into
+      // the page — it reports and leaves the last good list on screen.
+      setError(caught instanceof Error ? caught.message : 'The archive could not be loaded.');
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const restoreRecord = useCallback(
+    async (record: RestorableRecord) => {
+      if (record.kind === 'receipt') await paymentsApi.restore(record.id);
+      else await ordersApi.restore(record.id);
+      /*
+       * Both halves of the archive are re-read, not just the restored row's: a
+       * restore moves a record out of the archive, and the list it lands in is
+       * owned by another store. The announcement is what tells that store to
+       * refetch, so the record appears where the user expects it.
+       */
+      emitDataChange(record.kind === 'receipt' ? 'payments' : 'orders');
+      await load();
+    },
+    [load],
+  );
+
+  const transactions = useMemo(
+    () => rawTransactions.map((transaction) => mapPaymentTransaction(transaction, inventory)),
+    [rawTransactions, inventory],
+  );
+
+  return { transactions, orders, isLoading, error, refresh: load, restoreRecord };
+}

@@ -640,11 +640,10 @@ export function RetailSalesTable({ onNewOrder, onRefresh, isRefreshing = false }
         that tidying a list was quietly rewriting their books. Archiving does not,
         and the dialog says so.
 
-        It stops short of promising the user can undo it themselves, because there
-        is no restore control yet. The record IS kept — the flag can be cleared —
-        but saying "you can bring these back" would point at a button that does not
-        exist, and this dialog is the one place the user is being told the truth
-        about what is about to happen.
+        It can now name where they go, because the Archived view exists: the promise
+        "you can bring these back" points at a real control. Before that view
+        shipped, this sentence deliberately stopped short of it rather than pointing
+        at a button that did not exist.
       */}
       <DeleteConfirmModal
         isOpen={recordsToArchive.length > 0}
@@ -654,7 +653,7 @@ export function RetailSalesTable({ onNewOrder, onRefresh, isRefreshing = false }
         onConfirm={confirmArchiveSelected}
         title="Confirm Archive"
         verb="archive"
-        note="These leave the list. Their stock and sales figures are not changed, and the record itself is kept — nothing is deleted."
+        note="These leave the list. Their stock and sales figures are not changed, and nothing is deleted — you can put them back from the Archived view."
       />
 
       {/*

@@ -9,6 +9,7 @@ import {
   findTransactionByIdempotencyKey,
   getTransaction,
   listTransactions,
+  restoreTransaction,
   voidTransaction,
   type TransactionInput,
 } from '../../src/modules/payments/payments.service.js';
@@ -172,7 +173,23 @@ describe('payments.service', () => {
 
       await listTransactions(db.client, { page: 1, limit: 20 }, BRANCH);
 
-      assert.ok(FakeSupabase.hasFilter(db.callsFor('sales_transactions')[0], 'is', ['archived_at', null]));
+      const call = db.callsFor('sales_transactions')[0];
+      assert.ok(FakeSupabase.hasFilter(call, 'is', ['archived_at', null]));
+      // And the opposite predicate is absent: the two are one choice, so carrying
+      // both would return nothing at all.
+      assert.equal(FakeSupabase.filterOf(call, 'not'), undefined);
+    });
+
+    it('reads the archive when asked, with the opposite predicate', async () => {
+      const db = createFakeSupabase();
+      queueTransactionList(db, [{ ...TRANSACTION_ROW, archived_at: '2026-10-08T00:00:00.000Z' }]);
+      queueShopTimeZone(db);
+
+      await listTransactions(db.client, { page: 1, limit: 20 }, BRANCH, true);
+
+      const call = db.callsFor('sales_transactions')[0];
+      assert.ok(FakeSupabase.hasFilter(call, 'not', ['archived_at', 'is', null]));
+      assert.equal(FakeSupabase.filterOf(call, 'is'), undefined);
     });
 
     it('skips child lookups for an empty page', async () => {
@@ -622,6 +639,43 @@ describe('payments.service', () => {
       db.queueTable('sales_transactions', { data: null, error: { message: 'undefined column' } });
 
       await assertAppError(() => archiveTransaction(db.client, 'txn-1', BRANCH), 400, 'TRANSACTION_ARCHIVE_FAILED');
+    });
+  });
+
+  /**
+   * Putting a receipt back. The counterpart that makes archiving reversible, and
+   * the reason it is not just a delete with extra steps.
+   */
+  describe('restoreTransaction', () => {
+    it('clears archived_at, scoped to the caller\'s branch, and writes nothing else', async () => {
+      const db = createFakeSupabase();
+      db.queueTable('sales_transactions', { data: { id: 'txn-1' }, error: null });
+      db.queueTable('sales_transactions', { data: null, error: null });
+
+      await restoreTransaction(db.client, 'txn-1', BRANCH);
+
+      const update = db.lastCall('sales_transactions', 'update');
+      assert.deepEqual(update?.payload, { archived_at: null });
+      assert.ok(FakeSupabase.hasFilter(update, 'eq', ['branch_id', BRANCH]));
+      // Nothing is put back on the shelf: archiving never moved stock, so restoring
+      // must not either.
+      assert.equal(db.callsFor('void_transaction').length, 0);
+    });
+
+    it('refuses a sale outside the caller\'s branch, and writes nothing', async () => {
+      const db = createFakeSupabase();
+      db.queueTable('sales_transactions', { data: null, error: null });
+
+      await assertAppError(() => restoreTransaction(db.client, 'txn-1', BRANCH), 404, 'TRANSACTION_NOT_FOUND');
+      assert.equal(db.callsFor('sales_transactions', 'update').length, 0);
+    });
+
+    it('maps an update failure to a 400 TRANSACTION_RESTORE_FAILED', async () => {
+      const db = createFakeSupabase();
+      db.queueTable('sales_transactions', { data: { id: 'txn-1' }, error: null });
+      db.queueTable('sales_transactions', { data: null, error: { message: 'undefined column' } });
+
+      await assertAppError(() => restoreTransaction(db.client, 'txn-1', BRANCH), 400, 'TRANSACTION_RESTORE_FAILED');
     });
   });
 

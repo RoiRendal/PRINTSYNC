@@ -172,6 +172,20 @@ class FakeQuery implements PromiseLike<FakeResult> {
     return this;
   }
 
+  /**
+   * `not(column, operator, value)`, recorded like every other filter.
+   *
+   * The archive is read with `.not('archived_at', 'is', null)`, and the assertion
+   * that matters is that a list asked for the archive does NOT also carry the
+   * live-history predicate — the two are opposite sides of one choice, so a query
+   * with both would return nothing and a query with neither would return
+   * everything, archived rows included.
+   */
+  not(column: string, operator: string, value: unknown): this {
+    this.call.filters.push({ method: 'not', args: [column, operator, value] });
+    return this;
+  }
+
   order(column: string, options?: unknown): this {
     this.call.filters.push({ method: 'order', args: options === undefined ? [column] : [column, options] });
     return this;
