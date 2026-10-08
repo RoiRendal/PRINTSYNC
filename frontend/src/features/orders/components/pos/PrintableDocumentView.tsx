@@ -178,6 +178,19 @@ export function PrintableDocumentView({ document, reprintNote }: PrintableDocume
                 <span className="tabular-nums">{money(balance.totalPaid)}</span>
               </div>
               {/*
+                Change sits *below* Amount Paid and is never added to it. The cash
+                came over the counter and went straight back, so a slip that folded
+                it into the paid figure would over-state what the customer actually
+                settled. Printed only when there was some, so an ordinary order
+                looks exactly as it always did.
+              */}
+              {(balance.change ?? 0) > 0 && (
+                <div className="flex justify-between">
+                  <span>Change Given</span>
+                  <span className="tabular-nums">{money(balance.change ?? 0)}</span>
+                </div>
+              )}
+              {/*
                 The balance line is dropped once nothing is owed. A settled job
                 still prints what was paid — that is the record — but "BALANCE DUE
                 ₱0.00" reads to a customer like a demand for money.

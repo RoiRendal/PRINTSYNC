@@ -146,10 +146,18 @@ export function OrderDetailModal({ order, onClose, onEditOrder, onAdvancePhase, 
   const handleRecordPayment = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!order) return;
-    const amount = parseFloat(paymentAmount);
-    if (!Number.isFinite(amount) || amount <= 0) return;
+    const tendered = parseFloat(paymentAmount);
+    if (!Number.isFinite(tendered) || tendered <= 0) return;
+    /*
+     * What the customer handed over is what the cashier types, and the applied
+     * amount is the smaller of that and the balance — the same clamp the server
+     * applies. It is computed here as well so the change note below the field can
+     * be truthful while the form is still being filled in; the server stays the
+     * authority, and it is what actually decides the numbers written down.
+     */
+    const amount = Math.min(tendered, balanceDue);
     try {
-      await orderPaymentsApi.create({ orderId: order.id, amount, method: paymentMethod, notes: paymentNotes });
+      await orderPaymentsApi.create({ orderId: order.id, amount, method: paymentMethod, notes: paymentNotes, tendered });
       setPaymentAmount('');
       setPaymentNotes('');
       setPaymentError(null);
@@ -165,6 +173,21 @@ export function OrderDetailModal({ order, onClose, onEditOrder, onAdvancePhase, 
 
   const balanceDue = order ? (order.balanceDue ?? Math.max(0, order.amount - (order.totalPaid ?? 0))) : 0;
   const totalPaid = order ? (order.totalPaid ?? 0) : 0;
+
+  /*
+   * What the cashier has typed, against what is still owed.
+   *
+   * Shown as a live sentence rather than a validation error, because a tender
+   * larger than the balance is not a mistake — it is a customer paying with a
+   * bigger note. The change is the difference, and it never reaches the ledger:
+   * the form submits `min(tendered, balanceDue)`, so `Total Paid` cannot climb
+   * past `Total Value` the way it used to.
+   */
+  const tenderedPreview = parseFloat(paymentAmount);
+  const tenderedChange =
+    Number.isFinite(tenderedPreview) && tenderedPreview > balanceDue
+      ? tenderedPreview - balanceDue
+      : 0;
 
   return (
     <Modal
@@ -331,7 +354,20 @@ export function OrderDetailModal({ order, onClose, onEditOrder, onAdvancePhase, 
                           <p className="text-2xs text-app-text-muted dark:text-zinc-500">{payment.createdAt.slice(0, 10)}</p>
                         </div>
                       </div>
-                      <span className="tabular-nums text-2xs font-medium text-app-ink dark:text-zinc-100">{currencySymbol}{payment.amount.toFixed(2)}</span>
+                      <div className="text-right">
+                        <span className="tabular-nums text-2xs font-medium text-app-ink dark:text-zinc-100">{currencySymbol}{payment.amount.toFixed(2)}</span>
+                        {/*
+                          The change is printed under the applied amount, not
+                          added to it. It is what went back over the counter, so
+                          the row keeps a record of the tender without that
+                          money ever counting as paid.
+                        */}
+                        {payment.change > 0 && (
+                          <p className="tabular-nums text-2xs text-app-text-muted dark:text-zinc-500">
+                            Change {currencySymbol}{payment.change.toFixed(2)}
+                          </p>
+                        )}
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -340,15 +376,42 @@ export function OrderDetailModal({ order, onClose, onEditOrder, onAdvancePhase, 
               <form onSubmit={handleRecordPayment} className="space-y-2 border-t pt-3">
                 <p className="text-2xs font-semibold text-app-text-muted dark:text-zinc-500">Record Payment</p>
                 <div className="grid grid-cols-2 gap-2">
-                  <Input type="number" min={0.01} step="0.01" className="text-xs" placeholder="Amount" value={paymentAmount} onChange={(e) => setPaymentAmount(e.target.value)} required />
+                  <Input
+                    type="number"
+                    min={0.01}
+                    step="0.01"
+                    className="text-xs"
+                    placeholder="Amount tendered"
+                    value={paymentAmount}
+                    onChange={(e) => setPaymentAmount(e.target.value)}
+                    required
+                  />
                   <Select className="text-xs" value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value as 'Cash' | 'Card' | 'Other')}>
                     <option value="Cash">Cash</option>
                     <option value="Card">Card</option>
                     <option value="Other">Other</option>
                   </Select>
                 </div>
+                {/*
+                  Not an error: a customer handing over a ₱1,000 note for a ₱900
+                  balance is the ordinary case this field exists for. The message
+                  says what will be recorded and what goes back, so the cashier
+                  can confirm the change before submitting rather than
+                  discovering the split in the day's figures.
+                */}
+                {tenderedChange > 0 && (
+                  <InlineAlert
+                    tone="warning"
+                    variant="inline"
+                    className="text-2xs"
+                    message={`This order only owes ${currencySymbol}${balanceDue.toFixed(2)}. ${currencySymbol}${balanceDue.toFixed(2)} will be recorded as paid and ${currencySymbol}${tenderedChange.toFixed(2)} change goes back to the customer.`}
+                  />
+                )}
                 <Input className="text-xs" placeholder="Notes (optional)" value={paymentNotes} onChange={(e) => setPaymentNotes(e.target.value)} />
-                <Button type="submit" fullWidth>Record Payment</Button>
+                <Button type="submit" fullWidth disabled={balanceDue <= 0}>Record Payment</Button>
+                {balanceDue <= 0 && (
+                  <p className="text-2xs text-app-text-muted dark:text-zinc-500">This order is paid in full.</p>
+                )}
               </form>
             </Card>
           )}
@@ -443,12 +506,16 @@ export function OrderDetailModal({ order, onClose, onEditOrder, onAdvancePhase, 
         an interactive console with payment forms. Printing is driven by
         `#receipt-content` in `index.css`, so nesting a ticket inside the larger
         modal would print the console around it.
+
+        `payments` is attached here because change is only knowable from the
+        order's own payments, and this modal is already holding them — the list
+        endpoint does not carry them, so there is nothing to attach anywhere else.
       */}
       <ReceiptModal
         isOpen={ticketOrder !== null}
         onClose={() => setTicketOrder(null)}
-        document={ticketOrder ? documentFromOrder(ticketOrder) : null}
-        onPrint={() => ticketOrder && printDocument(documentFromOrder(ticketOrder))}
+        document={ticketOrder ? documentFromOrder({ ...ticketOrder, payments }) : null}
+        onPrint={() => ticketOrder && printDocument(documentFromOrder({ ...ticketOrder, payments }))}
         title="Job Ticket"
       />
     </Modal>

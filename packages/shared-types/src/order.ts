@@ -52,6 +52,19 @@ export interface Order {
   amount: number;
   totalPaid: number;
   balanceDue: number;
+  /**
+   * The payments recorded against this order, newest first.
+   *
+   * Carried so a printed job ticket can show the change that was given on the
+   * order's own payments. Change is **not** recoverable from `amount` /
+   * `totalPaid` — their difference is also non-zero while an order is simply
+   * still unpaid — so a document that needs to print it has to be built from the
+   * payments themselves.
+   *
+   * Optional: the list endpoint omits it, and the modal supplies it from the
+   * history it already loads.
+   */
+  payments?: OrderPayment[];
   designId?: string;
   notes: string;
   isCustom: boolean;
@@ -64,7 +77,7 @@ export interface Order {
  */
 export type CreateOrder = Omit<
   Order,
-  'id' | 'date' | 'updatedAt' | 'totalPaid' | 'balanceDue' | 'item' | 'quantity'
+  'id' | 'date' | 'updatedAt' | 'totalPaid' | 'balanceDue' | 'payments' | 'item' | 'quantity'
 > & {
   lineItems: OrderLineItem[];
 };
@@ -74,9 +87,35 @@ export type UpdateOrder = Partial<CreateOrder>;
 export interface OrderPayment {
   id: string;
   orderId: string;
+  /**
+   * The amount **applied to the order** — never the cash that crossed the
+   * counter.
+   *
+   * The two are the same until a customer tenders more than they still owe. A
+   * ₱2,500 tender against a ₱2,300 balance applies ₱2,300 here and puts the
+   * ₱200 in `change`; recording the tender instead would total `totalPaid` past
+   * the order's own value and print a receipt that over-states what was paid.
+   */
   amount: number;
   method: 'Cash' | 'Card' | 'Other';
   notes: string;
+  /**
+   * What the customer handed over, when it was more than the amount owed and the
+   * caller said so. Absent on ordinary payments.
+   *
+   * Optional because the API omits the key when the client sent no tender, so a
+   * caller that has never heard of this field is still correct.
+   */
+  tendered?: number;
+  /**
+   * Cash handed straight back on this payment. **Zero on every ordinary
+   * payment**, and always `tendered - amount` when a tender was given.
+   *
+   * Not revenue and not a credit: it is money that passed through the till and
+   * went back to the customer, which is why it is kept out of `amount` and
+   * therefore out of `Order.totalPaid`.
+   */
+  change: number;
   /**
    * Who recorded the payment. Optional because the API omits the key when the row
    * has no `created_by` — `JSON.stringify` drops an `undefined` value.
@@ -89,7 +128,14 @@ export interface OrderPayment {
   createdAt: string;
 }
 
-export type CreateOrderPayment = Omit<OrderPayment, 'id' | 'createdAt'>;
+/**
+ * `tendered` is accepted on create but not required: a caller that only knows
+ * the applied amount — a partial payment, a deposit — states it directly. When
+ * `tendered` *is* sent and exceeds what is still owed, the server records the
+ * balance as `amount` and the difference as `change`, so the wire can never
+ * carry an applied amount larger than the order.
+ */
+export type CreateOrderPayment = Omit<OrderPayment, 'id' | 'createdAt' | 'change'>;
 
 /**
  * The structured context the API attaches when an order save is refused because

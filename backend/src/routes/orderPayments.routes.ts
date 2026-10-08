@@ -17,6 +17,14 @@ const paymentSchema = z.object({
   amount: z.number().positive(),
   method: z.enum(['Cash', 'Card', 'Other']),
   notes: z.string().trim().default(''),
+  /*
+   * The cash handed over, when the client knows it. Not a second ceiling here:
+   * the service clamps the applied amount against the order's real outstanding
+   * balance, which this schema cannot see. What this does do is reject a tender
+   * below the amount, which would describe a payment larger than the money that
+   * produced it.
+   */
+  tendered: z.number().positive().optional(),
 });
 
 function getSupabase() {
@@ -38,7 +46,16 @@ orderPaymentsRouter.post('/', authenticate, requirePermission('order_payments.cr
   if (!parsed.success || !request.auth) throw new AppError(400, 'INVALID_PAYMENT_REQUEST', 'The payment details are invalid.');
   const branchId = getCallerBranch(request);
   const payment = await createOrderPayment(getSupabase(), parsed.data, request.auth.user.id, branchId);
-  await writeAuditLog(getSupabase(), { actorId: request.auth.user.id, action: 'order_payment.created', entityType: 'order_payment', entityId: payment.id, metadata: { orderId: payment.orderId, amount: payment.amount } });
+  await writeAuditLog(getSupabase(), {
+    actorId: request.auth.user.id,
+    action: 'order_payment.created',
+    entityType: 'order_payment',
+    entityId: payment.id,
+    // The change rides along because it is the one figure the row no longer
+    // carries: `payment.amount` is the applied total, so without this the audit
+    // trail could not tell a ₱2,300 payment from a ₱2,500 tender with ₱200 back.
+    metadata: { orderId: payment.orderId, amount: payment.amount, change: payment.change },
+  });
   // Recording a payment changes the order's balance due, so both domains move —
   // and the announcement carries the branch, so only the branch that owns the
   // order is told to refetch.

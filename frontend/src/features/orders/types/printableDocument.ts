@@ -96,6 +96,15 @@ export interface PrintableDocument {
   balance?: {
     totalPaid: number;
     balanceDue: number;
+    /**
+     * Change handed back on the payments against this order, summed.
+     *
+     * Printed *below* `totalPaid`, never added to it: the customer's slip has to
+     * show the cash that went back over the counter without that cash reading as
+     * money paid. Omitted when zero, so an ordinary order prints exactly as it did
+     * before this field existed.
+     */
+    change?: number;
   };
   /**
    * Set when the sale behind this document was reversed.
@@ -286,6 +295,14 @@ export function documentFromOrder(
   const totalPaid = order.totalPaid ?? 0;
   const balanceDue = order.balanceDue ?? Math.max(0, order.amount - totalPaid);
   const averageUnitPrice = order.amount / Math.max(1, order.quantity);
+  /*
+   * Change is read off the order's own payments, summed, and is **not** derived
+   * from `order.amount - totalPaid`: that difference is also non-zero for an
+   * order nobody has finished paying for, and printing it as change would tell a
+   * customer they were owed money they still owe. Zero when the order carries no
+   * payments — a job ticket built before this field existed prints unchanged.
+   */
+  const change = (order.payments ?? []).reduce((total, payment) => total + (payment.change ?? 0), 0);
 
   return {
     kind: 'order',
@@ -322,6 +339,6 @@ export function documentFromOrder(
     payment: { method: 'Custom Order', settled: balanceDue <= 0 },
     customerName: order.customer,
     notes: order.notes,
-    balance: { totalPaid, balanceDue },
+    balance: { totalPaid, balanceDue, ...(change > 0 ? { change } : {}) },
   };
 }

@@ -130,3 +130,65 @@ describe('OrderDetailModal — the work phase carries no colour', () => {
     }
   });
 });
+
+/*
+ * Change on an over-tender.
+ *
+ * The form field takes what the customer *hands over*, not what they owe. When
+ * the two differ the difference is change — money that came back over the
+ * counter — and the form has to say so before the payment is recorded, because
+ * the cashier is the only person who can confirm the split. The recorded amount
+ * stays the balance; the change never reaches the ledger, which is why the
+ * message is a statement of what will happen rather than a validation error.
+ */
+describe('OrderDetailModal — change on an over-tender', () => {
+  async function renderWithBalance(amount: number, balanceDue: number) {
+    const onRefreshOrder = vi.fn();
+    render(
+      <OrderDetailModal
+        order={makeOrder({ status: 'Pending', isCustom: true, amount, totalPaid: amount - balanceDue, balanceDue })}
+        onClose={vi.fn()}
+        onEditOrder={vi.fn()}
+        onAdvancePhase={vi.fn()}
+        onRefreshOrder={onRefreshOrder}
+      />,
+    );
+    await screen.findByText('No payments recorded yet.');
+    return { onRefreshOrder };
+  }
+
+  it('says nothing when the amount tendered is exactly the balance', async () => {
+    await renderWithBalance(2300, 2300);
+    fireEvent.change(screen.getByPlaceholderText('Amount tendered'), { target: { value: '2300' } });
+
+    expect(screen.queryByText(/change goes back/i)).not.toBeInTheDocument();
+  });
+
+  it('states the change before the payment is recorded, and does not call it an error', async () => {
+    await renderWithBalance(2300, 2300);
+    fireEvent.change(screen.getByPlaceholderText('Amount tendered'), { target: { value: '2500' } });
+
+    const notice = screen.getByText(/change goes back/i);
+    expect(notice.textContent).toContain('2300.00');
+    expect(notice.textContent).toContain('200.00');
+  });
+
+  it('measures the change against what is still owed, not the order total', async () => {
+    // ₱2,300 order with ₱1,000 already paid: ₱1,300 is owed, so a ₱2,500 tender
+    // gives back ₱1,200. Comparing with the order total would say ₱200 and leave
+    // a phantom unpaid balance behind.
+    await renderWithBalance(2300, 1300);
+    fireEvent.change(screen.getByPlaceholderText('Amount tendered'), { target: { value: '2500' } });
+
+    const notice = screen.getByText(/change goes back/i);
+    expect(notice.textContent).toContain('1300.00');
+    expect(notice.textContent).toContain('1200.00');
+  });
+
+  it('closes the payment form once nothing is owed', async () => {
+    await renderWithBalance(2300, 0);
+
+    expect(screen.getByRole('button', { name: 'Record Payment' })).toBeDisabled();
+    expect(screen.getByText('This order is paid in full.')).toBeInTheDocument();
+  });
+});
