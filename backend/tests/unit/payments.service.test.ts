@@ -457,10 +457,11 @@ describe('payments.service', () => {
   /**
    * Erasing a receipt outright, which is a different act from reversing it.
    *
-   * The two rules that keep it safe are pinned here: the row has to belong to the
-   * caller's branch (the delete arrives with an id alone), and it has to be
-   * `voided` already — a live sale has money and stock behind it, so it is
-   * reversed first.
+   * Three rules are pinned here: the row has to belong to the caller's branch (the
+   * delete arrives with an id alone); a sale that is still `completed` is
+   * **reversed first**, because it has money and stock behind it; and a sale that
+   * has already been voided is not reversed a second time, which is also the state
+   * a half-finished delete leaves behind.
    */
   describe('deleteTransaction', () => {
     it('deletes a voided sale, scoped to the caller\'s branch', async () => {
@@ -468,7 +469,7 @@ describe('payments.service', () => {
       db.queueTable('sales_transactions', { data: { id: 'txn-1', status: 'voided' }, error: null });
       db.queueTable('sales_transactions', { data: null, error: null });
 
-      await deleteTransaction(db.client, 'txn-1', BRANCH);
+      await deleteTransaction(db.client, 'txn-1', 'actor-1', BRANCH);
 
       const [ownershipRead, removal] = db.callsFor('sales_transactions');
       assert.ok(FakeSupabase.hasFilter(ownershipRead, 'eq', ['branch_id', BRANCH]));
@@ -479,32 +480,77 @@ describe('payments.service', () => {
       assert.ok(FakeSupabase.hasFilter(removal, 'eq', ['branch_id', BRANCH]));
     });
 
+    it('reverses a live sale before removing it, so the stock goes back', async () => {
+      // The whole reason this is not a bare DELETE. Erasing a `completed` sale on
+      // its own would delete the only record that money was taken and stock left
+      // the shelf, and leave the stock deducted forever.
+      const db = createFakeSupabase();
+      db.queueTable('sales_transactions', { data: { id: 'txn-1', status: 'completed' }, error: null });
+      db.queueRpc('void_transaction', { data: { id: 'txn-1' } });
+      db.queueTable('sales_transactions', { data: null, error: null });
+
+      await deleteTransaction(db.client, 'txn-1', 'actor-1', BRANCH);
+
+      const payload = db.lastCall('void_transaction')?.payload as Record<string, unknown>;
+      assert.equal(payload.p_transaction_id, 'txn-1');
+      assert.equal(payload.p_voided_by, 'actor-1');
+      // And the row still went.
+      assert.equal(db.callsFor('sales_transactions', 'delete').length, 1);
+    });
+
+    it('does not reverse a sale that is already voided', async () => {
+      // `void_transaction` refuses anything not `completed`, so calling it again
+      // would fail the delete on a row that is perfectly safe to remove — and a
+      // voided row is exactly what a half-finished delete leaves behind.
+      const db = createFakeSupabase();
+      db.queueTable('sales_transactions', { data: { id: 'txn-1', status: 'voided' }, error: null });
+      db.queueTable('sales_transactions', { data: null, error: null });
+
+      await deleteTransaction(db.client, 'txn-1', 'actor-1', BRANCH);
+
+      assert.equal(db.callsFor('void_transaction').length, 0);
+    });
+
+    it('carries the request context into the reversal it performs', async () => {
+      const db = createFakeSupabase();
+      db.queueTable('sales_transactions', { data: { id: 'txn-1', status: 'completed' }, error: null });
+      db.queueRpc('void_transaction', { data: { id: 'txn-1' } });
+      db.queueTable('sales_transactions', { data: null, error: null });
+
+      await runWithRequestContext(REQUEST_CONTEXT, () => deleteTransaction(db.client, 'txn-1', 'actor-1', BRANCH));
+
+      const payload = db.lastCall('void_transaction')?.payload as Record<string, unknown>;
+      assert.equal(payload.p_audit_request_id, 'req-sale-1');
+      assert.equal(payload.p_audit_ip_address, '203.0.113.9');
+    });
+
+    it('refuses to delete a live sale whose reversal failed', async () => {
+      // The one outcome this path exists to prevent: a live sale erased with its
+      // stock still deducted. The row must survive a failed reversal.
+      const db = createFakeSupabase();
+      db.queueTable('sales_transactions', { data: { id: 'txn-1', status: 'completed' }, error: null });
+      db.queueRpc('void_transaction', { data: null, error: { message: 'could not lock row' } });
+
+      await assertAppError(() => deleteTransaction(db.client, 'txn-1', 'actor-1', BRANCH), 400, 'TRANSACTION_DELETE_FAILED');
+      assert.equal(db.callsFor('sales_transactions', 'delete').length, 0);
+    });
+
     it('refuses a sale outside the caller\'s branch, and deletes nothing', async () => {
       // A 404 rather than a 403: answering differently for "exists elsewhere" and
       // "does not exist" would let a caller probe the other branch's receipts.
       const db = createFakeSupabase();
       db.queueTable('sales_transactions', { data: null, error: null });
 
-      await assertAppError(() => deleteTransaction(db.client, 'txn-1', BRANCH), 404, 'TRANSACTION_NOT_FOUND');
+      await assertAppError(() => deleteTransaction(db.client, 'txn-1', 'actor-1', BRANCH), 404, 'TRANSACTION_NOT_FOUND');
       assert.equal(db.callsFor('sales_transactions', 'delete').length, 0);
-    });
-
-    it('refuses a sale that has not been voided yet', async () => {
-      // Deleting a live sale would erase the only record that money was taken and
-      // stock moved, with nothing reversed. Voiding first is what returns the
-      // stock and writes the trail.
-      const db = createFakeSupabase();
-      db.queueTable('sales_transactions', { data: { id: 'txn-1', status: 'completed' }, error: null });
-
-      await assertAppError(() => deleteTransaction(db.client, 'txn-1', BRANCH), 409, 'TRANSACTION_NOT_VOIDED');
-      assert.equal(db.callsFor('sales_transactions', 'delete').length, 0);
+      assert.equal(db.callsFor('void_transaction').length, 0);
     });
 
     it('maps a lookup failure to a 503 TRANSACTIONS_LOOKUP_FAILED', async () => {
       const db = createFakeSupabase();
       db.queueTable('sales_transactions', { data: null, error: { message: 'timeout' } });
 
-      await assertAppError(() => deleteTransaction(db.client, 'txn-1', BRANCH), 503, 'TRANSACTIONS_LOOKUP_FAILED');
+      await assertAppError(() => deleteTransaction(db.client, 'txn-1', 'actor-1', BRANCH), 503, 'TRANSACTIONS_LOOKUP_FAILED');
     });
 
     it('maps a delete failure to a 400 TRANSACTION_DELETE_FAILED', async () => {
@@ -512,7 +558,7 @@ describe('payments.service', () => {
       db.queueTable('sales_transactions', { data: { id: 'txn-1', status: 'voided' }, error: null });
       db.queueTable('sales_transactions', { data: null, error: { message: 'foreign key violation' } });
 
-      await assertAppError(() => deleteTransaction(db.client, 'txn-1', BRANCH), 400, 'TRANSACTION_DELETE_FAILED');
+      await assertAppError(() => deleteTransaction(db.client, 'txn-1', 'actor-1', BRANCH), 400, 'TRANSACTION_DELETE_FAILED');
     });
   });
 

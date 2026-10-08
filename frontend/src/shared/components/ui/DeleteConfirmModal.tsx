@@ -18,6 +18,33 @@ export interface DeleteConfirmModalProps {
   isBusy?: boolean;
   /** Caller-specific context (warnings, errors), rendered under the message. */
   children?: ReactNode;
+  /**
+   * The dialog's heading. Defaults to "Confirm Deletion".
+   *
+   * Overridable because the dialog is also the confirmation for a VOID, which is
+   * a different act — reversing a sale rather than erasing it. A void that said
+   * "Confirm Deletion" and "Are you sure you want to delete?" told the user the
+   * record was about to be destroyed, which is the opposite of what a void does
+   * and the reason a cashier would refuse to use it.
+   */
+  title?: string;
+  /**
+   * The verb the confirmation is about, lower-case, as it reads mid-sentence in
+   * "Are you sure you want to ___:". Defaults to "delete".
+   *
+   * It deliberately does NOT reach the Confirm button: that button's accessible
+   * name is a pinned "Confirm", verb-free, so it stays one button whatever the
+   * act — the title and the question are what say which act is being confirmed.
+   */
+  verb?: string;
+  /**
+   * The closing sentence. Defaults to "This action cannot be undone.".
+   *
+   * Overridable for the same reason as `title`: that sentence is true of a void
+   * but reads as "this row is about to be destroyed", so the void passes the
+   * sentence that says what actually happens.
+   */
+  note?: string;
 }
 
 /**
@@ -30,6 +57,10 @@ export interface DeleteConfirmModalProps {
  *
  * There is deliberately no icon and no coloured panel. The weight of a delete is
  * carried by naming what is about to disappear, not by decoration around it.
+ *
+ * The three wording props all default to the delete phrasing, so every caller
+ * that deletes something is unchanged; only a caller confirming a *different*
+ * act has to say so.
  */
 export function DeleteConfirmModal({
   isOpen,
@@ -38,12 +69,15 @@ export function DeleteConfirmModal({
   onConfirm,
   isBusy = false,
   children,
+  title = 'Confirm Deletion',
+  verb = 'delete',
+  note = 'This action cannot be undone.',
 }: DeleteConfirmModalProps) {
   return (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Confirm Deletion"
+      title={title}
       maxWidth="max-w-sm"
       /* The action row is the dialog's own region, not the tail of the message:
          ERPNext's `.modal-footer` is a separate band under a 1px rule, with the
@@ -62,7 +96,7 @@ export function DeleteConfirmModal({
       }
     >
       <div className="space-y-3">
-        <p className="text-sm text-app-ink dark:text-zinc-100">Are you sure you want to delete:</p>
+        <p className="text-sm text-app-ink dark:text-zinc-100">Are you sure you want to {verb}:</p>
         {itemLabels.length > 0 && (
           <ul className="list-none space-y-1">
             {itemLabels.map((label, index) => (
@@ -77,7 +111,7 @@ export function DeleteConfirmModal({
             ))}
           </ul>
         )}
-        <p className="text-sm text-app-ink dark:text-zinc-100">This action cannot be undone.</p>
+        <p className="text-sm text-app-ink dark:text-zinc-100">{note}</p>
         {children}
       </div>
     </Modal>

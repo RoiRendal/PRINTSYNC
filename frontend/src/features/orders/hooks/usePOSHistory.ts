@@ -19,9 +19,9 @@ export interface CombinedHistoryRow {
    *
    * Deliberately read here rather than re-derived by the table: a custom order
    * has no status at all (it has not been voided or completed — it is a
-   * production job), and the two terminal states decide which action a row is
-   * offered. A `completed` sale can be voided; a `voided` one can be deleted.
-   * Getting this wrong either way hands an action a row it will refuse.
+   * production job), and the two terminal states decide which *reversal* a row is
+   * offered. A `completed` sale can be voided; a `voided` one cannot. Everything
+   * in the list can be deleted, whatever its status.
    */
   status: TransactionStatus | null;
 }
@@ -228,28 +228,23 @@ export function usePOSHistory({
    * The subset of `filteredRows` a bulk action may legitimately act on.
    *
    * This is what feeds `useRowSelection`, not `filteredRows`, so "select all"
-   * never claims a row an action would refuse.
+   * never claims a row an action would refuse — and it is also what the table
+   * tests to decide whether the header box is usable at all.
    *
-   * Two actions share the list and divide it by status, which is why **both**
-   * terminal states are here:
+   * **Every row qualifies**, because each one has exactly one thing that can be
+   * done to it:
    *
-   *  - a `completed` sale can be **voided** — reversed, its stock returned, the
-   *    record kept;
-   *  - a `voided` sale can be **deleted** — erased from the history outright.
+   *  - a `completed` sale can be **voided** (reversed, its stock returned, the
+   *    record kept) and **deleted** (erased, reversed on the way out);
+   *  - a `voided` sale can be **deleted**;
+   *  - a custom order can be **deleted** — it is not a sale, so there is no
+   *    reversal to offer, but it is a record in this list and it can be removed.
    *
-   * A voided row being tickable is the point of this list rather than an
-   * oversight: before it, a voided receipt had no checkbox and therefore no
-   * action at all, so once a sale had been reversed there was no way to take the
-   * record out of the list. A custom order is still excluded — it is a production
-   * job, not a sale, so neither a payment reversal nor a receipt delete applies.
+   * The list stays a filter rather than collapsing into `filteredRows` because
+   * that is the seam a future row type with no action would be withheld at, and
+   * because it is the single place the table asks "is anything here actionable?".
    */
-  const selectableRows = useMemo(
-    () =>
-      filteredRows.filter(
-        (row) => row.source === 'trx' && (row.status === 'completed' || row.status === 'voided'),
-      ),
-    [filteredRows],
-  );
+  const selectableRows = useMemo(() => filteredRows, [filteredRows]);
 
   return {
     historySearchTerm,
