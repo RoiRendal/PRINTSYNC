@@ -945,4 +945,31 @@ html {
   .scrollbar-thin::-webkit-scrollbar-thumb:hover {
     background: var(--app-border-control);
   }
+
+  /*
+   * The Stepper's own value field.
+   *
+   * A native number input draws its OWN spinner — two arrows stacked inside the
+   * field — which on the Stepper is a SECOND increment control sitting inside a
+   * control that already has `−` and `+` either side of it. Redundant, and it
+   * makes the field read as a different component that happens to be nested.
+   *
+   * Scoped to this class on purpose. A plain numeric field — Unit Price, a rate,
+   * an amount tendered — has no `−`/`+` of its own, so its spinner is the only
+   * way to nudge the value and it stays. Removing it globally would take that
+   * affordance away from every field that has nothing to replace it with.
+   */
+  .app-stepper-input {
+    /* The STANDARD property, not `-moz-appearance`. Lightning CSS drops the
+       legacy `-moz-` prefix at build time (the emitted rule came out empty), and
+       Firefox has supported `appearance: textfield` since v80 anyway. */
+    appearance: textfield;
+  }
+
+  .app-stepper-input::-webkit-outer-spin-button,
+  .app-stepper-input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    appearance: none;
+    margin: 0;
+  }
 }

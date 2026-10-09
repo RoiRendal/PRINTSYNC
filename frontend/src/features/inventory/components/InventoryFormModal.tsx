@@ -234,6 +234,7 @@ export function InventoryFormModal({
                   aria-label="Current stock"
                   value={formData.stock}
                   min={0}
+                  fullWidth
                   onDecrement={() => setFormData({ ...formData, stock: Math.max(0, formData.stock - 1) })}
                   onIncrement={() => setFormData({ ...formData, stock: formData.stock + 1 })}
                   onSetValue={(stock) => setFormData({ ...formData, stock })}
@@ -245,6 +246,7 @@ export function InventoryFormModal({
                   aria-label="Reorder level"
                   value={formData.reorderLevel}
                   min={0}
+                  fullWidth
                   onDecrement={() => setFormData({ ...formData, reorderLevel: Math.max(0, formData.reorderLevel - 1) })}
                   onIncrement={() => setFormData({ ...formData, reorderLevel: formData.reorderLevel + 1 })}
                   onSetValue={(reorderLevel) => setFormData({ ...formData, reorderLevel })}
