@@ -18,6 +18,8 @@ export { Input, Select, Textarea } from './Input';
 export type { InputProps, SelectProps, TextareaProps } from './Input';
 export { Label } from './Label';
 export type { LabelProps } from './Label';
+export { NumberField } from './NumberField';
+export type { NumberFieldProps } from './NumberField';
 export { SearchInput } from './SearchInput';
 export type { SearchInputProps } from './SearchInput';
 export { SegmentedControl } from './SegmentedControl';

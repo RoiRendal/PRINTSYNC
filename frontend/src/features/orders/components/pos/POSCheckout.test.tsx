@@ -230,7 +230,10 @@ describe('custom orders are not sales', () => {
  * received amount to equal the total, so a short payment cannot be confirmed.
  */
 describe('the cash tendered drives the totals strip', () => {
-  const cashField = () => screen.getByLabelText(/cash received/i);
+  // The field now carries two labelled arrow buttons beside it ("Cash received:
+  // increase" / ": decrease"), so a loose /cash received/i label query matches
+  // three elements. Ask for the input by role and exact name instead.
+  const cashField = () => screen.getByRole('spinbutton', { name: 'Cash received' });
   const confirm = () => screen.getByRole('button', { name: /confirm/i });
 
   it('shows the three cells with nothing outstanding by default', () => {

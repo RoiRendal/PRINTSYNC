@@ -3,7 +3,7 @@ import { useTheme } from '../../../app/providers/ThemeProvider';
 import { useBusinessBranding } from '../../../app/providers/BusinessBrandingProvider';
 import { useNotifications } from '../../../app/providers/NotificationProvider';
 import { businessInitials, BUSINESS_LOGO_CONTENT_TYPES, DEFAULT_BUSINESS_DISPLAY_NAME } from '../../../shared/constants/branding';
-import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, SurfaceCard, Checkbox, DropdownMenu, Input, Label, Select, SegmentedControl, Textarea } from '../../../shared/components/ui';
+import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, SurfaceCard, Checkbox, DropdownMenu, Input, Label, NumberField, Select, SegmentedControl, Textarea } from '../../../shared/components/ui';
 import type { DropdownOption } from '../../../shared/components/ui';
 import { InlineAlert } from '../../../shared/components/feedback/InlineAlert';
 import { exportApi, type ExportPeriod, type ExportSummary } from '../api/exportApi';
@@ -333,18 +333,23 @@ export default function Settings() {
           </CardHeader>
           <CardContent className="grid gap-5 pt-5 md:grid-cols-2">
             <div className="space-y-4">
-              <label className="block space-y-1.5" htmlFor="vat-rate">
+              {/*
+                ⚠ A `<div>`, not a `<label htmlFor>`: `NumberField` contains
+                BUTTONS, and a label forwards a click anywhere inside it to its
+                first one. The field is named by `aria-label` instead, and the
+                `id` is kept for anything else that points at it.
+              */}
+              <div className="space-y-1.5">
                 <Label as="span">Default VAT Rate (%)</Label>
-                <Input
+                <NumberField
                   id="vat-rate"
-                  type="number"
+                  aria-label="Default VAT Rate (%)"
                   min={0}
                   max={100}
-                  step="0.01"
                   value={vatDraft}
-                  onChange={(e) => setVatDraft(e.target.value)}
+                  onChange={(raw) => setVatDraft(raw)}
                 />
-              </label>
+              </div>
               <label className="block space-y-1.5" htmlFor="currency-symbol">
                 <Label as="span">Currency Symbol</Label>
                 <Select
