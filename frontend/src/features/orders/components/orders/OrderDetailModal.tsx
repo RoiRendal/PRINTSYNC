@@ -7,6 +7,7 @@ import {
   Input,
   Label,
   Modal,
+  NumberField,
   Select,
 } from '../../../../shared/components/ui';
 import { cn } from '../../../../shared/lib/cn';
@@ -376,15 +377,14 @@ export function OrderDetailModal({ order, onClose, onEditOrder, onAdvancePhase, 
               <form onSubmit={handleRecordPayment} className="space-y-2 border-t pt-3">
                 <p className="text-2xs font-semibold text-app-text-muted dark:text-zinc-500">Record Payment</p>
                 <div className="grid grid-cols-2 gap-2">
-                  <Input
-                    type="number"
+                  <NumberField
+                    required
+                    aria-label="Amount tendered"
                     min={0.01}
-                    step="0.01"
-                    className="text-xs"
+                    inputClassName="text-xs"
                     placeholder="Amount tendered"
                     value={paymentAmount}
-                    onChange={(e) => setPaymentAmount(e.target.value)}
-                    required
+                    onChange={(raw) => setPaymentAmount(raw)}
                   />
                   <Select className="text-xs" value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value as 'Cash' | 'Card' | 'Other')}>
                     <option value="Cash">Cash</option>

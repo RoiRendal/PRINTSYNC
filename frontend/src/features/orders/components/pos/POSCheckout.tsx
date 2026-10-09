@@ -3,7 +3,7 @@ import { CheckCircle2, ChevronLeft } from '../../../../shared/components/ui/icon
 import type { InsufficientStockDetails } from '@printsync/shared-types';
 import type { CartItem } from '../../types';
 import type { CartTotals } from '../../hooks/useCartTotals';
-import { Badge, Button, Input, Label, SegmentedControl, SurfaceCard } from '../../../../shared/components/ui';
+import { Badge, Button, Label, NumberField, SegmentedControl, SurfaceCard } from '../../../../shared/components/ui';
 import { InlineAlert, type InlineAlertTone } from '../../../../shared/components/feedback/InlineAlert';
 import { cn } from '../../../../shared/lib/cn';
 
@@ -254,22 +254,25 @@ export function POSCheckout({
               and nothing to give back.
             */}
             {isCash && (
-              <label className="block space-y-1.5">
+              /*
+                ⚠ A `<div>`, not a `<label>`: `NumberField` contains BUTTONS, and a
+                label forwards a click anywhere inside it to its first one — so a
+                label wrapper would make clicking the caption step the amount.
+              */
+              <div className="space-y-1.5">
                 <Label as="span">Cash received ({currencySymbol})</Label>
-                <Input
-                  type="number"
-                  min={0}
-                  step="0.01"
-                  className="text-right tabular-nums text-sm"
-                  value={cashReceived ?? ''}
-                  placeholder={total.toFixed(2)}
-                  onChange={(e) => {
-                    const v = parseFloat(e.target.value);
-                    setCashReceived(e.target.value === '' ? null : Number.isFinite(v) ? Math.max(0, v) : null);
-                  }}
+                <NumberField
                   aria-label="Cash received"
+                  min={0}
+                  inputClassName="text-right tabular-nums text-sm"
+                  value={cashReceived === null ? '' : String(cashReceived)}
+                  placeholder={total.toFixed(2)}
+                  onChange={(raw) => {
+                    const v = parseFloat(raw);
+                    setCashReceived(raw === '' ? null : Number.isFinite(v) ? Math.max(0, v) : null);
+                  }}
                 />
-              </label>
+              </div>
             )}
 
             <div className="max-h-40 space-y-2 overflow-y-auto border-t border-[var(--app-border-hairline)] pt-4 pr-2">

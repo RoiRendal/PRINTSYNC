@@ -27,6 +27,16 @@ export interface StepperProps {
   onSetValue: (next: number) => void;
   min?: number;
   max?: number;
+  /**
+   * Stretches the control to its container: the two buttons move to the edges
+   * and the value takes the space between them.
+   *
+   * Default is COMPACT, and that is the correct default — the cart's stepper
+   * shares its row with the design control and the line total, so a stretched
+   * one would push those out. Reach for this only where the stepper OWNS its
+   * row, as the inventory dialog's two fields do.
+   */
+  fullWidth?: boolean;
   className?: string;
 }
 
@@ -69,6 +79,7 @@ export function Stepper({
   onSetValue,
   min = 0,
   max,
+  fullWidth = false,
   className,
 }: StepperProps) {
   /**
@@ -100,7 +111,18 @@ export function Stepper({
   };
 
   return (
-    <div className={cn('flex shrink-0 items-center gap-1', className)}>
+    <div
+      className={cn(
+        'flex items-center gap-1',
+        // `w-fit`, not just `shrink-0`. `shrink-0` only constrains a FLEX ITEM, so
+        // in a plain block parent — `POSItemDetails` puts this directly under a
+        // `space-y-1.5` div — a block-level flex container still fills the width
+        // and leaves the control stranded against the left edge of a much wider
+        // box. `w-fit` makes it hug its content wherever it is placed.
+        fullWidth ? 'w-full' : 'w-fit shrink-0',
+        className,
+      )}
+    >
       <Button
         type="button"
         size="icon"
@@ -132,14 +154,23 @@ export function Stepper({
             }
           }}
           aria-label={`Quantity for ${ariaLabel}`}
-          className="w-12 text-right tabular-nums"
+          // `w-auto` cancels the `Input` primitive's `w-full` so `flex-1` can
+          // govern the width — tailwind-merge sees them as the same property and
+          // keeps the later one.
+          className={cn(
+            'app-stepper-input text-center tabular-nums',
+            fullWidth ? 'w-auto min-w-0 flex-1' : 'w-12',
+          )}
         />
       ) : (
         <button
           type="button"
           onClick={() => setDraft(String(value))}
           aria-label={`Quantity for ${ariaLabel}: ${value}. Click to type a value.`}
-          className="h-7 w-12 cursor-pointer rounded-[var(--radius-button)] text-center tabular-nums text-sm text-app-ink hover:bg-[var(--app-state-hover-sub)] dark:text-zinc-100"
+          className={cn(
+            'h-7 cursor-pointer rounded-[var(--radius-button)] text-center tabular-nums text-sm text-app-ink hover:bg-[var(--app-state-hover-sub)] dark:text-zinc-100',
+            fullWidth ? 'flex-1' : 'w-12',
+          )}
         >
           {value}
         </button>

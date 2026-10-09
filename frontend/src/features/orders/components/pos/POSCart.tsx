@@ -3,7 +3,7 @@ import { Trash2 } from '../../../../shared/components/ui/icons';
 import type { Design } from '../../../designs/types';
 import type { CartItem } from '../../types';
 import type { CartTotals } from '../../hooks/useCartTotals';
-import { Button, SurfaceCard, Input, Stepper } from '../../../../shared/components/ui';
+import { Button, NumberField, SurfaceCard, Stepper } from '../../../../shared/components/ui';
 import { EmptyState } from '../../../../shared/components/feedback/EmptyState';
 import { POSItemDetails } from './POSItemDetails';
 import { POSOrderDetailsModal } from './POSOrderDetailsModal';
@@ -440,16 +440,15 @@ export function POSCart({
               {isEditingDiscount || cartDiscount > 0 ? (
                 <div className="flex items-center justify-between gap-2 text-2xs tabular-nums text-app-text-muted dark:text-zinc-500">
                   <span className="shrink-0 font-regular">Discount ({currencySymbol})</span>
-                  <Input
-                    type="number"
-                    min={0}
-                    step="0.01"
+                  <NumberField
                     autoFocus
-                    className="w-24 max-w-[40%] px-2 text-right tabular-nums text-2xs"
-                    value={cartDiscount}
-                    onChange={(e) => { const v = parseFloat(e.target.value); onCartDiscountChange(Number.isFinite(v) ? Math.max(0, v) : 0); }}
-                    onBlur={() => setIsEditingDiscount(false)}
                     aria-label="Cart discount"
+                    min={0}
+                    className="w-28"
+                    inputClassName="px-2 text-right tabular-nums text-2xs"
+                    value={String(cartDiscount)}
+                    onChange={(raw) => { const v = parseFloat(raw); onCartDiscountChange(Number.isFinite(v) ? Math.max(0, v) : 0); }}
+                    onBlur={() => setIsEditingDiscount(false)}
                   />
                 </div>
               ) : (
@@ -472,7 +471,14 @@ export function POSCart({
               {appliedDiscount > 0 && <div className="flex justify-between text-2xs tabular-nums text-app-text-muted dark:text-zinc-500"><span className="font-regular">After discount</span><span className="text-app-ink dark:text-zinc-300">{currencySymbol}{totals.afterDiscount.toFixed(2)}</span></div>}
               <div className="flex items-center justify-between gap-2 text-2xs tabular-nums text-app-text-muted dark:text-zinc-500">
                 <span className="shrink-0 font-regular">VAT rate (%)</span>
-                <Input type="number" min={0} step="0.01" className="w-20 px-2 text-right tabular-nums text-2xs" value={vatRatePercent} onChange={(e) => { const v = parseFloat(e.target.value); onVatRatePercentChange(Number.isFinite(v) ? Math.max(0, v) : 0); }} aria-label="VAT rate" />
+                <NumberField
+                  aria-label="VAT rate"
+                  min={0}
+                  className="w-28"
+                  inputClassName="px-2 text-right tabular-nums text-2xs"
+                  value={String(vatRatePercent)}
+                  onChange={(raw) => { const v = parseFloat(raw); onVatRatePercentChange(Number.isFinite(v) ? Math.max(0, v) : 0); }}
+                />
               </div>
               <div className="flex justify-between text-2xs tabular-nums text-app-text-muted dark:text-zinc-500"><span className="font-regular">VAT ({totals.vatRatePercent}%)</span><span className="text-app-ink dark:text-zinc-300">{currencySymbol}{tax.toFixed(2)}</span></div>
             </>

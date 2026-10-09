@@ -1,7 +1,7 @@
 import { CheckCircle2, ChevronLeft, Edit, RotateCw, Trash2 } from '../../../../shared/components/ui/icons';
 import type { Design } from '../../../designs/types';
 import type { CartItem } from '../../types';
-import { Button, Input, Label, Stepper } from '../../../../shared/components/ui';
+import { Button, Label, NumberField, Stepper } from '../../../../shared/components/ui';
 
 export interface POSItemDetailsProps {
   /** The line being inspected. Owned by `POSCart`. */
@@ -119,6 +119,7 @@ export function POSItemDetails({
           aria-label={item.name}
           value={item.qty}
           min={1}
+          fullWidth
           onDecrement={() => onUpdateQty(index, -1)}
           onIncrement={() => onUpdateQty(index, 1)}
           onSetValue={(qty) => onSetQty(index, qty)}
@@ -126,28 +127,25 @@ export function POSItemDetails({
       </div>
 
       <div className="space-y-1.5">
-        <label className="block space-y-1.5">
-          {/*
-            The unit rides on the rate, which is where ERPNext prints it too
-            (`250.00 / Nos`). It is a property of the item, so it is read-only
-            here — the till overrides the price, never the unit of measure.
-          */}
-          <span className="text-3xs font-regular text-app-text-muted dark:text-zinc-400">
-            Rate ({currencySymbol} / {item.uom})
-          </span>
-          <Input
-            type="number"
-            min={0}
-            step="0.01"
-            className="w-32 text-right tabular-nums text-xs"
-            value={item.price}
-            onChange={(e) => {
-              const v = parseFloat(e.target.value);
-              onSetLinePrice(index, Number.isFinite(v) ? v : 0);
-            }}
-            aria-label={`Rate for ${item.name}`}
-          />
-        </label>
+        {/*
+          The unit rides on the rate, which is where ERPNext prints it too
+          (`250.00 / Nos`). It is a property of the item, so it is read-only
+          here — the till overrides the price, never the unit of measure.
+        */}
+        <span className="block text-3xs font-regular text-app-text-muted dark:text-zinc-400">
+          Rate ({currencySymbol} / {item.uom})
+        </span>
+        <NumberField
+          aria-label={`Rate for ${item.name}`}
+          min={0}
+          className="w-32"
+          inputClassName="text-right tabular-nums text-xs"
+          value={String(item.price)}
+          onChange={(raw) => {
+            const v = parseFloat(raw);
+            onSetLinePrice(index, Number.isFinite(v) ? v : 0);
+          }}
+        />
         {/*
           An override has to be visible, or a mistyped rate is unfindable and
           unfixable. The line says what the catalogue wanted and offers the way
@@ -177,27 +175,26 @@ export function POSItemDetails({
         from the record the moment the order was reopened. The server now stores
         it, so the field is honest.
       */}
-      <label className="block space-y-1.5">
-        <span className="text-3xs font-regular text-app-text-muted dark:text-zinc-400">Discount ({currencySymbol})</span>
-        <Input
-          type="number"
+      <div className="space-y-1.5">
+        <span className="block text-3xs font-regular text-app-text-muted dark:text-zinc-400">Discount ({currencySymbol})</span>
+        <NumberField
+          aria-label={`Discount for ${item.name}`}
           min={0}
           max={lineGross}
-          step="0.01"
-          className="w-32 text-right tabular-nums text-xs"
-          value={lineDiscount}
-          onChange={(e) => {
-            const v = parseFloat(e.target.value);
+          className="w-32"
+          inputClassName="text-right tabular-nums text-xs"
+          value={String(lineDiscount)}
+          onChange={(raw) => {
+            const v = parseFloat(raw);
             onSetLineDiscount(index, Number.isFinite(v) ? v : 0);
           }}
-          aria-label={`Discount for ${item.name}`}
         />
         {lineGross > 0 && lineDiscount >= lineGross && (
           <span className="block text-3xs text-app-text-muted dark:text-zinc-400">
             Capped at the line value ({currencySymbol}{lineGross.toFixed(2)}).
           </span>
         )}
-      </label>
+      </div>
 
       <div className="flex items-center justify-between border-t pt-3">
         <Label as="span">Line total</Label>

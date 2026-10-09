@@ -6,6 +6,7 @@ import {
   Input,
   Label,
   Modal,
+  NumberField,
   Select,
   Stepper,
 } from '../../../shared/components/ui';
@@ -234,6 +235,7 @@ export function InventoryFormModal({
                   aria-label="Current stock"
                   value={formData.stock}
                   min={0}
+                  fullWidth
                   onDecrement={() => setFormData({ ...formData, stock: Math.max(0, formData.stock - 1) })}
                   onIncrement={() => setFormData({ ...formData, stock: formData.stock + 1 })}
                   onSetValue={(stock) => setFormData({ ...formData, stock })}
@@ -245,6 +247,7 @@ export function InventoryFormModal({
                   aria-label="Reorder level"
                   value={formData.reorderLevel}
                   min={0}
+                  fullWidth
                   onDecrement={() => setFormData({ ...formData, reorderLevel: Math.max(0, formData.reorderLevel - 1) })}
                   onIncrement={() => setFormData({ ...formData, reorderLevel: formData.reorderLevel + 1 })}
                   onSetValue={(reorderLevel) => setFormData({ ...formData, reorderLevel })}
@@ -252,25 +255,27 @@ export function InventoryFormModal({
               </div>
             </div>
             {/*
-              Unit Price deliberately keeps the plain field.
+              Unit Price keeps the plain field — it is MONEY, not a count, so it
+              does not take the Stepper above. What it does take is the
+              HORIZONTAL arrows: a native number input stacks its spinner into the
+              corner at roughly 11px a hit, which is a hard target on a 28px
+              control. `NumberField` replaces that with two 24px buttons side by
+              side at the field's right edge.
 
-              It is MONEY, carried to the centavo (`step="0.01"`), and the Stepper
-              is integer-only — `parseInt` on entry, `Math.trunc` in the clamp. But
-              the deeper reason is that a ±1 button on a price is not an edit
-              anyone makes: you KNOW what a price is, you do not arrive at it by
-              tapping. ERPNext draws the same line — its stepper appears only on
-              integer property values (font size, gaps, radius, cell padding,
-              column width), never on a money field.
-
-              The same reasoning covers every other numeric field in the app: the
-              till's rate, line discount, cart discount and cash received, the
-              order dialog's amount tendered, and the Settings VAT rate are all
-              money or a rate, not counts.
+              ⚠ A `<div>`, not a `<label>`: `NumberField` contains BUTTONS, and a
+              label forwards a click anywhere inside it to its first one — so a
+              label wrapper would make clicking the caption decrement the price.
             */}
-            <label className="block space-y-1.5">
+            <div className="space-y-1.5">
               <Label as="span">Unit Price (₱)</Label>
-              <Input required type="number" step="0.01" min="0" value={formData.price} onChange={(e) => setFormData({ ...formData, price: parseFloat(e.target.value) || 0 })} />
-            </label>
+              <NumberField
+                required
+                aria-label="Unit Price (₱)"
+                min={0}
+                value={String(formData.price)}
+                onChange={(raw) => setFormData({ ...formData, price: parseFloat(raw) || 0 })}
+              />
+            </div>
           </div>
         </div>
 

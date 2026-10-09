@@ -131,4 +131,24 @@ describe('Stepper', () => {
 
     expect(handlers.onSetValue).toHaveBeenCalledWith(3);
   });
+
+  /*
+   * The width contract. jsdom has no layout, so the GEOMETRY is proven in the
+   * browser — this only pins which class is in play, because losing `w-fit`
+   * fails silently: the control still renders, it just stretches to fill any
+   * block parent it is dropped into (`POSItemDetails` does exactly that).
+   */
+  it('hugs its content by default and stretches when asked', () => {
+    const noop = { onDecrement: vi.fn(), onIncrement: vi.fn(), onSetValue: vi.fn() };
+
+    const { unmount } = render(<Stepper aria-label="Glossy Paper A4" value={1} min={1} {...noop} />);
+    const compact = screen.getByRole('button', { name: /^Quantity for Glossy Paper A4/ }).parentElement;
+    expect(compact?.className).toContain('w-fit');
+    expect(compact?.className).not.toContain('w-full');
+    unmount();
+
+    render(<Stepper aria-label="Glossy Paper A4" value={1} min={1} fullWidth {...noop} />);
+    const stretched = screen.getByRole('button', { name: /^Quantity for Glossy Paper A4/ }).parentElement;
+    expect(stretched?.className).toContain('w-full');
+  });
 });
