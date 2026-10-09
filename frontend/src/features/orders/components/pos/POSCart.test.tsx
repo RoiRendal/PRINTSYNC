@@ -65,6 +65,7 @@ function renderCart(
       onCartDiscountChange={vi.fn()}
       onVatRatePercentChange={vi.fn()}
       onUpdateQty={vi.fn()}
+      onSetQty={vi.fn()}
       onSetLinePrice={vi.fn()}
       onSetLineDiscount={vi.fn()}
       onRemoveFromCart={vi.fn()}

@@ -1,7 +1,7 @@
-import { CheckCircle2, ChevronLeft, Edit, Minus, Plus, RotateCw, Trash2 } from '../../../../shared/components/ui/icons';
+import { CheckCircle2, ChevronLeft, Edit, RotateCw, Trash2 } from '../../../../shared/components/ui/icons';
 import type { Design } from '../../../designs/types';
 import type { CartItem } from '../../types';
-import { Button, Input, Label } from '../../../../shared/components/ui';
+import { Button, Input, Label, Stepper } from '../../../../shared/components/ui';
 
 export interface POSItemDetailsProps {
   /** The line being inspected. Owned by `POSCart`. */
@@ -12,6 +12,8 @@ export interface POSItemDetailsProps {
   posMode: 'retail' | 'custom';
   currencySymbol: string;
   onUpdateQty: (index: number, delta: number) => void;
+  /** Sets one line's quantity outright, for the typed path. */
+  onSetQty: (index: number, qty: number) => void;
   onSetLinePrice: (index: number, price: number) => void;
   onSetLineDiscount: (index: number, amount: number) => void;
   onRemove: (index: number) => void;
@@ -46,6 +48,7 @@ export function POSItemDetails({
   posMode,
   currencySymbol,
   onUpdateQty,
+  onSetQty,
   onSetLinePrice,
   onSetLineDiscount,
   onRemove,
@@ -101,30 +104,26 @@ export function POSItemDetails({
         </div>
       </div>
 
-      <label className="block space-y-1.5">
+      {/*
+        A `<div>`, not a `<label>`.
+
+        It was a `<label>`, and a label forwards a click anywhere inside it to
+        its first labelable child — which here is a BUTTON. So clicking the word
+        "Quantity" ran the minus button. The stepper's own controls are named by
+        `aria-label`, so the wrapper was carrying no association worth keeping,
+        and it could only misfire now that a text field lives inside it too.
+      */}
+      <div className="space-y-1.5">
         <span className="text-3xs font-regular text-app-text-muted dark:text-zinc-400">Quantity</span>
-        <div className="flex items-center gap-2">
-          <div className="flex overflow-hidden rounded-full bg-[var(--app-state-hover)] dark:bg-[var(--app-tint-neutral)]">
-            <button
-              type="button"
-              onClick={() => onUpdateQty(index, -1)}
-              className="cursor-pointer p-2 hover:bg-[var(--app-state-hover-sub)]"
-              aria-label={`Decrease ${item.name}`}
-            >
-              <Minus className="h-3 w-3" aria-hidden="true" />
-            </button>
-            <span className="w-10 select-none py-2 text-center tabular-nums text-xs">{item.qty}</span>
-            <button
-              type="button"
-              onClick={() => onUpdateQty(index, 1)}
-              className="cursor-pointer p-2 hover:bg-[var(--app-state-hover-sub)]"
-              aria-label={`Increase ${item.name}`}
-            >
-              <Plus className="h-3 w-3" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-      </label>
+        <Stepper
+          aria-label={item.name}
+          value={item.qty}
+          min={1}
+          onDecrement={() => onUpdateQty(index, -1)}
+          onIncrement={() => onUpdateQty(index, 1)}
+          onSetValue={(qty) => onSetQty(index, qty)}
+        />
+      </div>
 
       <div className="space-y-1.5">
         <label className="block space-y-1.5">

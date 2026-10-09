@@ -170,6 +170,108 @@ describe('usePOSCart', () => {
     });
   });
 
+  /*
+   * The exact-value twin of `updateQty`, added because the delta path could only
+   * step: a fifty-unit line was fifty clicks and there was no way to say "fifty".
+   * These pin that it clamps to the SAME bounds as the delta path, so the two
+   * entry points cannot disagree about what a legal line looks like.
+   */
+  describe('setQty', () => {
+    it('reaches an exact quantity in one call', () => {
+      const { result } = renderCart();
+
+      act(() => result.current.addToCart(PAPER, 'retail'));
+      act(() => result.current.setQty(0, 3));
+
+      expect(result.current.cart[0]?.qty).toBe(3);
+    });
+
+    it('clamps to the stock on the shelf', () => {
+      const { result } = renderCart();
+
+      act(() => result.current.addToCart(PAPER, 'retail'));
+      act(() => result.current.setQty(0, 99));
+
+      expect(result.current.cart[0]?.qty).toBe(3);
+    });
+
+    it('never goes below one', () => {
+      const { result } = renderCart();
+
+      act(() => result.current.addToCart(PAPER, 'retail'));
+      act(() => result.current.updateQty(0, 1));
+      act(() => result.current.setQty(0, 0));
+
+      expect(result.current.cart[0]?.qty).toBe(1);
+    });
+
+    it('keeps the line when the typed value is zero', () => {
+      // Deliberately unlike `updateQty`, which removes the line at one step
+      // below it. A typed zero is far likelier to be a slip than an intention,
+      // so it floors at one instead of deleting what the cashier was editing.
+      const { result } = renderCart();
+
+      act(() => result.current.addToCart(PAPER, 'retail'));
+      act(() => result.current.setQty(0, 0));
+
+      expect(result.current.cart).toHaveLength(1);
+      expect(result.current.cart[0]?.qty).toBe(1);
+    });
+
+    it('drops a fractional figure rather than storing it', () => {
+      const { result } = renderCart();
+
+      act(() => result.current.addToCart(PAPER, 'retail'));
+      act(() => result.current.setQty(0, 2.7));
+
+      expect(result.current.cart[0]?.qty).toBe(2);
+    });
+
+    it('re-clamps the line discount against the new quantity', () => {
+      const { result } = renderCart();
+
+      act(() => result.current.addToCart(PAPER, 'retail'));
+      act(() => result.current.updateQty(0, 2));
+      act(() => result.current.setLineDiscount(0, 300));
+      expect(result.current.cart[0]?.lineDiscount).toBe(300);
+
+      act(() => result.current.setQty(0, 1));
+
+      // ₱300 was legal at three units (₱900) and is not at one (₱100).
+      expect(result.current.cart[0]?.lineDiscount).toBe(100);
+    });
+
+    it('leaves the cart untouched when the value does not move', () => {
+      // Identity is preserved here, unlike the delta path, which rebuilds the
+      // array unconditionally. Nothing needs a re-render for a no-op.
+      const { result } = renderCart();
+
+      act(() => result.current.addToCart(PAPER, 'retail'));
+      const before = result.current.cart;
+
+      act(() => result.current.setQty(0, 1));
+
+      expect(result.current.cart).toBe(before);
+    });
+
+    it('leaves a line alone when the catalogue no longer holds it', () => {
+      const { result } = renderCart();
+
+      act(() => result.current.addToCart(makeInventoryItem({ id: 'ghost', stock: 9 }), 'retail'));
+      act(() => result.current.setQty(0, 5));
+
+      expect(result.current.cart[0]?.qty).toBe(1);
+    });
+
+    it('ignores an index that is not in the basket', () => {
+      const { result } = renderCart();
+
+      act(() => result.current.setQty(4, 2));
+
+      expect(result.current.cart).toEqual([]);
+    });
+  });
+
   it('removes a line by index', () => {
     const { result } = renderCart();
 
