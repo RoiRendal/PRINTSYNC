@@ -30,15 +30,16 @@ const userSchema = z.object({
   name: z.string().trim().min(1, { message: "Enter the staff member's name." }),
   email: z.string().trim().email({ message: 'Enter a valid email address.' }),
   phone: z.string().trim().default(''),
-  // 'owner' is the head-office role the owner asked for. It is assignable, not a
-  // hidden flag: choosing it is what sets `can_view_all_branches`, so the
-  // cross-branch exception is granted by a deliberate role change rather than by a
-  // boolean anyone could flip.
+  // Two roles, and `admin` is the wider one: it carries the cross-branch read the
+  // retired `owner` role used to hold, so choosing it is what grants the
+  // head-office analytics exception. The choice is still an explicit one on the
+  // form rather than a hidden boolean.
+  //
   // Carries its own sentence for the same reason the others do. Zod's default
-  // for a failed enum is `Invalid option: expected one of "admin"|"staff"|"owner"`,
+  // for a failed enum is `Invalid option: expected one of "admin"|"staff"`,
   // which is the schema's vocabulary rather than the form's — and the header
   // above promises a sentence for every field that can be rejected.
-  role: z.enum(['admin', 'staff', 'owner'], { message: 'Choose a role for this account.' }),
+  role: z.enum(['admin', 'staff'], { message: 'Choose a role for this account.' }),
   position: z.string().trim().default(''),
   // Required: every account belongs to exactly one branch (the owner's rule).
   // There is no sensible default — silently filing a new hire under Balayan is how

@@ -151,9 +151,9 @@ describe('createUser — provider failures are described accurately', () => {
     assert.equal(payload.can_view_all_branches, false);
   });
 
-  it('derives the cross-branch flag from the owner role, not from the request', async () => {
+  it('derives the cross-branch flag from the admin role, not from the request', async () => {
     const { db, auth } = setup();
-    db.queueTable('roles', { data: { id: 'role-owner', name: 'owner' }, error: null });
+    db.queueTable('roles', { data: { id: 'role-admin', name: 'admin' }, error: null });
     auth.queueResult('createUser', {
       data: { user: { id: 'user-2', email: 'grantly@shop.test' } },
       error: null,
@@ -161,10 +161,10 @@ describe('createUser — provider failures are described accurately', () => {
     db.queueTable('profiles', { data: { ...PROFILE_ROW, can_view_all_branches: true }, error: null });
     db.queueTable('role_permissions', { data: [], error: null });
 
-    await createUser(db.client, { ...VALID_INPUT, role: 'owner', email: 'grantly@shop.test' });
+    await createUser(db.client, { ...VALID_INPUT, role: 'admin', email: 'grantly@shop.test' });
 
     const payload = db.lastCall('profiles', 'insert')?.payload as Record<string, unknown>;
-    // Owner is the *only* role that gets this, and it is derived server-side. If a
+    // Admin is the *only* role that gets this, and it is derived server-side. If a
     // request could set it directly, any admin could quietly grant themselves
     // read-across to the other branch.
     assert.equal(payload.can_view_all_branches, true);
@@ -266,8 +266,8 @@ describe('listUsers — every role the API accepts is listable', () => {
     name: `${role} account`,
     email: `${role}@shop.test`,
     role_id: `role-${role}`,
-    // Balayan is the shared branch, and the owner is the only role flagged for it.
-    can_view_all_branches: role === 'owner',
+    // Balayan is the shared branch, and the admin role is the one flagged for it.
+    can_view_all_branches: role === 'admin',
     roles: { name: role },
   });
 
@@ -286,7 +286,7 @@ describe('listUsers — every role the API accepts is listable', () => {
     db.onTable('permissions', { data: [], error: null });
   }
 
-  for (const role of ['admin', 'staff', 'owner'] as const) {
+  for (const role of ['admin', 'staff'] as const) {
     it(`lists a directory containing an '${role}' account`, async () => {
       const { db, auth } = setup();
       queueDirectory(db, [profileFor(role)]);
@@ -303,20 +303,19 @@ describe('listUsers — every role the API accepts is listable', () => {
     });
   }
 
-  it('lists a MIXED directory — the owner row must not poison the page', async () => {
+  it('lists a MIXED directory — both roles on one page, flags carried through', async () => {
     const { db, auth } = setup();
     /*
-     * The regression exactly as it shipped: three staff-side accounts plus the
-     * owner. Before the fix this threw on the owner and the whole page 503'd, so
-     * the two accounts an admin was actually looking for were unreachable too.
+     * The regression exactly as it shipped: a directory containing a role the
+     * guard did not know about. Before the fix the whole page 503'd, so the
+     * accounts an admin was actually looking for were unreachable too.
      */
-    queueDirectory(db, [profileFor('admin'), profileFor('staff'), profileFor('owner')]);
+    queueDirectory(db, [profileFor('admin'), profileFor('staff')]);
     auth.queueResult('listUsers', {
       data: {
         users: [
           { id: 'user-admin', email: 'admin@shop.test' },
           { id: 'user-staff', email: 'staff@shop.test' },
-          { id: 'user-owner', email: 'owner@shop.test' },
         ],
       },
       error: null,
@@ -324,22 +323,27 @@ describe('listUsers — every role the API accepts is listable', () => {
 
     const page = await listUsers(db.client, { page: 1, limit: 20 });
 
-    assert.equal(page.data.length, 3);
+    assert.equal(page.data.length, 2);
     assert.deepEqual(
       page.data.map((u) => u.role).sort(),
-      ['admin', 'owner', 'staff'],
+      ['admin', 'staff'],
     );
-    // The head-office flag is carried through, not flattened to false.
-    assert.equal(page.data.find((u) => u.role === 'owner')?.canViewAllBranches, true);
+    // The cross-branch flag is carried through, not flattened to false.
+    assert.equal(page.data.find((u) => u.role === 'admin')?.canViewAllBranches, true);
     assert.equal(page.data.find((u) => u.role === 'staff')?.canViewAllBranches, false);
   });
 
-  it('still refuses a role the API would never create', async () => {
+  it('still refuses a profile left on the retired owner role', async () => {
     const { db, auth } = setup();
-    // The guard has to keep doing its job: a profile pointing at a role outside
-    // the enum is a broken configuration and must not be rendered as if it were
-    // an ordinary account with a blank role.
-    queueDirectory(db, [profileFor('root')]);
+    /*
+     * The guard has to keep doing its job, and `owner` is now the realistic way to
+     * trip it: the `app_role` enum keeps the label, so a database that has not had
+     * `20261009000100_merge_owner_into_admin.sql` applied still holds the role row,
+     * and a profile pointing at it must be refused rather than rendered as an
+     * ordinary account with a blank role. `authService` refuses the same account at
+     * sign-in, which is why the migration has to run before the build.
+     */
+    queueDirectory(db, [profileFor('owner')]);
     auth.queueResult('listUsers', { data: { users: [] }, error: null });
 
     await assertAppError(

@@ -12,7 +12,7 @@
  *   PROVISION_NAME             required
  *   PROVISION_PHONE            optional
  *   PROVISION_POSITION         optional
- *   PROVISION_ROLE             admin | staff | owner   (default staff)
+ *   PROVISION_ROLE             admin | staff   (default staff)
  *   PROVISION_BRANCH           required — a branch code (BAL, NAS) or a branch uuid
  *   PROVISION_RESET_PASSWORD   'true' to replace an existing user's password
  *
@@ -26,11 +26,17 @@
  * profile upsert is rejected and the auth user it just created is deleted again
  * on the way out. There was briefly no sanctioned way to create an account at all.
  *
- * It also could not create the account the whole rollout was for. Head office is
- * not a role in the sense `admin` is: `can_view_all_branches` is set only when the
- * role is `owner` — see `modules/users/users.service.ts`, which derives it the same
- * way. So an account provisioned as `admin` gets single-branch analytics and no
+ * It also could not create the account the whole rollout was for. Head office was
+ * not a role in the sense `admin` is: `can_view_all_branches` was set only when the
+ * role was `owner` — see `modules/users/users.service.ts`, which derived it the same
+ * way. So an account provisioned as `admin` got single-branch analytics and no
  * branch selector, which is every part of phase 4 withheld.
+ *
+ * That distinction is gone. `owner` was merged into `admin`
+ * (`20261009000100_merge_owner_into_admin.sql`), so `admin` now carries the
+ * cross-branch read and the paragraph above describes history rather than a current
+ * constraint. Both this script and the users service derive the flag through
+ * `modules/users/roleAccess.ts` so they cannot drift apart again.
  *
  * ## Why PROVISION_BRANCH accepts a code as well as a uuid
  *
@@ -55,6 +61,7 @@ import 'dotenv/config';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { writeAuditLog } from '../services/auditLogService.js';
+import { isAdminTier } from '../modules/users/roleAccess.js';
 
 const inputSchema = z.object({
   email: z.string().trim().email(),
@@ -62,12 +69,12 @@ const inputSchema = z.object({
   name: z.string().trim().min(1),
   phone: z.string().trim().default(''),
   position: z.string().trim().default(''),
-  // `owner` is the head-office role the owner asked for ("a role several people
-  // share"). It is spelled here rather than left to the users API so a fresh
-  // install can create its first head-office account without a signed-in admin —
-  // which is a chicken-and-egg problem otherwise, since the Users screen needs a
-  // session before it can create one.
-  role: z.enum(['admin', 'staff', 'owner']),
+  // `admin` carries the cross-branch read the retired `owner` role used to hold.
+  // Spelled here rather than left to the users API so a fresh install can create
+  // its first administrator without a signed-in admin — which is a chicken-and-egg
+  // problem otherwise, since the Users screen needs a session before it can create
+  // one.
+  role: z.enum(['admin', 'staff']),
   branch: z.string().trim().min(1),
   resetPassword: z.boolean().default(false),
 });
@@ -206,9 +213,10 @@ async function main() {
     role_id: role.id,
     branch_id: branch.id,
     // Derived from the role, never accepted as its own input — the same rule the
-    // users service applies. Letting a second place set this flag by hand is how
-    // "can see both branches" quietly becomes a thing anybody can grant.
-    can_view_all_branches: input.role === 'owner',
+    // users service applies, through the same helper. Letting a second place set
+    // this flag by hand is how "can see both branches" quietly becomes a thing
+    // anybody can grant.
+    can_view_all_branches: isAdminTier(input.role),
   }, { onConflict: 'id' });
 
   if (profileError) {
@@ -232,8 +240,8 @@ async function main() {
     `${operation === 'created' ? 'Created' : 'Updated'} ${normalizedEmail} ` +
       `(${input.role}) at ${branch.code} — ${branch.name}. Profile ${userId}.`,
   );
-  if (input.role === 'owner') {
-    console.log('Owner: can read analytics across every branch. This does not grant cross-branch writes.');
+  if (isAdminTier(input.role)) {
+    console.log('Admin: can read analytics across every branch. This does not grant cross-branch writes.');
   }
   if (existingUser && !input.resetPassword) {
     console.log('Existing password was preserved. Set PROVISION_RESET_PASSWORD=true to replace it.');

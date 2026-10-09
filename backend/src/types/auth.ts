@@ -15,7 +15,7 @@ export interface AuthenticatedRequestContext {
      * name instead of a uuid it has no table for. Kept in step with the allow-list
      * in `users.service.ts` and the frontend's `utils/access.ts`.
      */
-    role: 'admin' | 'staff' | 'owner';
+    role: 'admin' | 'staff';
     /**
      * The branch this account belongs to.
      *
@@ -26,9 +26,15 @@ export interface AuthenticatedRequestContext {
      */
     branchId: string | null;
     /**
-     * Head office / owner only. The single exception to branch separation, and it
-     * is **read-only and analytics-only** by design: it gates a branch selector on
-     * reporting, never a cross-branch write. Phase 3 enforces that split.
+     * Read-across access for analytics — the single exception to branch
+     * separation, and it is **read-only and analytics-only** by design: it gates a
+     * branch selector on reporting, never a cross-branch write.
+     *
+     * True for every `admin` and false for every `staff` account since the `owner`
+     * role was merged into `admin` (`20261009000100_merge_owner_into_admin.sql`).
+     * It is still carried as a field rather than replaced by a role comparison,
+     * because `requireHeadOffice` and `resolveAnalyticsBranchFilter` both read it
+     * and keeping the grant explicit is what makes it auditable.
      */
     canViewAllBranches: boolean;
   };
