@@ -1,14 +1,15 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { imageSize } from 'image-size';
 import { AppError } from '../shared/errors.js';
 
 /**
  * Shared Supabase Storage upload path for browser-supplied images.
  *
  * Design artwork and the business logo need identical treatment: take a base64
- * data URL from the browser, validate the declared content type and the *decoded*
- * byte length, write the bytes into a public bucket, and return the public URL.
- * The only real differences are the bucket, the size ceiling and the error codes,
- * so those arrive as a `StorageImageTarget` and everything else lives here.
+ * data URL from the browser, validate the content type and the *decoded* byte
+ * length, write the bytes into a public bucket, and return the public URL. The
+ * only real differences are the bucket, the size ceiling and the error codes, so
+ * those arrive as a `StorageImageTarget` and everything else lives here.
  *
  * Callers keep their own thin wrappers (`designAssetService`,
  * `businessAssetService`) so their error codes stay domain-specific and the
@@ -24,6 +25,43 @@ export const ALLOWED_IMAGE_CONTENT_TYPES = [
 ] as const;
 
 const allowedContentTypes = new Set<string>(ALLOWED_IMAGE_CONTENT_TYPES);
+
+/**
+ * The format `image-size` reports -> the content type a bucket actually allows.
+ *
+ * `image-size` names formats by their short family (`jpg`, `png`, `webp`,
+ * `avif`), while Storage and the allow-list speak in MIME types. This is the
+ * translation, and it is the *only* place the two vocabularies meet.
+ */
+const FORMAT_CONTENT_TYPES: Readonly<Record<string, string>> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  webp: 'image/webp',
+  svg: 'image/svg+xml',
+  // Recognised, so it can be rejected with a specific message rather than
+  // "not a known image". Not on any allow-list.
+  avif: 'image/avif',
+  heic: 'image/heic',
+  gif: 'image/gif',
+  bmp: 'image/bmp',
+  tiff: 'image/tiff',
+};
+
+/**
+ * The true format of the bytes, in the vocabulary `FORMAT_CONTENT_TYPES` uses.
+ *
+ * Returns `null` when the bytes are not a readable image at all. `image-size`
+ * only needs a header, so a truncated file still identifies — which is the point:
+ * this is a *format* check, and proving the pixels are intact is a different job
+ * (`backend/scripts/check-image-formats.mjs` says the same).
+ */
+function detectImageFormat(buffer: Buffer): string | null {
+  try {
+    return imageSize(buffer).type ?? null;
+  } catch {
+    return null;
+  }
+}
 
 export interface ImageUploadInput {
   dataUrl: string;
@@ -69,6 +107,9 @@ export async function uploadStorageImage(
 ): Promise<UploadedImage> {
   const { bucket, maxBytes, invalidCode, uploadFailedCode, requirement, label } = target;
 
+  // The declared type is still checked first, because it is cheap and because a
+  // data URL whose header disagrees with its own payload is a malformed request
+  // rather than a mislabelled file.
   if (!allowedContentTypes.has(input.contentType) || input.sizeBytes > maxBytes) {
     throw new AppError(400, invalidCode, requirement);
   }
@@ -86,19 +127,50 @@ export async function uploadStorageImage(
     throw new AppError(400, invalidCode, `The uploaded image is empty or exceeds ${formatMegabytes(maxBytes)}.`);
   }
 
-  const extension = input.contentType === 'image/jpeg' ? 'jpg' : input.contentType.split('/')[1];
+  /*
+   * The bytes, not the name, decide the format.
+   *
+   * The browser's `file.type` is a guess derived from the file's EXTENSION, so a
+   * PNG-named AVIF arrives declared as `image/png`. Storing it under that label
+   * publishes an object whose served content type contradicts its contents —
+   * the exact mislabelling that `scripts/check-image-formats.mjs` was written to
+   * catch in committed files, except this one is created at runtime and no gate
+   * can see it. (`inventory-assets` held four such objects before this check.)
+   *
+   * So: identify the real format, and store under it. A format the bucket does
+   * not allow is refused here, which is what makes the allow-list real rather
+   * than decorative.
+   */
+  const detectedFormat = detectImageFormat(buffer);
+  const actualContentType = detectedFormat ? FORMAT_CONTENT_TYPES[detectedFormat] : undefined;
+
+  if (!actualContentType) {
+    throw new AppError(400, invalidCode, 'The uploaded file is not a readable image.');
+  }
+
+  if (!allowedContentTypes.has(actualContentType)) {
+    throw new AppError(
+      400,
+      invalidCode,
+      `That image is a ${detectedFormat!.toUpperCase()} file — ${requirement}`,
+    );
+  }
+
+  const extension = actualContentType === 'image/jpeg' ? 'jpg' : actualContentType.split('/')[1];
   // Namespacing by actor keeps one user's uploads grouped and makes a per-actor
   // cleanup policy possible later without a schema change.
   const path = `${actorId}/${crypto.randomUUID()}.${extension}`;
 
   const { error } = await supabase.storage.from(bucket).upload(path, buffer, {
-    contentType: input.contentType,
+    contentType: actualContentType,
     upsert: false,
   });
   if (error) throw new AppError(503, uploadFailedCode, `The ${label} could not be uploaded.`);
 
   const { data } = supabase.storage.from(bucket).getPublicUrl(path);
-  return { imageUrl: data.publicUrl, assetType: input.contentType, assetSizeBytes: buffer.length };
+  // `assetType` reports the type the object was actually stored under, so a
+  // caller persisting it cannot reintroduce the mismatch this function removed.
+  return { imageUrl: data.publicUrl, assetType: actualContentType, assetSizeBytes: buffer.length };
 }
 
 /** Marks the object path inside a Supabase public object URL. */

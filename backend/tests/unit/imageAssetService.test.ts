@@ -20,12 +20,83 @@ const PNG_BYTES = Buffer.from(PNG_BASE64, 'base64').length;
 
 const pngDataUrl = () => `data:image/png;base64,${PNG_BASE64}`;
 
-/** A syntactically valid PNG data URL whose decoded payload is `bytes` long. */
-function pngDataUrlOfSize(bytes: number): string {
+/**
+ * A syntactically valid PNG data URL whose decoded payload is `bytes` long.
+ *
+ * ⚠ This is filler, NOT a PNG — the bytes are `0x41` repeated. It is only usable
+ * for the cases that must be rejected *before* the format is read (the ceiling
+ * checks), where producing a real image of an exact size would be far more
+ * machinery than the assertion needs. It is explicitly **not** a valid fixture
+ * for any test that expects the upload to succeed: the service reads the true
+ * format, and this has none.
+ */
+function oversizedPngDataUrlOfSize(bytes: number): string {
   return `data:image/png;base64,${Buffer.alloc(bytes, 0x41).toString('base64')}`;
 }
 
 const ACTOR = 'actor-1';
+
+// ── Real image fixtures ─────────────────────────────────────────────
+//
+// Every fixture below is a genuinely decodable image of the format it claims,
+// because the service now identifies the true format from the bytes and stores
+// under it. A placeholder byte string cannot exercise that path at all: it would
+// be refused as "not a readable image", which is correct behaviour and proves
+// nothing about relabelling.
+//
+// The PNG and WebP are real minimal files. The AVIF and HEIC are minimal but
+// structurally complete HEIF containers (ftyp + meta/iprp/ipco/ispe), which is
+// exactly what `image-size` parses — enough to be identified, which is all this
+// service claims to do. `check-image-formats.mjs` makes the same distinction:
+// proving the header is a real format header is not proving the pixels are intact.
+
+/** 1×1 baseline JPEG. */
+const JPEG_BASE64 =
+  '/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/9oACAEBAAA/APn+iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii//2Q==';
+
+/** 1×1 lossy WebP. */
+const WEBP_BASE64 = 'UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAwA0JaQAA3AA/vuUAAA=';
+
+/** 1×1 SVG — must be identified and passed through, never re-labelled. */
+const SVG_SOURCE = '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><rect width="1" height="1"/></svg>';
+
+/**
+ * Builds a structurally valid HEIF container of the given brand.
+ *
+ * `ftyp` + `meta` → `iprp` → `ipco` → `ispe`, which is the box chain
+ * `image-size` walks. Used to produce both an AVIF and a HEIC, so the
+ * "format not allowed" rejection can be proven for the format that is actually
+ * turning up in the buckets (AVIF) rather than a stand-in.
+ */
+function heifBytes(brand: string, compatibleBrands: string): Buffer {
+  const box = (type: string, payload: Buffer): Buffer => {
+    const out = Buffer.alloc(8 + payload.length);
+    out.writeUInt32BE(8 + payload.length, 0);
+    out.write(type, 4, 'ascii');
+    payload.copy(out, 8);
+    return out;
+  };
+  const dimensions = Buffer.alloc(8);
+  dimensions.writeUInt32BE(1, 0);
+  dimensions.writeUInt32BE(1, 4);
+
+  const ftyp = box('ftyp', Buffer.concat([Buffer.from(brand), Buffer.from([0, 0, 0, 0]), Buffer.from(compatibleBrands)]));
+  const ispe = box('ispe', Buffer.concat([Buffer.from([0, 0, 0, 0]), dimensions]));
+  const meta = box('meta', Buffer.concat([Buffer.from([0, 0, 0, 0]), box('iprp', box('ipco', ispe))]));
+
+  return Buffer.concat([ftyp, meta]);
+}
+
+const AVIF_BYTES = heifBytes('avif', 'avifmif1miaf');
+const HEIC_BYTES = heifBytes('heic', 'heicmif1');
+
+/** A data URL for raw bytes under a declared content type. */
+function dataUrl(contentType: string, bytes: Buffer): string {
+  return `data:${contentType};base64,${bytes.toString('base64')}`;
+}
+
+/** 1×1 GIF87a — a real image in a format no bucket allows. */
+const GIF_BYTES = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64');
 
 function dbWithBuckets(): FakeSupabase {
   return createFakeSupabase()
@@ -106,10 +177,10 @@ describe('image asset uploads', () => {
       const db = dbWithBuckets();
 
       await uploadDesignAsset(db.client, {
-        dataUrl: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==',
+        dataUrl: dataUrl('image/jpeg', Buffer.from(JPEG_BASE64, 'base64')),
         fileName: 'photo.jpeg',
         contentType: 'image/jpeg',
-        sizeBytes: 12,
+        sizeBytes: Buffer.from(JPEG_BASE64, 'base64').length,
       }, ACTOR);
 
       assert.match(db.storageUploadsFor(DESIGN_ASSET_BUCKET)[0]!.path, /\.jpg$/);
@@ -118,12 +189,22 @@ describe('image asset uploads', () => {
     it('accepts every documented content type', async () => {
       const db = dbWithBuckets();
 
+      // Real bytes per format: the service now identifies the format, so a
+      // placeholder cannot stand in for a valid image any more.
+      const fixtures: Record<string, Buffer> = {
+        'image/png': Buffer.from(PNG_BASE64, 'base64'),
+        'image/jpeg': Buffer.from(JPEG_BASE64, 'base64'),
+        'image/webp': Buffer.from(WEBP_BASE64, 'base64'),
+        'image/svg+xml': Buffer.from(SVG_SOURCE),
+      };
+
       for (const contentType of ALLOWED_IMAGE_CONTENT_TYPES) {
+        const bytes = fixtures[contentType]!;
         await uploadDesignAsset(db.client, {
-          dataUrl: `data:${contentType};base64,QUJD`,
+          dataUrl: dataUrl(contentType, bytes),
           fileName: 'asset',
           contentType,
-          sizeBytes: 3,
+          sizeBytes: bytes.length,
         }, ACTOR);
       }
 
@@ -168,7 +249,7 @@ describe('image asset uploads', () => {
 
       await assertAppError(
         () => uploadDesignAsset(db.client, {
-          dataUrl: pngDataUrlOfSize(5 * 1024 * 1024 + 1),
+          dataUrl: oversizedPngDataUrlOfSize(5 * 1024 * 1024 + 1),
           fileName: 'sneaky.png',
           contentType: 'image/png',
           sizeBytes: 10,
@@ -183,14 +264,22 @@ describe('image asset uploads', () => {
     it('accepts a payload that fits the design ceiling but not the logo ceiling', async () => {
       const db = dbWithBuckets();
 
+      // A real PNG padded past 2 MB with trailing zero bytes. `image-size` reads
+      // the header, so the padding does not change the identified format — which
+      // is the property being relied on: the ceiling is about size, not format.
+      const padded = Buffer.concat([
+        Buffer.from(PNG_BASE64, 'base64'),
+        Buffer.alloc(3 * 1024 * 1024, 0),
+      ]);
+
       const asset = await uploadDesignAsset(db.client, {
-        dataUrl: pngDataUrlOfSize(3 * 1024 * 1024),
+        dataUrl: dataUrl('image/png', padded),
         fileName: 'print.png',
         contentType: 'image/png',
-        sizeBytes: 3 * 1024 * 1024,
+        sizeBytes: padded.length,
       }, ACTOR);
 
-      assert.equal(asset.assetSizeBytes, 3 * 1024 * 1024);
+      assert.equal(asset.assetSizeBytes, padded.length);
     });
 
     it('rejects a data URL that is not base64 image data', async () => {
@@ -240,6 +329,148 @@ describe('image asset uploads', () => {
         400,
         'INVALID_DESIGN_ASSET',
         'empty',
+      );
+      assert.equal(db.storageUploads.length, 0);
+    });
+
+    // ── True-format identification ───────────────────────────────────
+    //
+    // The browser's `file.type` comes from the file's EXTENSION, so a PNG-named
+    // WebP arrives declared as `image/png`. Storing that under `image/png`
+    // publishes an object whose served content type contradicts its bytes — the
+    // mislabelling found live in `inventory-assets` (four objects). These tests
+    // pin the behaviour that removes it.
+
+    it('stores a WebP under its true type when the client declared PNG', async () => {
+      const db = dbWithBuckets();
+      const bytes = Buffer.from(WEBP_BASE64, 'base64');
+
+      const asset = await uploadDesignAsset(db.client, {
+        dataUrl: dataUrl('image/png', bytes),
+        fileName: 'photo.png',
+        contentType: 'image/png',
+        sizeBytes: bytes.length,
+      }, ACTOR);
+
+      const [upload] = db.storageUploadsFor(DESIGN_ASSET_BUCKET);
+      assert.equal(upload!.options?.contentType, 'image/webp');
+      assert.match(upload!.path, /\.webp$/);
+      // The caller persists `assetType`, so it must report what was stored.
+      assert.equal(asset.assetType, 'image/webp');
+    });
+
+    it('stores a PNG under its true type when the client declared WebP', async () => {
+      const db = dbWithBuckets();
+
+      const asset = await uploadDesignAsset(db.client, {
+        dataUrl: dataUrl('image/webp', Buffer.from(PNG_BASE64, 'base64')),
+        fileName: 'art.webp',
+        contentType: 'image/webp',
+        sizeBytes: PNG_BYTES,
+      }, ACTOR);
+
+      const [upload] = db.storageUploadsFor(DESIGN_ASSET_BUCKET);
+      assert.equal(upload!.options?.contentType, 'image/png');
+      assert.match(upload!.path, /\.png$/);
+      assert.equal(asset.assetType, 'image/png');
+    });
+
+    it('stores a JPEG declared as PNG under image/jpeg and a .jpg extension', async () => {
+      const db = dbWithBuckets();
+
+      await uploadDesignAsset(db.client, {
+        dataUrl: dataUrl('image/png', Buffer.from(JPEG_BASE64, 'base64')),
+        fileName: 'photo.png',
+        contentType: 'image/png',
+        sizeBytes: Buffer.from(JPEG_BASE64, 'base64').length,
+      }, ACTOR);
+
+      const [upload] = db.storageUploadsFor(DESIGN_ASSET_BUCKET);
+      assert.equal(upload!.options?.contentType, 'image/jpeg');
+      assert.match(upload!.path, /\.jpg$/);
+    });
+
+    it('leaves an SVG declared as PNG as image/svg+xml', async () => {
+      const db = dbWithBuckets();
+      const bytes = Buffer.from(SVG_SOURCE);
+
+      await uploadDesignAsset(db.client, {
+        dataUrl: dataUrl('image/png', bytes),
+        fileName: 'logo.png',
+        contentType: 'image/png',
+        sizeBytes: bytes.length,
+      }, ACTOR);
+
+      const [upload] = db.storageUploadsFor(DESIGN_ASSET_BUCKET);
+      assert.equal(upload!.options?.contentType, 'image/svg+xml');
+      assert.match(upload!.path, /\.svg\+xml$/);
+    });
+
+    it('rejects an AVIF whose bytes were declared as PNG', async () => {
+      const db = dbWithBuckets();
+
+      await assertAppError(
+        () => uploadDesignAsset(db.client, {
+          dataUrl: dataUrl('image/png', AVIF_BYTES),
+          fileName: 'photo.png',
+          contentType: 'image/png',
+          sizeBytes: AVIF_BYTES.length,
+        }, ACTOR),
+        400,
+        'INVALID_DESIGN_ASSET',
+        'AVIF',
+      );
+      assert.equal(db.storageUploads.length, 0);
+    });
+
+    it('rejects a HEIC whose bytes were declared as JPEG', async () => {
+      const db = dbWithBuckets();
+
+      await assertAppError(
+        () => uploadDesignAsset(db.client, {
+          dataUrl: dataUrl('image/jpeg', HEIC_BYTES),
+          fileName: 'photo.jpg',
+          contentType: 'image/jpeg',
+          sizeBytes: HEIC_BYTES.length,
+        }, ACTOR),
+        400,
+        'INVALID_DESIGN_ASSET',
+        'HEIC',
+      );
+      assert.equal(db.storageUploads.length, 0);
+    });
+
+    it('rejects a GIF even though the browser would call it image/gif', async () => {
+      const db = dbWithBuckets();
+
+      await assertAppError(
+        () => uploadDesignAsset(db.client, {
+          dataUrl: dataUrl('image/png', GIF_BYTES),
+          fileName: 'anim.png',
+          contentType: 'image/png',
+          sizeBytes: GIF_BYTES.length,
+        }, ACTOR),
+        400,
+        'INVALID_DESIGN_ASSET',
+        'GIF',
+      );
+      assert.equal(db.storageUploads.length, 0);
+    });
+
+    it('rejects a payload that is not a readable image at all', async () => {
+      const db = dbWithBuckets();
+
+      await assertAppError(
+        () => uploadDesignAsset(db.client, {
+          // Correct MIME shape, correct extension, bytes that are just text.
+          dataUrl: dataUrl('image/png', Buffer.from('this is not a picture')),
+          fileName: 'fake.png',
+          contentType: 'image/png',
+          sizeBytes: 20,
+        }, ACTOR),
+        400,
+        'INVALID_DESIGN_ASSET',
+        'not a readable image',
       );
       assert.equal(db.storageUploads.length, 0);
     });
