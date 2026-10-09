@@ -4,10 +4,23 @@ import { getSupabaseAdminClient } from '../integrations/supabase/adminClient.js'
 import { authenticate } from '../middleware/authenticate.js';
 import { requirePermission } from '../middleware/authorize.js';
 import { AppError } from '../shared/errors.js';
-import { createUser, deleteUser, getUserBranch, listUsers, updateUser } from '../modules/users/users.service.js';
+import {
+  clearProfilePhotoUrl,
+  createUser,
+  deleteUser,
+  getUserBranch,
+  listProfilePhotoUrls,
+  listUsers,
+  setProfilePhotoUrl,
+  updateUser,
+} from '../modules/users/users.service.js';
 import { passwordRuleViolation } from '../modules/users/passwordPolicy.js';
 import { writeAuditLog } from '../services/auditLogService.js';
 import { publishDataChange } from '../services/domainEventBus.js';
+import {
+  sweepOrphanedProfilePhotosSafely,
+  uploadProfilePhoto,
+} from '../services/profileAssetService.js';
 import { parsePaginationQuery } from '../shared/pagination.js';
 
 export const usersRouter = Router();
@@ -195,4 +208,89 @@ usersRouter.delete('/:id', authenticate, requirePermission('users.manage'), asyn
   });
   publishDataChange(targetBranchId, 'users');
   response.status(204).send();
+});
+
+/*
+ * ─── Profile photo ──────────────────────────────────────────────────
+ *
+ * These are separate from `PATCH /:id` on purpose, not for convenience.
+ *
+ * `PATCH /:id` validates `userSchema`, whose `name`, `email`, `role` and `branchId`
+ * are all required. Clearing a photo through it would mean resubmitting the whole
+ * form to change one field — and a manager editing a name would have no way to
+ * leave an existing photo alone without also having to send it. The upload carries
+ * a base64 data URL with its own size ceiling and its own error sentences, which
+ * is validator work the create/edit schema has no business doing.
+ *
+ * Both are gated on `users.manage`, the same key that edits a user: setting
+ * somebody's photo is an act of user administration here, not self-service.
+ */
+
+const photoUploadSchema = z.object({
+  dataUrl: z.string().min(1),
+  fileName: z.string().trim().min(1),
+  contentType: z.string().trim().min(1),
+  sizeBytes: z.number().int().positive(),
+});
+
+usersRouter.post('/:id/photo', authenticate, requirePermission('users.manage'), async (request, response) => {
+  const parsed = photoUploadSchema.safeParse(request.body);
+  if (!parsed.success || !request.auth) {
+    throw new AppError(400, 'INVALID_PROFILE_PHOTO', 'The profile photo is invalid.');
+  }
+
+  const userId = getUserId(request);
+  const asset = await uploadProfilePhoto(getSupabase(), parsed.data, request.auth.user.id);
+  const { previousUrl, imageUrl, branchId } = await setProfilePhotoUrl(getSupabase(), userId, asset.imageUrl);
+
+  await writeAuditLog(getSupabase(), {
+    actorId: request.auth.user.id,
+    action: 'user.photo_updated',
+    entityType: 'user',
+    entityId: userId,
+    metadata: {
+      fileName: parsed.data.fileName,
+      assetType: asset.assetType,
+      assetSizeBytes: asset.assetSizeBytes,
+      replacedPrevious: previousUrl !== null,
+    },
+    ipAddress: request.ip,
+    userAgent: request.get('user-agent'),
+  });
+
+  /*
+   * Housekeeping runs after the write and never throws: the photo is already
+   * persisted, so a Storage hiccup here must not turn a successful change into a
+   * 5xx. The sweep is given **every** referenced URL, not just this one — see
+   * `listProfilePhotoUrls` for why a single URL would delete other users' photos.
+   */
+  await sweepOrphanedProfilePhotosSafely(getSupabase(), await listProfilePhotoUrls(getSupabase()));
+
+  publishDataChange(branchId, 'users');
+  response.json({ data: { id: userId, imageUrl } });
+});
+
+usersRouter.delete('/:id/photo', authenticate, requirePermission('users.manage'), async (request, response) => {
+  const userId = getUserId(request);
+  const { previousUrl, branchId } = await clearProfilePhotoUrl(getSupabase(), userId);
+
+  await writeAuditLog(getSupabase(), {
+    actorId: request.auth?.user.id,
+    action: 'user.photo_removed',
+    entityType: 'user',
+    entityId: userId,
+    // Whether there was anything to remove, so a no-op clear is distinguishable
+    // from one that actually took a photo away.
+    metadata: { hadPhoto: previousUrl !== null },
+    ipAddress: request.ip,
+    userAgent: request.get('user-agent'),
+  });
+
+  // The object that was just unreferenced is not deleted here. It falls to the
+  // next sweep, which keeps it for the retention window — a page that loaded the
+  // old photo can legitimately still request it for up to an hour.
+  await sweepOrphanedProfilePhotosSafely(getSupabase(), await listProfilePhotoUrls(getSupabase()));
+
+  publishDataChange(branchId, 'users');
+  response.json({ data: { id: userId, imageUrl: null } });
 });

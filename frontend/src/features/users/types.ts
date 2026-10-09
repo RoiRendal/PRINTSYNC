@@ -33,3 +33,27 @@ export interface LoginInput {
   email: string;
   password: string;
 }
+
+/**
+ * A picked profile photo, read into a data URL by the shared
+ * `readFileAsDataUrl` helper. Mirrors the business-logo payload
+ * (`features/settings/api/settingsApi.ts`) so both image flows speak the same
+ * shape to the API, and the server can decide the format from the bytes rather
+ * than trusting `contentType`.
+ */
+export interface ProfilePhotoPayload {
+  dataUrl: string;
+  fileName: string;
+  contentType: string;
+  sizeBytes: number;
+}
+
+/**
+ * What the photo endpoints answer with — the identity and the new URL, not a
+ * whole `UserSummary`. The caller already holds the row; this is the one field
+ * that changed.
+ */
+export interface ProfilePhotoResponse {
+  id: string;
+  imageUrl: string | null;
+}

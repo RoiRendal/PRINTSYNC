@@ -25,6 +25,8 @@ export interface UserSummary {
   position: string;
   branchId: string | null;
   canViewAllBranches: boolean;
+  /** Public URL of the optional profile photo, or `null` for "none set". */
+  imageUrl: string | null;
   createdAt: string;
   access: string[];
 }
@@ -172,6 +174,7 @@ async function toSummary(
     created_at: string;
     branch_id?: string | null;
     can_view_all_branches?: boolean | null;
+    image_url?: string | null;
   },
   email: string,
   role: UserRole,
@@ -189,6 +192,7 @@ async function toSummary(
     position: profile.position,
     branchId: profile.branch_id ? String(profile.branch_id) : null,
     canViewAllBranches: profile.can_view_all_branches === true,
+    imageUrl: typeof profile.image_url === 'string' ? profile.image_url : null,
     createdAt: toShopDateKey(profile.created_at, timeZone),
     access: await getRoleAccess(supabase, profile.role_id),
   };
@@ -201,7 +205,7 @@ export async function listUsers(
   const { start, end } = calculateRange(params.page, params.limit);
   const { data: profiles, error, count } = await supabase
     .from('profiles')
-    .select('id, name, phone, position, role_id, branch_id, can_view_all_branches, created_at, roles(name)', { count: 'exact' })
+    .select('id, name, phone, position, role_id, branch_id, can_view_all_branches, image_url, created_at, roles(name)', { count: 'exact' })
     .order('created_at', { ascending: true })
     .range(start, end);
 
@@ -300,7 +304,7 @@ export async function createUser(supabase: SupabaseClient, input: UserInput): Pr
       can_view_all_branches: isAdminTier(input.role),
       ...(input.createdAt ? { created_at: input.createdAt } : {}),
     })
-    .select('id, name, phone, position, role_id, branch_id, can_view_all_branches, created_at')
+    .select('id, name, phone, position, role_id, branch_id, can_view_all_branches, image_url, created_at')
     .single();
 
   if (profileError || !profile) {
@@ -334,7 +338,7 @@ export async function updateUser(supabase: SupabaseClient, id: string, input: Us
       ...(input.createdAt ? { created_at: input.createdAt } : {}),
     })
     .eq('id', id)
-    .select('id, name, phone, position, role_id, branch_id, can_view_all_branches, created_at')
+    .select('id, name, phone, position, role_id, branch_id, can_view_all_branches, image_url, created_at')
     .single();
 
   if (profileError || !profile) throw new AppError(404, 'USER_NOT_FOUND', 'The user profile was not found.');
@@ -359,4 +363,102 @@ export async function deleteUser(supabase: SupabaseClient, id: string): Promise<
     'USER_DELETE_FAILED',
     'The user could not be deleted because the authentication service is unavailable. Try again in a moment.',
   );
+}
+
+// ─── Profile photo ──────────────────────────────────────────────────
+
+/**
+ * Writes the photo URL onto a profile, replacing whatever was there.
+ *
+ * Returns the **previous** URL as well as the new one, because the caller needs
+ * it for two things and neither can be done afterwards: the audit row records
+ * what was replaced, and the orphan sweep is told it may remove that object.
+ *
+ * `.select(...).single()` rather than a blind update so a nonexistent id is a
+ * 404 instead of a silent success — the same reason `updateUser` selects back.
+ */
+export async function setProfilePhotoUrl(
+  supabase: SupabaseClient,
+  id: string,
+  imageUrl: string,
+): Promise<{ previousUrl: string | null; imageUrl: string; branchId: string | null }> {
+  const previousUrl = await getProfilePhotoUrl(supabase, id);
+
+  const { data, error } = await supabase
+    .from('profiles')
+    .update({ image_url: imageUrl })
+    .eq('id', id)
+    .select('id, image_url, branch_id')
+    .single();
+
+  if (error || !data) throw new AppError(404, 'USER_NOT_FOUND', 'The user profile was not found.');
+
+  return {
+    previousUrl,
+    imageUrl: typeof data.image_url === 'string' ? data.image_url : imageUrl,
+    branchId: data.branch_id ? String(data.branch_id) : null,
+  };
+}
+
+/**
+ * Clears the photo, returning the account to initials.
+ *
+ * `null` is the "no photo" state, not a missing value — the client renders
+ * initials for it, which is what every account did before photos existed. This is
+ * what makes the feature reversible rather than one-way.
+ */
+export async function clearProfilePhotoUrl(
+  supabase: SupabaseClient,
+  id: string,
+): Promise<{ previousUrl: string | null; branchId: string | null }> {
+  const previousUrl = await getProfilePhotoUrl(supabase, id);
+
+  const { data, error } = await supabase
+    .from('profiles')
+    .update({ image_url: null })
+    .eq('id', id)
+    .select('id, branch_id')
+    .single();
+
+  if (error || !data) throw new AppError(404, 'USER_NOT_FOUND', 'The user profile was not found.');
+
+  return { previousUrl, branchId: data.branch_id ? String(data.branch_id) : null };
+}
+
+/**
+ * The profile's current photo URL, or `null`.
+ *
+ * Read separately from the write above because the orphan sweep needs every
+ * account's live URL, and a caller that already has the row (`setProfilePhotoUrl`)
+ * needs the *previous* value before it is overwritten. A missing profile yields
+ * `null` here rather than throwing: at this point the caller is about to fail on
+ * the update anyway, and that failure has the better message.
+ */
+export async function getProfilePhotoUrl(supabase: SupabaseClient, id: string): Promise<string | null> {
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('image_url')
+    .eq('id', id)
+    .maybeSingle();
+
+  if (error) throw new AppError(503, 'USERS_LOOKUP_FAILED', 'The user profile could not be loaded.');
+  return typeof data?.image_url === 'string' ? data.image_url : null;
+}
+
+/**
+ * Every referenced photo URL across all profiles.
+ *
+ * ⚠ This is what the orphan sweep is given, and it must be **all** of them, not
+ * just the one that changed. Uploads are namespaced by the acting admin, so one
+ * folder can hold several users' photos; a sweep handed only the changed URL
+ * would treat every other live photo as garbage and delete it.
+ *
+ * `null`s are kept rather than filtered, so a caller can pass the raw column
+ * through without reasoning about it — the sweep ignores them.
+ */
+export async function listProfilePhotoUrls(supabase: SupabaseClient): Promise<(string | null)[]> {
+  const { data, error } = await supabase.from('profiles').select('image_url');
+
+  if (error) throw new AppError(503, 'USERS_LOOKUP_FAILED', 'User profiles could not be loaded.');
+  return data.map((row) => (typeof row.image_url === 'string' ? row.image_url : null));
 }

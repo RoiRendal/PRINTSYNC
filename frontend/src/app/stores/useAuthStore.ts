@@ -57,6 +57,10 @@ const toAuthUser = (user: Awaited<ReturnType<typeof usersApi.session>>): AuthUse
     // reach across branches (Phase 4 surfaces that as a selector).
     branchId: user.branchId ?? null,
     canViewAllBranches: user.canViewAllBranches === true,
+    // The optional profile photo. Carried through explicitly like every other
+    // field here: the header avatar reads it, and `null` is the "no photo" state
+    // that makes it draw initials.
+    imageUrl: user.imageUrl ?? null,
     access: normalizeAccess(role, access),
   };
 };

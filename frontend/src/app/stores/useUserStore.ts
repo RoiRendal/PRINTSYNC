@@ -1,6 +1,6 @@
 import { useShallow } from 'zustand/react/shallow';
 import { usersApi } from '../../features/users/api/usersApi';
-import type { CreateUserInput, UpdateUserInput, UserSummary } from '../../features/users/types';
+import type { CreateUserInput, ProfilePhotoPayload, UpdateUserInput, UserSummary } from '../../features/users/types';
 import { normalizeAccess } from '../../features/users/utils/access';
 import { createListStore } from '../../shared/store/createListStore';
 import { emitDataChange } from '../../shared/store/dataEvents';
@@ -9,6 +9,10 @@ interface UserActions {
   createUser: (payload: CreateUserInput) => Promise<UserSummary>;
   updateUser: (id: string, payload: UpdateUserInput) => Promise<UserSummary>;
   deleteUser: (id: string) => Promise<void>;
+  /** Uploads a photo and patches the new URL onto the row in place. */
+  setUserPhoto: (id: string, payload: ProfilePhotoPayload) => Promise<string | null>;
+  /** Clears the photo and patches the row back to "no photo". */
+  removeUserPhoto: (id: string) => Promise<void>;
   reset: () => void;
 }
 
@@ -67,6 +71,27 @@ export const useUserStore = createListStore<UserSummary, UserActions>({
       emitDataChange('users');
     },
 
+    /*
+     * The photo endpoints answer with `{ id, imageUrl }`, not a whole
+     * `UserSummary`, so these patch the single field onto the row already in the
+     * list rather than replacing it. Replacing would need a second fetch, and
+     * would blank every other column for as long as the server took to answer.
+     */
+    setUserPhoto: async (id, payload) => {
+      const { imageUrl } = await usersApi.setPhoto(id, payload);
+      mutateItems((items) => items.map((current) => (current.id === id ? { ...current, imageUrl } : current)));
+      setError(null);
+      emitDataChange('users');
+      return imageUrl;
+    },
+
+    removeUserPhoto: async (id) => {
+      await usersApi.removePhoto(id);
+      mutateItems((items) => items.map((current) => (current.id === id ? { ...current, imageUrl: null } : current)));
+      setError(null);
+      emitDataChange('users');
+    },
+
     reset: () => {
       snapshot().resetList();
     },
@@ -88,6 +113,8 @@ export function useUserContext() {
       createUser: state.createUser,
       updateUser: state.updateUser,
       deleteUser: state.deleteUser,
+      setUserPhoto: state.setUserPhoto,
+      removeUserPhoto: state.removeUserPhoto,
     })),
   );
 }

@@ -37,6 +37,15 @@ export interface AuthenticatedRequestContext {
      * and keeping the grant explicit is what makes it auditable.
      */
     canViewAllBranches: boolean;
+    /**
+     * Public URL of this account's optional profile photo, or `null`.
+     *
+     * The session payload carries it so the account menu can render the photo
+     * without a second request. `null` is the intended "no photo" state — the
+     * client falls back to the account's initials, which is what every account
+     * rendered before photos existed — so it is not an error condition.
+     */
+    imageUrl: string | null;
   };
   permissions: string[];
 }
