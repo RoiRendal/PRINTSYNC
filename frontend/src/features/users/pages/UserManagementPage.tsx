@@ -467,13 +467,6 @@ export default function UserManagement() {
             <Select value={form.role} onChange={(e) => { const role = e.target.value as RbacRole; setForm((prev) => ({ ...prev, role, access: getDefaultAccess(role) })); }}>
               <option value="admin">admin</option>
               <option value="staff">staff</option>
-              {/*
-                Head office / owner. Deliberately a role rather than a checkbox:
-                picking it is what grants read-across for analytics, so the one
-                exception to branch separation is granted knowingly and shows up in
-                the directory as `owner` instead of hiding in a flag.
-              */}
-              <option value="owner">owner</option>
             </Select>
             {/*
               A plain dropdown, per the standing rule — no switcher. It is required

@@ -171,15 +171,15 @@ describe('the API and the published contract agree', () => {
     // compiles; this proves the values actually travel, because the defect was
     // silent in exactly the way a compile-time check cannot cover: the fields
     // existed on the auth context and were simply never copied out.
-    const owner = sessionUserPayload({
-      user: { id: 'u-1', email: 'owner@printsync.com' },
+    const admin = sessionUserPayload({
+      user: { id: 'u-1', email: 'admin@printsync.com' },
       profile: {
         id: 'u-1',
-        name: 'Owner',
+        name: 'Admin',
         phone: '09170000000',
-        position: 'Owner',
-        roleId: 'role-owner',
-        role: 'owner',
+        position: 'System Administrator',
+        roleId: 'role-admin',
+        role: 'admin',
         branchId: 'branch-bal',
         canViewAllBranches: true,
       },
@@ -189,12 +189,13 @@ describe('the API and the published contract agree', () => {
     // Without `role`, `isAdminTier(undefined)` is false and the account is clamped
     // to the staff page list — which is what removed Analytics, Users, Settings and
     // the Audit Log from the sidebar.
-    assert.equal(owner.role, 'owner');
+    assert.equal(admin.role, 'admin');
     // Without this the head-office branch picker never renders and the whole
-    // cross-branch comparison feature is unreachable.
-    assert.equal(owner.canViewAllBranches, true);
+    // cross-branch comparison feature is unreachable. `admin` is the only role that
+    // carries it, since the `owner` role was merged into it.
+    assert.equal(admin.canViewAllBranches, true);
     // Without this the account cannot be labelled as belonging to a branch.
-    assert.equal(owner.branchId, 'branch-bal');
+    assert.equal(admin.branchId, 'branch-bal');
 
     // A staff account must still report its own branch and no cross-branch reach.
     const staff = sessionUserPayload({

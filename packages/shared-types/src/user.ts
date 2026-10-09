@@ -1,4 +1,24 @@
-export type UserRole = 'admin' | 'staff' | 'owner';
+/**
+ * The roles an account may hold. Two, and deliberately two.
+ *
+ * ### Why `owner` is gone
+ *
+ * A third role was introduced by the two-branch rollout so head office could read
+ * analytics across both shops. It was never given a capability `admin` lacked —
+ * its permission set is the admin's — so the only thing separating the two was
+ * `profiles.can_view_all_branches`. That flag now belongs to `admin`, and the role
+ * was retired (`20261009000100_merge_owner_into_admin.sql`).
+ *
+ * It also removes a deviation from the requirement this system is graded against:
+ * §3.1 of the capstone document names "admin and staff users" and nothing else.
+ *
+ * ⚠ The `public.app_role` enum still carries an `owner` label. PostgreSQL cannot
+ * drop an enum value, so removing it would mean recreating the type and rewriting
+ * `roles.name`. It is inert: no row may name it, and this union is what the API
+ * and the client both enforce. **Do not re-add `'owner'` here to "match the
+ * database"** — the database is the side that is out of date.
+ */
+export type UserRole = 'admin' | 'staff';
 
 /**
  * The password length bounds, published as *types* rather than values.

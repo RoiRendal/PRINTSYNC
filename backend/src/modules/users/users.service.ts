@@ -1,10 +1,20 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { PaginationParams, PaginatedResponse } from '@printsync/shared-types';
+import type { PaginationParams, PaginatedResponse, UserRole } from '@printsync/shared-types';
 import { AppError } from '../../shared/errors.js';
 import { calculateRange, createPaginatedResponse } from '../../shared/pagination.js';
 import { getShopTimeZone, toShopDateKey } from '../../shared/shopClock.js';
+import { isAdminTier } from './roleAccess.js';
 
-export type UserRole = 'admin' | 'staff' | 'owner';
+/**
+ * Re-exported rather than redeclared.
+ *
+ * This file used to carry its own `'admin' | 'staff' | 'owner'` union, which was a
+ * second copy of the contract the shared package already owns. It agreed by
+ * inspection rather than by construction, so narrowing the shared type would have
+ * left this one — and the `role` field on `UserSummary` below — still accepting a
+ * role the API no longer creates. Aliasing it means the two cannot disagree.
+ */
+export type { UserRole };
 
 export interface UserSummary {
   id: string;
@@ -204,7 +214,7 @@ export async function listUsers(
   const items = await Promise.all(profiles.map((profile) => {
     const role = (profile.roles as unknown as { name: UserRole } | null)?.name;
     /*
-     * `owner` is a valid role and must be listed.
+     * Every role the API can create must be listable.
      *
      * This check used to read `role !== 'admin' && role !== 'staff'`, written
      * before the owner role existed (`20261002000200_branches.sql`). Once an
@@ -214,13 +224,18 @@ export async function listUsers(
      * can open it, admin and owner. That is the failure mode this guard was
      * meant to prevent, inverted.
      *
-     * The list is now driven by the same set the API accepts when creating a
-     * user (`userSchema.role` in `users.routes.ts`) and the same one the frontend
+     * The list is driven by the same set the API accepts when creating a user
+     * (`userSchema.role` in `users.routes.ts`) and the same one the frontend
      * treats as admin-tier (`features/users/utils/access.ts`). A role the enum
      * allows but this list omits is a 503 waiting for the next person to be
      * hired, so the three must move together.
+     *
+     * The `owner` role was merged into `admin` (`20261009000100`), so this list
+     * is now genuinely two. A profile still naming `owner` is refused — and that
+     * is correct, because `authService` refuses the same account at sign-in, so
+     * such a row could not have been reached by a signed-in admin anyway.
      */
-    if (role !== 'admin' && role !== 'staff' && role !== 'owner') {
+    if (role !== 'admin' && role !== 'staff') {
       throw new AppError(503, 'INVALID_ROLE_CONFIGURATION', 'A user has an invalid role configuration.');
     }
     return toSummary(supabase, profile, emails.get(profile.id) ?? '', role);
@@ -277,11 +292,12 @@ export async function createUser(supabase: SupabaseClient, input: UserInput): Pr
       position: input.position.trim(),
       role_id: role.id,
       branch_id: input.branchId,
-      // Derived from the role rather than accepted from the client. The owner role
-      // is the one the owner asked for ("a role several people share"); letting a
+      // Derived from the role rather than accepted from the client. Letting a
       // request set this flag directly would make the head-office exception a
-      // thing any admin can grant themselves silently.
-      can_view_all_branches: input.role === 'owner',
+      // thing any admin can grant themselves silently. `isAdminTier` is the one
+      // definition of the rule — `scripts/provisionUser.ts` derives it the same
+      // way, through the same helper.
+      can_view_all_branches: isAdminTier(input.role),
       ...(input.createdAt ? { created_at: input.createdAt } : {}),
     })
     .select('id, name, phone, position, role_id, branch_id, can_view_all_branches, created_at')
@@ -311,7 +327,10 @@ export async function updateUser(supabase: SupabaseClient, id: string, input: Us
       position: input.position.trim(),
       role_id: role.id,
       branch_id: input.branchId,
-      can_view_all_branches: input.role === 'owner',
+      // Re-derived on every edit, not only on create: demoting an admin to staff
+      // has to take the cross-branch read away, and leaving this column alone
+      // would leave the account holding it.
+      can_view_all_branches: isAdminTier(input.role),
       ...(input.createdAt ? { created_at: input.createdAt } : {}),
     })
     .eq('id', id)

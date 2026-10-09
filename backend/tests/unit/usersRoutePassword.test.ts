@@ -246,7 +246,7 @@ describe('user routes — each rejected field says which field it is', () => {
   /*
    * Pinned so the `role` sentence cannot drift back to Zod's default, which is
    * what it was until this suite asked: `Invalid option: expected one of
-   * "admin"|"staff"|"owner"` is the schema speaking, not the form.
+   * "admin"|"staff"` is the schema speaking, not the form.
    */
   it('refuses an unknown role in the form\'s words, not the schema\'s', async () => {
     const error = await invoke('post', '/', validUser({ role: 'manager', password: GOOD_PASSWORD }));

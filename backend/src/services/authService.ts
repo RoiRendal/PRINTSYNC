@@ -43,7 +43,7 @@ export async function loadAuthContext(
    *
    * The context used to carry only `roleId`. The session payload has to report a
    * role the client can act on, and the client's `isAdminTier` compares against
-   * the name ('admin' | 'owner'), not a uuid — so the name is loaded here rather
+   * the name ('admin' | 'staff'), not a uuid — so the name is loaded here rather
    * than making the client map ids it has no table for.
    *
    * PostgREST returns an embedded to-one relation as an object, but the generated
@@ -51,10 +51,16 @@ export async function loadAuthContext(
    * whose role row is missing is not a valid state: it is refused rather than
    * silently defaulted to the narrowest role, because defaulting would hand the
    * account a page list while leaving its permissions intact.
+   *
+   * ⚠ This allow-list is a **hard gate on signing in**, not a display filter. A
+   * profile whose role row still says `owner` — a label the `app_role` enum keeps
+   * but nothing may use — is refused here with a 503, so every request from that
+   * account fails. That is why `20261009000100_merge_owner_into_admin.sql` has to
+   * be applied **before** the build that narrows this list.
    */
   const embeddedRole = (profile as { roles?: { name?: string } | { name?: string }[] | null }).roles;
   const roleName = Array.isArray(embeddedRole) ? embeddedRole[0]?.name : embeddedRole?.name;
-  if (roleName !== 'admin' && roleName !== 'staff' && roleName !== 'owner') {
+  if (roleName !== 'admin' && roleName !== 'staff') {
     throw new AppError(503, 'INVALID_ROLE_CONFIGURATION', 'A user has an invalid role configuration.');
   }
 
