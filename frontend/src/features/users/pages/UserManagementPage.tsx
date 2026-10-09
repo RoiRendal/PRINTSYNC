@@ -1,16 +1,13 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Plus, RefreshCw, Trash2 } from '../../../shared/components/ui/icons';
 
 import { ADMIN_PAGE_ACCESS, NAV_ITEMS, PageAccessKey, STAFF_PAGE_ACCESS } from '../../../shared/constants/navigation';
 import { ErrorState } from '../../../shared/components/feedback/ErrorState';
+import { ImageGridSkeleton } from '../../../shared/components/feedback/ImageGridSkeleton';
 import { TableSkeleton } from '../../../shared/components/feedback/TableSkeleton';
 import { InlineAlert } from '../../../shared/components/feedback/InlineAlert';
 import {
   Avatar,
   Button,
-  Card,
-  CardContent,
-  CardHeader,
   Checkbox,
   DeleteConfirmModal,
   SurfaceCard,
@@ -18,27 +15,17 @@ import {
   Label,
   Modal,
   Pagination,
-  SearchInput,
   Select,
-  StatusLabel,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableHeader,
-  TableRow,
-  TableSelectCell,
-  TableSelectHead,
-  cellTitle,
   DateField,
+  parseViewShape,
 } from '../../../shared/components/ui';
+import type { ViewShape } from '../../../shared/components/ui';
 import { describeApiError } from '../../../shared/api/errors';
 import { readFileAsDataUrl } from '../../../shared/lib/readFileAsDataUrl';
+import { useUrlFilter } from '../../../shared/hooks/useUrlFilter';
+import { useRefocusOnChange } from '../../../shared/hooks/useRefocusOnChange';
 import { useUserContext } from '../../../app/stores/useUserStore';
 import { useRowSelection } from '../../../shared/hooks/useRowSelection';
-import { formatSelectedCount } from '../../../shared/lib/selectionLabels';
-import { TOOLBAR_ROW_CLASS, TOOLBAR_SEARCH_WIDTH_CLASS } from '../../../shared/lib/toolbar';
 import type { RbacRole, UserSummary } from '../types';
 import { useBranches } from '../hooks/useBranches';
 import { isAdminTier, normalizeAccess } from '../utils/access';
@@ -51,7 +38,19 @@ import {
   passwordRuleViolation,
 } from '../utils/passwordRule';
 import { PasswordStrengthMeter } from '../components/PasswordStrengthMeter';
+import { PhotoCropModal } from '../components/PhotoCropModal';
+import { UserImageGrid } from '../components/UserImageGrid';
+import { UserTable } from '../components/UserTable';
 import { useAuth } from '../../../app/stores/useAuthStore';
+
+/**
+ * Which shape the staff directory is drawn in.
+ *
+ * `list` is the table this screen has always had, `image` is the gallery — the
+ * same pair, with the same names, the stock list offers. The table stays the
+ * default because every existing link into this screen expects it.
+ */
+const DEFAULT_USERS_VIEW: ViewShape = 'list';
 
 interface FormState {
   name: string;
@@ -117,6 +116,30 @@ export default function UserManagement() {
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const photoFileInputRef = useRef<HTMLInputElement>(null);
+  /**
+   * The picked file, waiting to be cropped.
+   *
+   * Holding the data URL here rather than uploading straight from the picker is
+   * what puts the crop step between the two: the file is read, the crop dialog
+   * opens on it, and only the confirmed square is uploaded. `null` means the
+   * crop step is closed — `PhotoCropModal` reads that as its own `isOpen`.
+   */
+  const [pendingPhoto, setPendingPhoto] = useState<{ dataUrl: string; fileName: string } | null>(null);
+
+  /*
+   * The chosen view lives in the URL, exactly as the stock list's does, so a
+   * refresh keeps it, Back returns to the previous one, and a link can say which
+   * shape it opens in. `list` is the default AND the clear value, so choosing the
+   * table removes the param rather than storing `?usersView=list` and the common
+   * case stays a clean `/users`.
+   */
+  const [usersViewParam, setUsersViewParam] = useUrlFilter('usersView', DEFAULT_USERS_VIEW);
+  const usersView = parseViewShape(usersViewParam, DEFAULT_USERS_VIEW);
+
+  // Switching shape unmounts the toolbar that held the picker, so focus is
+  // restored to the rebuilt one. See the hook for why it cannot live in the
+  // dropdown itself.
+  useRefocusOnChange('button[aria-label="Users view"]', usersView);
 
   const filteredUsers = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -150,6 +173,7 @@ export default function UserManagement() {
     /* No account yet, so there is no photo to show and none to set. */
     setPhotoUrl(null);
     setPhotoError(null);
+    setPendingPhoto(null);
     setIsModalOpen(true);
   };
 
@@ -171,6 +195,7 @@ export default function UserManagement() {
     });
     setPhotoUrl(user.imageUrl);
     setPhotoError(null);
+    setPendingPhoto(null);
     setActionError(null);
     setIsModalOpen(true);
   };
@@ -181,16 +206,17 @@ export default function UserManagement() {
     setForm(EMPTY_FORM);
     setPhotoUrl(null);
     setPhotoError(null);
+    setPendingPhoto(null);
     setActionError(null);
   };
 
   /**
-   * Uploads the chosen file straight away, against the user being edited.
+   * Reads the chosen file and opens the 1:1 crop step — it does NOT upload.
    *
-   * Immediate, not deferred to Save — the endpoints are separate from the user
-   * PATCH, and a photo that only appears after a full save would be a second,
-   * invisible step the manager never agreed to. The row behind the dialog
-   * updates through the store, so the list is already correct when it closes.
+   * The upload happens once the square is confirmed, so what is stored is the
+   * square the admin chose rather than whatever a centre crop lands on. The
+   * file-type and size checks still run first, so an unacceptable file is refused
+   * before the crop UI opens on it.
    */
   const handlePhotoFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
     setPhotoError(null);
@@ -205,14 +231,32 @@ export default function UserManagement() {
       return;
     }
 
+    try {
+      setPendingPhoto({ dataUrl: await readFileAsDataUrl(file), fileName: file.name });
+    } catch (error) {
+      setPhotoError(describeApiError(error, 'The photo could not be read.'));
+    }
+  };
+
+  /**
+   * Uploads the confirmed square.
+   *
+   * `sizeBytes` is measured from the cropped payload, not the original file —
+   * the crop is what is uploaded, and it is what the bucket's ceiling applies to.
+   * The re-encode also means a 4 MB phone photo arrives here as a small square.
+   */
+  const handleCropConfirm = async ({ dataUrl, sizeBytes }: { dataUrl: string; sizeBytes: number }) => {
+    if (!editingUserId || !pendingPhoto) return;
+    setPendingPhoto(null);
+    setPhotoError(null);
     setIsUploadingPhoto(true);
     try {
-      const dataUrl = await readFileAsDataUrl(file);
       const imageUrl = await setUserPhoto(editingUserId, {
         dataUrl,
-        fileName: file.name,
-        contentType: file.type,
-        sizeBytes: file.size,
+        fileName: pendingPhoto.fileName,
+        /* The cropper emits JPEG or WebP; the name is kept for the audit entry. */
+        contentType: dataUrl.startsWith('data:image/jpeg') ? 'image/jpeg' : 'image/webp',
+        sizeBytes,
       });
       setPhotoUrl(imageUrl);
     } catch (error) {
@@ -345,208 +389,63 @@ export default function UserManagement() {
    * without the row check a reload would replace the whole directory, toolbar
    * and all, with a placeholder.
    */
-  if (isUsersLoading && users.length === 0) return <TableSkeleton columns={6} className="min-h-64" />;
+  /*
+   * The skeleton matches the shape the user is about to get, so `?usersView=image`
+   * does not flash a table before the gallery arrives — the same rule the stock
+   * list follows. Both fill the same reserved height, so the swap does not jump
+   * the page.
+   *
+   * It is only for the FIRST paint — see `CustomersPage` for the full note.
+   * `refreshUsers()` sets the same `isLoading` the skeleton watches, so without
+   * the row check a reload would replace the whole directory, toolbar and all,
+   * with a placeholder.
+   */
+  if (isUsersLoading && users.length === 0) {
+    return usersView === 'image'
+      ? <ImageGridSkeleton label="users" className="min-h-64" />
+      : <TableSkeleton columns={6} className="min-h-64" />;
+  }
   if (userError && users.length === 0) return <ErrorState message={userError} onRetry={refreshUsers} className="min-h-64" />;
+
+  /*
+   * Built once and handed to whichever view is showing. Both render it inside
+   * their own card footer, so the band sits in the same place in either shape —
+   * and only when there is more than one page, because the band belongs to the
+   * pager and an empty one would leave a stray strip under the last row.
+   */
+  const pager = total > limit
+    ? <Pagination page={page} limit={limit} total={total} onPageChange={goToPage} />
+    : undefined;
+
+  /*
+   * The two shapes are handed the SAME props — the same filtered users, the same
+   * search term, the same `selection` object and the same pager — so switching
+   * views cannot silently drop a search, reset a tick, or change which page is
+   * showing. The only thing that differs is the component.
+   */
+  const sharedViewProps = {
+    searchTerm: search,
+    onSearchTermChange: setSearch,
+    onRefresh: () => refreshUsers(),
+    isRefreshing: isUsersLoading,
+    onAddUser: openCreate,
+    onEditUser: openEdit,
+    onDeleteSelected: openDeleteSelected,
+    selection,
+    protectedUserId: firstAdminId,
+    branchName,
+    view: usersView,
+    onViewChange: setUsersViewParam,
+    footer: pager,
+  };
 
   return (
     <div className="space-y-5">
-      <Card padding="none" className="overflow-hidden">
-            <CardHeader className="mb-0 flex-col gap-3 border-b p-4 md:flex-row md:items-center md:justify-end">
-              <div className={TOOLBAR_ROW_CLASS}>
-                <SearchInput className={TOOLBAR_SEARCH_WIDTH_CLASS} value={search} onChange={(e) => setSearch(e.target.value)} />
-                {/*
-                  Re-reads the list. To the LEFT of delete — the rule for every
-                  table that has one — so the toolbar reads search, refresh,
-                  delete, add.
-                */}
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="icon"
-                  onClick={() => refreshUsers()}
-                  aria-label="Refresh"
-                  title="Refresh"
-                  disabled={isUsersLoading}
-                  className="shrink-0"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                </Button>
-                {/*
-                  The table's only delete control. Icon-only and gray (the same
-                  tone as Cancel) so it does not advertise itself as destructive
-                  at a glance — the confirmation modal does that work.
-                */}
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="icon"
-                  disabled={selection.count === 0}
-                  onClick={openDeleteSelected}
-                  aria-label={selection.count > 0 ? `Delete ${selection.count} selected user${selection.count === 1 ? '' : 's'}` : 'Delete selected users'}
-                  title={selection.count === 0 ? 'Tick the rows you want to delete first.' : `Delete ${selection.count} user${selection.count === 1 ? '' : 's'}`}
-                  className="shrink-0"
-                >
-                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                </Button>
-                {/*
-                  "Add User" as a bare plus, to the right of delete — the same pair
-                  the Inventory table shows. The words live in the accessible name
-                  now; the primary fill stays, because adding a user is still this
-                  screen's one dominant action (R23).
-                */}
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="icon"
-                  onClick={openCreate}
-                  aria-label="Add User"
-                  title="Add User"
-                  className="shrink-0"
-                >
-                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                </Button>
-              </div>
-            </CardHeader>
-            <CardContent>
-              {/* A refresh dims the rows rather than deleting the card. */}
-              <div aria-busy={isUsersLoading && users.length > 0} className={isUsersLoading && users.length > 0 ? 'opacity-60' : undefined}>
-                <TableContainer className="rounded-none border-0 bg-transparent">
-                  <Table>
-                    {/*
-                      Seven columns: the tick box and six data columns. "Date
-                      Created" was cut — an account's creation date is trivia in a
-                      staff list nobody sorts by it, and the six that remain are
-                      the ones an administrator actually reads to decide who
-                      someone is and what they may do.
-
-                      Branch arrived after that cut, in the same pass that made
-                      PrintSync branch-aware, and came in through the body only:
-                      the cell rendered, but its label and its `<col>` did not. An
-                      unlabelled column is worse than a narrow one — a manager sees
-                      "Nasugbu" under an empty header and cannot tell whether it is
-                      a shop, a position or a role.
-
-                      The five survivors were re-proportioned to pay for it, so the
-                      sum stays at 1144px and this table's footprint is unchanged.
-                      That sum is a FLOOR, not a preference: `table-fixed` will not
-                      shrink below it, so bolting on a 150px column without taking
-                      150px back would have made this the widest table in the app
-                      (Orders is 1084) and put a horizontal scrollbar under the
-                      directory at 1280 — where it has never had one.
-
-                      The profile photo paid for itself the same way. It is not a
-                      new column: it is a face at the head of the identity cell,
-                      which is what the initials tile in that cell used to be before
-                      it was cut. The 20px it needs (a 32px box plus its gap) came
-                      out of Email, which is the one long column here whose content
-                      is truncated by `cellTitle` anyway — so the sum is still 1144
-                      and the reason the number matters is the paragraph above.
-                    */}
-                    <colgroup>
-                      <col style={{ width: '44px' }} />
-                      <col style={{ width: '220px' }} />
-                      <col style={{ width: '240px' }} />
-                      <col style={{ width: '150px' }} />
-                      <col style={{ width: '140px' }} />
-                      <col style={{ width: '200px' }} />
-                      <col style={{ width: '150px' }} />
-                    </colgroup>
-                    <TableHeader>
-                      <TableRow className="hover:bg-transparent">
-                        <TableSelectHead>
-                          <Checkbox
-                            checked={selection.allSelected}
-                            indeterminate={selection.isIndeterminate}
-                            disabled={selectableUserIds.length === 0}
-                            onChange={selection.toggleAll}
-                            aria-label="Select all users on this page"
-                          />
-                        </TableSelectHead>
-                        {/*
-                          When rows are ticked the whole header collapses to just the
-                          "# items selected" message (ERPNext item-list behaviour);
-                          every column label disappears. The span is every data
-                          column — the select cell above is outside it.
-                        */}
-                        {selection.count === 0 ? (
-                          <>
-                            <TableHead>Staff Identity</TableHead>
-                            <TableHead>Email</TableHead>
-                            <TableHead>Phone</TableHead>
-                            <TableHead>RBAC Role</TableHead>
-                            <TableHead>Position</TableHead>
-                            <TableHead>Branch</TableHead>
-                          </>
-                        ) : (
-                          <TableHead colSpan={6} className="!font-medium">
-                            {formatSelectedCount(selection.count)}
-                          </TableHead>
-                        )}
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {filteredUsers.map((user) => (
-                        <TableRow key={user.id} className="cursor-pointer" onClick={() => openEdit(user)}>
-                          <TableSelectCell onClick={(event) => event.stopPropagation()}>
-                            {/*
-                              The signed-in admin cannot be deleted, so the row is not
-                              offered for selection at all. A tick that the server
-                              would refuse is worse than no tick: it would let the
-                              count beside the button promise something it cannot do.
-                            */}
-                            <Checkbox
-                              checked={selection.has(user.id)}
-                              disabled={user.id === firstAdminId}
-                              onChange={() => selection.toggle(user.id)}
-                              aria-label={`Select ${user.name}`}
-                              title={user.id === firstAdminId ? 'The first admin account cannot be deleted.' : undefined}
-                            />
-                          </TableSelectCell>
-                          {/*
-                            The face, then the name. The 32px ringed initials tile
-                            that used to sit here was cut because it was the same
-                            rounded box the icon frames were — decoration on a row
-                            identified by its text. What comes back is different:
-                            a real photo when there is one, and the initials only
-                            as the fallback for when there is not, through the same
-                            `Avatar` the header uses. So the row still reads by its
-                            name, and the picture annotates rather than replaces it.
-                          */}
-                          <TableCell title={cellTitle('Staff Identity', user.name)}>
-                            <div className="flex min-w-0 items-center gap-2">
-                              <Avatar name={user.name} imageUrl={user.imageUrl} size="md" />
-                              <span className="truncate leading-none text-app-ink dark:text-zinc-100">{user.name}</span>
-                            </div>
-                          </TableCell>
-                          <TableCell title={cellTitle('Email', user.email)}>{user.email}</TableCell>
-                          <TableCell title={cellTitle('Phone', user.phone)}>{user.phone}</TableCell>
-                          <TableCell title={cellTitle('RBAC Role', user.role)}><StatusLabel tone={user.role === 'admin' ? 'purple' : 'accent'}>{user.role}</StatusLabel></TableCell>
-                          <TableCell className="text-app-ink dark:text-zinc-200" title={cellTitle('Position', user.position)}>{user.position}</TableCell>
-                          <TableCell className="text-app-ink dark:text-zinc-200" title={cellTitle('Branch', branchName(user.branchId))}>{branchName(user.branchId)}</TableCell>
-                        </TableRow>
-                      ))}
-                      {filteredUsers.length === 0 && (
-                        <TableRow className="hover:bg-transparent">
-                          <TableCell colSpan={7} className="whitespace-normal py-10 text-center text-sm text-app-text-muted dark:text-zinc-500">No users match your search.</TableCell>
-                        </TableRow>
-                      )}
-                    </TableBody>
-                  </Table>
-                </TableContainer>
-                {/*
-                  Only when there is more than one page. The band exists to frame the
-                  pager, so an empty pager would leave a stray strip under the last
-                  row — which is why the two tables that take a `footer` prop are
-                  handed one only when it has something in it.
-                */}
-                {total > limit && (
-                  <div className="border-t px-4 py-3">
-                    <Pagination page={page} limit={limit} total={total} onPageChange={goToPage} />
-                </div>
-              )}
-              </div>
-            </CardContent>
-          </Card>
+      {usersView === 'image' ? (
+        <UserImageGrid users={filteredUsers} {...sharedViewProps} />
+      ) : (
+        <UserTable users={filteredUsers} {...sharedViewProps} />
+      )}
 
       <Modal isOpen={isModalOpen} onClose={closeModal} title={editingUserId ? 'Edit User' : 'Create User'} maxWidth="max-w-2xl">
         <form onSubmit={submitForm} className="space-y-4">
@@ -646,7 +545,8 @@ export default function UserManagement() {
                 <Avatar name={form.name} imageUrl={photoUrl} className="h-12 w-12 text-sm" />
                 <div className="min-w-0 flex-1 space-y-2">
                   <p className="text-xs text-app-text-muted dark:text-zinc-500">
-                    Optional. Shown in the account menu and beside this person's name in the list.
+                    Optional. Shown in the account menu, and on this person's card in the Image View.
+                    You will choose the square to keep after picking a file.
                   </p>
                   <div className="flex flex-wrap items-center gap-2">
                     {/*
@@ -737,6 +637,20 @@ export default function UserManagement() {
       >
         {actionError && <InlineAlert message={actionError} onDismiss={() => setActionError(null)} />}
       </DeleteConfirmModal>
+
+      {/*
+        The crop step sits above the edit dialog, not inside it: it is a
+        full-screen decision about one image, and nesting two modals would put
+        one dialog's scrim over the other. Its own `isOpen` is derived from
+        `pendingPhoto`, so it opens the moment a file is picked and closes on
+        either Apply or Cancel.
+      */}
+      <PhotoCropModal
+        sourceDataUrl={pendingPhoto?.dataUrl ?? null}
+        fileName={pendingPhoto?.fileName ?? ''}
+        onCancel={() => setPendingPhoto(null)}
+        onConfirm={handleCropConfirm}
+      />
     </div>
   );
 }
