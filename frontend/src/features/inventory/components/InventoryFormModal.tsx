@@ -7,6 +7,7 @@ import {
   Label,
   Modal,
   Select,
+  Stepper,
 } from '../../../shared/components/ui';
 import { inventoryApi } from '../api/inventoryApi';
 import { readFileAsDataUrl } from '../../../shared/lib/readFileAsDataUrl';
@@ -210,16 +211,62 @@ export function InventoryFormModal({
                 onChange={(e) => setFormData({ ...formData, sku: e.target.value })}
               />
             </label>
+            {/*
+              Current Stock and Reorder Level are COUNTABLE figures — the two
+              things on this form you arrive at by counting rather than by
+              knowing — so they take the Stepper, the same control the till's
+              quantity uses.
+
+              ⚠ These two are `<div>`s, not `<label>`s. A label forwards a click
+              ANYWHERE inside it to its first labelable child, and the Stepper's
+              first control is a BUTTON — so a `<label>` here would make clicking
+              the caption decrement the field. The Stepper's own controls carry
+              `aria-label`, so the wrapper held no association worth keeping.
+
+              `required` went with the `<Input>`: the value is always a number,
+              so a required number field holding `value={0}` was already
+              satisfied and the attribute never did anything.
+            */}
             <div className="grid grid-cols-2 gap-4">
-              <label className="block space-y-1.5">
+              <div className="space-y-1.5">
                 <Label as="span">Current Stock</Label>
-                <Input required type="number" min="0" value={formData.stock} onChange={(e) => setFormData({ ...formData, stock: parseInt(e.target.value) || 0 })} />
-              </label>
-              <label className="block space-y-1.5">
+                <Stepper
+                  aria-label="Current stock"
+                  value={formData.stock}
+                  min={0}
+                  onDecrement={() => setFormData({ ...formData, stock: Math.max(0, formData.stock - 1) })}
+                  onIncrement={() => setFormData({ ...formData, stock: formData.stock + 1 })}
+                  onSetValue={(stock) => setFormData({ ...formData, stock })}
+                />
+              </div>
+              <div className="space-y-1.5">
                 <Label as="span">Reorder Level</Label>
-                <Input required type="number" min="0" value={formData.reorderLevel} onChange={(e) => setFormData({ ...formData, reorderLevel: parseInt(e.target.value) || 0 })} />
-              </label>
+                <Stepper
+                  aria-label="Reorder level"
+                  value={formData.reorderLevel}
+                  min={0}
+                  onDecrement={() => setFormData({ ...formData, reorderLevel: Math.max(0, formData.reorderLevel - 1) })}
+                  onIncrement={() => setFormData({ ...formData, reorderLevel: formData.reorderLevel + 1 })}
+                  onSetValue={(reorderLevel) => setFormData({ ...formData, reorderLevel })}
+                />
+              </div>
             </div>
+            {/*
+              Unit Price deliberately keeps the plain field.
+
+              It is MONEY, carried to the centavo (`step="0.01"`), and the Stepper
+              is integer-only — `parseInt` on entry, `Math.trunc` in the clamp. But
+              the deeper reason is that a ±1 button on a price is not an edit
+              anyone makes: you KNOW what a price is, you do not arrive at it by
+              tapping. ERPNext draws the same line — its stepper appears only on
+              integer property values (font size, gaps, radius, cell padding,
+              column width), never on a money field.
+
+              The same reasoning covers every other numeric field in the app: the
+              till's rate, line discount, cart discount and cash received, the
+              order dialog's amount tendered, and the Settings VAT rate are all
+              money or a rate, not counts.
+            */}
             <label className="block space-y-1.5">
               <Label as="span">Unit Price (₱)</Label>
               <Input required type="number" step="0.01" min="0" value={formData.price} onChange={(e) => setFormData({ ...formData, price: parseFloat(e.target.value) || 0 })} />
