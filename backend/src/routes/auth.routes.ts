@@ -52,6 +52,7 @@ export function sessionUserPayload(auth: AuthenticatedRequestContext) {
     role: auth.profile.role,
     branchId: auth.profile.branchId,
     canViewAllBranches: auth.profile.canViewAllBranches,
+    imageUrl: auth.profile.imageUrl,
     permissions: auth.permissions,
   };
 }

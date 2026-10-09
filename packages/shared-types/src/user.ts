@@ -170,6 +170,21 @@ export interface UserSummary {
   branchId: string | null;
   /** Head office / owner only. Read-across for analytics; never a cross-branch write. */
   canViewAllBranches: boolean;
+  /**
+   * Public URL of this account's optional profile photo, or `null` when the
+   * account has not set one.
+   *
+   * `null` is the "no photo" state, not "not loaded" — the avatar falls back to
+   * the account's initials, which is what every account rendered before photos
+   * existed. So a consumer must treat `null` as a normal, renderable value rather
+   * than as an error or a reason to show a placeholder.
+   *
+   * Set and cleared through the photo endpoints (`POST`/`DELETE /users/:id/photo`),
+   * deliberately not through `CreateUserInput`/`UpdateUserInput` — an upload needs
+   * a size and format check that those schemas do not carry, and a photo needs a
+   * profile row to attach to, which does not exist until the account does.
+   */
+  imageUrl: string | null;
   createdAt: string;
   access: string[];
 }

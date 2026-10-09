@@ -1,6 +1,14 @@
 import { apiClient, type ApiClient } from '../../../shared/api/client';
 import type { PaginatedResponse } from '@printsync/shared-types';
-import type { AuthResponse, CreateUserInput, LoginInput, UpdateUserInput, UserSummary } from '../types';
+import type {
+  AuthResponse,
+  CreateUserInput,
+  LoginInput,
+  ProfilePhotoPayload,
+  ProfilePhotoResponse,
+  UpdateUserInput,
+  UserSummary,
+} from '../types';
 
 export function createUsersApi(client: ApiClient = apiClient) {
   return {
@@ -17,6 +25,14 @@ export function createUsersApi(client: ApiClient = apiClient) {
     create: (payload: CreateUserInput) => client.post<UserSummary, CreateUserInput>('/users', payload),
     update: (id: string, payload: UpdateUserInput) => client.patch<UserSummary, UpdateUserInput>(`/users/${id}`, payload),
     remove: (id: string) => client.delete<void>(`/users/${id}`),
+    /*
+     * The photo is NOT part of `create`/`update`, because it needs a profile row
+     * to attach to. Its two endpoints answer with just the identity and the new
+     * URL — the caller patches that onto the row it already has.
+     */
+    setPhoto: (id: string, payload: ProfilePhotoPayload) =>
+      client.post<ProfilePhotoResponse, ProfilePhotoPayload>(`/users/${id}/photo`, payload),
+    removePhoto: (id: string) => client.delete<ProfilePhotoResponse>(`/users/${id}/photo`),
   };
 }
 

@@ -26,7 +26,12 @@ export async function loadAuthContext(
 
   const { data: profile, error: profileError } = await supabase
     .from('profiles')
-    .select('id, name, phone, position, role_id, branch_id, can_view_all_branches, roles(name)')
+    /*
+     * ⚠ An explicit column list, not `*`. Any column the session needs must be
+     * named here — `image_url` included, or the header avatar would never show a
+     * photo no matter what the database holds.
+     */
+    .select('id, name, phone, position, role_id, branch_id, can_view_all_branches, image_url, roles(name)')
     .eq('id', user.id)
     .maybeSingle();
 
@@ -103,6 +108,9 @@ export async function loadAuthContext(
       // account may read another branch's figures, so a missing column or a null
       // must fail closed rather than be truthy by accident.
       canViewAllBranches: profile.can_view_all_branches === true,
+      // `null` is the intended "no photo" state and the client's cue to fall back
+      // to initials, so it is passed through rather than defaulted to a string.
+      imageUrl: typeof profile.image_url === 'string' ? profile.image_url : null,
     },
     permissions: permissions.map((permission) => permission.key),
   };

@@ -10,7 +10,7 @@ import { cn } from '../../shared/lib/cn';
 import { getNavItem, getPageLabel } from '../../shared/constants/navigation';
 import { useAuth } from '../../app/stores/useAuthStore';
 import { useBusinessBranding } from '../providers/BusinessBrandingProvider';
-import { Button, Skeleton } from '../../shared/components/ui';
+import { Avatar, Button, Skeleton } from '../../shared/components/ui';
 
 const NEXT_THEME_LABEL: Record<'light' | 'dark' | 'system', string> = {
   light: 'Dark',
@@ -124,16 +124,9 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
     }
   };
 
-  /* Empty while the session is unknown, and the avatar is a placeholder then —
-     so this never has to invent a name. It used to fall back to 'Admin', which
-     rendered "AD" for a signed-out visitor. */
-  const initials = (currentUser?.name ?? '')
-    .split(' ')
-    .map((part) => part[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
-
+  /* The header avatar's initials used to be computed here. They live in `Avatar`
+     now, which is the one place that derives them — so the account menu and the
+     staff list cannot render the same person two different ways. */
   return (
     /* One row, two columns: the sidebar owns the entire left edge for the full
        height of the window, and everything else stacks in the column to its
@@ -256,15 +249,11 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
                   aria-expanded={isProfileOpen}
                   aria-label={`Account menu for ${currentUser.name}`}
                 >
-                  {/* A rounded SQUARE, not a circle — one step up the shared radius
-                      ladder (`--radius-card`, 12px) from the 8px `--radius-button`,
-                      which is a little soft for a 28px box while still reading as
-                      the same family as Button/Input rather than a one-off. The
-                      button wrapper matches it so the focus ring hugs the avatar's
-                      own corners instead of cutting across them. */}
-                  <div className="flex h-7 w-7 items-center justify-center rounded-[var(--radius-card)] bg-app-accent text-2xs font-regular text-[var(--app-accent-ink)]">
-                    {initials}
-                  </div>
+                  {/* The shared renderer: the photo when the account has one, the
+                      initials box otherwise. The button wrapper matches the
+                      `--radius-card` corner so the focus ring hugs the avatar's own
+                      corners instead of cutting across them. */}
+                  <Avatar name={currentUser.name} imageUrl={currentUser.imageUrl} size="sm" />
                 </button>
               )}
 

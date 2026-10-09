@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Plus, RefreshCw, Trash2 } from '../../../shared/components/ui/icons';
 
 import { ADMIN_PAGE_ACCESS, NAV_ITEMS, PageAccessKey, STAFF_PAGE_ACCESS } from '../../../shared/constants/navigation';
@@ -6,6 +6,7 @@ import { ErrorState } from '../../../shared/components/feedback/ErrorState';
 import { TableSkeleton } from '../../../shared/components/feedback/TableSkeleton';
 import { InlineAlert } from '../../../shared/components/feedback/InlineAlert';
 import {
+  Avatar,
   Button,
   Card,
   CardContent,
@@ -33,6 +34,7 @@ import {
   DateField,
 } from '../../../shared/components/ui';
 import { describeApiError } from '../../../shared/api/errors';
+import { readFileAsDataUrl } from '../../../shared/lib/readFileAsDataUrl';
 import { useUserContext } from '../../../app/stores/useUserStore';
 import { useRowSelection } from '../../../shared/hooks/useRowSelection';
 import { formatSelectedCount } from '../../../shared/lib/selectionLabels';
@@ -40,6 +42,7 @@ import { TOOLBAR_ROW_CLASS, TOOLBAR_SEARCH_WIDTH_CLASS } from '../../../shared/l
 import type { RbacRole, UserSummary } from '../types';
 import { useBranches } from '../hooks/useBranches';
 import { isAdminTier, normalizeAccess } from '../utils/access';
+import { PROFILE_PHOTO_CONTENT_TYPES, profilePhotoFileProblem } from '../utils/profilePhoto';
 import {
   PASSWORD_HINT_CREATE,
   PASSWORD_HINT_EDIT,
@@ -83,7 +86,7 @@ const EMPTY_FORM: FormState = {
 };
 
 export default function UserManagement() {
-  const { users, total, page, limit, isUsersLoading, userError, refreshUsers, goToPage, createUser, updateUser, deleteUser } = useUserContext();
+  const { users, total, page, limit, isUsersLoading, userError, refreshUsers, goToPage, createUser, updateUser, deleteUser, setUserPhoto, removeUserPhoto } = useUserContext();
   const { currentUser, getDefaultAccess } = useAuth();
   const { branches } = useBranches();
   const firstAdminId = currentUser?.id ?? '';
@@ -101,6 +104,19 @@ export default function UserManagement() {
    * closes — a reason left over from an earlier attempt would be worse than none.
    */
   const [actionError, setActionError] = useState<string | null>(null);
+  /**
+   * The photo the dialog is working with, held separately from `form`.
+   *
+   * It cannot live in `form`: a photo is not part of `CreateUserInput` or
+   * `UpdateUserInput`, because it needs a profile row to attach to and so is
+   * written through its own endpoints rather than the user PATCH. Keeping it out
+   * here is also what makes the upload immediate — the picture changes the
+   * moment it is chosen, not when Save is pressed.
+   */
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const photoFileInputRef = useRef<HTMLInputElement>(null);
 
   const filteredUsers = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -131,6 +147,9 @@ export default function UserManagement() {
     setEditingUserId(null);
     setForm(EMPTY_FORM);
     setActionError(null);
+    /* No account yet, so there is no photo to show and none to set. */
+    setPhotoUrl(null);
+    setPhotoError(null);
     setIsModalOpen(true);
   };
 
@@ -150,6 +169,8 @@ export default function UserManagement() {
       // on the way in — the same rule the user store applies to every row.
       access: normalizeAccess(user.role, user.access),
     });
+    setPhotoUrl(user.imageUrl);
+    setPhotoError(null);
     setActionError(null);
     setIsModalOpen(true);
   };
@@ -158,7 +179,61 @@ export default function UserManagement() {
     setIsModalOpen(false);
     setEditingUserId(null);
     setForm(EMPTY_FORM);
+    setPhotoUrl(null);
+    setPhotoError(null);
     setActionError(null);
+  };
+
+  /**
+   * Uploads the chosen file straight away, against the user being edited.
+   *
+   * Immediate, not deferred to Save — the endpoints are separate from the user
+   * PATCH, and a photo that only appears after a full save would be a second,
+   * invisible step the manager never agreed to. The row behind the dialog
+   * updates through the store, so the list is already correct when it closes.
+   */
+  const handlePhotoFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    setPhotoError(null);
+    const file = event.target.files?.[0];
+    /* Cleared so picking the same file twice still fires `change`. */
+    event.target.value = '';
+    if (!file || !editingUserId) return;
+
+    const problem = profilePhotoFileProblem(file);
+    if (problem) {
+      setPhotoError(problem);
+      return;
+    }
+
+    setIsUploadingPhoto(true);
+    try {
+      const dataUrl = await readFileAsDataUrl(file);
+      const imageUrl = await setUserPhoto(editingUserId, {
+        dataUrl,
+        fileName: file.name,
+        contentType: file.type,
+        sizeBytes: file.size,
+      });
+      setPhotoUrl(imageUrl);
+    } catch (error) {
+      setPhotoError(describeApiError(error, 'The photo could not be uploaded.'));
+    } finally {
+      setIsUploadingPhoto(false);
+    }
+  };
+
+  const handleRemovePhoto = async () => {
+    if (!editingUserId) return;
+    setPhotoError(null);
+    setIsUploadingPhoto(true);
+    try {
+      await removeUserPhoto(editingUserId);
+      setPhotoUrl(null);
+    } catch (error) {
+      setPhotoError(describeApiError(error, 'The photo could not be removed.'));
+    } finally {
+      setIsUploadingPhoto(false);
+    }
   };
 
   const openDeleteSelected = () => {
@@ -358,11 +433,19 @@ export default function UserManagement() {
                       150px back would have made this the widest table in the app
                       (Orders is 1084) and put a horizontal scrollbar under the
                       directory at 1280 — where it has never had one.
+
+                      The profile photo paid for itself the same way. It is not a
+                      new column: it is a face at the head of the identity cell,
+                      which is what the initials tile in that cell used to be before
+                      it was cut. The 20px it needs (a 32px box plus its gap) came
+                      out of Email, which is the one long column here whose content
+                      is truncated by `cellTitle` anyway — so the sum is still 1144
+                      and the reason the number matters is the paragraph above.
                     */}
                     <colgroup>
                       <col style={{ width: '44px' }} />
-                      <col style={{ width: '200px' }} />
-                      <col style={{ width: '260px' }} />
+                      <col style={{ width: '220px' }} />
+                      <col style={{ width: '240px' }} />
                       <col style={{ width: '150px' }} />
                       <col style={{ width: '140px' }} />
                       <col style={{ width: '200px' }} />
@@ -420,12 +503,20 @@ export default function UserManagement() {
                             />
                           </TableSelectCell>
                           {/*
-                            The name alone. The 32px ringed initials tile that sat
-                            beside it was the same rounded box the icon frames were;
-                            a table row is identified by its text, not by a badge.
+                            The face, then the name. The 32px ringed initials tile
+                            that used to sit here was cut because it was the same
+                            rounded box the icon frames were — decoration on a row
+                            identified by its text. What comes back is different:
+                            a real photo when there is one, and the initials only
+                            as the fallback for when there is not, through the same
+                            `Avatar` the header uses. So the row still reads by its
+                            name, and the picture annotates rather than replaces it.
                           */}
                           <TableCell title={cellTitle('Staff Identity', user.name)}>
-                            <span className="leading-none text-app-ink dark:text-zinc-100">{user.name}</span>
+                            <div className="flex min-w-0 items-center gap-2">
+                              <Avatar name={user.name} imageUrl={user.imageUrl} size="md" />
+                              <span className="truncate leading-none text-app-ink dark:text-zinc-100">{user.name}</span>
+                            </div>
                           </TableCell>
                           <TableCell title={cellTitle('Email', user.email)}>{user.email}</TableCell>
                           <TableCell title={cellTitle('Phone', user.phone)}>{user.phone}</TableCell>
@@ -529,6 +620,78 @@ export default function UserManagement() {
               {form.password !== '' && <PasswordStrengthMeter password={form.password} />}
             </div>
           </div>
+
+          <SurfaceCard className="space-y-3 p-3">
+            <Label as="span">Profile Photo</Label>
+            {/*
+              Only for an account that already exists. A photo attaches to a
+              profile row, and on *create* there is not one yet — the row is made
+              by the same submit that would be carrying the file. So the control
+              states the order rather than offering a picker that cannot work,
+              and a manager who wants a new hire's face in the directory does it
+              in the same dialog one save later, without hunting for the feature.
+            */}
+            {!editingUserId ? (
+              <p className="text-xs text-app-text-muted dark:text-zinc-500">
+                Save this user first — a photo can be added once the account exists.
+              </p>
+            ) : (
+              <div className="flex items-start gap-3">
+                {/*
+                  The same renderer the header and the list use, one size up
+                  again: the dialog can afford a larger face than a table row,
+                  and reusing `Avatar` here is what keeps the preview showing
+                  exactly what will appear elsewhere.
+                */}
+                <Avatar name={form.name} imageUrl={photoUrl} className="h-12 w-12 text-sm" />
+                <div className="min-w-0 flex-1 space-y-2">
+                  <p className="text-xs text-app-text-muted dark:text-zinc-500">
+                    Optional. Shown in the account menu and beside this person's name in the list.
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {/*
+                      The picker is an `sr-only` input driven by a real Button —
+                      the same arrangement the business logo uses, so the control
+                      is styled by the design system rather than by the browser.
+                    */}
+                    <input
+                      ref={photoFileInputRef}
+                      type="file"
+                      accept={PROFILE_PHOTO_CONTENT_TYPES.join(',')}
+                      onChange={handlePhotoFile}
+                      className="sr-only"
+                      aria-label="Choose a profile photo"
+                    />
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={isUploadingPhoto}
+                      onClick={() => photoFileInputRef.current?.click()}
+                    >
+                      {isUploadingPhoto ? 'Uploading…' : photoUrl ? 'Replace photo' : 'Choose photo'}
+                    </Button>
+                    {/*
+                      Remove is offered only when there is something to remove.
+                      A disabled control would raise the question of what it would
+                      do, and the answer — nothing — is not worth a button.
+                    */}
+                    {photoUrl && (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        disabled={isUploadingPhoto}
+                        onClick={handleRemovePhoto}
+                        aria-label={`Remove the photo for ${form.name}`}
+                      >
+                        Remove
+                      </Button>
+                    )}
+                  </div>
+                  {photoError && <InlineAlert variant="inline" message={photoError} onDismiss={() => setPhotoError(null)} />}
+                </div>
+              </div>
+            )}
+          </SurfaceCard>
 
           <SurfaceCard className="space-y-3 p-3">
             <Label as="span">
