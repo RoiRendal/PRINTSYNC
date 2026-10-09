@@ -337,6 +337,7 @@ export default function POS() {
             onCartDiscountChange={basket.setCartDiscount}
             onVatRatePercentChange={basket.setVatRatePercent}
             onUpdateQty={basket.updateQty}
+            onSetQty={basket.setQty}
             onSetLinePrice={basket.setLinePrice}
             onSetLineDiscount={basket.setLineDiscount}
             onRemoveFromCart={basket.removeFromCart}

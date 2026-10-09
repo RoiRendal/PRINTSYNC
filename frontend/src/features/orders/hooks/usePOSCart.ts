@@ -52,6 +52,20 @@ export interface POSCartController {
   removeFromCart: (cartIndex: number) => void;
   updateQty: (cartIndex: number, delta: number) => void;
   /**
+   * Sets one line's quantity to an exact figure, rather than stepping to it.
+   *
+   * The delta path can only add or subtract, which made a fifty-unit line fifty
+   * clicks with no way to say "fifty". This applies the SAME clamp as
+   * `updateQty` — `[1, stock]`, with the line's discount re-clamped against its
+   * new gross — so the two entry points cannot disagree about what a legal line
+   * is.
+   *
+   * It does not remove the line at zero: removing is the minus button's job at
+   * one unit, and a typed zero is far likelier to be a slip than an intention.
+   * The floor is one.
+   */
+  setQty: (cartIndex: number, qty: number) => void;
+  /**
    * Overrides one line's rate.
    *
    * The line's rate IS its `price` — `CartItem` extends `InventoryItem`, and
@@ -171,6 +185,44 @@ export function usePOSCart({ inventory, vatRate }: UsePOSCartOptions): POSCartCo
             lineDiscount: Math.min(current.lineDiscount ?? 0, lineGross),
           };
         });
+      });
+    },
+    [inventory],
+  );
+
+  /**
+   * The exact-value twin of `updateQty`.
+   *
+   * It re-clamps the line's discount for the same reason the delta path does —
+   * the line's gross moves with its quantity, and a discount that was legal at
+   * three units may not be at one — so the invariant "a line is never discounted
+   * below zero" holds however the quantity was reached.
+   */
+  const setQty = useCallback(
+    (cartIndex: number, qty: number) => {
+      setCart((previous) => {
+        const item = previous[cartIndex];
+        if (!item) return previous;
+
+        const product = inventory.find((inv) => inv.id === item.id);
+        if (!product) return previous;
+
+        // A non-finite figure leaves the cart alone rather than writing NaN into
+        // it, which `Math.min`/`Math.max` would otherwise propagate.
+        if (!Number.isFinite(qty)) return previous;
+
+        const next = Math.max(1, Math.min(Math.trunc(qty), product.stock));
+        // Identity is preserved when nothing moved, matching `setLinePrice` and
+        // `setLineDiscount` — the delta path rebuilds unconditionally, but there
+        // is no reason for the exact path to re-render the panel for a no-op.
+        if (next === item.qty) return previous;
+
+        const lineGross = item.price * next;
+        return previous.map((current, idx) =>
+          idx === cartIndex
+            ? { ...current, qty: next, lineDiscount: Math.min(current.lineDiscount ?? 0, lineGross) }
+            : current,
+        );
       });
     },
     [inventory],
@@ -348,6 +400,7 @@ export function usePOSCart({ inventory, vatRate }: UsePOSCartOptions): POSCartCo
     addToCart,
     removeFromCart,
     updateQty,
+    setQty,
     setLinePrice,
     setLineDiscount,
     openDesignSelector,

@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Minus, Plus, Trash2 } from '../../../../shared/components/ui/icons';
+import { Trash2 } from '../../../../shared/components/ui/icons';
 import type { Design } from '../../../designs/types';
 import type { CartItem } from '../../types';
 import type { CartTotals } from '../../hooks/useCartTotals';
-import { Button, SurfaceCard, Input } from '../../../../shared/components/ui';
+import { Button, SurfaceCard, Input, Stepper } from '../../../../shared/components/ui';
 import { EmptyState } from '../../../../shared/components/feedback/EmptyState';
 import { POSItemDetails } from './POSItemDetails';
 import { POSOrderDetailsModal } from './POSOrderDetailsModal';
@@ -36,6 +36,8 @@ interface POSCartProps {
   onCartDiscountChange: (value: number) => void;
   onVatRatePercentChange: (value: number) => void;
   onUpdateQty: (index: number, delta: number) => void;
+  /** Sets one line's quantity outright, for the typed path. */
+  onSetQty: (index: number, qty: number) => void;
   onSetLinePrice: (index: number, price: number) => void;
   onSetLineDiscount: (index: number, amount: number) => void;
   onRemoveFromCart: (index: number) => void;
@@ -83,6 +85,7 @@ export function POSCart({
   onCartDiscountChange,
   onVatRatePercentChange,
   onUpdateQty,
+  onSetQty,
   onSetLinePrice,
   onSetLineDiscount,
   onRemoveFromCart,
@@ -262,6 +265,7 @@ export function POSCart({
             posMode={posMode}
             currencySymbol={currencySymbol}
             onUpdateQty={onUpdateQty}
+            onSetQty={onSetQty}
             onSetLinePrice={onSetLinePrice}
             onSetLineDiscount={onSetLineDiscount}
             onRemove={(idx) => { onRemoveFromCart(idx); setSelectedLine(null); }}
@@ -330,11 +334,33 @@ export function POSCart({
                     clipped value in this app does. No cue was dropped, only merged.
                   */}
                   <div className="mt-2 flex items-center justify-between gap-2">
-                    <div className="flex shrink-0 overflow-hidden rounded-full bg-[var(--app-state-hover)] dark:bg-[var(--app-tint-neutral)]">
-                      <button type="button" onClick={() => onUpdateQty(idx, -1)} className="cursor-pointer p-1.5 hover:bg-[var(--app-state-hover)]" aria-label={`Decrease ${item.name}`}><Minus className="h-2.5 w-2.5" aria-hidden="true" /></button>
-                      <span className="w-7 select-none py-1.5 text-center tabular-nums text-2xs">{item.qty}</span>
-                      <button type="button" onClick={() => onUpdateQty(idx, 1)} className="cursor-pointer p-1.5 hover:bg-[var(--app-state-hover)]" aria-label={`Increase ${item.name}`}><Plus className="h-2.5 w-2.5" aria-hidden="true" /></button>
-                    </div>
+                    {/*
+                      Two free-standing buttons, not a pill.
+
+                      The pill was the same shell as `SegmentedControl` — one
+                      track with things inside it — and inside a track a hover can
+                      only ever be a step off the TRACK. That is why this control's
+                      hover measured 1.00:1 in light mode: `--app-state-hover` on a
+                      `--app-state-hover` parent, the same value, so pressing gave
+                      no feedback at all.
+
+                      `onDecrement`/`onIncrement` still go through `updateQty`
+                      rather than the new exact setter, because stepping below one
+                      REMOVES the line — a rule that belongs to the cart. Only the
+                      typed path needs the absolute setter.
+
+                      No `max` is passed. The stock ceiling belongs to `setQty`,
+                      which reads the CATALOGUE rather than this line's snapshot,
+                      and a stale ceiling on the input would only contradict it.
+                    */}
+                    <Stepper
+                      aria-label={item.name}
+                      value={item.qty}
+                      min={1}
+                      onDecrement={() => onUpdateQty(idx, -1)}
+                      onIncrement={() => onUpdateQty(idx, 1)}
+                      onSetValue={(qty) => onSetQty(idx, qty)}
+                    />
                     {/*
                       No leading glyph: the label IS the state, so an Edit /
                       CheckCircle2 pair would only restate it — R20 dropped that
