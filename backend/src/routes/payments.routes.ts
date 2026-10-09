@@ -4,6 +4,7 @@ import { getSupabaseAdminClient } from '../integrations/supabase/adminClient.js'
 import { authenticate } from '../middleware/authenticate.js';
 import { requirePermission } from '../middleware/authorize.js';
 import { archiveTransaction, createTransaction, deleteTransaction, findTransactionByIdempotencyKey, getTransaction, listTransactions, restoreTransaction, voidTransaction } from '../modules/payments/payments.service.js';
+import { resolveCustomerForSale } from '../modules/customers/customers.service.js';
 import { AppError } from '../shared/errors.js';
 import { sendSuccess } from '../shared/apiResponse.js';
 import { getCallerBranch } from '../shared/branchContext.js';
@@ -97,12 +98,39 @@ paymentsRouter.get('/transactions/:id', authenticate, requirePermission('payment
 paymentsRouter.post('/transactions', authenticate, requirePermission('payments.create'), async (request, response) => {
   const parsed = transactionSchema.safeParse(request.body);
   if (!parsed.success || !request.auth) throw new AppError(400, 'INVALID_TRANSACTION_REQUEST', 'The transaction details are invalid.');
+  const supabase = getSupabase();
+  const branchId = getCallerBranch(request);
+  /*
+   * A retail sale may carry a name the cashier typed instead of picking from the
+   * list, and that person should become a real customer. The cashier cannot
+   * create one — staff hold `customers.read` but not `customers.manage` — so the
+   * row is resolved here, by the server, and the sale is linked to it. An
+   * existing customer of the same name is reused; a walk-in with no name stays
+   * anonymous and resolves to nothing.
+   */
+  const customer = await resolveCustomerForSale(supabase, branchId, parsed.data);
   // `transaction.created` is audited by `create_transaction_with_payment`, inside
   // the same transaction as the sale, its stock deduction and its payment row. A
   // replayed idempotency key writes no second row, because no second sale exists.
-  const transaction = await createTransaction(getSupabase(), parsed.data, request.auth.user.id, getCallerBranch(request));
+  const transaction = await createTransaction(supabase, { ...parsed.data, customerId: customer?.customerId }, request.auth.user.id, branchId);
   // A retail sale writes a payment *and* decrements stock in one RPC.
-  publishDataChange(getCallerBranch(request), 'payments', 'inventory');
+  publishDataChange(branchId, 'payments', 'inventory');
+  /*
+   * Audited and announced like a customer created by hand — but best-effort and
+   * only after the sale has committed. A failed audit write must never turn a
+   * completed sale into an error response; `writeAuditLog` logs its own failure,
+   * so the catch only stops it propagating.
+   */
+  if (customer?.created) {
+    await writeAuditLog(supabase, {
+      actorId: request.auth.user.id,
+      action: 'customer.created',
+      entityType: 'customer',
+      entityId: customer.customerId,
+      metadata: { name: parsed.data.customer, source: 'sale' },
+    }).catch(() => {});
+    publishDataChange(branchId, 'customers');
+  }
   response.status(201).json({ data: transaction });
 });
 
