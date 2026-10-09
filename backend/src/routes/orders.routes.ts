@@ -5,6 +5,7 @@ import { authenticate } from '../middleware/authenticate.js';
 import { requirePermission } from '../middleware/authorize.js';
 import { archiveOrder, createOrder, deleteOrder, getOrder, getOrdersSummary, listOrders, restoreOrder, updateOrder } from '../modules/orders/orders.service.js';
 import { ORDER_STATUSES } from '../modules/orders/orderStatuses.js';
+import { resolveCustomerForSale } from '../modules/customers/customers.service.js';
 import { AppError } from '../shared/errors.js';
 import { sendSuccess } from '../shared/apiResponse.js';
 import { getCallerBranch } from '../shared/branchContext.js';
@@ -135,12 +136,39 @@ ordersRouter.get('/:id', authenticate, requirePermission('orders.read'), async (
 ordersRouter.post('/', authenticate, requirePermission('orders.create'), async (request, response) => {
   const parsed = orderSchema.safeParse(request.body);
   if (!parsed.success || !request.auth) throw new AppError(400, 'INVALID_ORDER_REQUEST', 'The order details are invalid.');
+  const supabase = getSupabase();
+  const branchId = getCallerBranch(request);
+  /*
+   * The till lets a cashier TYPE a name instead of picking one from the list, and
+   * the order still has to be filed against a real customer. The cashier cannot
+   * create one — staff hold `customers.read` but not `customers.manage` — so the
+   * row is resolved here, by the server, and the order is linked to it. An
+   * existing customer of the same name is reused rather than duplicated.
+   */
+  const customer = await resolveCustomerForSale(supabase, branchId, parsed.data);
   // `order.created` is audited by `create_order_with_items`, inside the same
   // transaction as the order and its stock reservation. Auditing here as well
   // would write the row twice.
-  const order = await createOrder(getSupabase(), parsed.data, request.auth.user.id, getCallerBranch(request));
+  const order = await createOrder(supabase, { ...parsed.data, customerId: customer?.customerId }, request.auth.user.id, branchId);
   // `create_order_with_items` reserves stock, so the inventory pages are stale too.
-  publishDataChange(getCallerBranch(request), 'orders', 'inventory');
+  publishDataChange(branchId, 'orders', 'inventory');
+  /*
+   * A customer the till typed into being is a real record, so it is audited and
+   * announced exactly like one created by hand. Deliberately AFTER the order has
+   * committed and never allowed to throw: a failed audit write here would report
+   * a saved order as failed, and the cashier's retry would then file it twice.
+   * `writeAuditLog` logs its own failure, so the catch only stops it propagating.
+   */
+  if (customer?.created) {
+    await writeAuditLog(supabase, {
+      actorId: request.auth.user.id,
+      action: 'customer.created',
+      entityType: 'customer',
+      entityId: customer.customerId,
+      metadata: { name: parsed.data.customer, source: 'order' },
+    }).catch(() => {});
+    publishDataChange(branchId, 'customers');
+  }
   response.status(201).json({ data: order });
 });
 
@@ -148,10 +176,23 @@ ordersRouter.patch('/:id', authenticate, requirePermission('orders.update'), asy
   const parsed = updateSchema.safeParse(request.body);
   if (!parsed.success || !request.auth) throw new AppError(400, 'INVALID_ORDER_REQUEST', 'The order details are invalid.');
   const orderId = getOrderId(request);
+  const supabase = getSupabase();
+  const branchId = getCallerBranch(request);
   // The version precondition is not part of the order, so it is kept out of the
   // payload the service writes.
   const { expectedUpdatedAt, ...updates } = parsed.data;
-  const order = await updateOrder(getSupabase(), orderId, updates, request.auth.user.id, expectedUpdatedAt, getCallerBranch(request));
+  // A name retyped on an edit resolves the same way it does on create, so an edit
+  // that changes the customer links the order to a real record too. An untouched
+  // customer is passed straight through.
+  const customer = await resolveCustomerForSale(supabase, branchId, updates);
+  const order = await updateOrder(
+    supabase,
+    orderId,
+    { ...updates, customerId: customer?.customerId ?? updates.customerId },
+    request.auth.user.id,
+    expectedUpdatedAt,
+    branchId,
+  );
   /*
    * Only one of the two update paths has an RPC, and only an RPC can audit
    * atomically. A line-item change goes through `replace_order_with_items`, which
@@ -162,13 +203,24 @@ ordersRouter.patch('/:id', authenticate, requirePermission('orders.update'), asy
    * auditing neither would lose it.
    */
   if (updates.lineItems === undefined) {
-    await writeAuditLog(getSupabase(), { actorId: request.auth.user.id, action: 'order.updated', entityType: 'order', entityId: order.id, metadata: { status: order.status } });
+    await writeAuditLog(supabase, { actorId: request.auth.user.id, action: 'order.updated', entityType: 'order', entityId: order.id, metadata: { status: order.status } });
   }
   // Only a line-item change re-reserves stock (`replace_order_with_items`); a
   // status/notes-only update leaves inventory untouched, so we do not wake the
   // inventory pages for it.
-  if (updates.lineItems !== undefined) publishDataChange(getCallerBranch(request), 'orders', 'inventory');
-  else publishDataChange(getCallerBranch(request), 'orders');
+  if (updates.lineItems !== undefined) publishDataChange(branchId, 'orders', 'inventory');
+  else publishDataChange(branchId, 'orders');
+  // Same best-effort rule as the create path — see the note there.
+  if (customer?.created) {
+    await writeAuditLog(supabase, {
+      actorId: request.auth.user.id,
+      action: 'customer.created',
+      entityType: 'customer',
+      entityId: customer.customerId,
+      metadata: { name: updates.customer, source: 'order' },
+    }).catch(() => {});
+    publishDataChange(branchId, 'customers');
+  }
   sendSuccess(response, order);
 });
 

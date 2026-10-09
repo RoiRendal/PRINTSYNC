@@ -192,6 +192,20 @@ class FakeQuery implements PromiseLike<FakeResult> {
   }
 
   /**
+   * Case-insensitive pattern match, recorded like every other filter.
+   *
+   * Added when a sale began resolving a typed customer name to a record: the
+   * lookup has to find "Juan Dela Cruz" from "juan dela cruz", and the assertion
+   * that matters is that the *pattern* is the escaped name rather than a bare
+   * one — an unescaped `%` or `_` in a name would turn an exact match into a
+   * wildcard one, and only the recorded filter can show that.
+   */
+  ilike(column: string, pattern: string): this {
+    this.call.filters.push({ method: 'ilike', args: [column, pattern] });
+    return this;
+  }
+
+  /**
    * `limit(n)`, recorded like every other filter.
    *
    * Added when `getPublicBranding` grew a fallback read — "the oldest settings

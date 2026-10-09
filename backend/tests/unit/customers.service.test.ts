@@ -6,6 +6,7 @@ import {
   createCustomer,
   deleteCustomer,
   getCustomer,
+  resolveCustomerForSale,
   updateCustomer,
 } from '../../src/modules/customers/customers.service.js';
 import { createFakeSupabase, FakeSupabase } from './helpers/fakeSupabase.js';
@@ -234,5 +235,101 @@ describe('customer reads and writes', () => {
       ['id', 'cust-1'],
       ['branch_id', BRANCH],
     ]);
+  });
+});
+
+/*
+ * The till lets a cashier type a name instead of picking from the list. Staff
+ * hold `customers.read` but not `customers.manage`, so a create from their own
+ * account is refused — which is why the sale resolves the customer on the
+ * server instead. These tests pin the two properties that make that safe: a
+ * repeat customer is reused rather than duplicated, and a resolution that fails
+ * is reported as "no customer", never as a failed sale.
+ */
+describe('resolveCustomerForSale', () => {
+  it('passes an explicitly chosen customer straight through, with no lookup', async () => {
+    const db = createFakeSupabase();
+
+    const resolved = await resolveCustomerForSale(db.client, BRANCH, { customerId: 'cust-9', customer: 'Ignored' });
+
+    assert.deepEqual(resolved, { customerId: 'cust-9', created: false });
+    // A picked customer is already a record; a read here would be a pointless
+    // round trip on the checkout path.
+    assert.equal(db.calls.length, 0);
+  });
+
+  it('resolves a nameless sale to nothing, and does not query', async () => {
+    // A retail walk-in is legitimately anonymous, so there is nothing to file.
+    const db = createFakeSupabase();
+
+    assert.equal(await resolveCustomerForSale(db.client, BRANCH, {}), null);
+    assert.equal(await resolveCustomerForSale(db.client, BRANCH, { customer: '   ' }), null);
+    assert.equal(db.calls.length, 0);
+  });
+
+  it('reuses an existing customer of the same name instead of duplicating it', async () => {
+    const db = createFakeSupabase();
+    db.queueTable('customers', { data: { id: 'cust-1' }, error: null });
+
+    const resolved = await resolveCustomerForSale(db.client, BRANCH, { customer: 'Juan Dela Cruz' });
+
+    assert.deepEqual(resolved, { customerId: 'cust-1', created: false });
+    assert.equal(db.callsFor('customers', 'insert').length, 0);
+  });
+
+  it('matches the name case-insensitively, within the branch, and bounded to one row', async () => {
+    const db = createFakeSupabase();
+    db.queueTable('customers', { data: { id: 'cust-1' }, error: null });
+
+    await resolveCustomerForSale(db.client, BRANCH, { customer: 'juan dela cruz' });
+
+    const call = db.lastCall('customers', 'select');
+    assert.deepEqual(FakeSupabase.filtersOf(call, 'eq'), [['branch_id', BRANCH]]);
+    assert.deepEqual(FakeSupabase.filterOf(call, 'ilike'), ['name', 'juan dela cruz']);
+    // A missing limit would let a one-row read become a whole-table read once a
+    // second branch exists.
+    assert.deepEqual(FakeSupabase.filterOf(call, 'limit'), [1]);
+    assert.ok(call?.modes.includes('maybeSingle'));
+  });
+
+  it('escapes LIKE metacharacters so a name is matched literally', async () => {
+    // Unescaped, `50% Off` would match every name beginning "50" and link the
+    // sale to the wrong customer.
+    const db = createFakeSupabase();
+    db.queueTable('customers', { data: { id: 'cust-1' }, error: null });
+
+    await resolveCustomerForSale(db.client, BRANCH, { customer: '50% Off_Print' });
+
+    assert.deepEqual(FakeSupabase.filterOf(db.lastCall('customers', 'select'), 'ilike'), [
+      'name',
+      '50\\% Off\\_Print',
+    ]);
+  });
+
+  it('creates the customer when the name is new, filed under the caller branch', async () => {
+    const db = createFakeSupabase();
+    // First the lookup finds nothing, then the insert returns the new row.
+    db.queueTable('customers', { data: null, error: null }, { data: CUSTOMER_ROW, error: null });
+
+    const resolved = await resolveCustomerForSale(db.client, BRANCH, { customer: '  Bright Star Printing  ' });
+
+    assert.deepEqual(resolved, { customerId: 'cust-1', created: true });
+    const payload = db.lastCall('customers', 'insert')?.payload as Record<string, unknown>;
+    assert.equal(payload.name, 'Bright Star Printing');
+    assert.equal(payload.branch_id, BRANCH);
+  });
+
+  it('reports a failed lookup as no customer rather than failing the sale', async () => {
+    const db = createFakeSupabase();
+    db.queueTable('customers', { data: null, error: DB_FAILURE });
+
+    assert.equal(await resolveCustomerForSale(db.client, BRANCH, { customer: 'Juan' }), null);
+  });
+
+  it('reports a failed create as no customer rather than failing the sale', async () => {
+    const db = createFakeSupabase();
+    db.queueTable('customers', { data: null, error: null }, { data: null, error: DB_FAILURE });
+
+    assert.equal(await resolveCustomerForSale(db.client, BRANCH, { customer: 'Juan' }), null);
   });
 });
