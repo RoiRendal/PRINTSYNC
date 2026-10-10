@@ -910,9 +910,9 @@ h3 {
 
 /* ------------------------------------------------------------ theme toggle */
 /* The button shows the icon for the theme it would switch TO: the moon while
-   the page is light, the sun while it is dark. `data-theme` is written by the
-   inline script in the document head before first paint, so these two rules
-   are the only ones needed — there is no "system" state to style. */
+   the page is light, the sun while it is dark. `data-theme` is written by
+   `app.js` before the first paint, so these two rules cover every case where
+   scripting runs — which is every case where the button does anything. */
 
 .icon-sun {
   display: none;
@@ -926,15 +926,40 @@ h3 {
   display: block;
 }
 
+/* With scripting off there is no `data-theme` attribute to read, so the icon
+   follows the same media query the colours do — otherwise a dark-preferring
+   visitor would be shown a moon on a page that is already dark. The button is
+   inert in that case, but it should not look wrong. */
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .icon-moon {
+    display: none;
+  }
+
+  :root:not([data-theme='light']) .icon-sun {
+    display: block;
+  }
+}
+
 /* --------------------------------------------------------- reveal + motion */
 
+/* Visible by default; hidden only once `app.js` has confirmed it is running.
+   That file adds `.js` to `<html>` before the first paint, so the page cannot
+   flash visible-then-hidden — and if scripting is off, or the script is ever
+   refused by the Content Security Policy, every section is simply shown. The
+   other way round, a `.reveal` left at `opacity: 0` with nothing to release it
+   is a blank page, which is the one failure this page must not have. */
+
 .reveal {
-  opacity: 0;
-  transform: translateY(10px);
   transition: opacity 0.5s ease, transform 0.5s ease;
 }
 
-.reveal.is-visible {
+.js .reveal {
+  opacity: 0;
+  transform: translateY(10px);
+}
+
+.js .reveal.is-visible {
   opacity: 1;
   transform: none;
 }
@@ -944,7 +969,7 @@ h3 {
     scroll-behavior: auto;
   }
 
-  .reveal {
+  .js .reveal {
     opacity: 1;
     transform: none;
     transition: none;

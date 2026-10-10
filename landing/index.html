@@ -28,35 +28,19 @@
     <link rel="stylesheet" href="fonts.css" />
     <link rel="stylesheet" href="styles.css" />
 
-    <!-- Without script the scroll-reveal never runs, so nothing may start hidden. -->
-    <noscript>
-      <style>
-        .reveal {
-          opacity: 1;
-          transform: none;
-        }
-      </style>
-    </noscript>
+    <!-- Without script the scroll-reveal never runs, so nothing may start hidden.
+         That is enforced in styles.css rather than here: the hidden state is
+         scoped to a `.js` class that only app.js adds, so with scripting off the
+         page is simply visible and no inline style or noscript block is needed. -->
 
     <!--
-      Theme, resolved before first paint so the page never flashes the wrong
-      one. An explicit choice in localStorage wins; otherwise the operating
-      system's preference is followed, which is the application's own default.
+      Loaded synchronously from the head, so the theme is resolved before the
+      first paint and the page never flashes the wrong one. It is a file rather
+      than an inline block because this page is served under a Content Security
+      Policy of `script-src 'self'`, which refuses inline script silently — see
+      the notes in `backend/src/app.ts` and at the top of `app.js`.
     -->
-    <script>
-      (function () {
-        var stored = null;
-        try {
-          stored = localStorage.getItem('printsync.landing.theme');
-        } catch (e) {
-          /* Private browsing can refuse localStorage; the system preference stands. */
-        }
-        var dark = stored
-          ? stored === 'dark'
-          : window.matchMedia('(prefers-color-scheme: dark)').matches;
-        document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
-      })();
-    </script>
+    <script src="app.js"></script>
   </head>
 
   <body>
@@ -116,10 +100,13 @@
           </button>
 
           <!--
-            The one link that matters on this page. Point it at wherever the
-            application is hosted; everything else on the page describes it.
+            Relative on purpose. This page is served by the API at `/welcome`, so
+            `/login` is the sign-in screen on whatever address is serving it — no
+            hostname is written down here to go stale when the address changes.
+            (Opened straight from disk the button points nowhere useful; that is
+            a preview-only annoyance, not a deployment concern.)
           -->
-          <a class="btn btn--primary btn--sm" href="https://printsync.onrender.com/login">
+          <a class="btn btn--primary btn--sm" href="/login">
             Sign in
           </a>
         </div>
@@ -143,7 +130,7 @@
             </p>
 
             <div class="hero__actions">
-              <a class="btn btn--primary btn--lg" href="https://printsync.onrender.com/login">
+              <a class="btn btn--primary btn--lg" href="/login">
                 Sign in to PRINTSYNC
               </a>
               <a class="btn btn--secondary btn--lg" href="#inside">See what&rsquo;s inside</a>
@@ -425,13 +412,13 @@
             </p>
 
             <div class="cta__actions">
-              <a class="btn btn--primary btn--lg" href="https://printsync.onrender.com/login">
+              <a class="btn btn--primary btn--lg" href="/login">
                 Sign in
               </a>
               <a class="btn btn--secondary btn--lg" href="#inside">See what&rsquo;s inside</a>
             </div>
 
-            <p class="cta__url">printsync.onrender.com/<code>login</code></p>
+            <p class="cta__url">Sign-in lives at <code>/login</code> on this address.</p>
           </div>
         </div>
       </section>
@@ -449,56 +436,5 @@
         <p>&copy; 2026 Roi Rendal. MIT.</p>
       </div>
     </footer>
-
-    <script>
-      (function () {
-        var root = document.documentElement;
-        var toggle = document.getElementById('theme-toggle');
-
-        function label(theme) {
-          toggle.setAttribute(
-            'aria-label',
-            theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'
-          );
-        }
-
-        label(root.getAttribute('data-theme'));
-
-        toggle.addEventListener('click', function () {
-          var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-          root.setAttribute('data-theme', next);
-          label(next);
-          try {
-            localStorage.setItem('printsync.landing.theme', next);
-          } catch (e) {
-            /* A refused write only costs the preference being remembered. */
-          }
-        });
-
-        // Reveal on scroll. Skipped entirely when the visitor has asked for
-        // reduced motion, which styles.css also honours.
-        var items = document.querySelectorAll('.reveal');
-        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-          var observer = new IntersectionObserver(
-            function (entries) {
-              entries.forEach(function (entry) {
-                if (entry.isIntersecting) {
-                  entry.target.classList.add('is-visible');
-                  observer.unobserve(entry.target);
-                }
-              });
-            },
-            { rootMargin: '0px 0px -40px 0px', threshold: 0.1 }
-          );
-          items.forEach(function (item) {
-            observer.observe(item);
-          });
-        } else {
-          items.forEach(function (item) {
-            item.classList.add('is-visible');
-          });
-        }
-      })();
-    </script>
   </body>
 </html>
