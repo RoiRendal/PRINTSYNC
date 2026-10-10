@@ -3,20 +3,20 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>PRINTSYNC — ERP and point-of-sale for custom printing</title>
+    <title>IC Printing Services — jerseys, tarpaulins, uniforms and sublimation</title>
     <meta
       name="description"
-      content="PRINTSYNC keeps orders, production, stock, the counter and the numbers in one system for made-to-order printing businesses — updated on every screen in the shop as things change."
+      content="Made-to-order printing at IC Printing Services: full sublimation, jersey uniforms, tarpaulins, t-shirts and customised uniforms. Call or message us for a free quote."
     />
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#1c1c1e" media="(prefers-color-scheme: dark)" />
 
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="PRINTSYNC — ERP and point-of-sale for custom printing" />
+    <meta property="og:title" content="IC Printing Services — custom printing, made to order" />
     <meta
       property="og:description"
-      content="One system for the whole print shop: orders, production, stock, the counter and the numbers — current on every screen."
+      content="Jerseys, tarpaulins, uniforms, t-shirts and full sublimation, made to order. Every job tracked from the day you place it to the day you collect it."
     />
 
     <link
@@ -28,17 +28,16 @@
     <link rel="stylesheet" href="fonts.css" />
     <link rel="stylesheet" href="styles.css" />
 
-    <!-- Without script the scroll-reveal never runs, so nothing may start hidden.
-         That is enforced in styles.css rather than here: the hidden state is
-         scoped to a `.js` class that only app.js adds, so with scripting off the
-         page is simply visible and no inline style or noscript block is needed. -->
-
     <!--
       Loaded synchronously from the head, so the theme is resolved before the
       first paint and the page never flashes the wrong one. It is a file rather
       than an inline block because this page is served under a Content Security
       Policy of `script-src 'self'`, which refuses inline script silently — see
       the notes in `backend/src/app.ts` and at the top of `app.js`.
+
+      The scroll-reveal needs no `<noscript>` fallback: the hidden state in
+      styles.css is scoped to a `.js` class that only this file adds, so with
+      scripting off every section is simply visible.
     -->
     <script src="app.js"></script>
   </head>
@@ -54,9 +53,9 @@
         </a>
 
         <nav class="site-nav" aria-label="Sections">
-          <a href="#inside">What&rsquo;s inside</a>
-          <a href="#live">Always current</a>
-          <a href="#roles">Who signs in</a>
+          <a href="#services">What we print</a>
+          <a href="#process">How it works</a>
+          <a href="#contact">Find us</a>
         </nav>
 
         <div class="header-actions">
@@ -106,9 +105,7 @@
             (Opened straight from disk the button points nowhere useful; that is
             a preview-only annoyance, not a deployment concern.)
           -->
-          <a class="btn btn--primary btn--sm" href="/login">
-            Sign in
-          </a>
+          <a class="btn btn--primary btn--sm" href="/login"> Sign in </a>
         </div>
       </div>
     </header>
@@ -118,35 +115,32 @@
       <section class="hero">
         <div class="wrap hero__grid">
           <div>
-            <span class="eyebrow">ERP and point-of-sale for custom printing</span>
+            <span class="eyebrow">IC Printing Services &middot; made-to-order printing</span>
 
-            <h1>One system for the whole print shop.</h1>
+            <h1>Your design, printed right &mdash; ready when we said it would be.</h1>
 
             <p class="lead">
-              Orders, production, stock, the counter and the numbers live in one
-              place. When something changes, every other screen in the shop knows
-              about it in about a second &mdash; no reload, and no asking who is
-              holding the latest spreadsheet.
+              Jerseys, tarpaulins, uniforms, t-shirts and full sublimation, made to
+              order. Every job is tracked from the day you place it to the day you
+              collect it, so you always know where yours stands.
             </p>
 
             <div class="hero__actions">
-              <a class="btn btn--primary btn--lg" href="/login">
-                Sign in to PRINTSYNC
-              </a>
-              <a class="btn btn--secondary btn--lg" href="#inside">See what&rsquo;s inside</a>
+              <a class="btn btn--primary btn--lg" href="/login"> Sign in to PRINTSYNC </a>
+              <a class="btn btn--secondary btn--lg" href="#services">See what we print</a>
             </div>
 
             <p class="hero__note">
-              In use at <strong>IC Printing Services</strong>. Accounts are issued by
-              your administrator &mdash; sign in with the one you were given. Every
-              privileged action is written to an audit log.
+              Quotes are free &mdash; <strong>call or message us</strong> with your
+              design, how many you need and when you need them. Sign in only if you
+              work here.
             </p>
           </div>
 
           <!--
-            A schematic of the real shell, not a screenshot: the navigation
-            labels and the six order phases below are the ones the system
-            actually ships with, and no figures are invented.
+            The shop's own order pipeline, drawn rather than screenshotted: the
+            six stages below are the ones every job here actually moves through,
+            and no figures are invented.
           -->
           <figure class="mock reveal" aria-hidden="true">
             <div class="mock__bar">
@@ -209,113 +203,177 @@
         </div>
       </section>
 
-      <!-- ---------------------------------------------------------- inside -->
-      <section class="section" id="inside">
+      <!-- --------------------------------------------------------- services -->
+      <section class="section" id="services">
         <div class="wrap">
           <div class="section__head reveal">
-            <span class="section__label">What&rsquo;s inside</span>
-            <h2>The four things a print shop actually runs on.</h2>
+            <span class="section__label">What we print</span>
+            <h2>Five things we do every day.</h2>
             <p class="lead">
-              Built for made-to-order work, where a job is quoted, designed, produced
-              and collected &mdash; often while three others are partway through.
+              Bring us a finished design or just an idea. We set it up, print it,
+              press it and finish it here &mdash; in the quantity you actually need.
             </p>
           </div>
 
           <div class="cards">
             <article class="card reveal">
               <span class="card__index">01</span>
-              <h3>Orders and production</h3>
+              <h3>Full sublimation</h3>
               <p>
-                Custom and catalogue orders with line items, attached designs and due
-                dates, moved through six tracked stages from Pending to Completed.
-                Partial payments are recorded against the order.
+                Colour infused into the fabric rather than sitting on top of it, so a
+                design can run edge to edge with nothing to feel. Jerseys, uniforms
+                and performance wear.
               </p>
             </article>
 
             <article class="card reveal">
               <span class="card__index">02</span>
-              <h3>Point of sale</h3>
+              <h3>Jersey uniforms</h3>
               <p>
-                Walk-in checkout with the product catalogue, a design picker, live
-                cart totals, discounts and VAT, and a printable receipt. Every
-                checkout carries an idempotency key, so a retry after a lost response
-                cannot charge twice.
+                Team and school jerseys printed with names and numbers, sized across
+                the whole squad. Send us the roster and we will match every shirt to
+                it.
               </p>
             </article>
 
             <article class="card reveal">
               <span class="card__index">03</span>
-              <h3>Inventory</h3>
+              <h3>Tarpaulin printing</h3>
               <p>
-                Stock levels, costs and reorder thresholds. Changes are recorded as
-                movements rather than overwritten, and a sale that would oversell is
-                refused &mdash; naming the item and how many are left.
+                Event and business tarpaulins printed to the size you need and ready
+                to hang. Send the layout, or tell us what it is for and we will set
+                it up.
               </p>
             </article>
 
             <article class="card reveal">
               <span class="card__index">04</span>
-              <h3>Analytics</h3>
+              <h3>T-shirt printing</h3>
               <p>
-                Server-computed metrics: summary KPIs, a sales timeline, product
-                trends and a demand forecast, so performance and demand are read off
-                live data rather than estimated.
+                Shirts for events, reunions, giveaways and campaigns &mdash; from a
+                handful to a full run, printed the way you approved it.
+              </p>
+            </article>
+
+            <article class="card reveal">
+              <span class="card__index">05</span>
+              <h3>Customised uniforms</h3>
+              <p>
+                Company and staff uniforms matched to your brand. We keep your artwork
+                on file, so a re-order months later comes out the same as the first
+                one.
               </p>
             </article>
           </div>
 
           <ul class="chips reveal">
-            <li class="chip">Customers and order history</li>
-            <li class="chip">Design repository</li>
-            <li class="chip">Users and roles</li>
-            <li class="chip">Audit log</li>
-            <li class="chip">Settings &mdash; branding, VAT, currency</li>
-            <li class="chip">Excel export</li>
-            <li class="chip">Suppliers and expenses (API-ready)</li>
+            <li class="chip">Team and school orders</li>
+            <li class="chip">Longsleeves, polos and jackets</li>
+            <li class="chip">Jogging pants and athleisure</li>
+            <li class="chip">Re-orders from saved artwork</li>
+            <li class="chip">Partial payments welcome</li>
+            <li class="chip">Official receipts issued</li>
           </ul>
         </div>
       </section>
 
-      <!-- ------------------------------------------------------------ live -->
-      <section class="section" id="live">
+      <!-- ---------------------------------------------------------- process -->
+      <section class="section" id="process">
+        <div class="wrap">
+          <div class="section__head reveal">
+            <span class="section__label">How it works</span>
+            <h2>Four steps, and you always know which one yours is in.</h2>
+            <p class="lead">
+              These are the stages the shop works to. Whoever you ask at the counter is
+              reading the same record, so the answer you get is the true one.
+            </p>
+          </div>
+
+          <div class="cards">
+            <article class="card reveal">
+              <span class="card__index">01</span>
+              <h3>Place your order</h3>
+              <p>
+                Walk in, or message us the design, how many you need and the date you
+                need them. We quote it before anything is printed.
+              </p>
+            </article>
+
+            <article class="card reveal">
+              <span class="card__index">02</span>
+              <h3>Design and layout</h3>
+              <p>
+                We set your artwork up for print and send it back for your approval.
+                Nothing goes to the press until you have said it is right.
+              </p>
+            </article>
+
+            <article class="card reveal">
+              <span class="card__index">03</span>
+              <h3>In production</h3>
+              <p>
+                Printing, pressing and finishing. Your job carries a number, and we can
+                tell you exactly which stage it has reached.
+              </p>
+            </article>
+
+            <article class="card reveal">
+              <span class="card__index">04</span>
+              <h3>Ready for pickup</h3>
+              <p>
+                We tell you the moment it is done. Collect it here, or let us know if
+                you need it delivered.
+              </p>
+            </article>
+          </div>
+
+          <p class="note reveal">
+            <strong>Wondering where your job is?</strong> Call or message us with your
+            order number and we will tell you which stage it is at &mdash; you do not
+            have to wait for us to call you.
+          </p>
+        </div>
+      </section>
+
+      <!-- -------------------------------------------------------------- why -->
+      <section class="section" id="why">
         <div class="wrap live-grid">
           <div class="reveal">
-            <span class="section__label">Always current</span>
-            <h2>The screen in front of you is the current one.</h2>
+            <span class="section__label">Behind the counter</span>
+            <h2>No job ticket goes missing, and nobody has to guess.</h2>
             <p class="lead">
-              A sale at the counter, a stock adjustment, a new order &mdash; each is
-              pushed to every other open screen as it commits. Nothing waits for a
-              refresh, and nothing has to be reloaded before it can be trusted.
+              IC Printing Services runs on PRINTSYNC &mdash; one record per job, from the
+              quote to the collection. It is what lets whoever picks up the phone tell
+              you the truth about your order instead of promising to call back.
             </p>
 
             <div class="facts">
               <p class="fact">
                 <span
-                  ><strong>About a second, end to end.</strong> A change reaches every
-                  workstation over a server-pushed stream, not a polling wait.</span
+                  ><strong>One record per job, start to finish.</strong> Your design,
+                  quantity, deadline, payments and the stage it is at all live on the
+                  same job &mdash; not split across paper, chat and memory.</span
                 >
               </p>
               <p class="fact">
                 <span
-                  ><strong>You can see whether it is live.</strong> A connection
-                  indicator in the header reports the state of the stream and shows a
-                  syncing state while a refresh is in flight.</span
+                  ><strong>Stock is counted, not guessed.</strong> We know what is on the
+                  shelf before we promise you a date, and we tell you up front if
+                  something has to be ordered in.</span
                 >
               </p>
               <p class="fact">
                 <span
-                  ><strong>Failures say what happened.</strong> A refusal means
-                  nothing was written; an ambiguous outcome is reported as
-                  unconfirmed, so a cashier never retries a sale that already went
-                  through.</span
+                  ><strong>Every screen in the shop agrees.</strong> A change at the
+                  counter reaches the production screen in about a second, so the answer
+                  is the same whoever you ask.</span
                 >
               </p>
               <p class="fact">
                 <span
-                  ><strong>Nothing arrives you may not see.</strong> Each screen
-                  receives only the areas its own account can read, so a staff
-                  workstation is never prompted to refetch what it cannot
-                  open.</span
+                  ><strong>Payments are recorded as they happen.</strong> Down payments,
+                  balances and receipts &mdash; you get a record of every peso you have
+                  paid and what is still outstanding.</span
                 >
               </p>
             </div>
@@ -344,11 +402,11 @@
       <section class="section" id="roles">
         <div class="wrap">
           <div class="section__head reveal">
-            <span class="section__label">Who signs in</span>
+            <span class="section__label">For the team</span>
             <h2>Two accounts, two views of the same shop.</h2>
             <p class="lead">
-              What you see after signing in depends on the account you were given.
-              Both roles work from the same live data.
+              What you see after signing in depends on the account you were given. Both
+              work from the same live data.
             </p>
           </div>
 
@@ -356,11 +414,10 @@
             <article class="role reveal">
               <div class="role__head">
                 <h3>Admin</h3>
-                <span class="role__scope">Full access</span>
+                <span class="role__scope">Owner and manager</span>
               </div>
               <p>
-                Runs the shop and the system: every operational screen, plus the
-                numbers and the settings behind them.
+                Every operational screen, plus the numbers and the settings behind them.
               </p>
               <ul>
                 <li>Dashboard and analytics</li>
@@ -374,11 +431,11 @@
             <article class="role reveal">
               <div class="role__head">
                 <h3>Staff</h3>
-                <span class="role__scope">Front of house</span>
+                <span class="role__scope">Counter and production</span>
               </div>
               <p>
-                Everything needed to serve a customer and keep a job moving, without
-                the owner-only screens.
+                Everything needed to serve a customer and keep a job moving, without the
+                owner-only screens.
               </p>
               <ul>
                 <li>Orders and production</li>
@@ -399,23 +456,90 @@
         </div>
       </section>
 
+      <!-- --------------------------------------------------------- contact -->
+      <section class="section" id="contact">
+        <div class="wrap">
+          <div class="section__head reveal">
+            <span class="section__label">Find us</span>
+            <h2>Two branches across Batangas, plus every way to reach us.</h2>
+            <p class="lead">
+              Walk in to either branch during opening hours, or call and message us
+              ahead &mdash; quotes are free either way.
+            </p>
+          </div>
+
+          <div class="cards">
+            <article class="card card--branch reveal">
+              <span class="card__index">Balayan branch</span>
+              <h3>IC Printing Services &mdash; Balayan</h3>
+              <p>
+                WPRJ+9GC, Paz Street<br>
+                Barangay 7, Balayan, 4213 Batangas
+              </p>
+              <p>
+                <strong>Saturday &ndash; Friday</strong><br>
+                10:00 am &ndash; 5:00 pm
+              </p>
+              <p class="card__closed">Sunday closed</p>
+            </article>
+
+            <article class="card card--branch reveal">
+              <span class="card__index">Nasugbu branch</span>
+              <h3>IC Printing Services &mdash; Nasugbu</h3>
+              <p>
+                364 J.P. Laurel Street<br>
+                Nasugbu, Batangas
+              </p>
+              <p>
+                <strong>Monday &ndash; Saturday</strong><br>
+                8:00 am &ndash; 6:00 pm
+              </p>
+              <p class="card__closed">Sunday closed</p>
+            </article>
+          </div>
+
+          <p class="section__sub reveal">Or reach us directly</p>
+
+          <div class="cards">
+            <a class="card reveal" href="tel:+639672813602">
+              <span class="card__index">Call or text</span>
+              <h3>+63 967 281 3602</h3>
+              <p>Quotes, order status and pickup questions.</p>
+            </a>
+
+            <a class="card reveal" href="mailto:icprintingservices@gmail.com">
+              <span class="card__index">Email</span>
+              <h3>icprintingservices@gmail.com</h3>
+              <p>Send your artwork, quantity and deadline.</p>
+            </a>
+
+            <a
+              class="card reveal"
+              href="https://www.facebook.com/people/IC-Printing-Services/100063736183280/"
+            >
+              <span class="card__index">Facebook</span>
+              <h3>IC Printing Services</h3>
+              <p>See recent work &mdash; 6.8K followers.</p>
+            </a>
+          </div>
+        </div>
+      </section>
+
       <!-- --------------------------------------------------------- sign in -->
       <section class="cta" id="signin">
         <div class="wrap">
           <div class="cta__panel reveal">
-            <span class="section__label">Getting in</span>
+            <span class="section__label">Working here?</span>
             <h2>Sign in to PRINTSYNC.</h2>
             <p>
               Use the account your administrator gave you. If you do not have one yet,
-              ask whoever manages the system &mdash; accounts are created inside
+              ask whoever manages the shop &mdash; accounts are created inside
               PRINTSYNC, under Users.
             </p>
 
             <div class="cta__actions">
-              <a class="btn btn--primary btn--lg" href="/login">
-                Sign in
-              </a>
-              <a class="btn btn--secondary btn--lg" href="#inside">See what&rsquo;s inside</a>
+              <a class="btn btn--primary btn--lg" href="/login"> Sign in </a>
+              <a class="btn btn--secondary btn--lg" href="#services">See what we print</a>
             </div>
 
             <p class="cta__url">Sign-in lives at <code>/login</code> on this address.</p>
@@ -426,11 +550,11 @@
 
     <footer class="site-footer">
       <div class="wrap site-footer__inner">
-        <p>PRINTSYNC &mdash; built for IC Printing Services. React, Express and Supabase.</p>
+        <p>IC Printing Services runs on PRINTSYNC. React, Express and Supabase.</p>
         <ul>
-          <li><a href="#inside">What&rsquo;s inside</a></li>
-          <li><a href="#live">Always current</a></li>
-          <li><a href="#roles">Who signs in</a></li>
+          <li><a href="#services">What we print</a></li>
+          <li><a href="#process">How it works</a></li>
+          <li><a href="#contact">Find us</a></li>
           <li><a href="#signin">Sign in</a></li>
         </ul>
         <p>&copy; 2026 Roi Rendal. MIT.</p>
