@@ -658,6 +658,42 @@ h3 {
   letter-spacing: 0.04em;
 }
 
+/* A card that is a link — the contact block. It has to be a block for the whole
+   card to be the hit area, and the heading can hold an email address, which has
+   no space to break at unless it is told it may. */
+a.card {
+  display: block;
+}
+
+a.card:hover {
+  background: var(--sub);
+}
+
+a.card h3 {
+  overflow-wrap: anywhere;
+}
+
+/* A branch card holds an address and hours, so it needs a touch more room
+   between the address and the opening times than a single-paragraph card. */
+.card p + p {
+  margin-top: 12px;
+}
+
+.card__closed {
+  color: var(--muted);
+}
+
+/* A small sub-heading inside a section that has been split into two related
+   groups — here, the branch cards above and the contact cards below — so it
+   still reads as one section. */
+.section__sub {
+  margin: 36px 0 14px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  letter-spacing: 0.02em;
+}
+
 .chips {
   display: flex;
   flex-wrap: wrap;
