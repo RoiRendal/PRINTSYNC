@@ -76,6 +76,32 @@ function resolveFrontendDir(): string | null {
 }
 
 /**
+ * Where the public landing page lives.
+ *
+ * A single static page at `/welcome` that says what the system is before the
+ * sign-in screen has to. It is served from this origin rather than a second host
+ * for the same reason the SPA is: one address means no second deploy to keep in
+ * step, no CORS, and a sign-in link that is a path rather than a hostname that
+ * has to be edited when the hostname changes.
+ *
+ * It is deliberately *not* the SPA's index route. `/` belongs to the
+ * authenticated shell, and a signed-out visitor there is redirected to `/login`;
+ * putting marketing copy in front of that would mean reasoning about the
+ * redirect on every page load for no gain. `/welcome` is additive.
+ *
+ * Same relative-path trick as `resolveFrontendDir` — the file sits two levels
+ * below the repository root both as `backend/src/app.ts` and as
+ * `backend/dist/app.js`, and `Dockerfile` keeps that shape.
+ *
+ * Returns `null` when the folder is absent, so a checkout without it simply does
+ * not answer `/welcome` and nothing else changes.
+ */
+function resolveLandingDir(): string | null {
+  const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../landing');
+  return existsSync(path.join(dir, 'index.html')) ? dir : null;
+}
+
+/**
  * Content Security Policy, merged over helmet's defaults.
  *
  * Only two defaults need changing once this process serves the SPA:
@@ -92,6 +118,27 @@ function resolveFrontendDir(): string | null {
  * `connect-src` is deliberately left at its default of `'self'`. The frontend
  * never calls Supabase directly — every read and write goes through this API — so
  * no second origin is legitimate for XHR or for the event stream.
+ *
+ * ### The landing page at `/welcome`
+ *
+ * It needs no third change, but which of its choices that rests on is worth
+ * writing down, because two are easy to undo by accident:
+ *
+ * - **`script-src 'self'` means its script has to be a file, not an inline
+ *   block.** An inline `<script>` is refused silently, and the failure is not a
+ *   blank page: the scroll-reveal never runs, so every section it was meant to
+ *   reveal stays at `opacity: 0`. That is why `landing/app.js` exists, why it is
+ *   loaded synchronously from `<head>` (a deferred script would paint the wrong
+ *   theme first), and why the hidden state in `styles.css` is scoped under a
+ *   `.js` class that only that file adds — with the script refused, the page
+ *   shows rather than disappearing.
+ * - **`font-src 'self' https: data:` is what allows the embedded Geist.** The
+ *   font is inlined as base64 so the page renders correctly when opened from
+ *   disk, where a relative font file is a cross-origin request the browser
+ *   refuses. Narrowing `font-src` to `'self'` would cost the typeface while
+ *   leaving everything else looking fine.
+ *
+ * `img-src` already carries `data:`, which is what the favicon needs.
  */
 function contentSecurityPolicyDirectives() {
   const supabaseOrigin = env.SUPABASE_URL ? new URL(env.SUPABASE_URL).origin : null;
@@ -194,6 +241,58 @@ export function createApp() {
   app.use('/api/v1/suppliers', suppliersRouter);
   app.use('/api/v1/expenses', expensesRouter);
   app.use('/api/v1/export', exportRouter);
+
+  /**
+   * The landing page, mounted before the SPA so none of its paths can be
+   * rewritten into the application's `index.html` by the fallback below.
+   *
+   * It is mounted independently of `frontendDir` on purpose: in development
+   * there is no built SPA and this still answers, which is where the page is
+   * easiest to look at.
+   */
+  const landingDir = resolveLandingDir();
+  if (landingDir) {
+    app.use(
+      '/welcome',
+      /**
+       * `/welcome` without the trailing slash is redirected rather than served.
+       * The page references its own stylesheet and script *relatively*, and from
+       * `/welcome` a browser resolves those against `/` — asking this origin for
+       * `/styles.css`. With the slash they resolve under `/welcome/` as
+       * intended. (Absolute `/welcome/...` paths in the page would avoid the
+       * redirect but break the page when it is opened from disk, which is how it
+       * gets reviewed.)
+       *
+       * ⚠ **This is not written as `app.get('/welcome')`, and it must not be.**
+       * Express ignores a trailing slash when matching a route path, so that
+       * route matches `/welcome/` as well and redirects it to itself — a loop
+       * that makes the page *unreachable*, not merely untidy. Comparing
+       * `originalUrl` keeps the two distinct. Caught by the production-shape
+       * probe: `GET /welcome/` answered `301` with `Location: /welcome/`.
+       */
+      (request, response, next) => {
+        if (request.originalUrl.split('?')[0] === '/welcome') {
+          response.redirect(301, '/welcome/');
+          return;
+        }
+        next();
+      },
+      express.static(landingDir, {
+        index: 'index.html',
+        /**
+         * `no-cache` on every file, not only the document. The immutable rule
+         * below is justified by Vite's content-hashed `assets/*` filenames;
+         * nothing here is hashed, so `styles.css` keeps its name across releases
+         * and a long max-age would serve the previous design after a deploy.
+         * `no-cache` still allows a revalidated 304, so the repeat cost is a
+         * conditional request, not a body.
+         */
+        setHeaders(response) {
+          response.setHeader('Cache-Control', 'no-cache');
+        },
+      }),
+    );
+  }
 
   // Registered after every API route and before `notFound`, so a request is only
   // treated as a page once it has failed to match an endpoint.

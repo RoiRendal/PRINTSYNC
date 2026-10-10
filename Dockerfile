@@ -64,6 +64,14 @@ RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=build /repo/backend/dist ./dist
 COPY --from=build /repo/frontend/dist /app/frontend/dist
 
+# The public landing page, served at `/welcome`.
+#
+# Nothing builds it — plain HTML, CSS and JS — so it is copied straight from the
+# build context rather than routed through the build stage. It lands beside
+# `frontend/` so the API resolves it as `../../landing` relative to
+# `backend/dist`, which is the same relative-path shape the SPA uses above.
+COPY landing/ /app/landing
+
 # `@printsync/shared-types` is deliberately absent. Every backend import of it is
 # `import type`, which the compiler erases, so nothing is needed at runtime. If
 # that ever stops being true this image fails at startup, loudly — which is the

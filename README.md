@@ -177,6 +177,12 @@ PRINTSYNC/
 ├── supabase/
 │   └── migrations/             # Timestamped SQL migrations
 │
+├── landing/                    # Public front-door page, served at /welcome
+│   ├── index.html              #   no build step; copied into the image as-is
+│   ├── styles.css              #   the app's own tokens, not a second palette
+│   ├── app.js                  #   theme + scroll-reveal; a file, not inline (CSP)
+│   └── fonts.css               #   generated — Geist embedded as base64
+│
 ├── Dockerfile                  # Builds all three workspaces, ships the API runtime
 ├── .dockerignore               # Keeps .env files and node_modules out of the image
 ├── render.yaml                 # Render Blueprint: one Docker web service
@@ -571,6 +577,36 @@ the live-update stream fails too. Two services on one **custom** domain
 (`app.example.com` + `api.example.com`) is fine — there the registrable domain is
 shared. Anything else needs `SameSite=None; Secure`, which affects both the API and
 the event stream.
+
+### The front door, at `/welcome`
+
+`landing/` is a plain static page — no build step, no dependencies — that says what
+the system is before the sign-in screen has to. The API serves it at `/welcome` from
+the same origin, for the same reason the SPA is served from here: one address, no
+second deploy to keep in step, and a sign-in link that is a path rather than a
+hostname to edit. `Dockerfile` copies the folder in and `resolveLandingDir()` in
+`backend/src/app.ts` finds it.
+
+Three things about it are deliberate, and all three are easy to undo by accident:
+
+- **Its script is a file, not an inline block.** The policy above is
+  `script-src 'self'`, which refuses inline script *silently* — and the failure is
+  not a blank page. The scroll-reveal never runs, the hidden state in `styles.css`
+  (scoped to a `.js` class that only `app.js` adds) is never released, and the page
+  renders as empty sections. `app.js` also has to load synchronously from `<head>`,
+  or the theme paints wrong for one frame.
+- **`/welcome` redirects to `/welcome/`.** The page references its own stylesheet and
+  script relatively, and from `/welcome` a browser would resolve those against `/`.
+  The redirect is a middleware comparing `originalUrl`, **not** `app.get('/welcome')`
+  — Express ignores a trailing slash when matching a route path, so that route also
+  matches `/welcome/` and redirects it to itself, which makes the page unreachable.
+  That bug was written, caught by the production-shape probe, and fixed.
+- **Its fonts are inlined as base64.** A relative font file is a cross-origin request
+  under `file://`, which the browser refuses, so a linked font would silently fall
+  back when the page is opened from disk.
+
+`/` is deliberately untouched: it belongs to the authenticated shell, and a
+signed-out visitor there is redirected to `/login`.
 
 ### Deploying on Render
 
