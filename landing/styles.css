@@ -1,0 +1,1002 @@
+/* PRINTSYNC — front door styles.
+ *
+ * Every colour, radius and weight below is taken from the application's own
+ * token set in `frontend/src/index.css` rather than invented here, so this page
+ * and the system it hands you into are visibly the same product.
+ *
+ *   surface / raised / sub   --app-surface, --app-surface-raised, --app-surface-sub
+ *   text / muted / hairline  --app-text, --color-app-text-muted, --app-hairline
+ *   accent / accent-ink      --color-app-accent, --app-accent-ink
+ *   control                  --app-border-control (focus rings and control edges)
+ *   live                     --color-app-success, used for one real state only
+ *   radius                   --radius-button 8px, --radius-card 12px
+ *   420 / 500 / 600 / 700    the app's four interface weights
+ *
+ * The accent is deliberately not a hue. The application's accent is near-black
+ * in light and near-white in dark and inverts between the two themes; an accent
+ * that reused a status colour would stop staff telling "clickable" apart from
+ * "what state this job is in". The one hue on this page is the green of the
+ * live indicator, because in the application that green means a state, not
+ * decoration.
+ */
+
+/* ---------------------------------------------------------------- tokens -- */
+
+:root {
+  color-scheme: light;
+
+  --surface: #f5f5f7;
+  --raised: #ffffff;
+  --sub: #ececef;
+  --text: #1d1d1f;
+  --muted: #555558;
+  --hairline: #d5d5da;
+  --control: #8e8e93;
+
+  --accent: #171717;
+  --accent-hover: #2f2f33;
+  --accent-ink: #ffffff;
+
+  --live: #34c759;
+
+  --radius-button: 8px;
+  --radius-card: 12px;
+  --radius-pill: 999px;
+
+  --wrap: 1120px;
+  --gutter: 24px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+
+    --surface: #1c1c1e;
+    --raised: #2c2c2e;
+    --sub: #3a3a3c;
+    --text: #f5f5f7;
+    --muted: #a1a1aa;
+    --hairline: #48484a;
+    --control: #8e8e93;
+
+    --accent: #f5f5f7;
+    --accent-hover: #d8d8dc;
+    --accent-ink: #171717;
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --surface: #1c1c1e;
+  --raised: #2c2c2e;
+  --sub: #3a3a3c;
+  --text: #f5f5f7;
+  --muted: #a1a1aa;
+  --hairline: #48484a;
+  --control: #8e8e93;
+
+  --accent: #f5f5f7;
+  --accent-hover: #d8d8dc;
+  --accent-ink: #171717;
+}
+
+/* ------------------------------------------------------------------ base -- */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  /* The header is sticky; without this an anchor lands under it. */
+  scroll-padding-top: 84px;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--surface);
+  color: var(--text);
+  font-family: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui,
+    sans-serif;
+  font-weight: 420;
+  font-size: 16px;
+  line-height: 1.6;
+  letter-spacing: 0.02em;
+  text-rendering: geometricPrecision;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+figure {
+  margin: 0;
+}
+
+ul {
+  padding: 0;
+  list-style: none;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+img,
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+/* A focus ring is the app's own: 2px of --app-border-control, offset, drawn
+   only for keyboard users. */
+:focus-visible {
+  outline: 2px solid var(--control);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.wrap {
+  width: 100%;
+  max-width: var(--wrap);
+  margin: 0 auto;
+  padding: 0 var(--gutter);
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 100;
+  padding: 10px 16px;
+  background: var(--raised);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-button);
+  font-weight: 500;
+}
+
+.skip-link:focus {
+  left: 16px;
+  top: 16px;
+}
+
+/* ---------------------------------------------------------------- header -- */
+
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: saturate(180%) blur(12px);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.site-header__inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  height: 64px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  font-size: 15px;
+}
+
+/* The monogram follows the app's accent inversion: a near-black tile in light
+   and a near-white one in dark, with the ink flipping to match. */
+.brand__mark {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-button);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.site-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.site-nav a {
+  padding: 6px 10px;
+  border-radius: var(--radius-button);
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 420;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.site-nav a:hover {
+  color: var(--text);
+  background: var(--sub);
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* --------------------------------------------------------------- buttons -- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 18px;
+  height: 40px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-button);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease,
+    transform 0.06s ease, color 0.15s ease;
+}
+
+/* Tactile: a button sinks when pressed. */
+.btn:active {
+  transform: translateY(1px);
+}
+
+.btn--primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.btn--primary:hover {
+  background: var(--accent-hover);
+}
+
+.btn--secondary {
+  background: transparent;
+  color: var(--text);
+  border-color: var(--hairline);
+}
+
+.btn--secondary:hover {
+  background: var(--sub);
+}
+
+.btn--sm {
+  height: 34px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+
+.btn--lg {
+  height: 48px;
+  padding: 0 24px;
+  font-size: 15px;
+}
+
+.btn--ghost {
+  height: 34px;
+  width: 34px;
+  padding: 0;
+  background: transparent;
+  color: var(--muted);
+  border-color: var(--hairline);
+}
+
+.btn--ghost:hover {
+  color: var(--text);
+  background: var(--sub);
+}
+
+/* ----------------------------------------------------------------- hero -- */
+
+.hero {
+  padding: 72px 0 64px;
+}
+
+.hero__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.02fr);
+  gap: 56px;
+  align-items: center;
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-pill);
+  background: var(--raised);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+
+h1 {
+  margin: 20px 0 16px;
+  font-size: clamp(2.25rem, 4.6vw, 3.25rem);
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+  font-weight: 700;
+  text-wrap: balance;
+}
+
+.lead {
+  max-width: 34em;
+  font-size: 17px;
+  line-height: 1.62;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+.hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.hero__note {
+  margin-top: 20px;
+  font-size: 13px;
+  color: var(--muted);
+  max-width: 32em;
+}
+
+.hero__note strong {
+  color: var(--text);
+  font-weight: 500;
+}
+
+/* ------------------------------------------------------------ app mockup -- */
+/* A schematic of the real shell — sidebar, header, the six-phase order
+   progress bar. Deliberately drawn rather than screenshotted: it carries no
+   invented figures, only the navigation labels and statuses the system
+   actually has. */
+
+.mock {
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+  background: var(--raised);
+  overflow: hidden;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 12px 32px -12px rgb(0 0 0 / 0.18);
+}
+
+.mock__bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  height: 34px;
+  border-bottom: 1px solid var(--hairline);
+  background: var(--sub);
+}
+
+.mock__dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--hairline);
+}
+
+.mock__url {
+  margin-left: 8px;
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.mock__body {
+  display: grid;
+  grid-template-columns: 148px minmax(0, 1fr);
+  min-height: 292px;
+}
+
+.mock__side {
+  border-right: 1px solid var(--hairline);
+  background: var(--sub);
+  padding: 12px 8px;
+}
+
+.mock__brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.mock__brand span:first-child {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  /* A monogram inside a 20px mark, not prose — the two letters are a logo. */
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.mock__nav {
+  display: grid;
+  gap: 2px;
+}
+
+.mock__nav span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.mock__nav span::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--hairline);
+  flex: none;
+}
+
+.mock__nav span[data-active] {
+  background: var(--raised);
+  color: var(--text);
+  font-weight: 500;
+}
+
+.mock__nav span[data-active]::before {
+  background: var(--accent);
+}
+
+.mock__main {
+  padding: 14px 16px 16px;
+}
+
+.mock__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.mock__head strong {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* The one hue on the page, doing the job it does in the application. */
+.mock__live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  background: var(--sub);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text);
+}
+
+.mock__live::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--live);
+}
+
+/* The six order phases as a progress bar, with their names in a legend
+   underneath. The names went below the bar rather than under each segment
+   because six labels across this column would have forced them under 11px —
+   the application's own floor — to fit. */
+.mock__phases {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+  margin: 16px 0 10px;
+}
+
+.mock__phase {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--sub);
+}
+
+.mock__phase[data-done],
+.mock__phase[data-current] {
+  background: var(--accent);
+}
+
+.mock__legend {
+  margin-bottom: 18px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.mock__legend [data-current] {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.mock__rows {
+  display: grid;
+  gap: 8px;
+}
+
+.mock__row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 10px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-button);
+}
+
+.mock__line {
+  height: 8px;
+  border-radius: 3px;
+  background: var(--sub);
+}
+
+.mock__line--short {
+  width: 42%;
+}
+
+.mock__tag {
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  background: var(--sub);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+/* -------------------------------------------------------------- sections -- */
+
+.section {
+  padding: 72px 0;
+  border-top: 1px solid var(--hairline);
+}
+
+.section__head {
+  max-width: 46em;
+  margin-bottom: 40px;
+}
+
+.section__label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  letter-spacing: 0.02em;
+}
+
+h2 {
+  margin: 10px 0 14px;
+  font-size: clamp(1.5rem, 2.6vw, 2rem);
+  line-height: 1.18;
+  letter-spacing: -0.018em;
+  font-weight: 600;
+  text-wrap: balance;
+}
+
+h3 {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* ----------------------------------------------------------- what's inside */
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+}
+
+.card {
+  padding: 22px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+  background: var(--raised);
+  transition: border-color 0.15s ease;
+}
+
+.card:hover {
+  border-color: var(--control);
+}
+
+.card p {
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.card__index {
+  display: block;
+  margin-bottom: 12px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.chip {
+  padding: 6px 12px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* ------------------------------------------------------------------ live -- */
+
+.live-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  gap: 48px;
+  align-items: center;
+}
+
+.facts {
+  display: grid;
+  gap: 14px;
+  margin-top: 24px;
+}
+
+.fact {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.fact::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  margin-top: 9px;
+  border-radius: 50%;
+  background: var(--control);
+}
+
+.fact strong {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.screens {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  align-items: stretch;
+}
+
+.screen {
+  padding: 14px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+  background: var(--raised);
+}
+
+.screen__label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--muted);
+  margin-bottom: 12px;
+}
+
+.screen__label b {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.screen__lines {
+  display: grid;
+  gap: 7px;
+}
+
+.screen__lines i {
+  display: block;
+  height: 7px;
+  border-radius: 3px;
+  background: var(--sub);
+}
+
+.screen__lines i:nth-child(2) {
+  width: 78%;
+}
+
+.screen__lines i:nth-child(3) {
+  width: 56%;
+}
+
+/* ----------------------------------------------------------------- roles -- */
+
+.roles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+.role {
+  padding: 24px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+  background: var(--raised);
+}
+
+.role__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+
+.role__scope {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.role p {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.role ul {
+  display: grid;
+  gap: 7px;
+  margin-top: 16px;
+}
+
+.role li {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  gap: 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.role li::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  margin-top: 8px;
+  border-radius: 50%;
+  background: var(--control);
+}
+
+.note {
+  margin-top: 24px;
+  padding: 14px 16px;
+  border: 1px solid var(--hairline);
+  border-left: 2px solid var(--control);
+  border-radius: var(--radius-button);
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.note strong {
+  color: var(--text);
+  font-weight: 500;
+}
+
+/* ---------------------------------------------------------------- sign-in -- */
+
+.cta {
+  padding: 72px 0 80px;
+  border-top: 1px solid var(--hairline);
+}
+
+.cta__panel {
+  padding: 48px 40px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-card);
+  background: var(--raised);
+  text-align: center;
+}
+
+.cta__panel h2 {
+  margin-bottom: 10px;
+}
+
+.cta__panel p {
+  margin: 0 auto;
+  max-width: 40em;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.cta__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: center;
+  margin-top: 28px;
+}
+
+.cta__url {
+  margin-top: 22px;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.cta__url code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--sub);
+  color: var(--text);
+}
+
+/* ---------------------------------------------------------------- footer -- */
+
+.site-footer {
+  border-top: 1px solid var(--hairline);
+  padding: 32px 0 40px;
+}
+
+.site-footer__inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.site-footer ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+}
+
+.site-footer a:hover {
+  color: var(--text);
+}
+
+/* ------------------------------------------------------------ theme toggle */
+/* The button shows the icon for the theme it would switch TO: the moon while
+   the page is light, the sun while it is dark. `data-theme` is written by the
+   inline script in the document head before first paint, so these two rules
+   are the only ones needed — there is no "system" state to style. */
+
+.icon-sun {
+  display: none;
+}
+
+[data-theme='dark'] .icon-moon {
+  display: none;
+}
+
+[data-theme='dark'] .icon-sun {
+  display: block;
+}
+
+/* --------------------------------------------------------- reveal + motion */
+
+.reveal {
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity 0.5s ease, transform 0.5s ease;
+}
+
+.reveal.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  .btn:active {
+    transform: none;
+  }
+}
+
+/* ------------------------------------------------------------ responsive -- */
+
+@media (max-width: 960px) {
+  .hero__grid,
+  .live-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 40px;
+  }
+
+  .hero {
+    padding: 48px 0 40px;
+  }
+
+  .section,
+  .cta {
+    padding: 56px 0;
+  }
+}
+
+@media (max-width: 720px) {
+  .site-nav {
+    display: none;
+  }
+
+  .mock__body {
+    grid-template-columns: 112px minmax(0, 1fr);
+  }
+
+  .mock__phases {
+    gap: 3px;
+  }
+
+  .screens {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cta__panel {
+    padding: 36px 22px;
+  }
+
+  .hero__actions .btn,
+  .cta__actions .btn {
+    flex: 1 1 auto;
+  }
+}
