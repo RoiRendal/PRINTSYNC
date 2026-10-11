@@ -102,7 +102,18 @@ export const Tooltip: React.FC<TooltipProps> = ({ children, content }) => {
               Weight is regular, not bold: the bubble is a gloss on the control
               it points at, and bold type made it compete with the control.
             */}
-            <div className="relative w-max max-w-72 rounded-md border border-[var(--app-border-hairline)] bg-[var(--app-surface-raised)] px-2 py-1 text-xs font-normal text-app-ink dark:text-zinc-100">
+            {/*
+              ⚠ The animation goes on the BUBBLE, not on the wrapper above it.
+              The wrapper carries the placement as an inline `transform`, and a
+              keyframe that animates `transform` would replace it for the length
+              of the animation — the bubble would jump to the top-left corner and
+              slide into place. The bubble itself has no transform of its own, so
+              it is the only element here that can be animated safely.
+
+              The arrow is a child of the bubble and scales with it, which is
+              what keeps the pointer attached to its edge.
+            */}
+            <div className="animate-popover-in relative w-max max-w-72 rounded-md border border-[var(--app-border-hairline)] bg-[var(--app-surface-raised)] px-2 py-1 text-xs font-normal text-app-ink shadow-elevation-xl dark:text-zinc-100">
               {content}
               <div
                 className="absolute left-1/2 top-full h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rotate-45 border-b border-r border-[var(--app-border-hairline)] bg-[var(--app-surface-raised)]"

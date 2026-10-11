@@ -84,6 +84,16 @@ describe('elevation and motion are permitted, but only by token', () => {
      */
     expect(violations({ 'a.tsx': 'const a = "shadow-elevation-2xl";' })).toEqual([]);
   });
+
+  it('does not mistake `transition-shadow` for the bare shadow utility', () => {
+    /*
+     * `transition-shadow` names the property a transition applies to; it is not
+     * a shadow utility. The lookbehind on the bare-utility rule is what keeps it
+     * out, and without that rule giving a control a timed focus ring fails the
+     * build — which is exactly how this was found, on the shared field classes.
+     */
+    expect(violations({ 'a.tsx': 'const a = "transition-shadow duration-fast";' })).toEqual([]);
+  });
 });
 
 describe('motion without a reduced-motion escape is refused', () => {

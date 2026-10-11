@@ -480,7 +480,7 @@ export function DateField({
             `--app-border-control`. Only the native calendar it used to summon is
             gone.
           */
-          'w-full rounded-[var(--radius-button)] !border-transparent bg-[var(--app-surface-sub)] px-2 text-sm text-app-ink placeholder:text-[var(--app-text-muted)] focus:!border-transparent focus:outline-none focus:!ring-2 focus:!ring-[var(--app-border-control)] dark:text-zinc-100 dark:placeholder:text-zinc-500',
+          'w-full rounded-[var(--radius-button)] !border-transparent bg-[var(--app-surface-sub)] px-2 text-sm text-app-ink placeholder:text-[var(--app-text-muted)] transition-shadow duration-fast focus:!border-transparent focus:outline-none focus:!ring-2 focus:!ring-[var(--app-border-control)] dark:text-zinc-100 dark:placeholder:text-zinc-500',
           'h-7 cursor-pointer disabled:cursor-not-allowed',
           className,
         )}

@@ -98,7 +98,7 @@ export function StatTile({ label, value, to }: StatTileProps) {
   return (
     <Link
       to={to}
-      className="block h-full rounded-[var(--radius-card)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-accent"
+      className="block h-full rounded-[var(--radius-card)] transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-accent"
     >
       {card}
     </Link>

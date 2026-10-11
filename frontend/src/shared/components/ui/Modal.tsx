@@ -47,19 +47,27 @@ interface ModalProps {
   rule alone. `surface-toolbar` is the grey that table headers use, and reusing it
   here made the dialog's header read as a toolbar sitting on top of the dialog.
 
-  Two ERPNext values were deliberately not reproduced under the flat plan, and
-  the reversal restores them (Phase 2 of `docs/flat-ui-reversal-plan.md`):
+  Both values the flat plan withheld are now restored (Phase 2 of
+  `docs/flat-ui-reversal-plan.md`):
 
-  - the elevation on `.modal-content` (`0 5px 10px`). The flat gate banned
-    elevation outright, and that plan's position was that a panel is separated by
-    its outline, not by a drop beneath it. The dialog therefore keeps its 1px
-    border — and that border is the stronger `--app-border-hairline` rather than
-    ERPNext's lighter `#ededed`, because with the elevation gone a lighter rule
-    would leave the dialog under-separated from the page behind it. Elevation is
-    permitted again; this dialog has not adopted it yet.
-  - the open motion (`.modal.fade` rising from -15%). The same gate banned
-    animations and durations outright, so the dialog appears instantly.
-    `--app-scrim-modal` carries the weight the missing motion would have.
+  - **the elevation.** The dialog used to be separated by its outline alone, and
+    that outline is the stronger `--app-border-hairline` rather than ERPNext's
+    lighter `#ededed` — chosen because with no lift a lighter rule left the
+    dialog under-separated from the page behind it. It now carries
+    `shadow-elevation-lg` and keeps the border: the elevation supplies the depth,
+    the border keeps the crisp edge Espresso's composite assumes.
+  - **the open motion.** Espresso defines no modal of its own — the only modal
+    rules in the reference are Bootstrap-era leftovers in `css/bootstrap.css` —
+    so this borrows the system's floating-surface motion instead:
+    `cubic-bezier(0.23, 1, 0.32, 1)` at 180ms, the same curve and duration the
+    menu uses. The scrim fades over 150ms.
+
+    ⚠ **The panel scales and rises but does NOT fade**, which is the one place it
+    departs from the popover it borrows from. A receipt is printed from inside
+    this dialog; the print block clears `transform`, but it is asserted verbatim
+    by `printStyles.test.ts` and must not be edited to clear `animation`. A panel
+    that faded would print translucent if a cashier printed inside the 180ms
+    window. Transform-only is opaque on every frame.
 */
 export const Modal: React.FC<ModalProps> = ({
   isOpen,
@@ -86,13 +94,13 @@ export const Modal: React.FC<ModalProps> = ({
     <>
       {isOpen && (
         <div
-          className="fixed inset-0 z-[1000] flex items-center justify-center overflow-y-auto bg-[var(--app-scrim-modal)] p-3 sm:p-4 lg:p-6"
+          className="animate-scrim-in fixed inset-0 z-[1000] flex items-center justify-center overflow-y-auto bg-[var(--app-scrim-modal)] p-3 sm:p-4 lg:p-6"
           onClick={onClose}
           role="presentation"
         >
           <div
             className={cn(
-              'surface-modal flex max-h-[calc(100vh-2rem)] w-full flex-col overflow-hidden rounded-[var(--radius-modal)] sm:max-h-[calc(100vh-3rem)] lg:max-h-[calc(100vh-5rem)]',
+              'animate-dialog-in surface-modal flex max-h-[calc(100vh-2rem)] w-full flex-col overflow-hidden rounded-[var(--radius-modal)] shadow-elevation-lg sm:max-h-[calc(100vh-3rem)] lg:max-h-[calc(100vh-5rem)]',
               maxWidth,
             )}
             onClick={(e) => e.stopPropagation()}

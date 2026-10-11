@@ -150,6 +150,14 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         aria-busy={isLoading || undefined}
         className={cn(
           'inline-flex cursor-pointer items-center justify-center gap-2 rounded-[var(--radius-button)] font-regular tracking-[0.02em]',
+          /*
+            120ms, colour only — Espresso's `.btn` transitions `background-color`,
+            `border-color` and `color` and nothing else. The press sink
+            (`active:scale-[0.98]`) is deliberately NOT transitioned: it is this
+            app's own addition, and a scale that eases reads as a bounce where an
+            instant one reads as the button giving under the finger.
+          */
+          'transition-colors duration-fast',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-border-control)] focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-zinc-950',
           'disabled:cursor-not-allowed disabled:opacity-55',
           'active:scale-[0.98]',

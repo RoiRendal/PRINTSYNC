@@ -250,7 +250,7 @@ export function DropdownMenu<T extends string>({
             role="menu"
             aria-label={ariaLabel}
             onKeyDown={onPanelKeyDown}
-            className="fixed z-[9999] w-max min-w-[9rem] overflow-y-auto rounded-[var(--radius-card)] border border-[var(--app-border-hairline)] bg-[var(--app-surface-raised)] p-1"
+            className="animate-menu-in fixed z-[9999] w-max min-w-[9rem] origin-top overflow-y-auto rounded-[var(--radius-card)] border border-[var(--app-border-hairline)] bg-[var(--app-surface-raised)] p-1 shadow-elevation-2xl ring-1 ring-black/5"
             style={{
               top: placement ? `${placement.top}px` : 0,
               left: placement ? `${placement.left}px` : 0,
