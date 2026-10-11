@@ -47,7 +47,7 @@ export const NotificationPanel = React.forwardRef<
        token they share. */
     <div
       ref={ref}
-      className="surface-panel absolute right-0 top-full z-[100] mt-2 w-80 overflow-hidden rounded-2xl bg-[var(--app-surface-raised)] sm:w-96"
+      className="animate-menu-in surface-panel absolute right-0 top-full z-[100] mt-2 w-80 overflow-hidden rounded-2xl bg-[var(--app-surface-raised)] shadow-elevation-2xl sm:w-96"
       onClick={(e) => e.stopPropagation()}
     >
       {/* Header */}

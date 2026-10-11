@@ -974,3 +974,36 @@ html {
     margin: 0;
   }
 }
+
+/*
+ * Motion is opt-out, and this is the only place that offers the opt-out.
+ *
+ * The app animates now — the skeleton breathes, menus rise from their trigger,
+ * the dialog scales in, rows and buttons change colour over 120ms — and every
+ * one of those is a preference the user may already have stated at the operating
+ * system level. Honouring it in one global rule rather than per component is
+ * deliberate: a component that forgets its own guard is a component that ignores
+ * the setting, and nothing would catch it. The visual-language gate refuses a
+ * tree that animates without a `prefers-reduced-motion` escape, and this is the
+ * escape it is looking for.
+ *
+ * `0.01ms` rather than `0`: a zero-duration transition never fires
+ * `transitionend`, and any code waiting on one would hang forever. One
+ * hundredth of a millisecond is below a frame, so nothing is visible, and the
+ * event still arrives.
+ *
+ * `!important` because the durations come from utility classes on the element
+ * itself, which outrank a `*` rule — without it this block would silently do
+ * nothing at all, which is the worst of both worlds: the guard is present in the
+ * source and absent in effect.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

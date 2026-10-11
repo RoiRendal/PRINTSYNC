@@ -17,14 +17,13 @@ import { cn } from '../../lib/cn';
  *   Ours is `--app-skeleton`, declared in `:root` and `.dark` together, so the
  *   block inverts with the theme and the measured contrast is written down
  *   beside the values.
- * - **There is no pulse yet.** ERPNext gives its skeleton a two-second opacity
- *   cycle. This app was motion-free because the gate failed the build on any
- *   keyframe rule, duration utility or motion library — and that gate is
- *   load-bearing, not incidental. The reversal permits motion again (the
- *   breathe is a Phase 2 item in `docs/flat-ui-reversal-plan.md`), so the
- *   absence is now a deliberate choice rather than a constraint. It costs
- *   nothing: ERPNext's own stylesheet concedes that "a still gray block reads
- *   fine without the pulse".
+ * - **The pulse is ERPNext's.** `es-skeleton-pulse` is a two-second opacity
+ *   cycle, `cubic-bezier(0.4, 0, 0.6, 1)`, that dips to 0.5 at the midpoint and
+ *   back — a breathe, not a blink. It is the one animation in the app that runs
+ *   forever, so it is also the one most likely to be seen by someone who has
+ *   asked their machine for less motion; the global `prefers-reduced-motion`
+ *   block in `index.css` is what answers that, and Espresso ships the same guard
+ *   beside this rule ("a still gray block reads fine without the pulse").
  *
  * `aria-hidden` because a placeholder is decoration. The region being loaded
  * carries `aria-busy` instead, so a screen reader is told to wait rather than
@@ -34,7 +33,7 @@ export function Skeleton({ className, ...props }: HTMLAttributes<HTMLDivElement>
   return (
     <div
       aria-hidden="true"
-      className={cn('rounded-[var(--radius-card)] bg-[var(--app-skeleton)]', className)}
+      className={cn('animate-breathe rounded-[var(--radius-card)] bg-[var(--app-skeleton)]', className)}
       {...props}
     />
   );

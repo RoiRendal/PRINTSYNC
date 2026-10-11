@@ -23,7 +23,15 @@ export interface CardProps extends HTMLAttributes<HTMLDivElement> {
 }
 
 const variantClasses: Record<CardVariant, string> = {
-  raised: 'surface-panel',
+  /*
+    The elevation is what separates a card from the page now that the page is
+    white — `surface-panel` is the outline, `shadow-elevation-sm` is the lift.
+    Both, not either: the outline alone leaves a white card on a white page with
+    only a hairline to find it by, and the lift alone loses the crisp edge that
+    Espresso's composite gives it (the inset highlight in the token is that
+    edge). This is the same pairing the reference uses on `.frappe-card`.
+  */
+  raised: 'surface-panel shadow-elevation-sm',
 };
 
 const paddingClasses: Record<CardPadding, string> = {

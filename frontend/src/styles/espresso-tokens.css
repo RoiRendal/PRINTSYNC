@@ -95,6 +95,26 @@
      here. */
   --ease-standard: cubic-bezier(0.23, 1, 0.32, 1);
 
+  /* ------------------------------------------------------------- animation
+     The entering keyframes, named for the surface that uses them rather than
+     for the shape of the movement, because the surface is what decides which
+     one is right.
+
+     `both` as the fill mode is load-bearing: without it the element paints its
+     FINAL state for one frame before the animation starts, which is a visible
+     flicker on a dialog. With it, the first frame is the `from` state.
+
+     ⚠ These are enter animations only. Espresso pairs each with an exit
+     (`es-menu-out` 140ms, `es-popover-out` 100ms) driven by a `data-state`
+     attribute, which needs the element to stay mounted through the exit. React
+     unmounts on `isOpen`, so there is nothing to animate out — the exit is
+     instant and that is a deliberate limitation, not an oversight. */
+  --animate-scrim-in: scrim-in 150ms ease-out both;
+  --animate-menu-in: menu-in 180ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  --animate-popover-in: popover-in 150ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  --animate-dialog-in: dialog-in 180ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  --animate-breathe: breathe 2000ms cubic-bezier(0.4, 0, 0.6, 1) infinite;
+
   /* ----------------------------------------------------------------- radius
      Espresso's numeric scale. The named aliases are NOT ported — see the
      header. */
@@ -124,6 +144,53 @@
   --focus-outline-blue: 2px solid #65b9fce5;
   --focus-violet: 0px 0px 0px 2px #bea2fce5;
   --focus-outline-violet: 2px solid #bea2fce5;
+}
+
+/* The scrim behind a dialog: opacity only. */
+@keyframes scrim-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* A menu: Espresso's `es-menu-in` — 0.97, rising 2px from the trigger corner. */
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(2px);
+  }
+}
+
+/* A popover or tooltip: Espresso's `es-popover-in` — 0.95 with an 8px slide. */
+@keyframes popover-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(8px);
+  }
+}
+
+/*
+ * A dialog: TRANSFORM ONLY, no opacity.
+ *
+ * ⚠ This is the one floating surface that can be printed — the receipt is a
+ * `PrintableDocumentView` rendered inside `Modal`. The print block clears
+ * `transform` but it is asserted verbatim by `printStyles.test.ts` and must not
+ * be edited to clear `animation`, so a dialog that faded would be caught
+ * translucent by a print fired inside its 180ms window. The scale-and-rise
+ * carries the motion on its own, and the panel is fully opaque on every frame.
+ */
+@keyframes dialog-in {
+  from {
+    transform: scale(0.97) translateY(8px);
+  }
+}
+
+/* Espresso's `es-skeleton-pulse`: a two-second opacity cycle that dips only at
+   the midpoint, so the block reads as breathing rather than blinking. */
+@keyframes breathe {
+  50% {
+    opacity: 0.5;
+  }
 }
 
 /*

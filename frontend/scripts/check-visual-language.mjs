@@ -80,10 +80,13 @@ const BANNED = [
   // `--shadow-elevation-*` theme keys.
   ['shadow-[...] arbitrary value', /\bshadow-\[[^\]]*\]/],
   ['Tailwind default shadow scale', /\bshadow-(?:sm|md|lg|xl|2xl|inner)\b/],
-  // The bare utility. The lookahead is load-bearing: `\bshadow\b` on its own
-  // matches the prefix of `shadow-elevation-sm`, because the hyphen after
-  // "shadow" is a word boundary.
-  ['bare shadow utility', /\bshadow\b(?!-elevation)/],
+  // The bare utility. Two guards, both load-bearing:
+  //   - the LOOKAHEAD keeps `shadow-elevation-*` out, because the hyphen after
+  //     "shadow" is a word boundary and `\bshadow\b` alone matches its prefix;
+  //   - the LOOKBEHIND keeps `transition-shadow` out, which is not a shadow
+  //     utility at all — it names the property a transition applies to. Without
+  //     it, giving a control a 120ms focus ring fails the build.
+  ['bare shadow utility', /(?<![\w-])shadow\b(?!-elevation)/],
   ['shadow colour modifier', /\bshadow-[a-z]+-\d+\/\d{1,3}\b/],
   ['--shadow-* key other than --shadow-elevation-*', /--shadow-(?!elevation-)[a-z0-9-]+\s*:/],
   ['box-shadow (non-none)', /box-shadow\s*:\s+(?!none\b)/i],

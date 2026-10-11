@@ -480,7 +480,7 @@ export function DateField({
             `--app-border-control`. Only the native calendar it used to summon is
             gone.
           */
-          'w-full rounded-[var(--radius-button)] !border-transparent bg-[var(--app-surface-sub)] px-2 text-sm text-app-ink placeholder:text-[var(--app-text-muted)] focus:!border-transparent focus:outline-none focus:!ring-2 focus:!ring-[var(--app-border-control)] dark:text-zinc-100 dark:placeholder:text-zinc-500',
+          'w-full rounded-[var(--radius-button)] !border-transparent bg-[var(--app-surface-sub)] px-2 text-sm text-app-ink placeholder:text-[var(--app-text-muted)] transition-shadow duration-fast focus:!border-transparent focus:outline-none focus:!ring-2 focus:!ring-[var(--app-border-control)] dark:text-zinc-100 dark:placeholder:text-zinc-500',
           'h-7 cursor-pointer disabled:cursor-not-allowed',
           className,
         )}
@@ -512,7 +512,7 @@ export function DateField({
             role="dialog"
             aria-label={ariaLabel ? `${ariaLabel} calendar` : 'Calendar'}
             onKeyDown={onGridKeyDown}
-            className="fixed z-[9999] w-[248px] overflow-hidden rounded-[var(--radius-card)] border border-[var(--app-border-hairline)] bg-[var(--app-surface-raised)] p-1"
+            className="animate-menu-in fixed z-[9999] w-[248px] overflow-hidden rounded-[var(--radius-card)] border border-[var(--app-border-hairline)] bg-[var(--app-surface-raised)] p-1 shadow-elevation-2xl"
             style={{
               top: placement ? `${placement.top}px` : 0,
               left: placement ? `${placement.left}px` : 0,

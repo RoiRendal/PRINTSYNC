@@ -94,7 +94,7 @@ export default function LoginPage() {
         </div>
 
         {/* `.page-card`: white, 1px border, max-width 400px, padding 45px 10px. */}
-        <div className="rounded-[var(--radius-card)] border border-[var(--app-border-hairline)] bg-[var(--app-surface-raised)] px-2.5 py-[45px]">
+        <div className="rounded-[var(--radius-card)] border border-[var(--app-border-hairline)] bg-[var(--app-surface-raised)] px-2.5 py-[45px] shadow-elevation-sm">
           {/* `.page-card form { max-width: 320px; margin: 0 auto }` */}
           <form onSubmit={handleSubmit} className="mx-auto max-w-[320px]">
             {/* `.form-group { margin-bottom: var(--margin-sm) }` — 10px between fields. */}
