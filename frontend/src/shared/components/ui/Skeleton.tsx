@@ -17,11 +17,14 @@ import { cn } from '../../lib/cn';
  *   Ours is `--app-skeleton`, declared in `:root` and `.dark` together, so the
  *   block inverts with the theme and the measured contrast is written down
  *   beside the values.
- * - **There is no pulse.** ERPNext gives its skeleton a two-second opacity
- *   cycle. This app is deliberately motion-free — `check-flat-ui.mjs` fails the
- *   build on any keyframe rule, duration utility or motion library, and that
- *   gate is load-bearing, not incidental. It costs nothing here: ERPNext's own
- *   stylesheet concedes that "a still gray block reads fine without the pulse".
+ * - **There is no pulse yet.** ERPNext gives its skeleton a two-second opacity
+ *   cycle. This app was motion-free because the gate failed the build on any
+ *   keyframe rule, duration utility or motion library — and that gate is
+ *   load-bearing, not incidental. The reversal permits motion again (the
+ *   breathe is a Phase 2 item in `docs/flat-ui-reversal-plan.md`), so the
+ *   absence is now a deliberate choice rather than a constraint. It costs
+ *   nothing: ERPNext's own stylesheet concedes that "a still gray block reads
+ *   fine without the pulse".
  *
  * `aria-hidden` because a placeholder is decoration. The region being loaded
  * carries `aria-busy` instead, so a screen reader is told to wait rather than

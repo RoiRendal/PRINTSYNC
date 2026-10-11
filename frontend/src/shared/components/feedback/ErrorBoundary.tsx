@@ -41,9 +41,10 @@ interface ErrorBoundaryProps {
       — reaching for the mark would mean a hook call in the one component that catches hook
       failures. The heading is as tall as the logo would have been, so the silhouette is kept
       without the dependency.
-    - No hue. `check-flat-ui`'s stated principle is "avoid hues and icons at all costs unless
-      absolutely necessary", and a failure is not made more legible by tinting it red. The
-      words say what happened; see `InlineAlert` for the same reasoning.
+    - No hue. The house rule is "avoid hues and icons at all costs unless absolutely necessary",
+      and a failure is not made more legible by tinting it red. The words say what happened;
+      see `InlineAlert` for the same reasoning. (That rule is the manager's, not the gate's —
+      the gate has never said anything about hue.)
     - No glyph, and no "Application alert" eyebrow — both restated the heading, which is the
       message. The heading is now outside the card so it announces the page rather than
       sitting inside the box it is describing.

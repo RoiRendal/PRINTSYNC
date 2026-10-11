@@ -92,7 +92,7 @@ export type PasswordMaxLength = 72;
  * are not listed. **Lower `PasswordMinLength` and this list has to be revisited**,
  * because the short words that were deliberately omitted become reachable.
  *
- * One related trap: entries must not collide with `scripts/check-flat-ui.mjs`,
+ * One related trap: entries must not collide with `scripts/check-visual-language.mjs`,
  * which greps source text for Tailwind shadow and gradient utilities. `shadow`
  * is a genuinely common password and also a bare shadow utility, so it fails that
  * gate — it is absent here for both reasons at once.
