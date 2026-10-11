@@ -176,7 +176,7 @@ export default function LoginPage() {
         <div className="mt-5 text-center">
           <a
             href="/"
-            className="text-sm text-app-text-muted underline decoration-dotted underline-offset-4 transition-colors hover:text-app-text dark:text-zinc-400 dark:hover:text-zinc-100"
+            className="text-sm text-app-text-muted underline decoration-dotted underline-offset-4 hover:text-app-text dark:text-zinc-400 dark:hover:text-zinc-100"
           >
             Back to home
           </a>
