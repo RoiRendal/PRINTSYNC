@@ -35,8 +35,9 @@ const fieldBaseClasses =
   does NOT treat `!` as part of a class key, so a variant-vs-base pair such as
   `ring-4` (elsewhere) against `focus:!ring-2` (here) can survive BOTH and leave the
   winner to stylesheet order. The `!` makes the focus ring win unconditionally.
-  Ring utilities are permitted by check-flat-ui: a ring is pure spread, i.e. a focus
-  indicator, not an elevation.
+  Ring utilities are permitted by the visual-language gate: a ring is pure spread, i.e. a focus
+  indicator, not an elevation. (The gate reads comments as well as code, so its vocabulary is
+  "elevation" throughout — see the header of `scripts/check-visual-language.mjs`.)
 
   R5 was a colour, border and shape match only — height, font size and padding
   were deliberately left at PrintSync's 36px / 14px. R9 then tightened them to

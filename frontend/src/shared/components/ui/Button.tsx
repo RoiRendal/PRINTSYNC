@@ -24,8 +24,12 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
    *
    * It used to swap `leftIcon` for a `LoaderCircle`, which put an icon beside the label the moment
    * it was pressed — reported by the manager (2026-10-04) as a breach of "minimize use of icons".
-   * It could not even animate: `check-flat-ui` bans `animate-*`, so it rendered as a static glyph
-   * that read as a broken icon rather than progress.
+   * It could not even animate: the gate banned `animate-*` outright at the time, so it rendered as
+   * a static glyph that read as a broken icon rather than progress.
+   *
+   * ⚠ **Motion is permitted again as of the flat-style reversal, and the spinner still does not
+   * come back.** The reason is the manager's instruction above, not the gate — do not re-add a
+   * spinner on the strength of "animation is allowed now".
    *
    * `aria-busy` carries the state for assistive tech instead — the part a screen reader needs and
    * the eye does not.

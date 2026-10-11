@@ -263,8 +263,8 @@ export function OrdersTable({
 
                             A SHAPE, not a spinner — see `CONVENTIONS.md`, "Loading states — a shape,
                             never a spinner". It was a `LoaderCircle`, which could not even animate
-                            (`check-flat-ui` bans `animate-*`), so it rendered as a frozen ring that
-                            read as a broken icon rather than as progress. The bar is the app's own
+                            (the gate banned `animate-*` outright at the time), so it rendered as a
+                            frozen ring that read as a broken icon rather than as progress. The bar is the app's own
                             `Skeleton`, in the slot the glyph occupied; the status text dims with it,
                             so the pair reads "provisional" rather than "here is the new phase".
                           */}

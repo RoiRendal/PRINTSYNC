@@ -47,16 +47,17 @@ interface ModalProps {
   rule alone. `surface-toolbar` is the grey that table headers use, and reusing it
   here made the dialog's header read as a toolbar sitting on top of the dialog.
 
-  Two ERPNext values are deliberately not reproduced, because a standing rule
-  outranks fidelity:
+  Two ERPNext values were deliberately not reproduced under the flat plan, and
+  the reversal restores them (Phase 2 of `docs/flat-ui-reversal-plan.md`):
 
-  - the elevation on `.modal-content` (`0 5px 10px`). `check-flat-ui` bans
-    elevation outright, and the flat plan's position is that a panel is separated
-    by its outline, not by a drop beneath it. The dialog therefore keeps its 1px
+  - the elevation on `.modal-content` (`0 5px 10px`). The flat gate banned
+    elevation outright, and that plan's position was that a panel is separated by
+    its outline, not by a drop beneath it. The dialog therefore keeps its 1px
     border — and that border is the stronger `--app-border-hairline` rather than
     ERPNext's lighter `#ededed`, because with the elevation gone a lighter rule
-    would leave the dialog under-separated from the page behind it.
-  - the open motion (`.modal.fade` rising from -15%). The same gate bans
+    would leave the dialog under-separated from the page behind it. Elevation is
+    permitted again; this dialog has not adopted it yet.
+  - the open motion (`.modal.fade` rising from -15%). The same gate banned
     animations and durations outright, so the dialog appears instantly.
     `--app-scrim-modal` carries the weight the missing motion would have.
 */

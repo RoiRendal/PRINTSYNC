@@ -127,13 +127,17 @@ jobs:
         run: npm run lint
         working-directory: frontend
 
-      # The flat-UI refactor removed glass, gradients, shadows and animation from
-      # 113 source files. Nothing else in this pipeline would notice them coming
-      # back — the app would look wrong and every other check would stay green.
-      # Static text scan, no build and no network, so it is cheap enough to sit
-      # this early.
-      - name: Flat-UI gate
-        run: npm run check:flat-ui
+      # Enforces the app's visual language. It began as the flat-UI gate, which
+      # refused glass, gradients, shadows and animation outright; the direction
+      # has since reversed and this is now a trade rather than a relaxation.
+      # Glass and gradients stay refused (ERPNext has neither), elevation and
+      # motion are permitted again but only by token, and a global
+      # prefers-reduced-motion escape is required as soon as anything animates.
+      # Nothing else in this pipeline would notice a visual rule decaying — the
+      # app would look wrong and every other check would stay green. Static text
+      # scan, no build and no network, so it is cheap enough to sit this early.
+      - name: Visual-language gate
+        run: npm run check:visual-language
         working-directory: frontend
 
       # Every feature module used to hand-copy the types it needed from
