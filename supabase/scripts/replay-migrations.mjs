@@ -31,11 +31,12 @@
  *         applied migrations by FILENAME, not by content, so an environment
  *         that already applied a file never receives a later correction.
  *
- *     (2) STALE FUNCTION ARITY. Postgres overloads on name AND argument types,
- *         so `create or replace function` with a changed parameter list creates
- *         a second overload rather than replacing. The old one stays callable.
- *         Each migration that introduces a new arity must first drop the arity
- *         it is replacing.
+ *     (2) STALE FUNCTION ARITY — but only one that SURVIVES to the end of the
+ *         set. Postgres overloads on name AND argument types, so `create or
+ *         replace function` with a changed parameter list creates a second
+ *         overload rather than replacing. An overload that a later migration
+ *         drops again is harmless and is reported as a NOTE; one that is still
+ *         live when the set finishes stays callable forever and is an ERROR.
  *
  *   NOTE — worth knowing, but not a replay hazard for a single forward pass.
  *     `supabase db push` runs each file once, so `create table` without
@@ -178,13 +179,20 @@ for (const [name, sites] of objectSites) {
   }
 }
 
-// ── ERROR 2: arity introduced without dropping the one it replaces ──────────
-// Walk events in migration order and keep the set of arities believed live.
-// A create is only a hazard if a DIFFERENT arity is still live at that moment —
-// that is when `create or replace` silently overloads instead of replacing.
-// Dropping the arity you are ABOUT to create is not required and is not a
-// defect; the earlier version of this gate flagged exactly that and was wrong.
+// ── ERROR 2: an arity that survives to the END of the set ───────────────────
+// Walk the events and keep the set of arities believed live, then report the
+// state at the END — not at each create.
+//
+// The distinction matters and this gate got it wrong once. An overload that
+// appears mid-set and is dropped by a later migration is harmless: the replay
+// succeeds and the database ends up with one arity. Only an arity that is still
+// live when the set finishes is a real defect, because that one stays callable
+// forever. This project has three transient overloads of exactly that kind and
+// zero surviving ones — `preflight.sql` section 5 confirmed against the live
+// database that every function currently has a single arity.
 const live = new Map(); // name -> Set<arity>
+const origins = new Map(); // "name/arity" -> first {file,line} that created it
+
 for (const ev of funcEvents) {
   if (!live.has(ev.name)) live.set(ev.name, new Set());
   const set = live.get(ev.name);
@@ -192,16 +200,29 @@ for (const ev of funcEvents) {
     set.delete(ev.arity);
     continue;
   }
-  const stale = [...set].filter((a) => a !== ev.arity);
-  if (stale.length > 0) {
-    addError(
-      ev.file, ev.line, 'stale-function-arity',
-      `function "${ev.name}" is being created with ${ev.arity} argument(s) while ` +
-        `arity ${stale.join(', ')} is still live (never dropped). Postgres overloads on arity, ` +
-        `so this creates a second overload and the old one stays callable.`,
+  const transient = [...set].filter((a) => a !== ev.arity);
+  if (transient.length > 0) {
+    addNote(
+      ev.file, ev.line, 'transient-overload',
+      `creates "${ev.name}" with ${ev.arity} argument(s) while arity ${transient.join(', ')} ` +
+        `is still live; a later migration drops it, so the set still ends clean.`,
     );
   }
   set.add(ev.arity);
+  const key = `${ev.name}/${ev.arity}`;
+  if (!origins.has(key)) origins.set(key, { file: ev.file, line: ev.line });
+}
+
+for (const [name, set] of live) {
+  if (set.size <= 1) continue;
+  const first = origins.get(`${name}/${[...set][0]}`);
+  addError(
+    first.file, first.line, 'stale-function-arity',
+    `function "${name}" finishes the migration set with ${set.size} live arities ` +
+      `(${[...set].sort((a, b) => a - b).join(', ')}). Postgres overloads on arity, so more than ` +
+      `one is callable and PostgREST may bind to the wrong one. Drop the abandoned ` +
+      `arities in a NEW timestamped migration — never by editing an applied file.`,
+  );
 }
 
 // ── NOTEs: unguarded DDL (fine for one forward pass, breaks on a re-run) ────

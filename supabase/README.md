@@ -51,12 +51,22 @@ severities deliberately:
 The split matters: an earlier version of this gate reported 96 findings against a set that replays
 cleanly, 85 of them noise. A gate that cries wolf gets ignored.
 
-**Current baseline:** 3 ERRORs, all genuine — `20260910002400_update_order_rpc.sql` re-creates
-`create_order_with_items` and `replace_order_with_items` at new arities with no `drop function`
-anywhere in the file, and `20260916000001_optimistic_order_updates.sql` introduces another arity
-while an earlier one is still live. Expect stale overloads to be present in the live database until
-these are repaired with a new timestamped migration. Do not add `--strict` to CI until the baseline
-is zero.
+**Current baseline: 0 ERRORs, 90 NOTEs.** `--strict` exits 0, so this can go into CI.
+
+**Correction — 2026-10-11.** An earlier version of this gate reported 3 ERRORs and this file said
+"expect stale overloads to be present in the live database". That was wrong, and `preflight.sql`
+section 5 disproved it against the live project: **every function has exactly one arity.** The
+three flagged sites are *transient* overloads — `20260910002400_update_order_rpc.sql` and
+`20260916000001_optimistic_order_updates.sql` introduce new arities without dropping the old one,
+but later migrations drop them, so the set finishes clean.
+
+The gate was checking at the moment of each `create` instead of at the end of the set, which is the
+wrong question: a mid-set overload that gets dropped again harms nothing. It now reports the state
+at the end, so those three moved to NOTEs (`transient-overload`). No migration was needed to clear
+them, and none should be written — dropping arities that no longer exist is a no-op.
+
+Negative-tested again after the change: a probe migration carrying a surviving-overload and a
+duplicate index name still trips `--strict` and exits 1.
 
 A real `--apply` replay needs `psql`, which is not installed on every machine. The equivalent with
 the Supabase CLI is a local reset, which needs Docker running:
