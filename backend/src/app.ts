@@ -78,23 +78,23 @@ function resolveFrontendDir(): string | null {
 /**
  * Where the public landing page lives.
  *
- * A single static page at `/welcome` that says what the system is before the
- * sign-in screen has to. It is served from this origin rather than a second host
- * for the same reason the SPA is: one address means no second deploy to keep in
- * step, no CORS, and a sign-in link that is a path rather than a hostname that
- * has to be edited when the hostname changes.
+ * A single static page at `/` — the front door — that says what the business is
+ * before the sign-in screen has to. It is served from this origin rather than a
+ * second host for the same reason the SPA is: one address means no second deploy
+ * to keep in step, no CORS, and a sign-in link that is a path rather than a
+ * hostname that has to be edited when the hostname changes.
  *
- * It is deliberately *not* the SPA's index route. `/` belongs to the
- * authenticated shell, and a signed-out visitor there is redirected to `/login`;
- * putting marketing copy in front of that would mean reasoning about the
- * redirect on every page load for no gain. `/welcome` is additive.
+ * ⚠ **`/` is the front door, so the application has no route of its own here.**
+ * The Dashboard used to be at `/` and is now at `/dashboard` — see `NAV_ITEMS`
+ * in the frontend. That move is not cosmetic: signing in used to land a user on
+ * `/`, which would now be this page instead of the dashboard.
  *
  * Same relative-path trick as `resolveFrontendDir` — the file sits two levels
  * below the repository root both as `backend/src/app.ts` and as
  * `backend/dist/app.js`, and `Dockerfile` keeps that shape.
  *
- * Returns `null` when the folder is absent, so a checkout without it simply does
- * not answer `/welcome` and nothing else changes.
+ * Returns `null` when the folder is absent, so a checkout without it simply
+ * serves the SPA at `/` as it always did and nothing else changes.
  */
 function resolveLandingDir(): string | null {
   const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../landing');
@@ -252,31 +252,19 @@ export function createApp() {
    */
   const landingDir = resolveLandingDir();
   if (landingDir) {
+    /**
+     * `/welcome` was this page's first address, and it is already public. It
+     * redirects rather than disappearing, so the link does not become a dead
+     * end. One handler covers both `/welcome` and `/welcome/` — Express ignores
+     * a trailing slash when matching a route path — and both go somewhere
+     * different from themselves, so there is no loop to guard against.
+     */
+    app.get('/welcome', (_request, response) => {
+      response.redirect(301, '/');
+    });
+
     app.use(
-      '/welcome',
-      /**
-       * `/welcome` without the trailing slash is redirected rather than served.
-       * The page references its own stylesheet and script *relatively*, and from
-       * `/welcome` a browser resolves those against `/` — asking this origin for
-       * `/styles.css`. With the slash they resolve under `/welcome/` as
-       * intended. (Absolute `/welcome/...` paths in the page would avoid the
-       * redirect but break the page when it is opened from disk, which is how it
-       * gets reviewed.)
-       *
-       * ⚠ **This is not written as `app.get('/welcome')`, and it must not be.**
-       * Express ignores a trailing slash when matching a route path, so that
-       * route matches `/welcome/` as well and redirects it to itself — a loop
-       * that makes the page *unreachable*, not merely untidy. Comparing
-       * `originalUrl` keeps the two distinct. Caught by the production-shape
-       * probe: `GET /welcome/` answered `301` with `Location: /welcome/`.
-       */
-      (request, response, next) => {
-        if (request.originalUrl.split('?')[0] === '/welcome') {
-          response.redirect(301, '/welcome/');
-          return;
-        }
-        next();
-      },
+      '/',
       express.static(landingDir, {
         index: 'index.html',
         /**

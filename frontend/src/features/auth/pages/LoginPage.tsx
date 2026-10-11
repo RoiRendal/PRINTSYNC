@@ -29,8 +29,13 @@ import { useAuth } from '../../../app/stores/useAuthStore';
   ⚠ NOT copied, on the manager's call:
     - the "Forgot Password?" link — PrintSync has no password-reset flow at all (no route, no
       backend), so it would be a dead link.
-    - the top nav bar in the screenshot — that is ERPNext's marketing WEBSITE navigation, not part
-      of its login form, and PrintSync has no such site.
+    - the top nav bar in the screenshot — that is ERPNext's marketing WEBSITE navigation, not
+      part of its login form.
+
+  That last one has changed since: PrintSync now has a public front door at `/`, served by
+  the API ahead of this SPA. So there is somewhere for a "back to home" link to point at
+  now — but it sits BELOW the card rather than in a bar above it, because this card's
+  measurements are the whole point of the file and a bar would change them.
 */
 
 export default function LoginPage() {
@@ -41,8 +46,10 @@ export default function LoginPage() {
   const [logoFailed, setLogoFailed] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
+  // `/dashboard`, not `/`: the bare address is the public front door now, so
+  // sending a signed-in user there would bounce them out of the application.
   if (currentUser) {
-    return <Navigate to="/" replace />;
+    return <Navigate to="/dashboard" replace />;
   }
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -154,6 +161,25 @@ export default function LoginPage() {
               </Button>
             </div>
           </form>
+        </div>
+
+        {/*
+          A plain anchor, not a `<Link>`: `/` is the public front door, served by
+          the API as a static page that is not part of this SPA. Routing it
+          through React Router would try to match it as an app route and fall
+          through to the first allowed page instead.
+
+          It goes back to the front door rather than "back" in the history sense,
+          because the only ways into this screen are that page or a bookmark —
+          there may be nothing behind it to go back to.
+        */}
+        <div className="mt-5 text-center">
+          <a
+            href="/"
+            className="text-sm text-app-text-muted underline decoration-dotted underline-offset-4 transition-colors hover:text-app-text dark:text-zinc-400 dark:hover:text-zinc-100"
+          >
+            Back to home
+          </a>
         </div>
       </section>
     </main>

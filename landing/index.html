@@ -215,7 +215,13 @@
             </p>
           </div>
 
-          <div class="cards">
+          <!--
+            Three columns, not the shared grid's four: five cards in a four-column
+            grid leaves one alone on a second row, and the section below this one
+            has a clean four in a row, which made the orphan obvious. 3 + 2 reads
+            as deliberate.
+          -->
+          <div class="cards cards--three">
             <article class="card reveal">
               <span class="card__index">01</span>
               <h3>Full sublimation</h3>
@@ -335,127 +341,6 @@
         </div>
       </section>
 
-      <!-- -------------------------------------------------------------- why -->
-      <section class="section" id="why">
-        <div class="wrap live-grid">
-          <div class="reveal">
-            <span class="section__label">Behind the counter</span>
-            <h2>No job ticket goes missing, and nobody has to guess.</h2>
-            <p class="lead">
-              IC Printing Services runs on PRINTSYNC &mdash; one record per job, from the
-              quote to the collection. It is what lets whoever picks up the phone tell
-              you the truth about your order instead of promising to call back.
-            </p>
-
-            <div class="facts">
-              <p class="fact">
-                <span
-                  ><strong>One record per job, start to finish.</strong> Your design,
-                  quantity, deadline, payments and the stage it is at all live on the
-                  same job &mdash; not split across paper, chat and memory.</span
-                >
-              </p>
-              <p class="fact">
-                <span
-                  ><strong>Stock is counted, not guessed.</strong> We know what is on the
-                  shelf before we promise you a date, and we tell you up front if
-                  something has to be ordered in.</span
-                >
-              </p>
-              <p class="fact">
-                <span
-                  ><strong>Every screen in the shop agrees.</strong> A change at the
-                  counter reaches the production screen in about a second, so the answer
-                  is the same whoever you ask.</span
-                >
-              </p>
-              <p class="fact">
-                <span
-                  ><strong>Payments are recorded as they happen.</strong> Down payments,
-                  balances and receipts &mdash; you get a record of every peso you have
-                  paid and what is still outstanding.</span
-                >
-              </p>
-            </div>
-          </div>
-
-          <div class="screens reveal" aria-hidden="true">
-            <div class="screen">
-              <div class="screen__label"><b>Counter</b><span class="mock__live">Live</span></div>
-              <div class="screen__lines"><i></i><i></i><i></i></div>
-            </div>
-            <div class="screen">
-              <div class="screen__label">
-                <b>Production</b><span class="mock__live">Live</span>
-              </div>
-              <div class="screen__lines"><i></i><i></i><i></i></div>
-            </div>
-            <div class="screen">
-              <div class="screen__label"><b>Owner</b><span class="mock__live">Live</span></div>
-              <div class="screen__lines"><i></i><i></i><i></i></div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- ----------------------------------------------------------- roles -->
-      <section class="section" id="roles">
-        <div class="wrap">
-          <div class="section__head reveal">
-            <span class="section__label">For the team</span>
-            <h2>Two accounts, two views of the same shop.</h2>
-            <p class="lead">
-              What you see after signing in depends on the account you were given. Both
-              work from the same live data.
-            </p>
-          </div>
-
-          <div class="roles">
-            <article class="role reveal">
-              <div class="role__head">
-                <h3>Admin</h3>
-                <span class="role__scope">Owner and manager</span>
-              </div>
-              <p>
-                Every operational screen, plus the numbers and the settings behind them.
-              </p>
-              <ul>
-                <li>Dashboard and analytics</li>
-                <li>Orders, point of sale, inventory, customers</li>
-                <li>Users and roles</li>
-                <li>Audit log</li>
-                <li>Settings &mdash; branding, VAT, currency</li>
-              </ul>
-            </article>
-
-            <article class="role reveal">
-              <div class="role__head">
-                <h3>Staff</h3>
-                <span class="role__scope">Counter and production</span>
-              </div>
-              <p>
-                Everything needed to serve a customer and keep a job moving, without the
-                owner-only screens.
-              </p>
-              <ul>
-                <li>Orders and production</li>
-                <li>Point of sale</li>
-                <li>Inventory</li>
-                <li>Customers</li>
-                <li>Design repository</li>
-              </ul>
-            </article>
-          </div>
-
-          <p class="note reveal">
-            <strong>The menu is not the lock.</strong> Navigation is filtered to your
-            role, but every route also declares the capability it needs and the server
-            enforces it &mdash; so a screen you cannot see cannot be reached by typing
-            its address either.
-          </p>
-        </div>
-      </section>
-
       <!-- --------------------------------------------------------- contact -->
       <section class="section" id="contact">
         <div class="wrap">
@@ -469,7 +354,7 @@
           </div>
 
           <div class="cards">
-            <article class="card card--branch reveal">
+            <article class="card reveal">
               <span class="card__index">Balayan branch</span>
               <h3>IC Printing Services &mdash; Balayan</h3>
               <p>
@@ -477,13 +362,13 @@
                 Barangay 7, Balayan, 4213 Batangas
               </p>
               <p>
-                <strong>Saturday &ndash; Friday</strong><br>
+                <strong>Monday &ndash; Saturday</strong><br>
                 10:00 am &ndash; 5:00 pm
               </p>
               <p class="card__closed">Sunday closed</p>
             </article>
 
-            <article class="card card--branch reveal">
+            <article class="card reveal">
               <span class="card__index">Nasugbu branch</span>
               <h3>IC Printing Services &mdash; Nasugbu</h3>
               <p>
@@ -525,39 +410,71 @@
         </div>
       </section>
 
-      <!-- --------------------------------------------------------- sign in -->
-      <section class="cta" id="signin">
-        <div class="wrap">
-          <div class="cta__panel reveal">
-            <span class="section__label">Working here?</span>
-            <h2>Sign in to PRINTSYNC.</h2>
-            <p>
-              Use the account your administrator gave you. If you do not have one yet,
-              ask whoever manages the shop &mdash; accounts are created inside
-              PRINTSYNC, under Users.
-            </p>
-
-            <div class="cta__actions">
-              <a class="btn btn--primary btn--lg" href="/login"> Sign in </a>
-              <a class="btn btn--secondary btn--lg" href="#services">See what we print</a>
-            </div>
-
-            <p class="cta__url">Sign-in lives at <code>/login</code> on this address.</p>
-          </div>
-        </div>
-      </section>
     </main>
 
     <footer class="site-footer">
-      <div class="wrap site-footer__inner">
-        <p>IC Printing Services runs on PRINTSYNC. React, Express and Supabase.</p>
-        <ul>
-          <li><a href="#services">What we print</a></li>
-          <li><a href="#process">How it works</a></li>
-          <li><a href="#contact">Find us</a></li>
-          <li><a href="#signin">Sign in</a></li>
-        </ul>
-        <p>&copy; 2026 Roi Rendal. MIT.</p>
+      <div class="wrap">
+        <div class="footer__grid">
+          <div class="footer__brand reveal">
+            <span class="brand__mark" aria-hidden="true">IC</span>
+            <p class="footer__name">IC Printing Services</p>
+            <p class="footer__about">
+              Custom printing, made to order &mdash; jerseys, tarpaulins, uniforms and
+              full sublimation for teams, schools and businesses across Batangas.
+            </p>
+          </div>
+
+          <nav class="reveal" aria-label="Services">
+            <h3>What we print</h3>
+            <ul>
+              <li><a href="#services">Full sublimation</a></li>
+              <li><a href="#services">Jersey uniforms</a></li>
+              <li><a href="#services">Tarpaulin printing</a></li>
+              <li><a href="#services">T-shirt printing</a></li>
+              <li><a href="#services">Customised uniforms</a></li>
+            </ul>
+          </nav>
+
+          <div class="reveal">
+            <h3>Visit us</h3>
+            <ul class="footer__places">
+              <li>
+                <b>Balayan</b>
+                WPRJ+9GC, Paz Street, Barangay 7, Balayan, 4213 Batangas
+                <span>Mon &ndash; Sat, 10:00 am &ndash; 5:00 pm &middot; Sunday closed</span>
+              </li>
+              <li>
+                <b>Nasugbu</b>
+                364 J.P. Laurel Street, Nasugbu, Batangas
+                <span>Mon &ndash; Sat, 8:00 am &ndash; 6:00 pm &middot; Sunday closed</span>
+              </li>
+            </ul>
+          </div>
+
+          <div class="reveal">
+            <h3>Contact</h3>
+            <ul class="footer__contact">
+              <li><a href="tel:+639672813602">+63 967 281 3602</a></li>
+              <li>
+                <a href="mailto:icprintingservices@gmail.com">icprintingservices@gmail.com</a>
+              </li>
+              <li>
+                <a
+                  href="https://www.facebook.com/people/IC-Printing-Services/100063736183280/"
+                  >Facebook</a
+                >
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="footer__bar">
+          <p>&copy; 2026 IC Printing Services. All rights reserved.</p>
+          <p>Powered by PRINTSYNC</p>
+          <p class="footer__credit">
+            PRINTSYNC &copy; 2026 Roi Rendal. Released under the MIT licence.
+          </p>
+        </div>
       </div>
     </footer>
   </body>

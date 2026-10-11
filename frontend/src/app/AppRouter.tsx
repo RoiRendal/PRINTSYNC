@@ -84,7 +84,23 @@ export default function App() {
           <Routes>
             <Route path="/login" element={<LoginPage />} />
             <Route element={<ProtectedLayout />}>
-              <Route path="/" element={<RequirePageAccess><Dashboard /></RequirePageAccess>} />
+              {/*
+                ⚠ Not `'/'`. The bare address is the public front door, served
+                by the API as a static page before this SPA ever sees the
+                request — so the Dashboard has to live on a path of its own.
+                Left at `'/'`, signing in would land staff back on the marketing
+                page. `/` itself needs no route here: with no match it falls to
+                `NavigateToFirstAllowedPage`, which sends a signed-in user to
+                this.
+              */}
+              <Route
+                path="/dashboard"
+                element={
+                  <RequirePageAccess>
+                    <Dashboard />
+                  </RequirePageAccess>
+                }
+              />
               <Route path="/orders" element={<RequirePageAccess><Orders /></RequirePageAccess>} />
               <Route path="/inventory" element={<RequirePageAccess><Inventory /></RequirePageAccess>} />
               <Route path="/pos" element={<RequirePageAccess><POS /></RequirePageAccess>} />

@@ -28,8 +28,17 @@ describe('getPageAccessKey — existing paths are unchanged', () => {
     },
   );
 
-  it('treats the empty path as the root, not as "unknown"', () => {
-    expect(getPageAccessKey('')).toBe('dashboard');
+  it('resolves the empty path to the root, which is no longer a guarded page', () => {
+    /*
+     * `/` stopped being a nav entry when the front door moved onto it: the
+     * application's home is `/dashboard` now. So the root resolves to
+     * "unknown" — which `canAccess` reads as allowed, and which is exactly what
+     * a public page needs. If this ever starts returning `dashboard` again,
+     * someone has put a `'/'` entry back and every unrecognised path is about
+     * to inherit dashboard permissions.
+     */
+    expect(getPageAccessKey('')).toBeUndefined();
+    expect(getPageAccessKey('/dashboard')).toBe('dashboard');
   });
 });
 
@@ -88,7 +97,7 @@ describe('getNavItem', () => {
 describe('getPageLabel', () => {
   it('names an exact route from the nav list', () => {
     expect(getPageLabel('/analytics')).toBe('Analytics');
-    expect(getPageLabel('/')).toBe('Dashboard');
+    expect(getPageLabel('/dashboard')).toBe('Dashboard');
   });
 
   it('names a nested route from its own label', () => {
