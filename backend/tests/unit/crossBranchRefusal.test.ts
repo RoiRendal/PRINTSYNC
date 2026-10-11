@@ -12,6 +12,9 @@ import {
   listExpenses,
   updateExpense,
 } from '../../src/modules/expenses/expenses.service.js';
+import { adjustInventoryStock } from '../../src/modules/inventory/inventory.service.js';
+import { deleteOrder } from '../../src/modules/orders/orders.service.js';
+import { voidTransaction } from '../../src/modules/payments/payments.service.js';
 import {
   createSupplier,
   deleteSupplier,
@@ -321,5 +324,155 @@ describe('the refusals are not blanket refusals', () => {
 
     assert.equal(page.data.length, 1);
     assert.equal(page.data[0]?.id, 'exp-mine');
+  });
+});
+
+/*
+ * ─────────────────────────────────────────────────────────────────────────────
+ * The destructive RPCs, where the branch had to move *into* the database.
+ * ─────────────────────────────────────────────────────────────────────────────
+ *
+ * Everything above enforces the boundary the way a well-built service should: by
+ * putting `branch_id` in the WHERE clause of the query it builds. That works, and
+ * it is observable — the fake records the predicate.
+ *
+ * These three are different, and the difference is the whole point of the change
+ * this suite guards. `adjust_inventory_stock`, `void_transaction` and
+ * `delete_order_with_items` are Postgres functions. The service calls them by id
+ * and the **function** did the writing, with no branch predicate inside it. So the
+ * boundary had to be put somewhere the query recorder cannot see: the service
+ * passed the caller's branch as an RPC argument, and the SQL now refuses on it.
+ *
+ * That has two consequences a test has to respect.
+ *
+ *   1. **The assertion is on the RPC payload, not on a `select` filter.** The old
+ *      tests asserted a pre-check read — `.eq('id', …).eq('branch_id', …)` before
+ *      the call. That read is gone, and asserting it would now fail. What must be
+ *      asserted instead is `p_branch_id` in the arguments, because that is the
+ *      only thing carrying the boundary to the place that writes.
+ *
+ *   2. **The old pre-check is not merely moved — it is deleted, and deleting it is
+ *      the fix.** It was check-then-act across two round trips: the row could move
+ *      branch between the check and the write, and any new caller could simply
+ *      forget it. A test that still demanded the read would be pinning the bug in
+ *      place. So these assert **both halves**: the branch argument is present, and
+ *      the round-trip read is absent.
+ *
+ * The failure these tests exist to catch is the subtle one: callers updated, the
+ * migration's `create or replace` silently creating a *second* overload, and the
+ * old branch-blind function still live and still being called. The unit layer
+ * cannot see overloads — that is what the real-Postgres replay is for. What it can
+ * pin is that no call site was left behind passing an id alone.
+ */
+
+/** The other branch, spelled the way a caller's token would carry it. */
+const FOREIGN_ID = 'row-in-nasugbu';
+
+describe('destructive RPCs — the branch travels as an argument', () => {
+  it('adjustInventoryStock passes the caller’s branch to the RPC, and does not pre-read', async () => {
+    const db = createFakeSupabase();
+    db.onRpc('adjust_inventory_stock', { data: { id: 'inv-1', stock: 22 }, error: null });
+
+    await adjustInventoryStock(db.client, 'inv-1', CALLER_BRANCH, -3, 'Damaged in transit', 'actor-1');
+
+    const payload = db.lastCall('adjust_inventory_stock')?.payload as Record<string, unknown>;
+    assert.equal(
+      payload.p_branch_id,
+      CALLER_BRANCH,
+      'the stock RPC must receive the caller branch — the function refuses on it',
+    );
+    /*
+     * And the item id alone must never be the request. If `p_branch_id` were
+     * dropped the payload would still be a valid call, would still succeed, and
+     * would still move another branch's stock — so the assertion above is the one
+     * that matters, and this is the shape of its absence.
+     */
+    assert.notEqual(payload.p_branch_id, undefined);
+
+    assert.equal(
+      db.callsFor('inventory_items', 'select').length,
+      0,
+      'the pre-check read is gone: the boundary is enforced in the same statement as the write',
+    );
+  });
+
+  it('voidTransaction passes the caller’s branch to the RPC, and does not pre-read', async () => {
+    const db = createFakeSupabase();
+    db.queueRpc('void_transaction', { data: { id: FOREIGN_ID }, error: null });
+    /*
+     * The three reads below are the *result* of voiding, not a gate on it: the
+     * service fetches the refreshed transaction and its line items so it can
+     * return the voided sale. They are registered so the post-void mapping runs;
+     * none of them is the pre-check this test asserts is gone.
+     */
+    db.onTable('business_settings', { data: { time_zone: 'Asia/Manila' }, error: null });
+    db.onTable('sales_transactions', { data: { id: FOREIGN_ID, status: 'voided' }, error: null });
+    db.onTable('sales_transaction_items', { data: [], error: null });
+    db.onTable('payments', { data: [], error: null });
+
+    await voidTransaction(db.client, FOREIGN_ID, 'actor-1', CALLER_BRANCH);
+
+    const payload = db.lastCall('void_transaction')?.payload as Record<string, unknown>;
+    assert.equal(payload.p_transaction_id, FOREIGN_ID);
+    assert.equal(
+      payload.p_branch_id,
+      CALLER_BRANCH,
+      'the void RPC must receive the caller branch — a sale in another branch must not be voidable',
+    );
+
+    // The id-only ownership read that used to precede the call. It cannot be
+    // identified by its filter — `getTransaction` legitimately re-reads the same
+    // row with the same branch predicate *after* the void, to return it — so the
+    // discriminator is **ordering**: a pre-check is a read of this table that
+    // happens before the RPC. There must be none.
+    const rpcIndex = db.calls.findIndex((call) => call.kind === 'rpc' && call.target === 'void_transaction');
+    const readIndexes = db.calls
+      .map((call, index) => ({ call, index }))
+      .filter((entry) => entry.call.kind === 'select' && entry.call.target === 'sales_transactions')
+      .map((entry) => entry.index);
+    assert.ok(rpcIndex >= 0, 'the void RPC must actually be called');
+    assert.deepEqual(
+      readIndexes.filter((index) => index < rpcIndex),
+      [],
+      'the pre-check read is gone: nothing reads the sale before the locking RPC decides',
+    );
+  });
+
+  it('deleteOrder passes the caller’s branch to the RPC, and does not pre-read', async () => {
+    const db = createFakeSupabase();
+    db.onRpc('delete_order_with_items', { data: { id: FOREIGN_ID }, error: null });
+
+    await deleteOrder(db.client, FOREIGN_ID, 'actor-1', CALLER_BRANCH);
+
+    const payload = db.lastCall('delete_order_with_items')?.payload as Record<string, unknown>;
+    assert.equal(payload.p_order_id, FOREIGN_ID);
+    assert.equal(
+      payload.p_branch_id,
+      CALLER_BRANCH,
+      'the order-delete RPC must receive the caller branch — the row is gone once it returns',
+    );
+
+    assert.equal(
+      db.callsFor('orders', 'select').length,
+      0,
+      'the pre-check read is gone: the lock, the branch test and the delete are now one transaction',
+    );
+  });
+
+  it('the stock RPC is still reachable when the caller owns the item', async () => {
+    /*
+     * A positive control, for the same reason the block above has one. Every
+     * assertion in this suite is either "the branch is in the arguments" or "the
+     * pre-check is gone" — and a service whose RPC call were dropped entirely, or
+     * whose branch argument were hard-coded to something that always failed, would
+     * satisfy them. This runs the same path and requires the write to happen.
+     */
+    const db = createFakeSupabase();
+    db.onRpc('adjust_inventory_stock', { data: { id: 'inv-1', stock: 25 }, error: null });
+
+    const item = await adjustInventoryStock(db.client, 'inv-1', CALLER_BRANCH, 5, 'Delivery received', 'actor-1');
+
+    assert.equal(item.stock, 25);
+    assert.equal(db.callsFor('adjust_inventory_stock').length, 1, 'the RPC is actually reached');
   });
 });

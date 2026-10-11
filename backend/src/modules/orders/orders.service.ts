@@ -565,23 +565,16 @@ export async function updateOrder(
 
 export async function deleteOrder(supabase: SupabaseClient, id: string, actorId: string, branchId: string): Promise<void> {
   /*
-   * `delete_order_with_items` takes no branch and deletes by id, so the order must
-   * be checked as belonging to this branch first. A plain read is used rather than
-   * a new RPC parameter, because adding a parameter would leave the old arity
-   * behind as an overload — the trap the replay's overload check exists to catch.
+   * The branch is enforced inside the RPC as of `20261011000200`: the `for update`
+   * select carries `and branch_id = p_branch_id`, so another branch's order is
+   * never locked and falls through to the same 'Order not found' refusal a missing
+   * id gets. That replaced a pre-check here, which was check-then-act across two
+   * round trips.
    */
-  const { data: owned, error: lookupError } = await supabase
-    .from('orders')
-    .select('id')
-    .eq('id', id)
-    .eq('branch_id', branchId)
-    .maybeSingle();
-  if (lookupError) throw new AppError(503, 'ORDERS_LOOKUP_FAILED', 'The order could not be checked.');
-  if (!owned) throw new AppError(404, 'ORDER_NOT_FOUND', 'The order was not found.');
-
   const { error } = await supabase.rpc('delete_order_with_items', {
     p_order_id: id,
     p_actor_id: actorId,
+    p_branch_id: branchId,
     // This is the one that matters most. After it returns the order row is gone,
     // and the audit row is the only remaining evidence that it existed.
     ...auditRpcArguments(),

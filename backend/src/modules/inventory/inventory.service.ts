@@ -166,28 +166,22 @@ export async function adjustInventoryStock(
   actorId: string,
 ): Promise<InventoryItem> {
   /*
-   * The RPC validates the item exists but has no branch predicate of its own —
-   * `adjust_inventory_stock(item, qty, reason, actor)` only ever took an id. So
-   * the branch is checked here, before the call: without it, a Nasugbu staff
-   * member who knew a Balayan item id could move Balayan's stock. The check is a
-   * plain read rather than a new RPC parameter, because adding a parameter to
-   * this function would create an overload exactly as it would for the money
-   * RPCs — and the replay's overload check exists to prevent that.
+   * The branch is enforced inside the RPC as of `20261011000200`: the UPDATE
+   * carries `and branch_id = p_branch_id`, so an item belonging to another branch
+   * matches nothing and falls through to the same refusal a missing id gets.
+   *
+   * That replaced a pre-check here — a separate `select` before the call — which
+   * was check-then-act across two round trips: the item could change branch (or
+   * be deleted and re-created) between the check and the adjustment, and every
+   * other caller of this RPC had to remember to repeat the check. Passing the
+   * branch instead means the refusal cannot be forgotten at a call site.
    */
-  const { data: owned, error: lookupError } = await supabase
-    .from('inventory_items')
-    .select('id')
-    .eq('id', id)
-    .eq('branch_id', branchId)
-    .maybeSingle();
-  if (lookupError) throw new AppError(503, 'INVENTORY_LOOKUP_FAILED', 'The inventory item could not be checked.');
-  if (!owned) throw new AppError(404, 'INVENTORY_NOT_FOUND', 'The inventory item was not found.');
-
   const { data, error } = await supabase.rpc('adjust_inventory_stock', {
     p_item_id: id,
     p_quantity: quantity,
     p_reason: reason,
     p_actor_id: actorId,
+    p_branch_id: branchId,
   });
   if (error || !data) throw new AppError(400, 'INVENTORY_ADJUSTMENT_FAILED', 'The inventory stock could not be adjusted.');
   return toItem(data as Record<string, unknown>);

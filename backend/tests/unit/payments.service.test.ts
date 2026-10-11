@@ -419,37 +419,49 @@ describe('payments.service', () => {
   });
 
   describe('voidTransaction', () => {
-    it('checks the sale belongs to the caller\'s branch before voiding it', async () => {
-      // `void_transaction` takes no branch and voids by id, so the check has to
-      // happen here — the same shape as `deleteOrder`.
+    it('passes the caller\'s branch into the RPC, which is where the boundary now lives', async () => {
+      // `void_transaction` gained `p_branch_id` in 20261011000200 and its
+      // `for update` select carries `and branch_id = p_branch_id`. The id-only
+      // pre-check that used to live in the service is gone.
       const db = createFakeSupabase();
-      db.queueTable('sales_transactions', { data: { id: 'txn-1' }, error: null });
       db.queueRpc('void_transaction', { data: { id: 'txn-1' } });
-      db.queueTable('sales_transactions', { data: { ...TRANSACTION_ROW, status: 'voided' }, error: null });
-      queueTransactionChildren(db);
+      queueTransactionSingle(db, { ...TRANSACTION_ROW, status: 'voided' });
       queueShopTimeZone(db);
 
       await voidTransaction(db.client, 'txn-1', 'actor-1', BRANCH);
 
-      const ownershipRead = db.callsFor('sales_transactions', 'select')[0];
-      assert.ok(FakeSupabase.hasFilter(ownershipRead, 'eq', ['branch_id', BRANCH]));
+      const payload = db.lastCall('void_transaction')?.payload as Record<string, unknown>;
+      assert.equal(payload.p_branch_id, BRANCH);
+
+      // The read that used to gate the void: a select against `sales_transactions`
+      // *before* the RPC. `getTransaction` legitimately re-reads the row after the
+      // void to return it, so the discriminator is ordering, not the filter.
+      const rpcIndex = db.calls.findIndex((call) => call.kind === 'rpc' && call.target === 'void_transaction');
+      const readsBefore = db.calls
+        .map((call, index) => ({ call, index }))
+        .filter((entry) => entry.index < rpcIndex && entry.call.kind === 'select' && entry.call.target === 'sales_transactions');
+      assert.deepEqual(readsBefore, []);
     });
 
-    it('refuses to void a sale outside the caller\'s branch', async () => {
+    it('surfaces the RPC\'s own refusal for a sale outside the caller\'s branch', async () => {
+      // The function raises when no `completed` row matches the branch, and the
+      // service maps that to TRANSACTION_VOID_FAILED. There is no 404 here any
+      // more — the pre-check that produced one is gone.
       const db = createFakeSupabase();
-      db.queueTable('sales_transactions', { data: null, error: null });
-      db.queueRpc('void_transaction', { data: { id: 'txn-1' } });
+      db.queueRpc('void_transaction', { data: null, error: { message: 'Transaction not found for this branch' } });
 
-      await assertAppError(() => voidTransaction(db.client, 'txn-1', 'actor-1', BRANCH), 404, 'TRANSACTION_NOT_FOUND');
-      assert.equal(db.callsFor('void_transaction').length, 0);
+      await assertAppError(
+        () => voidTransaction(db.client, 'txn-1', 'actor-1', BRANCH),
+        400,
+        'TRANSACTION_VOID_FAILED',
+        'Transaction not found for this branch',
+      );
     });
 
     it('voids through the RPC and returns the refreshed transaction', async () => {
       const db = createFakeSupabase();
-      db.queueTable('sales_transactions', { data: { id: 'txn-1' }, error: null });
       db.queueRpc('void_transaction', { data: { id: 'txn-1' } });
-      db.queueTable('sales_transactions', { data: { ...TRANSACTION_ROW, status: 'voided' }, error: null });
-      queueTransactionChildren(db);
+      queueTransactionSingle(db, { ...TRANSACTION_ROW, status: 'voided' });
       queueShopTimeZone(db);
 
       const transaction = await voidTransaction(db.client, 'txn-1', 'actor-1', BRANCH);
@@ -457,15 +469,14 @@ describe('payments.service', () => {
       const payload = db.lastCall('void_transaction')?.payload as Record<string, unknown>;
       assert.equal(payload.p_transaction_id, 'txn-1');
       assert.equal(payload.p_voided_by, 'actor-1');
+      assert.equal(payload.p_branch_id, BRANCH);
       assert.equal(transaction.status, 'voided');
     });
 
     it('carries the request context into the void RPC, which audits the reversal', async () => {
       const db = createFakeSupabase();
-      db.queueTable('sales_transactions', { data: { id: 'txn-1' }, error: null });
       db.queueRpc('void_transaction', { data: { id: 'txn-1' } });
-      db.queueTable('sales_transactions', { data: { ...TRANSACTION_ROW, status: 'voided' }, error: null });
-      queueTransactionChildren(db);
+      queueTransactionSingle(db, { ...TRANSACTION_ROW, status: 'voided' });
       queueShopTimeZone(db);
 
       await runWithRequestContext(REQUEST_CONTEXT, () => voidTransaction(db.client, 'txn-1', 'actor-1', BRANCH));
@@ -478,7 +489,6 @@ describe('payments.service', () => {
 
     it('maps a void failure to a 400 TRANSACTION_VOID_FAILED', async () => {
       const db = createFakeSupabase();
-      db.queueTable('sales_transactions', { data: { id: 'txn-1' }, error: null });
       db.queueRpc('void_transaction', { data: null, error: { message: 'already voided' } });
 
       await assertAppError(() => voidTransaction(db.client, 'txn-1', 'actor-1', BRANCH), 400, 'TRANSACTION_VOID_FAILED', 'already voided');

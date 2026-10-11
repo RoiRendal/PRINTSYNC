@@ -725,34 +725,39 @@ describe('orders.service', () => {
   });
 
   describe('deleteOrder', () => {
-    it('checks the order belongs to the caller\'s branch before deleting it', async () => {
-      // `delete_order_with_items` deletes by id and takes no branch, so the
-      // check has to happen here — and it is the one that matters most, because
-      // after the RPC returns the row is gone.
+    it('passes the caller\'s branch into the RPC, which is where the boundary now lives', async () => {
+      // `delete_order_with_items` gained `p_branch_id` in 20261011000200 and its
+      // `for update` select carries `and branch_id = p_branch_id`. The id-only
+      // pre-check that used to live in the service is gone — it was check-then-act
+      // across two round trips, and the row is destroyed when this returns.
       const db = createFakeSupabase();
-      db.queueTable('orders', { data: { id: 'order-1' }, error: null });
       db.queueRpc('delete_order_with_items', { data: { id: 'order-1' } });
 
       await deleteOrder(db.client, 'order-1', 'actor-1', BRANCH);
 
-      assert.deepEqual(FakeSupabase.filtersOf(db.lastCall('orders', 'select'), 'eq'), [
-        ['id', 'order-1'],
-        ['branch_id', BRANCH],
-      ]);
+      const rpcPayload = db.lastCall('delete_order_with_items')?.payload as Record<string, unknown>;
+      assert.equal(rpcPayload.p_branch_id, BRANCH);
+      assert.equal(
+        db.callsFor('orders', 'select').length,
+        0,
+        'no pre-check read: the branch test is inside the same transaction as the delete',
+      );
     });
 
-    it('refuses to delete an order outside the caller\'s branch', async () => {
+    it('surfaces the RPC\'s own refusal for an order outside the caller\'s branch', async () => {
       const db = createFakeSupabase();
-      db.queueTable('orders', { data: null, error: null });
-      db.queueRpc('delete_order_with_items', { data: { id: 'order-1' } });
+      db.queueRpc('delete_order_with_items', { data: null, error: { message: 'Order not found' } });
 
-      await assertAppError(() => deleteOrder(db.client, 'order-1', 'actor-1', BRANCH), 404, 'ORDER_NOT_FOUND');
-      assert.equal(db.callsFor('delete_order_with_items').length, 0);
+      await assertAppError(
+        () => deleteOrder(db.client, 'order-1', 'actor-1', BRANCH),
+        404,
+        'ORDER_DELETE_FAILED',
+        'Order not found',
+      );
     });
 
     it('delegates to the delete RPC with the actor', async () => {
       const db = createFakeSupabase();
-      db.queueTable('orders', { data: { id: 'order-1' }, error: null });
       db.queueRpc('delete_order_with_items', { data: { id: 'order-1' } });
 
       await deleteOrder(db.client, 'order-1', 'actor-1', BRANCH);
@@ -760,11 +765,11 @@ describe('orders.service', () => {
       const rpcPayload = db.lastCall('delete_order_with_items')?.payload as Record<string, unknown>;
       assert.equal(rpcPayload.p_order_id, 'order-1');
       assert.equal(rpcPayload.p_actor_id, 'actor-1');
+      assert.equal(rpcPayload.p_branch_id, BRANCH);
     });
 
     it('raises 404 ORDER_DELETE_FAILED with the RPC message', async () => {
       const db = createFakeSupabase();
-      db.queueTable('orders', { data: { id: 'order-1' }, error: null });
       db.queueRpc('delete_order_with_items', { data: null, error: { message: 'order is locked' } });
 
       await assertAppError(() => deleteOrder(db.client, 'order-1', 'actor-1', BRANCH), 404, 'ORDER_DELETE_FAILED', 'order is locked');
@@ -774,7 +779,6 @@ describe('orders.service', () => {
       // The order row is gone once this returns. If the audit row does not name the
       // request, nothing does.
       const db = createFakeSupabase();
-      db.queueTable('orders', { data: { id: 'order-1' }, error: null });
       db.queueRpc('delete_order_with_items', { data: { id: 'order-1' } });
 
       await runWithRequestContext(REQUEST_CONTEXT, () => deleteOrder(db.client, 'order-1', 'actor-1', BRANCH));
