@@ -34,6 +34,27 @@ export interface AuditLogRecord {
    * tracing a row after its name is gone.
    */
   entityName: string | null;
+  /**
+   * The branch the operation happened in, or `null` when it is not known.
+   *
+   * Null is a real, expected value and not an error. Historical rows cannot always
+   * be attributed — `entity_id` is free text and the row it names may be gone — and
+   * Wave 4 deliberately declined to guess. Rows whose parent still exists were
+   * backfilled; the rest stay null.
+   *
+   * A viewer MUST distinguish the two cases visibly. Rendering a null branch as a
+   * blank cell, or as the branch the reader happens to be viewing from, turns
+   * "unknown" into a claim. The list shows an explicit marker instead.
+   */
+  branchId: string | null;
+  /**
+   * The branch's display name, resolved from `branches.name` at read time.
+   *
+   * `null` means no name could be resolved — either `branchId` is null (an unknown
+   * branch), or the branch row could not be read. Like `actorName`, the signal is
+   * the neighbouring id, never this field: a viewer branches on `branchId` first.
+   */
+  branchName: string | null;
   metadata: Record<string, unknown>;
   ipAddress: string | null;
   userAgent: string | null;
@@ -55,6 +76,23 @@ export interface ListAuditLogsParams {
    */
   action?: string | undefined;
   entityType?: string | undefined;
+  /**
+   * The caller's own branch — `request.auth.profile.branchId`.
+   *
+   * The read is scoped to this value unless `canViewAllBranches` is true. The
+   * route reads it from the authenticated profile, never from the query string;
+   * `scripts/check-branch-source.mjs` enforces that at the source level.
+   */
+  branchId: string | null;
+  /**
+   * `request.auth.profile.canViewAllBranches` — head office may read every branch.
+   *
+   * When true the query carries NO branch predicate, so the result includes rows
+   * with a null (unknown) branch. A head-office reader is the only one who can
+   * see those, and the page gives them their own visible marker rather than
+   * folding them into a branch.
+   */
+  canViewAllBranches: boolean;
 }
 
 export interface ListAuditLogsResult {

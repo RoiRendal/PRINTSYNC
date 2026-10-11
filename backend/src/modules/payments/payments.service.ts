@@ -302,10 +302,10 @@ export async function createTransaction(
     // The RPC writes the `transaction.created` audit row inside the same
     // transaction, so a sale can no longer commit with its audit row lost. A
     // replayed key writes none: nothing moved, and the original attempt has one.
-    ...auditRpcArguments(),
-    // The branch that rings up the sale, and the branch whose stock it deducts.
+    // The branch rides along in the helper's result: it is the branch that rings up
+    // the sale, the branch whose stock is deducted, and the branch on the audit row.
     // Required by the RPC as of 20261002000400.
-    p_branch_id: branchId,
+    ...auditRpcArguments(branchId),
   });
   if (error || !data) throw mapCreateFailure(error);
   return getTransaction(supabase, String((data as Record<string, unknown>).id), branchId);
@@ -322,8 +322,10 @@ export async function voidTransaction(supabase: SupabaseClient, id: string, acto
   const { data, error } = await supabase.rpc('void_transaction', {
     p_transaction_id: id,
     p_voided_by: actorId,
-    p_branch_id: branchId,
-    ...auditRpcArguments(),
+    // `p_branch_id` arrives with the audit arguments below — see the note in
+    // `deleteOrder`. It scopes the `for update` lock AND is written on the audit
+    // row, so one value serves both and is supplied once.
+    ...auditRpcArguments(branchId),
   });
   if (error || !data) throw new AppError(400, 'TRANSACTION_VOID_FAILED', error?.message ?? 'The transaction could not be voided.');
   return getTransaction(supabase, String((data as Record<string, unknown>).id), branchId);
@@ -399,8 +401,9 @@ export async function deleteTransaction(
     const { data: voided, error: voidError } = await supabase.rpc('void_transaction', {
       p_transaction_id: id,
       p_voided_by: actorId,
-      p_branch_id: branchId,
-      ...auditRpcArguments(),
+      // `p_branch_id` arrives with the audit arguments below — see the note in
+      // `deleteOrder`.
+      ...auditRpcArguments(branchId),
     });
     if (voidError || !voided) {
       // The sale is NOT deleted. Deleting it now would erase a live sale's only

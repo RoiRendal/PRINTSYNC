@@ -70,25 +70,48 @@ export function currentRequestId(): string | null {
  * The trailing arguments the money RPCs take so they can write their own audit
  * row: `create_transaction_with_payment`, `void_transaction`,
  * `create_order_with_items`, `replace_order_with_items` and
- * `delete_order_with_items` all end with these three.
+ * `delete_order_with_items` all end with these.
  *
- * One function rather than three reads at each call site, because the argument
+ * One function rather than four reads at each call site, because the argument
  * names have to match the SQL exactly and a typo in one of five copies would
  * surface as a *missing argument* error at runtime rather than a compile error.
  *
  * Returning `null`s outside a request is deliberate and correct: the row is still
  * written, with no request to attribute it to. See `provisionUser` and the
  * seeder, which run without one.
+ *
+ * ### Why `branchId` is a parameter and not ambient state
+ *
+ * The three request facts above are ambient because they describe the *request*,
+ * which is why `AsyncLocalStorage` carries them. A branch is different: it
+ * describes the *operation*. Each service already receives the caller's branch as
+ * its own `branchId` argument — resolved at the route from the authenticated
+ * profile — and two calls inside one request can legitimately concern different
+ * branches (a head-office account reading one branch's report, then another's). A
+ * branch on the request context would be a single value pretending to be the
+ * answer for every operation in the request.
+ *
+ * So the branch travels in as an argument, and this helper's job is unchanged:
+ * it keeps the *argument names* in one place so they cannot be mistyped. Callers
+ * pass the same `branchId` they already hold:
+ *
+ *   `...auditRpcArguments(branchId)`
+ *
+ * Passing nothing yields `p_branch_id: null`, which the audit row stores as
+ * "unknown branch" — the honest value, and the same one Wave 4's backfill leaves
+ * on historical rows. It is never filled in with a guess.
  */
-export function auditRpcArguments(): {
+export function auditRpcArguments(branchId?: string | null): {
   p_audit_request_id: string | null;
   p_audit_ip_address: string | null;
   p_audit_user_agent: string | null;
+  p_branch_id: string | null;
 } {
   const context = currentRequestContext();
   return {
     p_audit_request_id: context?.requestId ?? null,
     p_audit_ip_address: context?.ipAddress ?? null,
     p_audit_user_agent: context?.userAgent ?? null,
+    p_branch_id: branchId ?? null,
   };
 }

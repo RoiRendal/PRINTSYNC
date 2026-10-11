@@ -4,6 +4,8 @@ import { render, screen } from '@testing-library/react';
 import { AuditLogDetailModal } from './AuditLogDetailModal';
 import type { AuditLogRecord } from '../types';
 
+const BRANCH_ID = 'b0000000-0000-0000-0000-00000000000a';
+
 const RECORD: AuditLogRecord = {
   id: 'audit-1',
   actorId: '11111111-2222-3333-4444-555555555555',
@@ -15,6 +17,8 @@ const RECORD: AuditLogRecord = {
   metadata: { quantity: 12, reason: 'Annual stock count correction for the Balayan storeroom' },
   ipAddress: '203.0.113.9',
   userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) PrintSyncTill/1.0',
+  branchId: BRANCH_ID,
+  branchName: 'Balayan',
   createdAt: '2026-10-06T07:19:09.000Z',
 };
 
@@ -71,6 +75,43 @@ describe('AuditLogDetailModal', () => {
   it('says so when an entry recorded no details', () => {
     renderModal({ ...RECORD, metadata: {} });
     expect(screen.getByText('No additional details recorded.')).toBeTruthy();
+  });
+
+  /**
+   * The branch the row happened in, with the raw id kept beside a resolved name
+   * for the same reason the actor's id is — the name is recognisable, the id
+   * survives a rename.
+   */
+  it('shows the branch name and keeps its id', () => {
+    renderModal(RECORD);
+    expect(screen.getByText('Balayan')).toBeTruthy();
+    expect(screen.getByText(BRANCH_ID)).toBeTruthy();
+  });
+
+  /**
+   * NEGATIVE TEST — the whole point of the Wave 4 output rule.
+   *
+   * A null branch must render as an explicit caveat, not as a blank line and not
+   * as whatever branch the reader is looking from. A blank reads as "none"; a
+   * borrowed name would be a guess the backend refused to make. This asserts the
+   * marker IS shown and the explanation IS given.
+   */
+  it('states an unknown branch instead of leaving it blank', () => {
+    renderModal({ ...RECORD, branchId: null, branchName: null });
+    expect(screen.getByText('Unknown', { exact: false })).toBeTruthy();
+    expect(screen.getByText('No branch was recorded for this entry.')).toBeTruthy();
+  });
+
+  /**
+   * The other half of the same rule. An unresolved name (the lookup is
+   * best-effort and never fails the request) must fall back to the raw id — and
+   * crucially must NOT be reported as "Unknown", which would be a lie: we do
+   * know which branch, we just cannot name it.
+   */
+  it('falls back to the raw branch id when the name could not be resolved', () => {
+    renderModal({ ...RECORD, branchName: null });
+    expect(screen.getByText(BRANCH_ID)).toBeTruthy();
+    expect(screen.queryByText('Unknown', { exact: false })).toBeNull();
   });
 
   /**

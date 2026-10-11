@@ -30,11 +30,13 @@ import {
   actionLabel,
   actionTone,
   actorLabel,
+  branchLabel,
   buildActionOptions,
   buildEntityOptions,
   entityLabel,
   formatDetails,
   formatWhen,
+  isBranchUnknown,
 } from '../labels';
 
 const ACTION_OPTIONS = buildActionOptions();
@@ -66,6 +68,13 @@ interface AuditRow {
   actorText: string;
   /** Carries the UUID when there is no name to show, so it is not lost. */
   actorTitle: string;
+  /**
+   * The branch the row happened in: its name, or `Unknown` when it was never
+   * recorded. Never the viewing branch — see `branchLabel`.
+   */
+  branchText: string;
+  /** True when the branch is unknown, so the cell can mark it as a caveat. */
+  branchUnknown: boolean;
   details: string;
   haystack: string;
 }
@@ -85,6 +94,8 @@ function toRow(log: AuditLogRecord): AuditRow {
     (log.entityType === 'order' && log.entityId ? formatOrderRef(log.entityId) : log.entityId) ??
     '';
   const actorText = actorLabel(log.actorId, log.actorName);
+  const branchText = branchLabel(log.branchId, log.branchName);
+  const branchUnknown = isBranchUnknown(log.branchId);
   const details = formatDetails(log.metadata);
 
   /*
@@ -107,6 +118,10 @@ function toRow(log: AuditLogRecord): AuditRow {
     recordTitle,
     actorText,
     log.actorId ?? '',
+    // Searchable so typing a branch name narrows the log to it — the column is
+    // only useful if it can be filtered to, and "Unknown" is searchable too.
+    branchText,
+    log.branchId ?? '',
     details,
     JSON.stringify(log.metadata),
   ]
@@ -123,6 +138,8 @@ function toRow(log: AuditLogRecord): AuditRow {
     recordTitle,
     actorText,
     actorTitle: log.actorId && !log.actorName ? `${actorText} (${log.actorId})` : actorText,
+    branchText,
+    branchUnknown,
     details,
     haystack,
   };
@@ -182,7 +199,7 @@ export default function AuditLogPage() {
    * and pressing Refresh hid the toolbar the button lives in. `isLoading` is also
    * what the debounced realtime refetch sets, so the page could blink on its own.
    */
-  if (isLoading && items.length === 0) return <TableSkeleton columns={5} select={false} className="min-h-64" />;
+  if (isLoading && items.length === 0) return <TableSkeleton columns={6} select={false} className="min-h-64" />;
   if (error && items.length === 0) return <ErrorState message={error} onRetry={refresh} className="min-h-64" />;
 
   return (
@@ -257,9 +274,10 @@ export default function AuditLogPage() {
                     */}
                     <colgroup>
                       <col style={{ width: '140px' }} />
+                      <col style={{ width: '170px' }} />
                       <col style={{ width: '180px' }} />
-                      <col style={{ width: '190px' }} />
-                      <col style={{ width: '150px' }} />
+                      <col style={{ width: '140px' }} />
+                      <col style={{ width: '130px' }} />
                       <col style={{ width: '300px' }} />
                     </colgroup>
                     <TableHeader>
@@ -268,6 +286,7 @@ export default function AuditLogPage() {
                         <TableHead>What Happened</TableHead>
                         <TableHead>Record</TableHead>
                         <TableHead>Who</TableHead>
+                        <TableHead>Branch</TableHead>
                         <TableHead>Details</TableHead>
                       </TableRow>
                     </TableHeader>
@@ -308,6 +327,19 @@ export default function AuditLogPage() {
                           <TableCell className="text-ink-gray-8" title={cellTitle('Who', row.actorTitle)}>
                             {row.actorText}
                           </TableCell>
+                          {/*
+                            The branch the row happened in. When it is unknown the
+                            cell says so explicitly — it must never be blank (which
+                            reads as "none") and must never show the branch the
+                            reader is viewing from (which would be a guess). The
+                            muted colour marks it as a caveat rather than a value.
+                          */}
+                          <TableCell
+                            className={row.branchUnknown ? 'text-ink-gray-5 italic' : 'text-ink-gray-8'}
+                            title={cellTitle('Branch', row.branchText)}
+                          >
+                            {row.branchText}
+                          </TableCell>
                           <TableCell title={cellTitle('Details', row.details)}>
                             {row.details ? (
                               <span className="text-ink-gray-6">{row.details}</span>
@@ -319,7 +351,7 @@ export default function AuditLogPage() {
                       ))}
                       {filteredRows.length === 0 && (
                         <TableRow className="hover:bg-transparent">
-                          <TableCell colSpan={5} className="whitespace-normal py-10 text-center text-sm text-ink-gray-6">
+                          <TableCell colSpan={6} className="whitespace-normal py-10 text-center text-sm text-ink-gray-6">
                             No audit events match your search or filters.
                           </TableCell>
                         </TableRow>

@@ -309,6 +309,45 @@ export function actorLabel(actorId: string | null, actorName: string | null): st
 }
 
 /**
+ * The branch a row happened in, as words.
+ *
+ * ⚠ This is the one label that must NOT fall back to anything visible-in-place.
+ *
+ * A null `branchId` means the branch is *unknown*, and unknown is deliberately not
+ * the same as "the branch I am looking at". If this returned the reader's own
+ * branch — or an empty string — the interface would be delivering the guess the
+ * backend refused to make. That is why this returns an explicit marker.
+ *
+ * The three cases, and the order matters, exactly as in `actorLabel`:
+ *
+ * - `branchId` null → `Unknown`. No branch was ever recorded, or it could not be
+ *   resolved for a historical row. The viewer says so rather than inventing one.
+ * - `branchId` set, name resolved → the name.
+ * - `branchId` set, name not resolved (the lookup is best-effort and never fails
+ *   the request) → the raw id. It is ugly, but it is true, and it is the only
+ *   handle left for tracing which branch the row belongs to.
+ *
+ * Branch on `branchId`, never on `branchName`: the name is `null` in the first and
+ * third cases alike.
+ */
+export function branchLabel(branchId: string | null, branchName: string | null): string {
+  if (!branchId) return 'Unknown';
+  if (branchName) return branchName;
+  return branchId;
+}
+
+/**
+ * Whether a row's branch is unknown — so a caller can style it as a caveat.
+ *
+ * Kept next to `branchLabel` so the two cannot drift: a page that renders the
+ * marker from one rule and colours it from another would eventually show the
+ * marker in the ordinary colour, or an ordinary name in the caveat colour.
+ */
+export function isBranchUnknown(branchId: string | null): boolean {
+  return branchId === null;
+}
+
+/**
  * The filter options, generated from the label maps so the two cannot drift.
  *
  * Previously these were two hand-written arrays that had silently fallen behind
