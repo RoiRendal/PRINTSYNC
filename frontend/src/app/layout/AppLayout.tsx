@@ -133,7 +133,7 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
        right. The flex default `align-items: stretch` is what makes the sidebar
        reach from the top of the window to the bottom — it is never given a
        height of its own. */
-    <div className="relative flex h-screen w-full overflow-hidden bg-[var(--app-surface)] text-[var(--app-text)] font-sans dark:text-zinc-100">
+    <div className="relative flex h-screen w-full overflow-hidden bg-[var(--app-surface)] text-[var(--app-text)] font-sans">
       {/* Left sidebar — full height, and the home of the business LOGO (the name
           now lives in the top header's left). On small screens it becomes an
           overlay drawer. It has to sit ABOVE the header (`z-[70]` vs the header's
@@ -169,7 +169,7 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
         <header className="relative z-[60] flex h-12 shrink-0 items-center justify-between border-b border-[var(--app-border-frame)] bg-[var(--app-surface)] px-3 lg:px-5 xl:px-6">
           <div className="flex min-w-0 items-center">
             <span
-              className="truncate text-sm font-semibold text-app-ink dark:text-zinc-100"
+              className="truncate text-sm font-semibold text-app-ink"
               title={businessDisplayName}
             >
               {businessDisplayName}
@@ -190,7 +190,7 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
               onClick={toggleTheme}
               title={`Theme: ${theme}. Click to switch to ${NEXT_THEME_LABEL[theme]}.`}
               aria-label={`Theme is ${theme}. Activate to switch to ${NEXT_THEME_LABEL[theme]}.`}
-              className="rounded-full text-app-text-muted hover:text-app-ink dark:text-zinc-400 dark:hover:text-zinc-100"
+              className="rounded-full text-app-text-muted hover:text-app-ink"
             >
               <ThemeIcon theme={theme} isDark={isDark} />
             </Button>
@@ -204,7 +204,7 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
                 variant="ghost"
                 aria-label="Notifications"
                 aria-expanded={isNotificationsOpen}
-                className="relative rounded-full text-app-text-muted hover:text-app-ink dark:text-zinc-400 dark:hover:text-zinc-100"
+                className="relative rounded-full text-app-text-muted hover:text-app-ink"
               >
                 <Bell className="h-4 w-4" />
                 {/* The count used to sit at `right-1.5 top-1.5` at 16px square —
@@ -266,10 +266,10 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
                   onClick={(e) => e.stopPropagation()}
                 >
                     <div className="border-b px-4 py-3">
-                      <p className="text-sm font-regular leading-tight text-app-ink dark:text-zinc-100">
+                      <p className="text-sm font-regular leading-tight text-app-ink">
                         {currentUser?.name ?? 'Admin'}
                       </p>
-                      <p className="mt-1 text-2xs font-semibold text-app-text-muted dark:text-zinc-500">
+                      <p className="mt-1 text-2xs font-semibold text-app-text-muted">
                         {(currentUser?.role ?? 'admin').replace(/_/g, ' ')}
                       </p>
                       {/* `truncate` is load-bearing: the panel is a fixed 256px,
@@ -348,14 +348,14 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
               onClick={toggleCollapse}
               title={isCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
               aria-label={isCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
-              className="rounded-full text-app-text-muted hover:text-app-ink dark:text-zinc-400 dark:hover:text-zinc-100"
+              className="rounded-full text-app-text-muted hover:text-app-ink"
             >
               {isCollapsed ? <PanelLeft className="h-3.5 w-3.5" /> : <ChevronLeft className="h-3.5 w-3.5" />}
             </Button>
             {/* No wrapper div: the span is the only child, so the flex row
                 already lays it out. The extra box was a leftover from the
                 two-line block (title + 10px sub-label) that used to sit here. */}
-            <span className="block min-w-0 truncate text-xl text-app-ink dark:text-zinc-100">{currentLabel}</span>
+            <span className="block min-w-0 truncate text-xl text-app-ink">{currentLabel}</span>
           </div>
           <ConnectionStatus className="shrink-0" />
         </div>

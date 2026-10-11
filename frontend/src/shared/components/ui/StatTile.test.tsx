@@ -43,13 +43,22 @@ describe('StatTile', () => {
     expect(parts(container).label.className).not.toMatch(/\bdark:text-/);
   });
 
-  it('gives the figure the dark partner the ink token needs', () => {
+  it('needs no dark partner, because the ink token inverts on its own', () => {
     const { container } = render(<StatTile label="Total stock" value={1284} />);
 
-    // The other half of the same rule: `--color-app-ink` is NOT redefined under
-    // `.dark`, so unlike muted it does need a partner or it stays near-black on
-    // a near-black page.
-    expect(parts(container).figure.className).toMatch(/\bdark:text-/);
+    /*
+      ⚠ This test used to assert the OPPOSITE, and the premise it was written on
+      has been fixed rather than the assertion relaxed.
+
+      `--color-app-ink` held #1d1d1f in BOTH themes, so a near-black figure on a
+      near-black page did need an explicit `dark:text-*` partner to stay legible —
+      which is why 87 call sites carried one. It is an alias of `ink-gray-8` now,
+      which reaches #d9d9d9 in dark by itself (12.70:1 on the dark page). A
+      partner here would be a second, weaker source of truth for the same colour,
+      and Phase 3 slice 2 deleted 300 of them across the app.
+    */
+    expect(parts(container).figure.className).toContain('text-app-ink');
+    expect(parts(container).figure.className).not.toMatch(/\bdark:text-/);
   });
 
   it('draws the figure at one size, in ink, and never in a hue', () => {

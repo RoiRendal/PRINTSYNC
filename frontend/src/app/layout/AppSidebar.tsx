@@ -78,7 +78,7 @@ export const Sidebar = ({
         /* Full-height column on the left edge of the shell. It carries the
            right border that separates it from the header/toolbar/body stack, so
            it runs edge to edge rather than sitting in an inset rounded panel. */
-        'flex shrink-0 flex-col overflow-hidden bg-[var(--app-surface-sidebar)] text-app-ink dark:text-zinc-100',
+        'flex shrink-0 flex-col overflow-hidden bg-[var(--app-surface-sidebar)] text-app-ink',
         'border-r border-[var(--app-border-frame)]',
         className,
       )}
@@ -204,7 +204,7 @@ export const Sidebar = ({
             title={isMinimized ? 'Show sidebar labels' : 'Minimize sidebar to icons'}
             aria-label={isMinimized ? 'Restore sidebar' : 'Minimize sidebar'}
             aria-expanded={!isMinimized}
-            className="h-7 w-7 rounded-lg text-app-text-muted hover:text-app-ink dark:text-zinc-400 dark:hover:text-zinc-100"
+            className="h-7 w-7 rounded-lg text-app-text-muted hover:text-app-ink"
           >
             {isMinimized ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
           </Button>

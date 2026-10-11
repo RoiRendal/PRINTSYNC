@@ -30,7 +30,7 @@ export function Pagination({ page, limit, total, onPageChange, className }: Pagi
 
   return (
     <div className={cn('flex items-center justify-between gap-3', className)}>
-      <span className="text-app-text-muted dark:text-zinc-500">
+      <span className="text-app-text-muted">
         Page {page} of {totalPages} ({total} total)
       </span>
       {/*
@@ -50,7 +50,7 @@ export function Pagination({ page, limit, total, onPageChange, className }: Pagi
           onClick={() => onPageChange(page - 1)}
           disabled={!canGoPrevious}
           className={cn(
-            'flex h-7 w-7 items-center justify-center rounded-[var(--radius-button)] bg-[var(--app-surface-sub)] text-app-ink dark:text-zinc-200',
+            'flex h-7 w-7 items-center justify-center rounded-[var(--radius-button)] bg-[var(--app-surface-sub)] text-app-ink',
             !canGoPrevious && 'cursor-not-allowed opacity-40',
             canGoPrevious && 'hover:bg-[var(--app-state-hover-sub)]',
           )}
@@ -60,7 +60,7 @@ export function Pagination({ page, limit, total, onPageChange, className }: Pagi
         </button>
         {getVisiblePages().map((p, index) => (
           p === '...' ? (
-            <span key={`ellipsis-${index}`} className="px-1 text-app-text-muted dark:text-zinc-500">...</span>
+            <span key={`ellipsis-${index}`} className="px-1 text-app-text-muted">...</span>
           ) : (
             <button
               key={p}
@@ -70,8 +70,8 @@ export function Pagination({ page, limit, total, onPageChange, className }: Pagi
               className={cn(
                 'flex h-7 min-w-[2rem] items-center justify-center rounded-[var(--radius-button)] px-1.5 text-sm',
                 page === p
-                  ? 'bg-[var(--app-state-hover-sub)] font-medium text-app-ink dark:text-zinc-100'
-                  : 'bg-[var(--app-surface-sub)] text-app-ink hover:bg-[var(--app-state-hover-sub)] dark:text-zinc-200',
+                  ? 'bg-[var(--app-state-hover-sub)] font-medium text-app-ink'
+                  : 'bg-[var(--app-surface-sub)] text-app-ink hover:bg-[var(--app-state-hover-sub)]',
               )}
             >
               {p}
@@ -83,7 +83,7 @@ export function Pagination({ page, limit, total, onPageChange, className }: Pagi
           onClick={() => onPageChange(page + 1)}
           disabled={!canGoNext}
           className={cn(
-            'flex h-7 w-7 items-center justify-center rounded-[var(--radius-button)] bg-[var(--app-surface-sub)] text-app-ink dark:text-zinc-200',
+            'flex h-7 w-7 items-center justify-center rounded-[var(--radius-button)] bg-[var(--app-surface-sub)] text-app-ink',
             !canGoNext && 'cursor-not-allowed opacity-40',
             canGoNext && 'hover:bg-[var(--app-state-hover-sub)]',
           )}

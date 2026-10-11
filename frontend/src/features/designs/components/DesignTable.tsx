@@ -100,7 +100,7 @@ export function DesignTable({ designs, onEdit, selection, footer }: DesignTableP
                     aria-label={`Select ${design.name}`}
                   />
                 </TableSelectCell>
-                <TableCell className="text-app-ink dark:text-zinc-100" title={cellTitle('Name', design.name)}>
+                <TableCell className="text-app-ink" title={cellTitle('Name', design.name)}>
                   {design.name}
                 </TableCell>
                 <TableCell title={cellTitle('Category', design.category)}>{design.category}</TableCell>
@@ -117,14 +117,14 @@ export function DesignTable({ designs, onEdit, selection, footer }: DesignTableP
                 <TableCell
                   className={
                     design.month === null
-                      ? 'text-app-text-muted dark:text-zinc-500'
-                      : 'text-app-ink dark:text-zinc-100'
+                      ? 'text-app-text-muted'
+                      : 'text-app-ink'
                   }
                   title={cellTitle('Month', design.month === null ? null : monthLabel(design.month))}
                 >
                   {monthLabel(design.month)}
                 </TableCell>
-                <TableCell className="tabular-nums text-app-text-muted dark:text-zinc-500" title={cellTitle('Added', design.createdAt)}>
+                <TableCell className="tabular-nums text-app-text-muted" title={cellTitle('Added', design.createdAt)}>
                   {design.createdAt}
                 </TableCell>
               </TableRow>

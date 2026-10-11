@@ -168,7 +168,7 @@ export function Stepper({
           onClick={() => setDraft(String(value))}
           aria-label={`Quantity for ${ariaLabel}: ${value}. Click to type a value.`}
           className={cn(
-            'h-7 cursor-pointer rounded-[var(--radius-button)] text-center tabular-nums text-sm text-app-ink hover:bg-[var(--app-state-hover-sub)] dark:text-zinc-100',
+            'h-7 cursor-pointer rounded-[var(--radius-button)] text-center tabular-nums text-sm text-app-ink hover:bg-[var(--app-state-hover-sub)]',
             fullWidth ? 'flex-1' : 'w-12',
           )}
         >

@@ -168,7 +168,7 @@ export function PhotoCropModal({ sourceDataUrl, fileName, onCancel, onConfirm }:
       }
     >
       <div className="space-y-4">
-        <p className="text-xs text-app-text-muted dark:text-zinc-500">
+        <p className="text-xs text-app-text-muted">
           Drag to reposition and use the slider to zoom. A profile photo is shown as a square, so
           this is what will be saved for {fileName}.
         </p>

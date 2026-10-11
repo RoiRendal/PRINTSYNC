@@ -162,7 +162,7 @@ export function CustomerSelector({ customers, customerId, customerName, onChange
           <button
             type="button"
             onClick={handleClear}
-            className="absolute right-2 top-1/2 -translate-y-1/2 text-app-text-muted hover:text-app-ink dark:text-zinc-500 dark:hover:text-zinc-300"
+            className="absolute right-2 top-1/2 -translate-y-1/2 text-app-text-muted hover:text-app-ink"
             aria-label="Clear customer"
           >
             <X className="h-3 w-3" aria-hidden="true" />
@@ -179,9 +179,9 @@ export function CustomerSelector({ customers, customerId, customerName, onChange
               onClick={() => handleSelect(customer)}
               className="flex w-full flex-col items-start gap-0.5 px-3 py-2 text-left text-xs hover:bg-[var(--app-state-hover)]"
             >
-              <span className="font-medium text-app-ink dark:text-zinc-100">{customer.name}</span>
+              <span className="font-medium text-app-ink">{customer.name}</span>
               {(customer.phone || customer.email) && (
-                <span className="text-2xs text-app-text-muted dark:text-zinc-400">
+                <span className="text-2xs text-app-text-muted">
                   {customer.phone}{customer.phone && customer.email ? ' · ' : ''}{customer.email}
                 </span>
               )}
@@ -191,7 +191,7 @@ export function CustomerSelector({ customers, customerId, customerName, onChange
       )}
 
       {isOpen && anchor && query && filtered.length === 0 && (
-        <div style={listStyle} className={`${listClasses} px-3 py-2 text-xs text-app-text-muted dark:text-zinc-400`}>
+        <div style={listStyle} className={`${listClasses} px-3 py-2 text-xs text-app-text-muted`}>
           No matching customers. Type to create a new one.
         </div>
       )}

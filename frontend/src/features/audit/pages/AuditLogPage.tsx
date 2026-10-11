@@ -277,7 +277,7 @@ export default function AuditLogPage() {
                            for a row that opens something (InventoryTable's edit).
                            There is no checkbox column here to stop propagation for. */
                         <TableRow key={row.log.id} className="cursor-pointer" onClick={() => setSelected(row.log)}>
-                          <TableCell className="text-app-text-muted dark:text-zinc-500" title={cellTitle('When', row.whenFull)}>
+                          <TableCell className="text-app-text-muted" title={cellTitle('When', row.whenFull)}>
                             {row.whenShort}
                           </TableCell>
                           <TableCell title={cellTitle('What Happened', row.actionText)}>
@@ -291,11 +291,11 @@ export default function AuditLogPage() {
                             tooltip carries the type, the name AND the raw id.
                           */}
                           <TableCell title={cellTitle('Record', row.recordTitle)}>
-                            <span className="text-app-ink dark:text-zinc-200">
+                            <span className="text-app-ink">
                               {row.recordTypeText}
                             </span>
                             {row.recordIdentifier && (
-                              <span className="ml-1.5 text-app-text-muted dark:text-zinc-500">
+                              <span className="ml-1.5 text-app-text-muted">
                                 {row.recordIdentifier}
                               </span>
                             )}
@@ -305,21 +305,21 @@ export default function AuditLogPage() {
                             read time, so the log shows who that account is NOW
                             rather than whoever it was when the row was written.
                           */}
-                          <TableCell className="text-app-ink dark:text-zinc-200" title={cellTitle('Who', row.actorTitle)}>
+                          <TableCell className="text-app-ink" title={cellTitle('Who', row.actorTitle)}>
                             {row.actorText}
                           </TableCell>
                           <TableCell title={cellTitle('Details', row.details)}>
                             {row.details ? (
-                              <span className="text-app-text-muted dark:text-zinc-400">{row.details}</span>
+                              <span className="text-app-text-muted">{row.details}</span>
                             ) : (
-                              <span className="text-app-text-muted dark:text-zinc-500">—</span>
+                              <span className="text-app-text-muted">—</span>
                             )}
                           </TableCell>
                         </TableRow>
                       ))}
                       {filteredRows.length === 0 && (
                         <TableRow className="hover:bg-transparent">
-                          <TableCell colSpan={5} className="whitespace-normal py-10 text-center text-sm text-app-text-muted dark:text-zinc-500">
+                          <TableCell colSpan={5} className="whitespace-normal py-10 text-center text-sm text-app-text-muted">
                             No audit events match your search or filters.
                           </TableCell>
                         </TableRow>

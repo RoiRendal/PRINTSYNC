@@ -443,9 +443,9 @@ export function DateField({
   };
 
   const navButtonClass =
-    'flex h-6 w-6 items-center justify-center rounded-[var(--radius-button)] text-app-text-muted hover:bg-[var(--app-state-hover)] hover:text-app-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-border-control)] dark:text-zinc-400 dark:hover:text-zinc-200';
+    'flex h-6 w-6 items-center justify-center rounded-[var(--radius-button)] text-app-text-muted hover:bg-[var(--app-state-hover)] hover:text-app-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-border-control)]';
   const titleButtonClass =
-    'rounded-[var(--radius-button)] px-1.5 py-0.5 text-sm font-medium text-app-ink hover:bg-[var(--app-state-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-border-control)] dark:text-zinc-100';
+    'rounded-[var(--radius-button)] px-1.5 py-0.5 text-sm font-medium text-app-ink hover:bg-[var(--app-state-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-border-control)]';
 
   /* Shared by the month and year grids: a 3-wide tile that fills its cell. */
   const tileClass = (isSelected: boolean, isDisabled: boolean) =>
@@ -453,8 +453,8 @@ export function DateField({
       'h-9 w-full rounded-[var(--radius-button)] text-center text-sm',
       'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-border-control)]',
       isSelected
-        ? 'bg-[var(--app-state-selected)] font-medium text-app-ink dark:text-zinc-100'
-        : 'text-app-text-muted hover:bg-[var(--app-state-hover)] hover:text-app-ink dark:text-zinc-400 dark:hover:text-zinc-200',
+        ? 'bg-[var(--app-state-selected)] font-medium text-app-ink'
+        : 'text-app-text-muted hover:bg-[var(--app-state-hover)] hover:text-app-ink',
       isDisabled &&
         'cursor-not-allowed opacity-40 hover:bg-transparent dark:hover:bg-transparent',
     );
@@ -480,7 +480,7 @@ export function DateField({
             `--app-border-control`. Only the native calendar it used to summon is
             gone.
           */
-          'w-full rounded-[var(--radius-button)] !border-transparent bg-[var(--app-surface-sub)] px-2 text-sm text-app-ink placeholder:text-[var(--app-text-muted)] transition-shadow duration-fast focus:!border-transparent focus:outline-none focus:!ring-2 focus:!ring-[var(--app-border-control)] dark:text-zinc-100 dark:placeholder:text-zinc-500',
+          'w-full rounded-[var(--radius-button)] !border-transparent bg-[var(--app-surface-sub)] px-2 text-sm text-app-ink placeholder:text-[var(--app-text-muted)] transition-shadow duration-fast focus:!border-transparent focus:outline-none focus:!ring-2 focus:!ring-[var(--app-border-control)] dark:placeholder:text-zinc-500',
           'h-7 cursor-pointer disabled:cursor-not-allowed',
           className,
         )}
@@ -565,7 +565,7 @@ export function DateField({
                 </button>
               )}
               {view === 'years' && (
-                <span className="px-1.5 text-sm font-medium text-app-ink dark:text-zinc-100">
+                <span className="px-1.5 text-sm font-medium text-app-ink">
                   {yearRangeLabel}
                 </span>
               )}
@@ -590,7 +590,7 @@ export function DateField({
                       aria-label={[
                         'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday',
                       ][index]}
-                      className="py-0.5 text-center text-2xs text-app-text-muted dark:text-zinc-500"
+                      className="py-0.5 text-center text-2xs text-app-text-muted"
                     >
                       {initial}
                     </span>
@@ -629,8 +629,8 @@ export function DateField({
                             // Selected is one grey step — the app's rule for a
                             // chosen state (R23), never the accent.
                             isSelected
-                              ? 'bg-[var(--app-state-selected)] font-medium text-app-ink dark:text-zinc-100'
-                              : 'text-app-text-muted hover:bg-[var(--app-state-hover)] hover:text-app-ink dark:text-zinc-400 dark:hover:text-zinc-200',
+                              ? 'bg-[var(--app-state-selected)] font-medium text-app-ink'
+                              : 'text-app-text-muted hover:bg-[var(--app-state-hover)] hover:text-app-ink',
                             isOtherMonth && !isSelected && 'opacity-60',
                             isDisabled &&
                               'cursor-not-allowed text-[var(--app-text-muted)] opacity-40 hover:bg-transparent',
@@ -691,7 +691,7 @@ export function DateField({
                 type="button"
                 disabled={!todayIsSelectable}
                 onClick={() => commit(today)}
-                className="w-full rounded-[var(--radius-button)] px-2 py-1 text-left text-2xs text-app-ink hover:bg-[var(--app-state-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-border-control)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent dark:text-zinc-100"
+                className="w-full rounded-[var(--radius-button)] px-2 py-1 text-left text-2xs text-app-ink hover:bg-[var(--app-state-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-border-control)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
               >
                 Today
               </button>

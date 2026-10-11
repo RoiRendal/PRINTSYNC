@@ -65,10 +65,10 @@ const sizeClasses: Record<'sm' | 'md', string> = {
   to press". Hue still wins where it carries meaning of its own — see the
   `selectedClassName` escape hatch the forecast switch uses for Income/Expenses.
 */
-const defaultSelected = 'bg-[var(--app-state-hover-sub)] text-app-ink dark:text-zinc-100';
+const defaultSelected = 'bg-[var(--app-state-hover-sub)] text-app-ink';
 
 const unselected =
-  'text-app-text-muted hover:bg-[var(--app-state-hover)] dark:text-zinc-400 dark:hover:bg-[var(--app-tint-neutral)]';
+  'text-app-text-muted hover:bg-[var(--app-state-hover)] dark:hover:bg-[var(--app-tint-neutral)]';
 
 /**
  * A small switch between mutually exclusive options: Retail/Custom, the period

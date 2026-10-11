@@ -189,8 +189,8 @@ export function UserImageGrid({
                     */}
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <h3 className="truncate text-sm font-semibold text-app-ink dark:text-zinc-100">{user.name}</h3>
-                        <p className="mt-1 truncate text-2xs text-app-text-muted dark:text-zinc-500">{user.position || '—'}</p>
+                        <h3 className="truncate text-sm font-semibold text-app-ink">{user.name}</h3>
+                        <p className="mt-1 truncate text-2xs text-app-text-muted">{user.position || '—'}</p>
                       </div>
                       <StatusLabel tone={user.role === 'admin' ? 'purple' : 'accent'} className="shrink-0 text-2xs">
                         {user.role}
@@ -204,10 +204,10 @@ export function UserImageGrid({
                       as a row is.
                     */}
                     <div className="mt-3 flex items-baseline justify-between gap-2 border-t border-[var(--app-border-hairline)] pt-2">
-                      <span className="truncate text-2xs text-app-text-muted dark:text-zinc-400">
+                      <span className="truncate text-2xs text-app-text-muted">
                         {user.email}
                       </span>
-                      <span className="shrink-0 text-2xs text-app-ink dark:text-zinc-200">
+                      <span className="shrink-0 text-2xs text-app-ink">
                         {branchName(user.branchId)}
                       </span>
                     </div>

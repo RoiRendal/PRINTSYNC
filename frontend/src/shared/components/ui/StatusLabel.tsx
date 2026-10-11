@@ -19,8 +19,8 @@ import type { BadgeVariant } from './Badge';
  * same red.
  */
 const toneClasses: Record<BadgeVariant, string> = {
-  neutral: 'text-app-text-muted dark:text-zinc-400',
-  gray: 'text-app-text-muted dark:text-zinc-400',
+  neutral: 'text-app-text-muted',
+  gray: 'text-app-text-muted',
   accent: 'text-app-accent dark:text-app-accent-soft',
   green: 'text-green-700 dark:text-green-300',
   red: 'text-app-danger dark:text-red-300',

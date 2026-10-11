@@ -77,8 +77,8 @@ export function POSCatalog({
                 // status chips and the segmented control. Border keeps its 1px
                 // box but takes the fill's colour, so only the hue changes.
                 activeCategory === cat
-                  ? 'border-[var(--app-state-hover-sub)] bg-[var(--app-state-hover-sub)] text-app-ink dark:text-zinc-100'
-                  : 'text-app-text-muted hover:border-[var(--app-border-control)] hover:text-app-accent dark:text-zinc-400 dark:hover:text-app-accent-soft',
+                  ? 'border-[var(--app-state-hover-sub)] bg-[var(--app-state-hover-sub)] text-app-ink'
+                  : 'text-app-text-muted hover:border-[var(--app-border-control)] hover:text-app-accent dark:hover:text-app-accent-soft',
               )}
             >
               {cat}
@@ -109,7 +109,7 @@ export function POSCatalog({
               {product.imageUrl ? (
                 <img src={product.imageUrl} alt={product.name} className="h-full w-full object-cover" />
               ) : (
-                <div className="flex flex-col items-center text-app-text-muted group-hover:text-app-accent dark:text-zinc-600 dark:group-hover:text-app-accent-soft">
+                <div className="flex flex-col items-center text-app-text-muted group-hover:text-app-accent dark:group-hover:text-app-accent-soft">
                   <ShoppingBag className="h-9 w-9 stroke-1" aria-hidden="true" />
                   <span className="mt-1 text-3xs">No image</span>
                 </div>
@@ -128,13 +128,13 @@ export function POSCatalog({
               <span
                 className={cn(
                   'absolute right-1.5 top-1.5 rounded-full bg-[var(--app-surface-raised)] px-2 py-0.5 tabular-nums text-2xs font-regular',
-                  stockFigureClass(product) ?? 'text-app-text-muted dark:text-zinc-400',
+                  stockFigureClass(product) ?? 'text-app-text-muted',
                 )}
               >
                 {product.stock}
               </span>
             </div>
-            <h3 className="truncate text-xs font-semibold text-app-ink dark:text-zinc-100 xl:text-xs">{product.name}</h3>
+            <h3 className="truncate text-xs font-semibold text-app-ink xl:text-xs">{product.name}</h3>
             {/*
               Three cues: image, name, price. The `+` glyph is gone — the whole
               tile is already the button, so the plus was a second affordance
@@ -147,9 +147,9 @@ export function POSCatalog({
               is part of the item, not of this tile, so it is set on the product
               and not here.
             */}
-            <p className="mt-2 tabular-nums text-2xs font-medium text-app-ink dark:text-zinc-100 xl:text-xs">
+            <p className="mt-2 tabular-nums text-2xs font-medium text-app-ink xl:text-xs">
               {currencySymbol}{product.price.toFixed(2)}
-              <span className="font-medium text-app-text-muted dark:text-zinc-400"> / {product.uom}</span>
+              <span className="font-medium text-app-text-muted"> / {product.uom}</span>
             </p>
           </button>
         ))}

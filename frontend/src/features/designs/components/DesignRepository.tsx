@@ -557,8 +557,8 @@ export function DesignRepository() {
                     title={`${design.name} — click to edit`}
                   >
                     <div className="min-w-0">
-                      <h3 className="truncate text-sm font-semibold text-app-ink dark:text-zinc-100">{design.name}</h3>
-                      <p className="mt-1 text-2xs text-app-text-muted dark:text-zinc-500">Added {design.createdAt}</p>
+                      <h3 className="truncate text-sm font-semibold text-app-ink">{design.name}</h3>
+                      <p className="mt-1 text-2xs text-app-text-muted">Added {design.createdAt}</p>
                     </div>
                     {/*
                       Category first, then the owner's month — the same order the
@@ -605,14 +605,14 @@ export function DesignRepository() {
                 {addPreviewUrl ? (
                   <img src={addPreviewUrl} alt={newDesign.name || 'Design preview'} className="h-full w-full object-contain" />
                 ) : (
-                  <div className="flex flex-col items-center gap-2 p-5 text-center text-app-text-muted dark:text-zinc-500">
+                  <div className="flex flex-col items-center gap-2 p-5 text-center text-app-text-muted">
                     <ImageIcon className="h-14 w-14 opacity-40" aria-hidden="true" />
                     <span className="text-2xs font-regular">No image yet</span>
                   </div>
                 )}
               </div>
               <Input id="design-image-add" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="h-auto cursor-pointer py-2 text-xs file:mr-3 file:rounded-full file:border-0 file:bg-app-accent file:px-3 file:py-1.5 file:text-2xs file:font-regular file:text-[var(--app-accent-ink)]" onChange={(event) => handleAddAssetSelected(event.target.files?.[0])} />
-              {addAsset && <p className="text-2xs text-app-text-muted dark:text-zinc-500">Selected: {addAsset.name}</p>}
+              {addAsset && <p className="text-2xs text-app-text-muted">Selected: {addAsset.name}</p>}
               {assetError && <InlineAlert variant="inline" message={assetError} />}
             </div>
 
@@ -644,9 +644,9 @@ export function DesignRepository() {
                   <img src={editPreviewUrl ?? editDesignData.imageUrl} alt={editDesignData.name} className="h-full w-full object-contain" />
                 </div>
                 <Input id="design-image-edit" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="h-auto cursor-pointer py-2 text-xs file:mr-3 file:rounded-full file:border-0 file:bg-app-accent file:px-3 file:py-1.5 file:text-2xs file:font-regular file:text-[var(--app-accent-ink)]" onChange={(event) => handleEditAssetSelected(event.target.files?.[0])} />
-                {editAsset && <p className="text-2xs text-app-text-muted dark:text-zinc-500">Selected: {editAsset.name}</p>}
+                {editAsset && <p className="text-2xs text-app-text-muted">Selected: {editAsset.name}</p>}
                 {assetError && <InlineAlert variant="inline" message={assetError} />}
-                <p className="text-2xs leading-relaxed text-app-text-muted dark:text-zinc-500">Choose a file to replace the artwork. Leave it empty and the current image is kept.</p>
+                <p className="text-2xs leading-relaxed text-app-text-muted">Choose a file to replace the artwork. Leave it empty and the current image is kept.</p>
               </div>
 
               <div className="space-y-4">
@@ -663,7 +663,7 @@ export function DesignRepository() {
                 */}
                 <div className="space-y-1.5">
                   <Label as="span">Created Date</Label>
-                  <p className="tabular-nums text-sm text-app-ink dark:text-zinc-100">{editDesignData.createdAt}</p>
+                  <p className="tabular-nums text-sm text-app-ink">{editDesignData.createdAt}</p>
                 </div>
               </div>
             </div>
