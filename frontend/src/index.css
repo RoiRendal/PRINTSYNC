@@ -221,8 +221,8 @@
      near-black label does not vanish on a dark page. It is a separate token
      rather than a `.dark` override of `-accent`, because certain fills are
      legitimately painted with `bg-app-accent` in both themes. */
-  --color-app-accent: #171717;
-  --color-app-accent-hover: #2f2f33;
+  --color-app-accent: var(--color-surface-gray-10);
+  --color-app-accent-hover: var(--color-surface-gray-9);
   --color-app-accent-soft: #aeaeb2;
 
   /* The status hues. Fixed across both themes: a status is a hue, and "green"
@@ -295,9 +295,8 @@
      muted pair here is overridden in `.dark` so the 179 `text-app-text-muted`
      sites inherit a dark-mode-safe grey without each carrying its own
      `dark:` utility. */
-  --color-app-ink: #1d1d1f;
-  /* Darkened from #86868b to improve light-mode readability while keeping a muted hierarchy. */
-  --color-app-text-muted: #555558;
+  --color-app-ink: var(--color-ink-gray-8);
+  --color-app-text-muted: var(--color-ink-gray-6);
 
   /* No `--color-*` token exists for a border. Borders come from the `--app-*`
      tokens in `:root` / `.dark`, which the base layer applies as the default
@@ -320,84 +319,96 @@
 
 :root {
   color-scheme: light;
-  --app-surface: #f5f5f7;
-  --app-surface-raised: #ffffff;
-  /* The sidebar's own step off the page — one clear step darker in BOTH modes, so
-     the left column reads as its own panel before its right border is even
-     considered.
+  /* ========================================================================
+     PHASE 3 — the chrome is now an ALIAS LAYER over ERPNext's ramps.
+     ========================================================================
 
-     Light is now dark enough that it sits BELOW --app-state-hover (#ececef).
-     Reusing that token here would make a hovered row *lighter* than the sidebar
-     it sits on, at 1.008:1 — invisible, and backwards. So the sidebar carries
-     its own hover/selected steps, stepped from the sidebar rather than from the
-     page. Measured: sidebar vs page 1.09:1, vs hover ~1.09:1, vs selected
-     ~1.18:1 — a visible tint AND better feedback than the previous, lighter
-     sidebar managed. Dark keeps the global values exactly, so dark is untouched. */
-  --app-surface-sidebar: #ebebee;
-  --app-state-hover-sidebar: #e2e2e6;
-  --app-state-selected-sidebar: #d9d9de;
-  --app-text: #1d1d1f;
-  --app-text-muted: #555558;
+     Every token below used to carry its own hand-picked value and its own
+     measured rationale. They are now aliases of `--color-surface-*`,
+     `--color-ink-*` and `--color-outline-*`, which live in
+     `styles/espresso-tokens.css` — so the app's greys ARE the reference's greys,
+     and there is nothing left here to justify or to drift.
+
+     ⚠ **The page is WHITE now.** `--app-surface` aliases `--color-surface-base`,
+     which is #ffffff in light — that is the whole point of the change. Cards are
+     also white, so what separates them is the ELEVATION added in Phase 2 plus
+     the hairline, not a grey canvas behind them. On a white page an un-elevated
+     white card would be invisible, which is why Phase 2 had to land first.
+
+     ⚠ **The `.dark` overrides for these tokens are GONE**, and that is the other
+     half of the change: a ramp inverts itself, so a second declaration per token
+     per theme was 17 chances to disagree. The measured ratios, all computed
+     against the new canvas:
+
+       body ink on the page        17.93:1 light   12.70:1 dark   (floor 4.5)
+       muted ink on the page        7.81:1 light    6.29:1 dark   (floor 4.5)
+       the control edge             4.17:1 light    4.18:1 dark   (floor 3.0)
+
+     ⚠ **The control edge deliberately does NOT take the step nearest in value.**
+     `--color-outline-gray-4` (#999999) is the closest grey to the old #8e8e93,
+     and it measures **2.85:1 on white — under the 3:1 floor** this token exists
+     to clear. `outline-gray-5` is the nearest step that HOLDS the floor, in both
+     themes, so that is what it aliases. Do not "tidy" it to -4.
+
+     ⚠ Still on their own values, for the next slice: the badge tints, the status
+     hues, `--color-app-accent-soft`, the low-stock pair, the scrims, the
+     selection wash and the checkbox glyphs. */
+  --app-surface: var(--color-surface-base);
+  --app-surface-raised: var(--color-surface-elevation-1);
+  --app-surface-sidebar: var(--color-surface-gray-1);
+  --app-state-hover-sidebar: var(--color-surface-gray-3);
+  --app-state-selected-sidebar: var(--color-surface-gray-4);
+  --app-text: var(--color-ink-gray-8);
+  --app-text-muted: var(--color-ink-gray-6);
   /* The default border colour for every element, so it is the largest single
      source of borders in the app — every divider inherits it. Solid, and the
-     same value as the explicit hairline token. (It is also the only border
-     colour that exists: there is no `--color-*` pair for it, because borders
-     are painted through these `--app-*` tokens rather than through a Tailwind
-     `border-*` theme key.) */
-  --app-hairline: #d5d5da;
+     same value as the explicit hairline token.
+
+     ⚠ It is now `outline-gray-1` (#ededed), which is much fainter than the
+     #d5d5da it replaced — 1.17:1 on the new white page. That is deliberate and
+     it is what the reference does: ERPNext's own `--border-color` is
+     `outline-gray-1`, because a DIVIDER is not a control edge and WCAG's 3:1
+     floor does not apply to it. The separation it used to carry has moved to
+     the elevation (Phase 2). The old value was only 1.46:1 anyway, so this is a
+     change of degree, not of kind. */
+  --app-hairline: var(--color-outline-gray-1);
   --app-selection-bg: rgb(110 110 115 / 0.16);
   --app-selection-text: #3a3a3c;
 
-  /* Flat surface ladder — replaces the glass fills, which measured only 1.03:1 to
-     1.09:1 against the page and so were never what separated a panel from it.
-     Once the fill is solid, the BORDER carries the separation: a card is 1.09:1
-     from the page no matter what it is filled with. Ratios below are measured. */
-  --app-surface-sub: #ececef;        /* toolbars, table headers, segmented tracks */
-  --app-state-hover: #ececef;        /* 1.18:1 on raised — stronger than the 1.12:1 of the old 5%-black hover tint */
-  --app-state-hover-sub: #dedee3;    /* hover on a -sub parent */
-  /* The selected nav row. Deliberately not the accent colour: the row's own fill
-     is the only thing that changes when an item is selected, so the icon and the
-     label keep one colour in both states. A light grey here, a dark one in dark
-     mode — same role, opposite steps, and deliberately not the same value. */
-  --app-state-selected: #e3e3e8;     /* light step */
-  --app-border-hairline: #d5d5da;    /* internal dividers */
-  /* The placeholder fill: a block standing in for content that has not arrived.
-     ERPNext calls the same thing `--skeleton-bg` (`= --surface-gray-2`, #f3f3f3
-     on white) and paints its `.es-skeleton` with `--surface-gray-3` (#ededed).
-
-     It is NOT `--app-surface-sub`. That token is #ececef in light, which on the
-     sidebar's #ebebee measures 1.005:1 — a placeholder there would be invisible,
-     and the sidebar is exactly where the boot skeleton puts its pills. So the
-     fill needs its own value, dark enough to read on the darkest surface it
-     lands on (the sidebar) while still reading on a white card. Measured, light:
-     1.29:1 on a raised card, 1.19:1 on the page, 1.09:1 on the sidebar. */
-  --app-skeleton: #e2e2e7;
+  /* The flat surface ladder, now read straight off the ramp: a panel is one step
+     off the page, a hover is one more. */
+  --app-surface-sub: var(--color-surface-gray-2);       /* toolbars, table headers, segmented tracks */
+  --app-state-hover: var(--color-surface-gray-2);
+  --app-state-hover-sub: var(--color-surface-gray-3);   /* hover on a -sub parent */
+  --app-state-selected: var(--color-surface-gray-3);    /* the selected nav row */
+  --app-border-hairline: var(--color-outline-gray-1);   /* internal dividers */
+  /* The placeholder fill. ERPNext paints its own `.es-skeleton` with
+     `--surface-gray-3`, so this is now literally that step rather than a value
+     chosen to clear the sidebar by hand. */
+  --app-skeleton: var(--color-surface-gray-3);
   /* The control edge — the border on a focusable control, and the colour of the
      focus ring itself.
 
-     THIS LIGHT DECLARATION WAS MISSING. The token was declared only inside
-     `.dark`, so in light mode `var(--app-border-control)` was undefined and every
-     declaration that read it became invalid at computed-value time: a
-     `box-shadow: … 2px var(--app-border-control)` resolved to `box-shadow: none`,
-     which silently removed the focus ring from Button, Checkbox and the Modal
-     close button for every light-theme user — a WCAG 2.4.7 failure on the app's
-     main interactive controls. A `border: 1px solid var(…)` shorthand resolved to
-     no border at all, and the five `hover:border-[var(…)]` sites fell back to
-     `currentColor` instead of a grey. Verified in Chromium: with the variable
-     undefined the ring computes to `none`; with this value it computes to
-     `rgb(142, 142, 147) 0 0 0 2px`.
+     ⚠ **`outline-gray-5`, not the nearer-in-value `-4`.** `outline-gray-4`
+     (#999999) is the closest grey to the #8e8e93 this replaces, and it measures
+     **2.85:1 on white — under the 3:1 floor** (WCAG 1.4.11) that this token
+     exists to clear. It was already documented here that ERPNext's own
+     `--gray-500` (#999999) fails that floor, which is why the app had picked a
+     darker value in the first place. `-5` (#7c7c7c) measures 4.17:1 on the white
+     page and 4.18:1 on the dark one, so it holds the floor in both themes and is
+     still the nearest step that does.
 
-     #8e8e93 is the intended value in both themes, which is why dark already
-     carried it: it measures 3.26:1 on a white card and 4.27:1 on the dark raised
-     surface, both clearing the 3:1 floor for a control edge. */
-  --app-border-control: #8e8e93;
-  /* One step LIGHTER than --app-border-control in light mode, one step DARKER
-     than it in dark. (The direction was documented backwards: #bbbbbb against
-     #8e8e93 is lighter, not darker, and #4a4a4a against #8e8e93 is darker, not
-     lighter — the values were always right, the sentence was not.) The single
-     structural colour that crosses over like this, which is why it carries its
-     own name rather than a shared -strong / -weak variant. */
-  --app-border-frame: #bbbbbb;
+     The light declaration is no longer a special case: the ramp inverts, so one
+     alias replaces the light value AND the `.dark` override that used to repeat
+     it. (The history is worth keeping: this token was once declared ONLY in
+     `.dark`, which made every light-mode focus ring silently compute to
+     `box-shadow: none` — a WCAG 2.4.7 failure on the app's main controls, and
+     invisible to grep.) */
+  --app-border-control: var(--color-outline-gray-5);
+  /* The frame is one step lighter than the control edge in light mode and one
+     step darker in dark — which is now exactly what the ramp does on its own, so
+     the crossover that used to need its own name needs only an alias. */
+  --app-border-frame: var(--color-outline-gray-2);
 
   /* Muted text. `--app-text-muted` (#555558) is the source of truth; the -sub
      step carries the same light value and is the one a muted label on a -sub
@@ -411,9 +422,12 @@
      5.42:1). Preserved here so the work is not rediscovered. */
 
   /* Text and icons sitting ON the accent fill. This cannot be written literally
-     as `text-white`: the accent inverts in dark mode (see `.dark` below), and
-     white on the inverted light fill measures 1.09:1. Ink on it is 16.47:1. */
-  --app-accent-ink: #ffffff;
+     as `text-white`: the accent inverts in dark mode, and white on the inverted
+     light fill measures 1.09:1.
+
+     `ink-base` is the ramp's own name for exactly this pairing — white in light,
+     #171717 in dark — so it inverts from one declaration instead of two. */
+  --app-accent-ink: var(--color-ink-base);
 
   /* The checkbox is DRAWN, not borrowed from the OS — see `.app-checkbox` in
      the utilities layer. ERPNext paints its own box, and the two glyphs below
@@ -495,38 +509,15 @@
 
 .dark {
   color-scheme: dark;
-  --app-surface: #1c1c1e;
-  --app-surface-raised: #2c2c2e;
-  /* Dark partner for the sidebar tint — the same "one small step off the page"
-     role, stepped darker rather than lighter so the direction matches light. */
-  --app-surface-sidebar: #171719;
-  /* Dark is already right, so these deliberately repeat the global values: the
-     sidebar's own steps exist for light mode's sake, and dark must not shift. */
-  --app-state-hover-sidebar: #3a3a3c;
-  --app-state-selected-sidebar: #48484a;
-  --app-text: #f5f5f7;
-  --app-text-muted: #98989d;
-  --app-hairline: #48484a;
+  /* ⚠ The chrome tokens are deliberately ABSENT from this block now.
+     Every one of them is an alias of a ramp step, and a ramp inverts itself — so
+     a `.dark` override for any of them would be a second source of truth that
+     can only ever disagree with the first. Seventeen declarations went with it.
+     What is left is the handful of tokens that are genuinely not ramp values:
+     the selection wash, the badge tints, the status hues, the low-stock pill, the
+     checkbox glyphs and the dialog dim. */
   --app-selection-bg: rgb(142 142 147 / 0.24);
   --app-selection-text: #f5f5f7;
-
-  /* Dark partners for the flat ladder. The default --app-text-muted (#98989d)
-     measures 3.95:1 on -sub, below the 4.5:1 floor, so a muted label on a -sub
-     surface uses #aeaeb2 (5.13:1). The -sub muted step lives as this bare value
-     rather than a token because nothing reads it yet. */
-  --app-surface-sub: #3a3a3c;
-  --app-state-hover: #3a3a3c;        /* 1.23:1 on raised — matches the old 6%-white hover tint at 1.21:1 */
-  --app-state-hover-sub: #48484a;
-  --app-state-selected: #48484a;     /* dark step — one step up from the surface, never the light value */
-  /* The dark partner of the placeholder fill above, and the direction is
-     inverted on purpose: dark mode's page is the DARKEST surface, so a
-     placeholder has to step UP off it rather than down. Measured: 1.33:1 on a
-     raised card, 1.62:1 on the page, 1.71:1 on the sidebar — the pills read a
-     little stronger here than in light, which is what the reference does too. */
-  --app-skeleton: #3f3f42;
-  --app-border-hairline: #48484a;
-  --app-border-control: #8e8e93;     /* 4.27:1 on raised */
-  --app-border-frame: #4a4a4a;       /* 2.98:1 on the page — matched to the light step */
 
   /* Dark badge tints, composited over the raised surface. The gray one is the
      reason the gray badge's dark text had to move up a step: the old text measured
@@ -542,31 +533,22 @@
   --app-tint-gray: #3d3d3f;
   --app-tint-amber: #4b422c;
 
-  /* The accent inverts after dark. Near-black on this theme's #1c1c1e surface
-     measures 1.05:1 — the fill would be invisible — so the accent becomes the
-     light step and the ink on it becomes dark. Every `bg-app-accent` /
-     `text-app-accent` utility follows these two variables, so the 57 usages
-     across the app invert without being touched one by one.
-     `-accent-hover` stays one step STRONGER than `-accent` here too: the
-     light-mode pair runs dark -> darker, this pair runs light -> less light. */
-  --color-app-accent: #f5f5f7;
-  --color-app-accent-hover: #d8d8dc;
-  /* Deliberately absent, and this is the one gap that matters.
+  /* The accent, the muted text and the accent ink are ALSO absent — all three are
+     ramp aliases now and all three invert on their own.
 
-     `--color-app-accent-soft` is NOT redeclared here. It is the accent used as
-     a foreground at the weakest readable weight in dark mode, so it is only
-     ever written in a `dark:` variant and does not need a second definition.
-     Reaching for `text-app-accent-soft` without one would paint #aeaeb2 on the
-     dark page — 7.5:1, so legible, but not the intended pairing.
+     That is the substantive win of this slice. `--color-app-ink` used to hold
+     #1d1d1f in BOTH themes, which is why 87 call sites carry a
+     `dark:text-zinc-100` partner and 88 more carry `dark:text-zinc-500` after
+     `text-app-text-muted`. Those partners are redundant now — the token reaches a
+     readable step in dark by itself. They are deliberately left in place in this
+     PR, which changes the token layer and nothing else; deleting them is the next
+     slice.
 
-     The status hues above are also absent: they are fixed, and dark call sites
-     pair them with an explicit `dark:text-*` step instead. */
-  /* Dark partner for the muted-text token. Without this the token kept its light value (#555558) and
-     rendered at 2.29:1 on the dark page — effectively invisible. zinc-400 clears the 4.5:1 floor
-     (6.64:1 on the page, 5.44:1 on a raised card) and matches the `dark:text-zinc-400` the other 176
-     uses already pair with this token, so the 10 labels that had no dark override now read the same
-     grey as their siblings. */
-  --color-app-text-muted: #a1a1aa;
+     ⚠ `--color-app-accent-soft` is NOT an alias and stays on its own value. It is
+     the accent as a FOREGROUND at the weakest readable weight, used only in
+     `dark:` variants, and the ramp has no step that matches it in both themes —
+     `ink-gray-4` would land at 4.18:1 on the dark page, under the 4.5:1 floor for
+     text. It needs a measured choice of its own, so it belongs with the hues. */
   /* The low-stock pill, dark half.
 
      Unlike the `--color-app-text-muted` override above, this is NOT a
@@ -578,7 +560,6 @@
      value in both themes (8.73:1 here), which is the whole reason the fill can be
      tuned per theme without touching a single call site. */
   --color-app-low-stock: #fbbf24;
-  --app-accent-ink: #171717;
 
   /* The dark tick, black on the light fill. ERPNext ships exactly this pair
      (`$check-icon` white / `$check-icon-dark` black) because the accent inverts
