@@ -43,7 +43,9 @@ describe('canAccess — the analytics area is closed to staff', () => {
   it('still lets a staff account reach the pages it does have', () => {
     signInWith(STAFF_PAGE_ACCESS);
 
-    for (const path of ['/', '/orders', '/inventory', '/pos', '/customers']) {
+    // `/dashboard`, not `/` — the bare address is the public front door, so the
+    // dashboard is no longer the root path.
+    for (const path of ['/dashboard', '/orders', '/inventory', '/pos', '/customers']) {
       expect(useAuthStore.getState().canAccess(path)).toBe(true);
     }
   });

@@ -50,7 +50,13 @@ export const STAFF_PAGE_ACCESS: PageAccessKey[] = [
 ];
 
 export const NAV_ITEMS: NavItem[] = [
-  { key: 'dashboard', label: 'Dashboard', path: '/', icon: LayoutDashboard },
+  /*
+   * ⚠ Not `'/'` any more. The bare address is the public front door — a static
+   * page the API serves before the SPA (see `resolveLandingDir` in
+   * `backend/src/app.ts`) — so the application's home had to move somewhere the
+   * SPA actually owns. Signing in lands here.
+   */
+  { key: 'dashboard', label: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
   { key: 'orders', label: 'Orders', path: '/orders', icon: ClipboardList },
   { key: 'inventory', label: 'Inventory', path: '/inventory', icon: Box },
   { key: 'pos', label: 'Point of Sale', path: '/pos', icon: ShoppingCart },
@@ -70,8 +76,12 @@ export const NAV_ITEMS: NavItem[] = [
  *
  * `'/'` is deliberately excluded from the parent search. Every path starts with
  * it, so leaving it in would resolve every unrecognised route to `dashboard` and
- * quietly widen the permission check below to "everyone". The exact match
- * already covers the root.
+ * quietly widen the permission check below to "everyone".
+ *
+ * No entry is `'/'` today — the root is the public front door, and the
+ * application's home is `/dashboard` — so the guard cannot currently fire. It
+ * stays because it is cheap and the failure it prevents is silent: the moment a
+ * `'/'` nav entry is added back, every unknown path would become `dashboard`.
  */
 export function getNavItem(path: string): NavItem | undefined {
   const normalizedPath = path === '' ? '/' : path;

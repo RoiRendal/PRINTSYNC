@@ -530,10 +530,24 @@ h1 {
   margin: 16px 0 10px;
 }
 
+/* The un-filled part of the bar, and why it is not `--sub`.
+ *
+ * `--sub` (#ececef) measures 1.18:1 against this card's white fill — and 1.25:1
+ * in dark — so the last three stages were effectively invisible and the bar read
+ * as one dark block over the left half, contradicting the legend under it. The
+ * floor for a graphical object is 3:1.
+ *
+ * `--control` is the application's own value for exactly this job: #8e8e93,
+ * which it documents as 3.26:1 on a white card and 4.27:1 on the dark raised
+ * surface. Reusing the app's token rather than inventing a grey.
+ *
+ * Note this is the progress bar only. The row skeletons and the panel lines
+ * elsewhere still use `--sub` deliberately — faint is correct for a placeholder,
+ * wrong for a thing that is meant to be read. */
 .mock__phase {
   height: 4px;
   border-radius: 2px;
-  background: var(--sub);
+  background: var(--control);
 }
 
 .mock__phase[data-done],
@@ -621,12 +635,26 @@ h3 {
   letter-spacing: -0.01em;
 }
 
-/* ----------------------------------------------------------- what's inside */
+/* ------------------------------------------------------------ what we print */
 
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: 16px;
+}
+
+/* Three columns for the five service cards.
+ *
+ * The shared grid gives four columns at this width, which leaves the fifth card
+ * alone on a second row — and the section directly below has a clean four in a
+ * row, so the orphan was visible rather than merely untidy. Three columns makes
+ * it 3 + 2.
+ *
+ * Only the service cards use it. The other grids are sized by their own card
+ * counts — four process steps, two branches, three contact methods — and all
+ * three already fill their last row. */
+.cards--three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .card {
@@ -709,149 +737,6 @@ a.card h3 {
   color: var(--muted);
 }
 
-/* ------------------------------------------------------------------ live -- */
-
-.live-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
-  gap: 48px;
-  align-items: center;
-}
-
-.facts {
-  display: grid;
-  gap: 14px;
-  margin-top: 24px;
-}
-
-.fact {
-  display: grid;
-  grid-template-columns: 18px minmax(0, 1fr);
-  gap: 12px;
-  align-items: start;
-  font-size: 14px;
-  color: var(--muted);
-}
-
-.fact::before {
-  content: '';
-  width: 6px;
-  height: 6px;
-  margin-top: 9px;
-  border-radius: 50%;
-  background: var(--control);
-}
-
-.fact strong {
-  color: var(--text);
-  font-weight: 500;
-}
-
-.screens {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  align-items: stretch;
-}
-
-.screen {
-  padding: 14px;
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-card);
-  background: var(--raised);
-}
-
-.screen__label {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 11px;
-  color: var(--muted);
-  margin-bottom: 12px;
-}
-
-.screen__label b {
-  color: var(--text);
-  font-weight: 500;
-}
-
-.screen__lines {
-  display: grid;
-  gap: 7px;
-}
-
-.screen__lines i {
-  display: block;
-  height: 7px;
-  border-radius: 3px;
-  background: var(--sub);
-}
-
-.screen__lines i:nth-child(2) {
-  width: 78%;
-}
-
-.screen__lines i:nth-child(3) {
-  width: 56%;
-}
-
-/* ----------------------------------------------------------------- roles -- */
-
-.roles {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 16px;
-}
-
-.role {
-  padding: 24px;
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-card);
-  background: var(--raised);
-}
-
-.role__head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 4px;
-}
-
-.role__scope {
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.role p {
-  font-size: 14px;
-  color: var(--muted);
-}
-
-.role ul {
-  display: grid;
-  gap: 7px;
-  margin-top: 16px;
-}
-
-.role li {
-  display: grid;
-  grid-template-columns: 14px minmax(0, 1fr);
-  gap: 10px;
-  font-size: 13px;
-  color: var(--muted);
-}
-
-.role li::before {
-  content: '';
-  width: 5px;
-  height: 5px;
-  margin-top: 8px;
-  border-radius: 50%;
-  background: var(--control);
-}
-
 .note {
   margin-top: 24px;
   padding: 14px 16px;
@@ -867,81 +752,101 @@ a.card h3 {
   font-weight: 500;
 }
 
-/* ---------------------------------------------------------------- sign-in -- */
-
-.cta {
-  padding: 72px 0 80px;
-  border-top: 1px solid var(--hairline);
-}
-
-.cta__panel {
-  padding: 48px 40px;
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-card);
-  background: var(--raised);
-  text-align: center;
-}
-
-.cta__panel h2 {
-  margin-bottom: 10px;
-}
-
-.cta__panel p {
-  margin: 0 auto;
-  max-width: 40em;
-  color: var(--muted);
-  font-size: 15px;
-}
-
-.cta__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  justify-content: center;
-  margin-top: 28px;
-}
-
-.cta__url {
-  margin-top: 22px;
-  font-size: 12px;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.cta__url code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12px;
-  padding: 2px 7px;
-  border-radius: 5px;
-  background: var(--sub);
-  color: var(--text);
-}
-
 /* ---------------------------------------------------------------- footer -- */
 
 .site-footer {
   border-top: 1px solid var(--hairline);
-  padding: 32px 0 40px;
+  padding-top: 56px;
+  font-size: 14px;
+  color: var(--muted);
 }
 
-.site-footer__inner {
+/* The last column is the narrowest thing here that must not break: the email
+   address needs ~196px at 14px, and at `1fr` it got 195 — so it wrapped between
+   the "co" and the "m". The ratio gives it ~224px and takes the difference out
+   of the brand block, which has slack. */
+.footer__grid {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr 1.35fr 1.15fr;
+  gap: 40px 32px;
+  padding-bottom: 48px;
+}
+
+/* The business name leads the block, so it is not a column heading — it is the
+   one piece of type in the footer that should read as a title. */
+.footer__name {
+  margin-top: 12px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
+.footer__about {
+  margin-top: 8px;
+  max-width: 32em;
+  line-height: 1.6;
+}
+
+.footer__grid h3 {
+  margin-bottom: 14px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--text);
+}
+
+.footer__grid ul {
+  display: grid;
+  gap: 10px;
+}
+
+.footer__grid a {
+  color: var(--muted);
+  transition: color 0.15s ease;
+}
+
+.footer__grid a:hover {
+  color: var(--text);
+}
+
+/* A branch, not a list item: name, then address, then hours under it. */
+.footer__places li {
+  display: grid;
+  gap: 5px;
+}
+
+.footer__places b {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.footer__places span {
+  font-size: 13px;
+}
+
+/* An email address has no space to break at unless it is told it may. */
+.footer__contact a {
+  overflow-wrap: anywhere;
+}
+
+.footer__bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 10px 16px;
+  padding: 20px 0;
+  border-top: 1px solid var(--hairline);
   font-size: 13px;
-  color: var(--muted);
 }
 
-.site-footer ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 18px;
-}
-
-.site-footer a:hover {
-  color: var(--text);
+/* The software's own notice. The business copyright above is the one a visitor
+   is looking for; this stays because PRINTSYNC is released under the MIT licence
+   and the notice travels with it. */
+.footer__credit {
+  flex-basis: 100%;
+  font-size: 12px;
 }
 
 /* ------------------------------------------------------------ theme toggle */
@@ -1019,8 +924,7 @@ a.card h3 {
 /* ------------------------------------------------------------ responsive -- */
 
 @media (max-width: 960px) {
-  .hero__grid,
-  .live-grid {
+  .hero__grid {
     grid-template-columns: minmax(0, 1fr);
     gap: 40px;
   }
@@ -1029,35 +933,104 @@ a.card h3 {
     padding: 48px 0 40px;
   }
 
-  .section,
-  .cta {
+  .section {
     padding: 56px 0;
+  }
+
+  /* Four footer columns become two before they get narrow enough to crush. */
+  .footer__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 720px) {
+  /*
+    The header grows a second row rather than losing its navigation.
+
+    Hiding `.site-nav` here was the original rule, and it left a long page with
+    no way to jump between sections except the footer — at the very bottom. On a
+    phone the three links measured 0x0. So the brand and the actions stay on the
+    first row and the section links move to a row of their own beneath them,
+    scrolling sideways rather than wrapping if they ever outgrow the width.
+  */
+  .site-header__inner {
+    height: auto;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
   .site-nav {
+    order: 3;
+    width: 100%;
+    gap: 2px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .site-nav::-webkit-scrollbar {
     display: none;
   }
 
+  /* Touch, not mouse. The header's two controls were 34px, which does clear
+     WCAG 2.5.8's 24x24 floor but sits under the 44px figure most mobile
+     guidance uses. 40px is comfortable without letting a sticky header eat a
+     phone screen. */
+  .site-nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    padding: 0 10px;
+    white-space: nowrap;
+  }
+
+  .btn--sm,
+  .btn--ghost {
+    height: 40px;
+  }
+
+  .btn--sm {
+    padding: 0 16px;
+  }
+
+  .btn--ghost {
+    width: 40px;
+  }
+
+  /* The header is taller now, so an anchored section has to clear it. */
+  html {
+    scroll-padding-top: 120px;
+  }
+
+  /* Wide enough for "Point of Sale" to stay on one line. At 112px the label
+     wrapped to two. */
   .mock__body {
-    grid-template-columns: 112px minmax(0, 1fr);
+    grid-template-columns: 128px minmax(0, 1fr);
   }
 
   .mock__phases {
     gap: 3px;
   }
 
-  .screens {
+  .cards--three {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .footer__grid {
     grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+    padding-bottom: 36px;
   }
 
-  .cta__panel {
-    padding: 36px 22px;
-  }
-
-  .hero__actions .btn,
-  .cta__actions .btn {
+  .hero__actions .btn {
     flex: 1 1 auto;
+  }
+}
+
+@media (max-width: 480px) {
+  .cards--three {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
