@@ -80,7 +80,7 @@ export function SalesComparisonSection({
         description={`Compare two time periods by ${periodLabel[salesPeriod].toLowerCase()} sales using real transaction data.`}
         controls={<PeriodSelector value={salesPeriod} onChange={onSalesPeriodChange} prefix="sales" />}
       >
-        {isLoading ? <AnalyticsSectionSkeleton chartHeight={340} /> : error ? <ErrorState message={error} /> : salesBucketLabels.length === 0 ? <p className="text-xs text-app-text-muted">No transaction data available for this period.</p> : (
+        {isLoading ? <AnalyticsSectionSkeleton chartHeight={340} /> : error ? <ErrorState message={error} /> : salesBucketLabels.length === 0 ? <p className="text-xs text-ink-gray-6">No transaction data available for this period.</p> : (
           <>
             <div className="grid gap-3 md:grid-cols-2">
               <label className="block space-y-1.5"><Label as="span">Timeline A</Label><Select value={safeSelectionA} onChange={(event) => setSelectionA(event.target.value)}>{salesBucketLabels.map((option) => <option key={option} value={option}>{option}</option>)}</Select></label>
@@ -107,7 +107,7 @@ export function SalesComparisonSection({
                 <CartesianGrid stroke="rgba(142,142,147,0.24)" strokeDasharray="4 4" vertical={false} />
                 <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: colors.axis }} />
                 <YAxis tickFormatter={(value) => `₱${(value / 1000).toFixed(0)}k`} axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: colors.axis }} />
-                <RechartsTooltip formatter={(value, name) => [money.format(Number(value ?? 0)), String(name)]} labelStyle={{ color: 'var(--app-text)', fontSize: 12 }} contentStyle={chartTooltipStyle} />
+                <RechartsTooltip formatter={(value, name) => [money.format(Number(value ?? 0)), String(name)]} labelStyle={{ color: 'var(--color-ink-gray-8)', fontSize: 12 }} contentStyle={chartTooltipStyle} />
                 <Legend />
                 <Line type="monotone" dataKey="timelineA" name={safeSelectionA} stroke={colors.neutral} strokeWidth={3} dot={{ r: 4 }} isAnimationActive={false} />
                 <Line type="monotone" dataKey="timelineB" name={safeSelectionB} stroke={colors.secondary} strokeWidth={3} dot={{ r: 4 }} isAnimationActive={false} />

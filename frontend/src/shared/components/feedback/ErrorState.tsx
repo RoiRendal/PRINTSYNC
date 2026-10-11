@@ -23,8 +23,8 @@ export function ErrorState({
         carries its words, not a picture of its words.
       */}
       <div className="space-y-1">
-        <p className="text-xs font-semibold text-app-ink">{title}</p>
-        <p className="max-w-sm text-xs leading-relaxed text-app-text-muted">{message}</p>
+        <p className="text-xs font-semibold text-ink-gray-8">{title}</p>
+        <p className="max-w-sm text-xs leading-relaxed text-ink-gray-6">{message}</p>
       </div>
       {onRetry && (
         <Button type="button" variant="secondary" onClick={onRetry}>

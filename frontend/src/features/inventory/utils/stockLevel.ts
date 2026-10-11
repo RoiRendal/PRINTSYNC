@@ -40,7 +40,7 @@ export function stockLevel(item: StockThresholds): StockLevel {
  *   1. amber TEXT (`text-orange-700`) — *"I almost thought it was red and assumed
  *      nothing was actually changed."* A legible yellow has to be dark, and a dark
  *      yellow is a brown-orange.
- *   2. an amber CHIP (`bg-app-warning`) — *"Fill isn't a good idea either. It
+ *   2. an amber CHIP (`bg-ink-orange-8`) — *"Fill isn't a good idea either. It
  *      stands out too much."* A fill shouts louder than the level deserves.
  *
  * The second rejection was later superseded for one surface only: the manager
@@ -68,7 +68,7 @@ export function stockLevel(item: StockThresholds): StockLevel {
  */
 export function stockFigureClass(item: StockThresholds): string | null {
   const level = stockLevel(item);
-  if (level === 'out') return 'text-app-danger';
+  if (level === 'out') return 'text-ink-red-8';
   if (level === 'low') return 'text-app-low-stock';
   return null;
 }
@@ -137,7 +137,7 @@ export function stockPillClass(item: StockThresholds): string {
   const level = stockLevel(item);
   if (level === 'out') return PILL_BASE + ' bg-red-600 text-white';
   if (level === 'low') return PILL_BASE + ' bg-app-low-stock text-app-low-stock-ink';
-  return PILL_BASE + 'bg-[var(--app-surface-raised)] text-app-ink';
+  return PILL_BASE + 'bg-[var(--color-surface-elevation-1)] text-ink-gray-8';
 }
 
 /**

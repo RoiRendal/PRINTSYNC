@@ -30,7 +30,7 @@ export function Pagination({ page, limit, total, onPageChange, className }: Pagi
 
   return (
     <div className={cn('flex items-center justify-between gap-3', className)}>
-      <span className="text-app-text-muted">
+      <span className="text-ink-gray-6">
         Page {page} of {totalPages} ({total} total)
       </span>
       {/*
@@ -50,9 +50,9 @@ export function Pagination({ page, limit, total, onPageChange, className }: Pagi
           onClick={() => onPageChange(page - 1)}
           disabled={!canGoPrevious}
           className={cn(
-            'flex h-7 w-7 items-center justify-center rounded-[var(--radius-button)] bg-[var(--app-surface-sub)] text-app-ink',
+            'flex h-7 w-7 items-center justify-center rounded-[var(--radius-button)] bg-[var(--color-surface-gray-2)] text-ink-gray-8',
             !canGoPrevious && 'cursor-not-allowed opacity-40',
-            canGoPrevious && 'hover:bg-[var(--app-state-hover-sub)]',
+            canGoPrevious && 'hover:bg-[var(--color-surface-gray-3)]',
           )}
           aria-label="Previous page"
         >
@@ -60,7 +60,7 @@ export function Pagination({ page, limit, total, onPageChange, className }: Pagi
         </button>
         {getVisiblePages().map((p, index) => (
           p === '...' ? (
-            <span key={`ellipsis-${index}`} className="px-1 text-app-text-muted">...</span>
+            <span key={`ellipsis-${index}`} className="px-1 text-ink-gray-6">...</span>
           ) : (
             <button
               key={p}
@@ -70,8 +70,8 @@ export function Pagination({ page, limit, total, onPageChange, className }: Pagi
               className={cn(
                 'flex h-7 min-w-[2rem] items-center justify-center rounded-[var(--radius-button)] px-1.5 text-sm',
                 page === p
-                  ? 'bg-[var(--app-state-hover-sub)] font-medium text-app-ink'
-                  : 'bg-[var(--app-surface-sub)] text-app-ink hover:bg-[var(--app-state-hover-sub)]',
+                  ? 'bg-[var(--color-surface-gray-3)] font-medium text-ink-gray-8'
+                  : 'bg-[var(--color-surface-gray-2)] text-ink-gray-8 hover:bg-[var(--color-surface-gray-3)]',
               )}
             >
               {p}
@@ -83,9 +83,9 @@ export function Pagination({ page, limit, total, onPageChange, className }: Pagi
           onClick={() => onPageChange(page + 1)}
           disabled={!canGoNext}
           className={cn(
-            'flex h-7 w-7 items-center justify-center rounded-[var(--radius-button)] bg-[var(--app-surface-sub)] text-app-ink',
+            'flex h-7 w-7 items-center justify-center rounded-[var(--radius-button)] bg-[var(--color-surface-gray-2)] text-ink-gray-8',
             !canGoNext && 'cursor-not-allowed opacity-40',
-            canGoNext && 'hover:bg-[var(--app-state-hover-sub)]',
+            canGoNext && 'hover:bg-[var(--color-surface-gray-3)]',
           )}
           aria-label="Next page"
         >

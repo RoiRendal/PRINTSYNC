@@ -6,9 +6,9 @@ import { cn } from '../../lib/cn';
  * `raised` is the single Card variant — and the default.
  *
  * It maps to `.surface-panel` (`index.css`), declared inside `@layer utilities`
- * as `border: 1px solid var(--app-border-hairline)` with no background. The old
+ * as `border: 1px solid var(--color-outline-gray-1)` with no background. The old
  * `elevated` variant compiled to the same hairline border (the `border
- * border-[var(--app-border-hairline)]` utilities) and, being utility-layer too,
+ * border-[var(--color-outline-gray-1)]` utilities) and, being utility-layer too,
  * rendered identically. Neither variant declares a background, so a caller-passed
  * `bg-*` resolves the same for both. `elevated` was therefore collapsed into
  * `raised`: no call site changes appearance. `solid` was removed earlier — it had
@@ -67,7 +67,7 @@ CardHeader.displayName = 'CardHeader';
 
 export const CardTitle = forwardRef<HTMLHeadingElement, HTMLAttributes<HTMLHeadingElement>>(
   ({ className, ...props }, ref) => (
-    <h3 ref={ref} className={cn('text-sm font-semibold text-app-ink', className)} {...props} />
+    <h3 ref={ref} className={cn('text-sm font-semibold text-ink-gray-8', className)} {...props} />
   ),
 );
 
@@ -75,7 +75,7 @@ CardTitle.displayName = 'CardTitle';
 
 export const CardDescription = forwardRef<HTMLParagraphElement, HTMLAttributes<HTMLParagraphElement>>(
   ({ className, ...props }, ref) => (
-    <p ref={ref} className={cn('text-xs leading-relaxed text-app-text-muted', className)} {...props} />
+    <p ref={ref} className={cn('text-xs leading-relaxed text-ink-gray-6', className)} {...props} />
   ),
 );
 
@@ -89,7 +89,7 @@ CardContent.displayName = 'CardContent';
 
 export const CardFooter = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(
   ({ className, ...props }, ref) => (
-    <div ref={ref} className={cn('mt-4 flex items-center justify-end gap-2 border-t border-[var(--app-border-hairline)] pt-3', className)} {...props} />
+    <div ref={ref} className={cn('mt-4 flex items-center justify-end gap-2 border-t border-[var(--color-outline-gray-1)] pt-3', className)} {...props} />
   ),
 );
 

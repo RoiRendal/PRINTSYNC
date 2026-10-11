@@ -80,14 +80,14 @@ export function StatTile({ label, value, to }: StatTileProps) {
   const card = (
     <SurfaceCard className="h-full p-4">
       {/*
-        `text-app-text-muted` is theme-aware on its own — `--color-app-text-muted`
+        `text-ink-gray-6` is theme-aware on its own — `--color-app-text-muted`
         is redefined under `.dark` — so it takes no `dark:` partner. All six
         hand-rolled tiles paired it with `dark:text-zinc-500`, which measures
         **3.52:1** on the dark page: below the 4.5:1 floor. Alone it is 6.82:1
         light and 6.64:1 dark, which is where ERPNext's own label sits too.
       */}
-      <p className="label-caps text-app-text-muted">{label}</p>
-      <p className="mt-2 tabular-nums text-xl font-bold text-app-ink">
+      <p className="label-caps text-ink-gray-6">{label}</p>
+      <p className="mt-2 tabular-nums text-xl font-bold text-ink-gray-8">
         {value}
       </p>
     </SurfaceCard>
@@ -98,7 +98,7 @@ export function StatTile({ label, value, to }: StatTileProps) {
   return (
     <Link
       to={to}
-      className="block h-full rounded-[var(--radius-card)] transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-accent"
+      className="block h-full rounded-[var(--radius-card)] transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-surface-gray-10"
     >
       {card}
     </Link>

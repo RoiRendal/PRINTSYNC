@@ -47,16 +47,16 @@ export const NotificationPanel = React.forwardRef<
        token they share. */
     <div
       ref={ref}
-      className="animate-menu-in surface-panel absolute right-0 top-full z-[100] mt-2 w-80 overflow-hidden rounded-2xl bg-[var(--app-surface-raised)] shadow-elevation-2xl sm:w-96"
+      className="animate-menu-in surface-panel absolute right-0 top-full z-[100] mt-2 w-80 overflow-hidden rounded-2xl bg-[var(--color-surface-elevation-1)] shadow-elevation-2xl sm:w-96"
       onClick={(e) => e.stopPropagation()}
     >
       {/* Header */}
       <div className="flex items-center justify-between border-b px-4 py-3">
         <div className="flex items-center gap-2">
-          <Bell className="h-4 w-4 text-app-text-muted" aria-hidden="true" />
-          <h3 className="text-sm font-semibold text-app-ink">Notifications</h3>
+          <Bell className="h-4 w-4 text-ink-gray-6" aria-hidden="true" />
+          <h3 className="text-sm font-semibold text-ink-gray-8">Notifications</h3>
           {unreadCount > 0 && (
-            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-app-danger px-1.5 text-2xs font-regular text-white">
+            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-ink-red-8 px-1.5 text-2xs font-regular text-white">
               {unreadCount}
             </span>
           )}
@@ -68,7 +68,7 @@ export const NotificationPanel = React.forwardRef<
                 type="button"
                 onClick={markAllAsRead}
                 title="Mark all as read"
-                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-app-text-muted hover:bg-[var(--app-state-hover)] hover:text-app-ink"
+                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-ink-gray-6 hover:bg-[var(--color-surface-gray-2)] hover:text-ink-gray-8"
               >
                 <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -76,7 +76,7 @@ export const NotificationPanel = React.forwardRef<
                 type="button"
                 onClick={clearAll}
                 title="Clear all"
-                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-app-text-muted hover:bg-[var(--app-state-hover)] hover:text-app-danger dark:hover:text-red-300"
+                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-ink-gray-6 hover:bg-[var(--color-surface-gray-2)] hover:text-ink-red-8 dark:hover:text-red-300"
               >
                 <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -91,7 +91,7 @@ export const NotificationPanel = React.forwardRef<
             onClick={onClose}
             title="Close"
             aria-label="Close notifications"
-            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-app-text-muted hover:bg-[var(--app-state-hover)] hover:text-app-ink"
+            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-ink-gray-6 hover:bg-[var(--color-surface-gray-2)] hover:text-ink-gray-8"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
@@ -105,8 +105,8 @@ export const NotificationPanel = React.forwardRef<
             <div
               className="flex flex-col items-center justify-center gap-2 px-4 py-8 text-center"
             >
-              <p className="text-xs font-semibold text-app-text-muted">No notifications yet</p>
-              <p className="text-2xs text-[var(--app-text-muted)]">Alerts for stock and orders appear here.</p>
+              <p className="text-xs font-semibold text-ink-gray-6">No notifications yet</p>
+              <p className="text-2xs text-[var(--color-ink-gray-6)]">Alerts for stock and orders appear here.</p>
             </div>
           ) : (
             notifications.map((notification) => (
@@ -114,7 +114,7 @@ export const NotificationPanel = React.forwardRef<
                 key={notification.id}
                 className={cn(
                   'group relative flex gap-3 border-b px-4 py-3 last:border-b-0',
-                  notification.read ? 'bg-transparent' : 'bg-[var(--app-state-hover)] dark:bg-[var(--app-state-hover)]'
+                  notification.read ? 'bg-transparent' : 'bg-[var(--color-surface-gray-2)] dark:bg-[var(--color-surface-gray-2)]'
                 )}
               >
                 {/*
@@ -125,19 +125,19 @@ export const NotificationPanel = React.forwardRef<
                   so the tint added nothing and made the list read as a stack of
                   badges. Muted, like the message beside it.
                 */}
-                <span className="mt-0.5 shrink-0 text-app-text-muted">
+                <span className="mt-0.5 shrink-0 text-ink-gray-6">
                   <NotificationIcon type={notification.type} />
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-start justify-between gap-2">
-                    <p className={cn('text-xs font-medium', notification.read ? 'text-app-text-muted' : 'text-app-ink')}>
+                    <p className={cn('text-xs font-medium', notification.read ? 'text-ink-gray-6' : 'text-ink-gray-8')}>
                       {notification.title}
                     </p>
-                    <span className="shrink-0 text-2xs text-[var(--app-text-muted)]">
+                    <span className="shrink-0 text-2xs text-[var(--color-ink-gray-6)]">
                       {formatTimeAgo(notification.createdAt)}
                     </span>
                   </div>
-                  <p className="mt-0.5 text-xs leading-relaxed text-app-text-muted">
+                  <p className="mt-0.5 text-xs leading-relaxed text-ink-gray-6">
                     {notification.message}
                   </p>
                 </div>
@@ -147,7 +147,7 @@ export const NotificationPanel = React.forwardRef<
                       type="button"
                       onClick={() => markAsRead(notification.id)}
                       title="Mark as read"
-                      className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-app-text-muted hover:bg-[var(--app-state-hover)] hover:text-app-ink"
+                      className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-ink-gray-6 hover:bg-[var(--color-surface-gray-2)] hover:text-ink-gray-8"
                     >
                       <CheckCheck className="h-3 w-3" aria-hidden="true" />
                     </button>
@@ -156,7 +156,7 @@ export const NotificationPanel = React.forwardRef<
                     type="button"
                     onClick={() => dismissNotification(notification.id)}
                     title="Dismiss"
-                    className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-app-text-muted hover:bg-[var(--app-state-hover)] hover:text-app-danger dark:hover:text-red-300"
+                    className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-ink-gray-6 hover:bg-[var(--color-surface-gray-2)] hover:text-ink-red-8 dark:hover:text-red-300"
                   >
                     <X className="h-3 w-3" aria-hidden="true" />
                   </button>

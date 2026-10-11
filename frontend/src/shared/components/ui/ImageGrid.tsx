@@ -76,7 +76,7 @@ export const ImageGridCard = forwardRef<HTMLDivElement, ImageGridCardProps>(
           resolves to the right value in both themes. The design repo's card
           spelled the pair out; the second class was reading the same variable.
         */}
-        <div className="relative aspect-square overflow-hidden bg-[var(--app-state-hover)]">
+        <div className="relative aspect-square overflow-hidden bg-[var(--color-surface-gray-2)]">
           {hasImage ? (
             <img src={imageUrl} alt={imageAlt} className="h-full w-full object-cover" />
           ) : (
@@ -85,7 +85,7 @@ export const ImageGridCard = forwardRef<HTMLDivElement, ImageGridCardProps>(
                   initials would only repeat it to a screen reader. */}
               <span
                 aria-hidden="true"
-                className="text-2xl font-bold text-app-text-muted"
+                className="text-2xl font-bold text-ink-gray-6"
               >
                 {fallbackLabel}
               </span>

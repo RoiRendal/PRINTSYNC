@@ -219,8 +219,8 @@ export function InventoryTable({
                           aria-label={`Select ${item.sku}`}
                         />
                       </TableSelectCell>
-                      <TableCell className="text-app-text-muted" title={cellTitle('SKU', item.sku)}>{item.sku}</TableCell>
-                      <TableCell className="text-app-ink" title={cellTitle('Material Description', item.name)}>{item.name}</TableCell>
+                      <TableCell className="text-ink-gray-6" title={cellTitle('SKU', item.sku)}>{item.sku}</TableCell>
+                      <TableCell className="text-ink-gray-8" title={cellTitle('Material Description', item.name)}>{item.name}</TableCell>
                       <TableCell className="text-center" title={cellTitle('Category', item.category)}><StatusLabel tone="gray">{item.category}</StatusLabel></TableCell>
                       {/*
                         A pill, matching the POS tile's own corner badge.
@@ -237,7 +237,7 @@ export function InventoryTable({
                         <span className={stockPill}>{item.stock}</span>
                       </TableCell>
                       <TableCell
-                        className="text-right tabular-nums text-app-ink"
+                        className="text-right tabular-nums text-ink-gray-8"
                         title={cellTitle('Price', `₱${item.price.toFixed(2)}`)}
                       >
                         ₱{item.price.toFixed(2)}

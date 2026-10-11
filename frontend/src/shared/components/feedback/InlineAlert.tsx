@@ -19,8 +19,8 @@ export type InlineAlertTone = 'error' | 'warning';
  * as the copy around it.
  */
 const TONE_DOT: Record<InlineAlertTone, string> = {
-  error: 'bg-app-danger',
-  warning: 'bg-app-warning',
+  error: 'bg-ink-red-8',
+  warning: 'bg-ink-orange-8',
 };
 
 interface InlineAlertProps {
@@ -80,14 +80,14 @@ export function InlineAlert({
         aria-hidden="true"
       />
       <div className={cn('min-w-0 flex-1', title && 'space-y-1')}>
-        {title && <p className="font-semibold text-app-ink">{title}</p>}
-        <p className="font-medium text-app-text-muted">{message}</p>
+        {title && <p className="font-semibold text-ink-gray-8">{title}</p>}
+        <p className="font-medium text-ink-gray-6">{message}</p>
       </div>
       {onDismiss && (
         <button
           type="button"
           onClick={onDismiss}
-          className="shrink-0 cursor-pointer text-2xs font-regular text-app-text-muted underline decoration-dotted underline-offset-2 hover:text-app-ink"
+          className="shrink-0 cursor-pointer text-2xs font-regular text-ink-gray-6 underline decoration-dotted underline-offset-2 hover:text-ink-gray-8"
         >
           Dismiss
         </button>

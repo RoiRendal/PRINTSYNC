@@ -117,7 +117,7 @@ export function BranchComparisonSection({ comparison, error, isLoading }: Branch
               {rows.map((row) => (
                 <TableRow
                   key={row.key}
-                  className={row.isCombined ? 'bg-[var(--app-state-hover)] font-semibold' : undefined}
+                  className={row.isCombined ? 'bg-[var(--color-surface-gray-2)] font-semibold' : undefined}
                 >
                   <TableCell title={cellTitle('Branch', row.name)}>{row.name}</TableCell>
                   <TableCell>{row.code}</TableCell>
@@ -130,7 +130,7 @@ export function BranchComparisonSection({ comparison, error, isLoading }: Branch
               ))}
               {rows.length === 0 && (
                 <TableRow className="hover:bg-transparent">
-                  <TableCell colSpan={7} className="py-4 text-center text-app-text-muted">
+                  <TableCell colSpan={7} className="py-4 text-center text-ink-gray-6">
                     No branches are active yet.
                   </TableCell>
                 </TableRow>

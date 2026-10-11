@@ -281,9 +281,9 @@ describe('InventoryTable — the stock figure treatment', () => {
   it('leaves a healthy figure in ink on the raised surface', () => {
     render(<Harness items={[item('i1', 'SKU-1', { stock: 20, reorderLevel: 5 })]} />);
     const figure = stockFigure(20).className;
-    expect(figure).toContain('text-app-ink');
+    expect(figure).toContain('text-ink-gray-8');
     // ⚠ Not the row's own background — on the row the pill would vanish.
-    expect(figure).toContain('bg-[var(--app-surface-raised)]');
+    expect(figure).toContain('bg-[var(--color-surface-elevation-1)]');
   });
 
   it('fills a figure at or below the reorder level with amber', () => {

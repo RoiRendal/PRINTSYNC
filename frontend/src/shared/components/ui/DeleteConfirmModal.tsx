@@ -96,7 +96,7 @@ export function DeleteConfirmModal({
       }
     >
       <div className="space-y-3">
-        <p className="text-sm text-app-ink">Are you sure you want to {verb}:</p>
+        <p className="text-sm text-ink-gray-8">Are you sure you want to {verb}:</p>
         {itemLabels.length > 0 && (
           <ul className="list-none space-y-1">
             {itemLabels.map((label, index) => (
@@ -104,14 +104,14 @@ export function DeleteConfirmModal({
               // of the key rather than the label alone.
               <li
                 key={`${label}-${index}`}
-                className="text-sm font-medium text-app-ink"
+                className="text-sm font-medium text-ink-gray-8"
               >
                 {label}
               </li>
             ))}
           </ul>
         )}
-        <p className="text-sm text-app-ink">{note}</p>
+        <p className="text-sm text-ink-gray-8">{note}</p>
         {children}
       </div>
     </Modal>

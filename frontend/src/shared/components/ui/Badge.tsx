@@ -11,7 +11,7 @@ export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
 }
 
 const variantClasses: Record<BadgeVariant, string> = {
-  /* `text-app-text-muted`, NOT Tailwind's `gray-700`. Tailwind v4's grey ramp is not
+  /* `text-ink-gray-6`, NOT Tailwind's `gray-700`. Tailwind v4's grey ramp is not
      neutral: `gray-700` is `oklch(0.373 0.034 259.733)` — hue 259° — so it paints a
      slate grey with a real blue cast. Measured in a browser on 2026-10-04, the neutral
      badge rendered `rgb(54,65,83)` (spread 29) while the `StatusLabel` beside it, which
@@ -19,15 +19,15 @@ const variantClasses: Record<BadgeVariant, string> = {
      fact must not be two different greys.
      The token is theme-aware on its own — `--color-app-text-muted` is redefined under
      `.dark` — so it takes no `dark:` partner, as `StatTile`'s label documents. */
-  neutral: 'border-[var(--app-border-hairline)] bg-[var(--app-tint-neutral)] text-app-text-muted',
-  accent: 'border-[var(--app-border-hairline)] bg-[var(--app-tint-accent)] text-app-accent dark:text-app-accent-soft',
-  green: 'border-[var(--app-border-hairline)] bg-[var(--app-tint-green)] text-ink-green-8',
-  red: 'border-[var(--app-border-hairline)] bg-[var(--app-tint-red)] text-ink-red-8',
-  orange: 'border-[var(--app-border-hairline)] bg-[var(--app-tint-orange)] text-ink-orange-8',
-  purple: 'border-[var(--app-border-hairline)] bg-[var(--app-tint-purple)] text-ink-purple-7',
+  neutral: 'border-[var(--color-outline-gray-1)] bg-[var(--app-tint-neutral)] text-ink-gray-6',
+  accent: 'border-[var(--color-outline-gray-1)] bg-[var(--color-surface-gray-3)] text-surface-gray-10 dark:text-app-accent-soft',
+  green: 'border-[var(--color-outline-gray-1)] bg-[var(--color-surface-green-2)] text-ink-green-8',
+  red: 'border-[var(--color-outline-gray-1)] bg-[var(--color-surface-red-2)] text-ink-red-8',
+  orange: 'border-[var(--color-outline-gray-1)] bg-[var(--color-surface-orange-2)] text-ink-orange-8',
+  purple: 'border-[var(--color-outline-gray-1)] bg-[var(--color-surface-purple-2)] text-ink-purple-7',
   /* The dark text is a step lighter than the other gray text in the app: the old
      value measured 4.23:1 on this fill, under the floor for 9px type. */
-  gray: 'border-[var(--app-border-hairline)] bg-[var(--app-tint-gray)] text-ink-gray-6',
+  gray: 'border-[var(--color-outline-gray-1)] bg-[var(--app-tint-gray)] text-ink-gray-6',
 };
 
 /*

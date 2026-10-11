@@ -39,7 +39,7 @@ export interface CheckboxProps extends Omit<InputHTMLAttributes<HTMLInputElement
  *
  *     13px / weight 500 / the main text colour
  *
- * i.e. `text-md font-medium text-app-ink`. A checkbox label is interface text at
+ * i.e. `text-md font-medium text-ink-gray-8`. A checkbox label is interface text at
  * emphasis weight — not a heading (600) and not plain body (400).
  *
  * Row-selection boxes in tables need none of this: they carry `aria-label` and no
@@ -63,7 +63,7 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
         type="checkbox"
         className={cn(
           'app-checkbox',
-          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-border-control)]',
+          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-outline-gray-5)]',
           className,
         )}
         {...props}

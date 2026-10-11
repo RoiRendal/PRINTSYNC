@@ -123,24 +123,24 @@ export const Modal: React.FC<ModalProps> = ({
                 the `icon` size — with a 14px glyph, and read as visibly smaller
                 than the reference. `size="icon"` is deliberately NOT changed: it
                 still matches ERPNext's `.icon-btn` (28px), a different object. */}
-            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[var(--app-border-hairline)] py-[15px] pl-5 pr-1">
-              <h3 className="min-w-0 truncate text-base font-medium leading-8 text-app-ink">
+            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[var(--color-outline-gray-1)] py-[15px] pl-5 pr-1">
+              <h3 className="min-w-0 truncate text-base font-medium leading-8 text-ink-gray-8">
                 {title}
               </h3>
               <button
                 type="button"
                 onClick={onClose}
-                className="flex h-[29px] w-8 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-button)] text-app-text-muted hover:bg-[var(--app-state-hover)] hover:text-app-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-border-control)]"
+                className="flex h-[29px] w-8 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-button)] text-ink-gray-6 hover:bg-[var(--color-surface-gray-2)] hover:text-ink-gray-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-outline-gray-5)]"
                 aria-label="Close modal"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
-            <div className="overflow-y-auto px-5 py-[15px] text-app-ink">
+            <div className="overflow-y-auto px-5 py-[15px] text-ink-gray-8">
               {children}
             </div>
             {footer && (
-              <div className="flex shrink-0 items-center justify-between gap-2 border-t border-[var(--app-border-hairline)] px-5 py-[15px]">
+              <div className="flex shrink-0 items-center justify-between gap-2 border-t border-[var(--color-outline-gray-1)] px-5 py-[15px]">
                 {footer}
               </div>
             )}

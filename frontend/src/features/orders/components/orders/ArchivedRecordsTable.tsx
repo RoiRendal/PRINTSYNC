@@ -279,7 +279,7 @@ export function ArchivedRecordsTable({ onRefresh, isRefreshing = false }: Archiv
                             aria-label={`Select ${refDisplay}`}
                           />
                         </TableSelectCell>
-                        <TableCell className="text-app-text-muted" title={cellTitle('Ref ID', refDisplay)}>
+                        <TableCell className="text-ink-gray-6" title={cellTitle('Ref ID', refDisplay)}>
                           <span className="flex min-w-0 items-center gap-2">
                             <span className="truncate">{refDisplay}</span>
                             {isVoided && (
@@ -293,17 +293,17 @@ export function ArchivedRecordsTable({ onRefresh, isRefreshing = false }: Archiv
                             live list's treatment, so an archived row reads the
                             same way it did before it was archived. */}
                         <TableCell
-                          className={customerName ? 'text-app-ink' : 'text-app-text-muted'}
+                          className={customerName ? 'text-ink-gray-8' : 'text-ink-gray-6'}
                           title={cellTitle('Customer', customerText)}
                         >
                           {customerText}
                         </TableCell>
-                        <TableCell className="text-app-text-muted" title={cellTitle('Date', trx.date)}>{trx.date}</TableCell>
+                        <TableCell className="text-ink-gray-6" title={cellTitle('Date', trx.date)}>{trx.date}</TableCell>
                         <TableCell title={cellTitle('Items', itemsText)}>
-                          <span className="tabular-nums text-app-ink">{itemsText}</span>
+                          <span className="tabular-nums text-ink-gray-8">{itemsText}</span>
                         </TableCell>
                         <TableCell title={cellTitle('Method', methodText)}><StatusLabel tone="accent">{methodText}</StatusLabel></TableCell>
-                        <TableCell className="text-right tabular-nums text-app-ink" title={cellTitle('Total', totalText)}>{totalText}</TableCell>
+                        <TableCell className="text-right tabular-nums text-ink-gray-8" title={cellTitle('Total', totalText)}>{totalText}</TableCell>
                       </TableRow>
                     );
                   })}

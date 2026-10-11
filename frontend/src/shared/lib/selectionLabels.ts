@@ -23,7 +23,7 @@
  * Measured off the live demo's `.list-header-meta` (`/app/item`, one row ticked):
  * 14px / **500** / `rgb(82,82,82)`. The colour comes free from the `<thead>`,
  * which already sets `--app-text-muted` — so the cell adds WEIGHT and nothing
- * else. It used to carry `font-semibold text-app-ink dark:text-zinc-100`, which
+ * else. It used to carry `font-semibold text-ink-gray-8 dark:text-zinc-100`, which
  * made the message both heavier (600) and darker than the column labels it
  * replaces; ERPNext's is one step of emphasis above the 420 around it, not a
  * jump to near-bold. Weight 500 is that step.

@@ -66,13 +66,13 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 */
 const variantClasses: Record<ButtonVariant, string> = {
   primary:
-    'bg-app-accent text-[var(--app-accent-ink)] hover:bg-app-accent-hover active:bg-app-accent-hover dark:bg-app-accent-hover dark:hover:bg-app-accent',
+    'bg-surface-gray-10 text-[var(--color-ink-base)] hover:bg-surface-gray-9 active:bg-surface-gray-9 dark:bg-surface-gray-9 dark:hover:bg-surface-gray-10',
   secondary:
-    'bg-[var(--app-surface-sub)] text-app-ink hover:bg-[var(--app-state-hover-sub)]',
+    'bg-[var(--color-surface-gray-2)] text-ink-gray-8 hover:bg-[var(--color-surface-gray-3)]',
   ghost:
-    'bg-transparent text-gray-700 hover:bg-[var(--app-state-hover)] active:bg-[var(--app-state-hover-sub)] dark:text-zinc-200',
+    'bg-transparent text-gray-700 hover:bg-[var(--color-surface-gray-2)] active:bg-[var(--color-surface-gray-3)] dark:text-zinc-200',
   danger:
-    'bg-app-danger text-white hover:bg-red-500 active:bg-red-600',
+    'bg-ink-red-8 text-white hover:bg-red-500 active:bg-red-600',
 };
 
 /*
@@ -158,7 +158,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
             instant one reads as the button giving under the finger.
           */
           'transition-colors duration-fast',
-          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-border-control)] focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-zinc-950',
+          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-outline-gray-5)] focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-zinc-950',
           'disabled:cursor-not-allowed disabled:opacity-55',
           'active:scale-[0.98]',
           variantClasses[variant],

@@ -181,9 +181,9 @@ export function POSCart({
         is a figure, so it is muted ink like every other figure, not a tinted pill.
       */}
       <div className="relative shrink-0 px-4 pt-4">
-        <div className="relative border-b border-[var(--app-border-hairline)] pb-2.5">
+        <div className="relative border-b border-[var(--color-outline-gray-1)] pb-2.5">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="text-sm font-semibold text-app-ink">
+            <h2 className="text-sm font-semibold text-ink-gray-8">
               {posMode === 'retail' ? 'Item Cart' : editingOrderId ? 'Custom Order Update' : 'Custom Cart'}
             </h2>
             {/*
@@ -198,7 +198,7 @@ export function POSCart({
               is one line or forty, so the label never flickers between singular and
               plural as the cashier adds and removes stock.
             */}
-            <span className="text-2xs font-regular tabular-nums text-app-text-muted">{cart.length} item(s)</span>
+            <span className="text-2xs font-regular tabular-nums text-ink-gray-6">{cart.length} item(s)</span>
           </div>
 
           {/*
@@ -219,18 +219,18 @@ export function POSCart({
           >
             {hasCustomer ? (
               <>
-                <span className="min-w-0 flex-1 truncate text-sm font-medium text-app-ink">
+                <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink-gray-8">
                   {customerName}
                 </span>
                 {posMode === 'custom' && (
-                  <span className="shrink-0 text-2xs font-regular tabular-nums text-app-text-muted">
+                  <span className="shrink-0 text-2xs font-regular tabular-nums text-ink-gray-6">
                     {dueDate ? `Due ${dueDate}` : 'No due date'}
                   </span>
                 )}
-                <span className="shrink-0 text-2xs font-regular text-app-accent dark:text-app-accent-soft">Edit</span>
+                <span className="shrink-0 text-2xs font-regular text-surface-gray-10 dark:text-app-accent-soft">Edit</span>
               </>
             ) : (
-              <span className="min-w-0 flex-1 truncate text-2xs font-regular text-app-accent dark:text-app-accent-soft">
+              <span className="min-w-0 flex-1 truncate text-2xs font-regular text-surface-gray-10 dark:text-app-accent-soft">
                 {posMode === 'custom' ? 'Add customer, notes and due date' : 'Add customer'}
               </span>
             )}
@@ -284,7 +284,7 @@ export function POSCart({
           cart.map((item, idx) => (
             <div key={`${item.id}-${idx}`} className="rounded-[var(--radius-card)] border p-2.5">
               <div className="flex gap-3">
-                <div className="h-11 w-11 flex-shrink-0 overflow-hidden rounded-[0.75rem] bg-[var(--app-surface)] dark:bg-[var(--app-tint-gray)]">
+                <div className="h-11 w-11 flex-shrink-0 overflow-hidden rounded-[0.75rem] bg-[var(--color-surface-base)] dark:bg-[var(--app-tint-gray)]">
                   {item.designId ? (
                     <img src={designs.find(d => d.id === item.designId)?.imageUrl} alt="Selected design" className="h-full w-full object-cover" />
                   ) : item.imageUrl ? (
@@ -306,11 +306,11 @@ export function POSCart({
                       type="button"
                       onClick={() => setSelectedLine(idx)}
                       title={`Edit ${item.name}`}
-                      className="min-w-0 cursor-pointer truncate text-left text-2xs font-regular leading-tight text-app-ink hover:underline hover:decoration-dotted hover:underline-offset-2"
+                      className="min-w-0 cursor-pointer truncate text-left text-2xs font-regular leading-tight text-ink-gray-8 hover:underline hover:decoration-dotted hover:underline-offset-2"
                     >
                       {item.name}
                     </button>
-                    <button type="button" onClick={() => onRemoveFromCart(idx)} className="cursor-pointer text-app-text-muted hover:text-app-danger dark:hover:text-red-300" aria-label={`Remove ${item.name}`}>
+                    <button type="button" onClick={() => onRemoveFromCart(idx)} className="cursor-pointer text-ink-gray-6 hover:text-ink-red-8 dark:hover:text-red-300" aria-label={`Remove ${item.name}`}>
                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
                   </div>
@@ -377,7 +377,7 @@ export function POSCart({
                         <span className="truncate">{designNameFor(item, designs) ?? 'Select design'}</span>
                       </Button>
                     )}
-                    <span className="shrink-0 tabular-nums text-2xs font-medium text-app-ink">
+                    <span className="shrink-0 tabular-nums text-2xs font-medium text-ink-gray-8">
                       {currencySymbol}{(item.price * item.qty - Math.min(item.lineDiscount ?? 0, item.price * item.qty)).toFixed(2)}
                     </span>
                   </div>
@@ -406,14 +406,14 @@ export function POSCart({
             <button
               type="button"
               onClick={() => setIsBreakdownOpen((open) => !open)}
-              className="cursor-pointer text-2xs font-regular text-app-text-muted hover:text-app-ink"
+              className="cursor-pointer text-2xs font-regular text-ink-gray-6 hover:text-ink-gray-8"
             >
               {isBreakdownOpen ? 'Hide details' : 'Details'}
             </button>
           )}
           {showBreakdown && (
             <>
-              <div className="flex justify-between text-2xs tabular-nums text-app-text-muted"><span className="font-regular">Subtotal</span><span className="text-app-ink">{currencySymbol}{subtotal.toFixed(2)}</span></div>
+              <div className="flex justify-between text-2xs tabular-nums text-ink-gray-6"><span className="font-regular">Subtotal</span><span className="text-ink-gray-8">{currencySymbol}{subtotal.toFixed(2)}</span></div>
               {/*
                 Shown only when there is one, and read-only: a line discount is set
                 on its own line in Item Details. Listing the sum here is what stops
@@ -422,9 +422,9 @@ export function POSCart({
                 also what the sale RPC is sent and checks.
               */}
               {totals.lineDiscounts > 0 && (
-                <div className="flex justify-between text-2xs tabular-nums text-app-text-muted">
+                <div className="flex justify-between text-2xs tabular-nums text-ink-gray-6">
                   <span className="font-regular">Line discounts</span>
-                  <span className="text-app-ink">{currencySymbol}{totals.lineDiscounts.toFixed(2)}</span>
+                  <span className="text-ink-gray-8">{currencySymbol}{totals.lineDiscounts.toFixed(2)}</span>
                 </div>
               )}
               {/*
@@ -438,7 +438,7 @@ export function POSCart({
                 the button again.
               */}
               {isEditingDiscount || cartDiscount > 0 ? (
-                <div className="flex items-center justify-between gap-2 text-2xs tabular-nums text-app-text-muted">
+                <div className="flex items-center justify-between gap-2 text-2xs tabular-nums text-ink-gray-6">
                   <span className="shrink-0 font-regular">Discount ({currencySymbol})</span>
                   <NumberField
                     autoFocus
@@ -463,13 +463,13 @@ export function POSCart({
                     produced 31px and made it the one control in the app at a height nothing else
                     used. The label is regular weight for the same reason every other button is.
                   */
-                  className="h-[29px] w-full rounded-[var(--radius-button)] border border-dashed border-[var(--app-border-control)] text-2xs font-regular text-app-text-muted hover:border-[var(--app-border-frame)] hover:text-app-ink"
+                  className="h-[29px] w-full rounded-[var(--radius-button)] border border-dashed border-[var(--color-outline-gray-5)] text-2xs font-regular text-ink-gray-6 hover:border-[var(--color-outline-gray-2)] hover:text-ink-gray-8"
                 >
                   Add Discount
                 </button>
               )}
-              {appliedDiscount > 0 && <div className="flex justify-between text-2xs tabular-nums text-app-text-muted"><span className="font-regular">After discount</span><span className="text-app-ink">{currencySymbol}{totals.afterDiscount.toFixed(2)}</span></div>}
-              <div className="flex items-center justify-between gap-2 text-2xs tabular-nums text-app-text-muted">
+              {appliedDiscount > 0 && <div className="flex justify-between text-2xs tabular-nums text-ink-gray-6"><span className="font-regular">After discount</span><span className="text-ink-gray-8">{currencySymbol}{totals.afterDiscount.toFixed(2)}</span></div>}
+              <div className="flex items-center justify-between gap-2 text-2xs tabular-nums text-ink-gray-6">
                 <span className="shrink-0 font-regular">VAT rate (%)</span>
                 <NumberField
                   aria-label="VAT rate"
@@ -480,22 +480,22 @@ export function POSCart({
                   onChange={(raw) => { const v = parseFloat(raw); onVatRatePercentChange(Number.isFinite(v) ? Math.max(0, v) : 0); }}
                 />
               </div>
-              <div className="flex justify-between text-2xs tabular-nums text-app-text-muted"><span className="font-regular">VAT ({totals.vatRatePercent}%)</span><span className="text-app-ink">{currencySymbol}{tax.toFixed(2)}</span></div>
+              <div className="flex justify-between text-2xs tabular-nums text-ink-gray-6"><span className="font-regular">VAT ({totals.vatRatePercent}%)</span><span className="text-ink-gray-8">{currencySymbol}{tax.toFixed(2)}</span></div>
             </>
           )}
           {/*
             R25, applied to the till: a figure is never coloured. This Total used
-            to be `text-app-accent` in custom mode, which made the amount the
+            to be `text-surface-gray-10` in custom mode, which made the amount the
             one accented thing on a screen whose accent is supposed to mean
             "press me". The label already says what kind of total it is.
           */}
-          <div className="mt-2 flex justify-between border-t pt-3 text-xl font-medium text-app-ink">
+          <div className="mt-2 flex justify-between border-t pt-3 text-xl font-medium text-ink-gray-8">
             <span>{posMode === 'retail' ? 'Total' : 'Order value'}</span>
             <span className="tabular-nums">{currencySymbol}{total.toFixed(2)}</span>
           </div>
         </div>
 
-        {posMode === 'custom' && editingOrderId && <div className="text-center text-3xs font-regular text-app-accent dark:text-app-accent-soft">Editing Order: {editingOrderId}</div>}
+        {posMode === 'custom' && editingOrderId && <div className="text-center text-3xs font-regular text-surface-gray-10 dark:text-app-accent-soft">Editing Order: {editingOrderId}</div>}
         <div className="space-y-2">
           {/*
             Reworking an order adds a row above the usual pair, because leaving
@@ -538,7 +538,7 @@ export function POSCart({
           reserved for status that no other cue carries.
         */}
         {posMode === 'custom' && !customerName && cart.length > 0 && (
-          <div className="text-center text-3xs font-regular text-app-text-muted">Add a customer to continue</div>
+          <div className="text-center text-3xs font-regular text-ink-gray-6">Add a customer to continue</div>
         )}
       </div>
 

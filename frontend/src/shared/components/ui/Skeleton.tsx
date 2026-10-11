@@ -33,7 +33,7 @@ export function Skeleton({ className, ...props }: HTMLAttributes<HTMLDivElement>
   return (
     <div
       aria-hidden="true"
-      className={cn('animate-breathe rounded-[var(--radius-card)] bg-[var(--app-skeleton)]', className)}
+      className={cn('animate-breathe rounded-[var(--radius-card)] bg-[var(--color-surface-gray-3)]', className)}
       {...props}
     />
   );

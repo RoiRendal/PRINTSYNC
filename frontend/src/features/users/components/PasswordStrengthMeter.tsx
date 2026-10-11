@@ -32,7 +32,7 @@ import { estimatePasswordStrength, type PasswordStrengthBand } from '../utils/pa
  *
  * The strength band is the one place in the app that needs a four-step ramp, and
  * `--app-*` has no ramp — it has `accent` and `danger` and nothing in between.
- * The red end does reuse the decision made for the logout label: `text-app-danger`
+ * The red end does reuse the decision made for the logout label: `text-ink-red-8`
  * (#ff3b30) measures 3.55:1, under the 4.5:1 this 12px text needs, so the label
  * uses `red-700` / `red-300` instead. The fills are backgrounds rather than text
  * and are held to no ratio, but they follow the same ramp so the two agree.

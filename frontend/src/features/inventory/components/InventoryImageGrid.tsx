@@ -199,8 +199,8 @@ export function InventoryImageGrid({
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <h3 className="truncate text-sm font-semibold text-app-ink">{item.name}</h3>
-                          <p className="mt-1 truncate text-2xs text-app-text-muted">{item.sku}</p>
+                          <h3 className="truncate text-sm font-semibold text-ink-gray-8">{item.name}</h3>
+                          <p className="mt-1 truncate text-2xs text-ink-gray-6">{item.sku}</p>
                       </div>
                       <StatusLabel tone="gray" className="shrink-0 text-2xs">{item.category}</StatusLabel>
                     </div>
@@ -210,11 +210,11 @@ export function InventoryImageGrid({
                       from `stockFigureClass`. Nothing here is a button: the card
                       is the target, exactly as a row is.
                     */}
-                    <div className="flex items-baseline justify-between gap-2 border-t border-[var(--app-border-hairline)] pt-2">
-                      <span className={`text-2xs font-medium tabular-nums ${stockAlert ?? 'text-app-ink'}`}>
+                    <div className="flex items-baseline justify-between gap-2 border-t border-[var(--color-outline-gray-1)] pt-2">
+                      <span className={`text-2xs font-medium tabular-nums ${stockAlert ?? 'text-ink-gray-8'}`}>
                         {item.stock} in stock
                       </span>
-                      <span className="text-2xs tabular-nums text-app-text-muted">
+                      <span className="text-2xs tabular-nums text-ink-gray-6">
                         ₱{item.price.toFixed(2)}
                       </span>
                     </div>

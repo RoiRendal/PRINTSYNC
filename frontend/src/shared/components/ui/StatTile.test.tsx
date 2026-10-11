@@ -33,9 +33,9 @@ describe('StatTile', () => {
     const { container } = render(<StatTile label="Pending orders" value={12} />);
 
     expect(parts(container).label.className).toContain('label-caps');
-    expect(parts(container).label.className).toContain('text-app-text-muted');
+    expect(parts(container).label.className).toContain('text-ink-gray-6');
 
-    // `text-app-text-muted` is theme-aware on its own — `--color-app-text-muted`
+    // `text-ink-gray-6` is theme-aware on its own — `--color-app-text-muted`
     // is redefined under `.dark` — so a `dark:` partner here overrides the token
     // it is supposed to be reading. All six hand-rolled tiles carried
     // `dark:text-zinc-500`, which measures 3.52:1 on the dark page: under the
@@ -57,7 +57,7 @@ describe('StatTile', () => {
       partner here would be a second, weaker source of truth for the same colour,
       and Phase 3 slice 2 deleted 300 of them across the app.
     */
-    expect(parts(container).figure.className).toContain('text-app-ink');
+    expect(parts(container).figure.className).toContain('text-ink-gray-8');
     expect(parts(container).figure.className).not.toMatch(/\bdark:text-/);
   });
 
@@ -67,14 +67,14 @@ describe('StatTile', () => {
 
     expect(figure).toContain('text-xl');
     expect(figure).toContain('tabular-nums');
-    expect(figure).toContain('text-app-ink');
+    expect(figure).toContain('text-ink-gray-8');
 
     // The decision was that a figure is never coloured. A hue word here is the
     // drift this test is for — the figure reads as emphasis either way, so it
     // never fails a review that only asks "does the number show up".
     expect(figure).not.toMatch(/\btext-(green|red|orange|purple|amber)-/);
-    expect(figure).not.toContain('text-app-accent');
-    expect(figure).not.toContain('text-app-danger');
+    expect(figure).not.toContain('text-surface-gray-10');
+    expect(figure).not.toContain('text-ink-red-8');
   });
 
   it('is a hairline panel with no fill and no icon', () => {

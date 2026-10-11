@@ -61,7 +61,7 @@ export default function LoginPage() {
   };
 
   return (
-    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[var(--app-surface)] px-4 text-app-ink">
+    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[var(--color-surface-base)] px-4 text-ink-gray-8">
       <section className="w-full max-w-[400px]">
         {/*
           `.page-card-head` — `padding: max(5vh,30px) 0 14px`, centred, with the logo capped at
@@ -73,7 +73,7 @@ export default function LoginPage() {
         */}
         <div className="pb-3.5 pt-[max(5vh,30px)] text-center">
           {businessLogoUrl === '' || logoFailed ? (
-            <div className="mx-auto flex h-[42px] w-[42px] items-center justify-center text-lg font-semibold text-app-accent dark:text-app-accent-soft">
+            <div className="mx-auto flex h-[42px] w-[42px] items-center justify-center text-lg font-semibold text-surface-gray-10 dark:text-app-accent-soft">
               {businessInitials(businessDisplayName)}
             </div>
           ) : (
@@ -90,11 +90,11 @@ export default function LoginPage() {
             — one pixel, and on the ramp rather than an arbitrary value. Tracking comes from the
             ramp too; ERPNext sets .01em here against the ramp's .02em, which is imperceptible.
           */}
-          <h1 className="mt-4 text-lg font-semibold text-app-ink">Welcome back</h1>
+          <h1 className="mt-4 text-lg font-semibold text-ink-gray-8">Welcome back</h1>
         </div>
 
         {/* `.page-card`: white, 1px border, max-width 400px, padding 45px 10px. */}
-        <div className="rounded-[var(--radius-card)] border border-[var(--app-border-hairline)] bg-[var(--app-surface-raised)] px-2.5 py-[45px] shadow-elevation-sm">
+        <div className="rounded-[var(--radius-card)] border border-[var(--color-outline-gray-1)] bg-[var(--color-surface-elevation-1)] px-2.5 py-[45px] shadow-elevation-sm">
           {/* `.page-card form { max-width: 320px; margin: 0 auto }` */}
           <form onSubmit={handleSubmit} className="mx-auto max-w-[320px]">
             {/* `.form-group { margin-bottom: var(--margin-sm) }` — 10px between fields. */}
@@ -103,7 +103,7 @@ export default function LoginPage() {
                 <label className="sr-only" htmlFor="email">Email</label>
                 <div className="relative">
                   {/* `.field-icon { left: 9px; top: 5px }` — anchored to the top, not centred. */}
-                  <Mail className="pointer-events-none absolute left-[9px] top-[5px] h-4 w-4 text-app-text-muted" aria-hidden="true" />
+                  <Mail className="pointer-events-none absolute left-[9px] top-[5px] h-4 w-4 text-ink-gray-6" aria-hidden="true" />
                   <Input
                     id="email"
                     type="email"
@@ -120,7 +120,7 @@ export default function LoginPage() {
               <div>
                 <label className="sr-only" htmlFor="password">Password</label>
                 <div className="relative">
-                  <Lock className="pointer-events-none absolute left-[9px] top-[5px] h-4 w-4 text-app-text-muted" aria-hidden="true" />
+                  <Lock className="pointer-events-none absolute left-[9px] top-[5px] h-4 w-4 text-ink-gray-6" aria-hidden="true" />
                   <Input
                     id="password"
                     type={showPassword ? 'text' : 'password'}
@@ -140,7 +140,7 @@ export default function LoginPage() {
                     type="button"
                     onClick={() => setShowPassword((v) => !v)}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    className="absolute right-[9px] top-[5px] cursor-pointer text-xs text-app-text-muted"
+                    className="absolute right-[9px] top-[5px] cursor-pointer text-xs text-ink-gray-6"
                   >
                     Show
                   </button>
@@ -176,7 +176,7 @@ export default function LoginPage() {
         <div className="mt-5 text-center">
           <a
             href="/"
-            className="text-sm text-app-text-muted underline decoration-dotted underline-offset-4 hover:text-app-ink"
+            className="text-sm text-ink-gray-6 underline decoration-dotted underline-offset-4 hover:text-ink-gray-8"
           >
             Back to home
           </a>

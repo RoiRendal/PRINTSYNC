@@ -78,8 +78,8 @@ export const Sidebar = ({
         /* Full-height column on the left edge of the shell. It carries the
            right border that separates it from the header/toolbar/body stack, so
            it runs edge to edge rather than sitting in an inset rounded panel. */
-        'flex shrink-0 flex-col overflow-hidden bg-[var(--app-surface-sidebar)] text-app-ink',
-        'border-r border-[var(--app-border-frame)]',
+        'flex shrink-0 flex-col overflow-hidden bg-[var(--color-surface-gray-1)] text-ink-gray-8',
+        'border-r border-[var(--color-outline-gray-2)]',
         className,
       )}
     >
@@ -102,7 +102,7 @@ export const Sidebar = ({
             toolbar in the column beside it. */}
         <div className="flex h-12 shrink-0 items-center justify-center px-2.5">
           {showInitials ? (
-            <div className="flex h-7 w-7 shrink-0 items-center justify-center text-sm font-bold text-app-accent dark:text-app-accent-soft">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center text-sm font-bold text-surface-gray-10 dark:text-app-accent-soft">
               {businessInitials(businessDisplayName)}
             </div>
           ) : (
@@ -157,8 +157,8 @@ export const Sidebar = ({
                      selecting an item never recolours anything — only the row's
                      own fill moves. Hover is a fill for the same reason: there is
                      no colour left to change. */
-                  'text-[var(--app-text)]',
-                  !isActive && 'hover:bg-[var(--app-state-hover-sidebar)]',
+                  'text-[var(--color-ink-gray-8)]',
+                  !isActive && 'hover:bg-[var(--color-surface-gray-3)]',
                   isMinimized && 'justify-center gap-0 px-0',
                 )
               }
@@ -166,7 +166,7 @@ export const Sidebar = ({
               {({ isActive }) => (
                 <>
                   {isActive && (
-                    <span className="absolute inset-0 rounded-xl bg-[var(--app-state-selected-sidebar)]" />
+                    <span className="absolute inset-0 rounded-xl bg-[var(--color-surface-gray-4)]" />
                   )}
                   {/* An alignment box only. It paints nothing and takes its colour
                       from the row, so the icon and the label can never drift apart. */}
@@ -204,7 +204,7 @@ export const Sidebar = ({
             title={isMinimized ? 'Show sidebar labels' : 'Minimize sidebar to icons'}
             aria-label={isMinimized ? 'Restore sidebar' : 'Minimize sidebar'}
             aria-expanded={!isMinimized}
-            className="h-7 w-7 rounded-lg text-app-text-muted hover:text-app-ink"
+            className="h-7 w-7 rounded-lg text-ink-gray-6 hover:text-ink-gray-8"
           >
             {isMinimized ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
           </Button>

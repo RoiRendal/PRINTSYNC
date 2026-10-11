@@ -106,17 +106,17 @@ describe('InventoryImageGrid', () => {
     const figure = screen.getByText(/3 in stock/).className;
     expect(figure).toContain('text-app-low-stock');
     expect(figure).not.toContain('bg-');
-    expect(figure).not.toContain('text-app-danger');
+    expect(figure).not.toContain('text-ink-red-8');
   });
 
   it('marks an out-of-stock figure in the app danger colour', () => {
     renderGrid({ items: [item({ stock: 0, reorderLevel: 10 })] });
-    expect(screen.getByText(/0 in stock/).className).toContain('text-app-danger');
+    expect(screen.getByText(/0 in stock/).className).toContain('text-ink-red-8');
   });
 
   it('leaves a healthy figure in ink', () => {
     renderGrid({ items: [item({ stock: 25, reorderLevel: 10 })] });
-    expect(screen.getByText(/25 in stock/).className).toContain('text-app-ink');
+    expect(screen.getByText(/25 in stock/).className).toContain('text-ink-gray-8');
   });
 
   it('opens the edit form when the card body is clicked', () => {

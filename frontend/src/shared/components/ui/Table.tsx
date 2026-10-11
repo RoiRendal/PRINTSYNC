@@ -15,7 +15,7 @@ export const TableContainer = forwardRef<HTMLDivElement, TableContainerProps>(({
   <div
     ref={ref}
     className={cn(
-      'overflow-hidden rounded-[var(--radius-card)] border border-[var(--app-border-hairline)]',
+      'overflow-hidden rounded-[var(--radius-card)] border border-[var(--color-outline-gray-1)]',
       className,
     )}
     {...props}
@@ -48,7 +48,7 @@ export const Table = forwardRef<HTMLTableElement, TableHTMLAttributes<HTMLTableE
 Table.displayName = 'Table';
 
 export const TableHeader = forwardRef<HTMLTableSectionElement, HTMLAttributes<HTMLTableSectionElement>>(({ className, ...props }, ref) => (
-  <thead ref={ref} className={cn('surface-toolbar text-app-text-muted', className)} {...props} />
+  <thead ref={ref} className={cn('surface-toolbar text-ink-gray-6', className)} {...props} />
 ));
 
 TableHeader.displayName = 'TableHeader';
@@ -60,13 +60,13 @@ export const TableBody = forwardRef<HTMLTableSectionElement, HTMLAttributes<HTML
 TableBody.displayName = 'TableBody';
 
 export const TableFooter = forwardRef<HTMLTableSectionElement, HTMLAttributes<HTMLTableSectionElement>>(({ className, ...props }, ref) => (
-  <tfoot ref={ref} className={cn('border-t border-[var(--app-border-hairline)] bg-[var(--app-surface-sub)]', className)} {...props} />
+  <tfoot ref={ref} className={cn('border-t border-[var(--color-outline-gray-1)] bg-[var(--color-surface-gray-2)]', className)} {...props} />
 ));
 
 TableFooter.displayName = 'TableFooter';
 
 export const TableRow = forwardRef<HTMLTableRowElement, HTMLAttributes<HTMLTableRowElement>>(({ className, ...props }, ref) => (
-  <tr ref={ref} className={cn('transition-colors duration-fast hover:bg-[var(--app-state-hover)]', className)} {...props} />
+  <tr ref={ref} className={cn('transition-colors duration-fast hover:bg-[var(--color-surface-gray-2)]', className)} {...props} />
 ));
 
 TableRow.displayName = 'TableRow';
@@ -141,7 +141,7 @@ export function cellTitle(label: string, value: string | number | null | undefin
 }
 
 export const TableCaption = forwardRef<HTMLTableCaptionElement, HTMLAttributes<HTMLTableCaptionElement>>(({ className, ...props }, ref) => (
-  <caption ref={ref} className={cn('mt-3 text-xs font-regular text-app-text-muted', className)} {...props} />
+  <caption ref={ref} className={cn('mt-3 text-xs font-regular text-ink-gray-6', className)} {...props} />
 ));
 
 TableCaption.displayName = 'TableCaption';

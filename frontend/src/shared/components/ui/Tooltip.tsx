@@ -113,10 +113,10 @@ export const Tooltip: React.FC<TooltipProps> = ({ children, content }) => {
               The arrow is a child of the bubble and scales with it, which is
               what keeps the pointer attached to its edge.
             */}
-            <div className="animate-popover-in relative w-max max-w-72 rounded-md border border-[var(--app-border-hairline)] bg-[var(--app-surface-raised)] px-2 py-1 text-xs font-normal text-app-ink shadow-elevation-xl">
+            <div className="animate-popover-in relative w-max max-w-72 rounded-md border border-[var(--color-outline-gray-1)] bg-[var(--color-surface-elevation-1)] px-2 py-1 text-xs font-normal text-ink-gray-8 shadow-elevation-xl">
               {content}
               <div
-                className="absolute left-1/2 top-full h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rotate-45 border-b border-r border-[var(--app-border-hairline)] bg-[var(--app-surface-raised)]"
+                className="absolute left-1/2 top-full h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rotate-45 border-b border-r border-[var(--color-outline-gray-1)] bg-[var(--color-surface-elevation-1)]"
                 style={{ marginLeft: `${coords.offset}px` }}
               />
             </div>

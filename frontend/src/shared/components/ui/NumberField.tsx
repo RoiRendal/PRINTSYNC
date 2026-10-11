@@ -73,7 +73,7 @@ export const NumberField = forwardRef<HTMLInputElement, NumberFieldProps>(
     };
 
     const arrowClasses =
-      'flex h-6 w-6 cursor-pointer items-center justify-center rounded-[calc(var(--radius-button)-2px)] text-app-ink hover:bg-[var(--app-state-hover-sub)]';
+      'flex h-6 w-6 cursor-pointer items-center justify-center rounded-[calc(var(--radius-button)-2px)] text-ink-gray-8 hover:bg-[var(--color-surface-gray-3)]';
 
     /*
       The arrows must not TAKE focus on a mouse press.
