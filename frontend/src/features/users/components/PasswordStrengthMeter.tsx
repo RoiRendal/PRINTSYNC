@@ -56,13 +56,13 @@ const FILL_CLASS: Record<PasswordStrengthBand, string> = {
 };
 
 const LABEL_CLASS: Record<PasswordStrengthBand, string> = {
-  'very-weak': 'text-red-700 dark:text-red-300',
-  weak: 'text-orange-700 dark:text-orange-300',
+  'very-weak': 'text-ink-red-8',
+  weak: 'text-ink-orange-8',
   fair: 'text-lime-700 dark:text-lime-300',
-  strong: 'text-green-700 dark:text-green-300',
+  strong: 'text-ink-green-8',
 };
 
-const TRACK_CLASS = 'bg-zinc-200 dark:bg-zinc-700';
+const TRACK_CLASS = 'bg-surface-gray-4';
 
 export function PasswordStrengthMeter({ password }: { password: string }) {
   const strength = estimatePasswordStrength(password);

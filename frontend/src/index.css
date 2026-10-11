@@ -225,22 +225,25 @@
   --color-app-accent-hover: var(--color-surface-gray-9);
   --color-app-accent-soft: #aeaeb2;
 
-  /* The status hues. Fixed across both themes: a status is a hue, and "green"
-     that becomes a different green is the same problem the old prefix caused.
-     Where a dark step is needed, the call site already pairs these with an
-     explicit `dark:text-*` utility rather than a token override.
+  /* The status hues, now read off the ramp.
 
-     There is deliberately no "neutral" or "gray" hue here. Both words are
-     bucket names inside `Badge.tsx` / `StatusLabel.tsx`, not
-     tokens: a neutral bucket is just body ink (which is `text-app-ink` plus a
-     `dark:` step), not a colour of its own. The `--color-app-neutral` token that
-     used to sit here held the grey border value #8e8e93, was referenced by no
-     utility anywhere, and Tailwind therefore tree-shook it out of every build —
-     it was already absent from the shipped CSS when it was deleted. */
-  --color-app-success: #34c759;
-  --color-app-danger: #ff3b30;
-  --color-app-warning: #ff9500;
-  --color-app-violet: #af52de;
+     ⚠ **They were failing WCAG as text, in LIGHT mode, before this.** Measured on
+     the white page: danger #ff3b30 = **3.55:1**, success #34c759 = **2.22:1**,
+     violet #af52de = **4.13:1** — all under the 4.5:1 floor, and the dark partner
+     each carried was the only thing making dark mode work. The step below is the
+     most COLOURFUL ramp step that clears 4.5:1 on the harshest surface of EACH
+     theme (the white card in light, the raised card in dark), so one alias fixes
+     both themes and the partner is no longer needed at all.
+
+     Step chosen per hue, not uniformly — each family's ramp sits differently:
+       danger  ink-red-8     #b41d1d / #ff7575   6.70:1 / 6.32:1
+       success ink-green-8   #14804d / #7dc5a2   4.97:1 / 8.15:1
+       warning ink-orange-8  #bd3e0c / #fa8a40   5.44:1 / 6.89:1
+       violet  ink-violet-7  #6e57d1 / #9175f0   5.32:1 / 4.71:1 */
+  --color-app-success: var(--color-ink-green-8);
+  --color-app-danger: var(--color-ink-red-8);
+  --color-app-warning: var(--color-ink-orange-8);
+  --color-app-violet: var(--color-ink-violet-7);
 
   /* The low-stock figure — a ROLE token.
 
@@ -455,28 +458,28 @@
      visible instead of leaving the box looking empty. */
   --app-checkbox-dash: url("data:image/svg+xml,%3Csvg viewBox='0 0 8 8' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1.5 4h5' stroke='white' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
 
-  /* Solid badge tints. Each is the flat composite of the translucent tint it
-     replaces — the old 12%-opacity fills resolved to almost exactly these over a
-     white card, so the badges look the same and stop being translucent. Every
-     pairing with its badge text was measured; all clear 4.5:1.
+  /* The badge tints, off the ramp.
+
+     ⚠ `surface-{hue}-2` is a WASH IN BOTH THEMES, which is not obvious: the ramp
+     inverts, so step 2 is a near-white tint in light (#ffe7e7) and a near-black
+     one in dark (#592222). That is exactly what a badge fill wants in each theme,
+     so one alias replaces the light value AND the `.dark` override that used to
+     sit below — six of the eight overrides went with it.
+
+     `neutral` and `gray` are the exceptions. Their light and dark steps are not
+     the same ramp position: light wants a near-white, dark wants a grey that is
+     still visible against the raised card, so they keep a `.dark` override.
 
      A tint name matches the badging ROLE it backs, so the name and the
-     `variant` / `tone` key in `Badge.tsx` / `StatusLabel.tsx` always agree:
-     `accent` is the grey fill behind the accent badge and the accent-tinted
-     rows — it is `#ebebeb`, the same value as `--app-surface-sub`, and the only
-     grey here that is NOT a hue (the accent is grey by design); `green`, `red`,
-     `orange` and `purple` are the status hues and are fixed across both themes;
-     `neutral` and `gray` are the two greys for the two neutral buckets (neutral
-     = the default pill, gray = the tag/secondary pill) and render the same
-     border classes but different fills. */
-  --app-tint-neutral: #f5f6f8;
-  --app-tint-accent: #ebebeb;
-  --app-tint-green: #e7f8eb;
-  --app-tint-red: #ffe7e6;
-  --app-tint-orange: #fff0db;
-  --app-tint-purple: #f5eafb;
-  --app-tint-gray: #fcfcfd;
-  --app-tint-amber: #fef5e7;
+     `variant` / `tone` key in `Badge.tsx` / `StatusLabel.tsx` always agree. */
+  --app-tint-neutral: var(--color-surface-gray-1);
+  --app-tint-accent: var(--color-surface-gray-3);
+  --app-tint-green: var(--color-surface-green-2);
+  --app-tint-red: var(--color-surface-red-2);
+  --app-tint-orange: var(--color-surface-orange-2);
+  --app-tint-purple: var(--color-surface-purple-2);
+  --app-tint-gray: var(--color-surface-gray-1);
+  --app-tint-amber: var(--color-surface-amber-1);
   /* Theme-independent: the dialog dim is a focus cue, not a surface. */
   --app-scrim: rgb(0 0 0 / 0.45);
   /* `--app-scrim-badge` was here — the wash behind white text on the "Ref:" badge over a design
@@ -519,19 +522,13 @@
   --app-selection-bg: rgb(142 142 147 / 0.24);
   --app-selection-text: #f5f5f7;
 
-  /* Dark badge tints, composited over the raised surface. The gray one is the
-     reason the gray badge's dark text had to move up a step: the old text measured
-     4.23:1 on this fill, under the 4.5:1 floor for 9px type.
-     `-tint-accent` tracks --app-surface-sub in dark as well as in light — the two
-     are the same value in both themes. */
-  --app-tint-neutral: #414143;
-  --app-tint-accent: #3e3e40;
-  --app-tint-green: #2d4535;
-  --app-tint-red: #4e2e2e;
-  --app-tint-orange: #4e3d27;
-  --app-tint-purple: #41324a;
-  --app-tint-gray: #3d3d3f;
-  --app-tint-amber: #4b422c;
+  /* Only the two GREY tints are overridden here. The six HUE tints come from the
+     ramp, which already lands on a near-black wash at step 2 in dark — so a
+     second declaration for them would be a second source of truth for the same
+     colour. These two do not: their light step is a near-white, and dark needs a
+     grey that still reads against the raised card. */
+  --app-tint-neutral: var(--color-surface-gray-4);
+  --app-tint-gray: var(--color-surface-gray-4);
 
   /* The accent, the muted text and the accent ink are ALSO absent — all three are
      ramp aliases now and all three invert on their own.

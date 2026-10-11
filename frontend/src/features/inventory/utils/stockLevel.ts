@@ -68,7 +68,7 @@ export function stockLevel(item: StockThresholds): StockLevel {
  */
 export function stockFigureClass(item: StockThresholds): string | null {
   const level = stockLevel(item);
-  if (level === 'out') return 'text-app-danger dark:text-red-300';
+  if (level === 'out') return 'text-app-danger';
   if (level === 'low') return 'text-app-low-stock';
   return null;
 }

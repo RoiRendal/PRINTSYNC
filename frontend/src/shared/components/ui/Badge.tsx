@@ -21,13 +21,13 @@ const variantClasses: Record<BadgeVariant, string> = {
      `.dark` — so it takes no `dark:` partner, as `StatTile`'s label documents. */
   neutral: 'border-[var(--app-border-hairline)] bg-[var(--app-tint-neutral)] text-app-text-muted',
   accent: 'border-[var(--app-border-hairline)] bg-[var(--app-tint-accent)] text-app-accent dark:text-app-accent-soft',
-  green: 'border-[var(--app-border-hairline)] bg-[var(--app-tint-green)] text-green-700 dark:text-green-300',
-  red: 'border-[var(--app-border-hairline)] bg-[var(--app-tint-red)] text-red-700 dark:text-red-300',
-  orange: 'border-[var(--app-border-hairline)] bg-[var(--app-tint-orange)] text-orange-700 dark:text-orange-300',
-  purple: 'border-[var(--app-border-hairline)] bg-[var(--app-tint-purple)] text-purple-700 dark:text-purple-300',
+  green: 'border-[var(--app-border-hairline)] bg-[var(--app-tint-green)] text-ink-green-8',
+  red: 'border-[var(--app-border-hairline)] bg-[var(--app-tint-red)] text-ink-red-8',
+  orange: 'border-[var(--app-border-hairline)] bg-[var(--app-tint-orange)] text-ink-orange-8',
+  purple: 'border-[var(--app-border-hairline)] bg-[var(--app-tint-purple)] text-ink-purple-7',
   /* The dark text is a step lighter than the other gray text in the app: the old
      value measured 4.23:1 on this fill, under the floor for 9px type. */
-  gray: 'border-[var(--app-border-hairline)] bg-[var(--app-tint-gray)] text-gray-500 dark:text-zinc-300',
+  gray: 'border-[var(--app-border-hairline)] bg-[var(--app-tint-gray)] text-ink-gray-6',
 };
 
 /*

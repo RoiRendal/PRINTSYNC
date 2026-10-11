@@ -282,10 +282,10 @@ export function POSCheckout({
                 return (
                   <div key={`${item.id}-${idx}`} className="space-y-0.5">
                     <div className="flex justify-between text-2xs">
-                      <span className={cn('font-medium', shortfall ? 'text-red-700 dark:text-red-300' : 'text-app-text-muted')}>
+                      <span className={cn('font-medium', shortfall ? 'text-ink-red-8' : 'text-app-text-muted')}>
                         {item.qty}x {item.name}
                       </span>
-                      <span className={cn('tabular-nums', shortfall ? 'text-red-700 dark:text-red-300' : 'text-app-ink')}>
+                      <span className={cn('tabular-nums', shortfall ? 'text-ink-red-8' : 'text-app-ink')}>
                         {currencySymbol}{lineNet.toFixed(2)}
                       </span>
                     </div>
@@ -335,7 +335,7 @@ export function POSCheckout({
                 className={cn(
                   'tabular-nums text-xs font-medium',
                   remaining > 0
-                    ? 'text-app-danger dark:text-red-300'
+                    ? 'text-app-danger'
                     : remaining < 0
                       ? 'text-app-success'
                       : 'text-app-ink',
