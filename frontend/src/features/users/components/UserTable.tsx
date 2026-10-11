@@ -248,18 +248,18 @@ export function UserTable({
                       />
                     </TableSelectCell>
                     <TableCell title={cellTitle('Staff Identity', user.name)}>
-                      <span className="leading-none text-app-ink">{user.name}</span>
+                      <span className="leading-none text-ink-gray-8">{user.name}</span>
                     </TableCell>
                     <TableCell title={cellTitle('Email', user.email)}>{user.email}</TableCell>
                     <TableCell title={cellTitle('Phone', user.phone)}>{user.phone}</TableCell>
                     <TableCell title={cellTitle('RBAC Role', user.role)}><StatusLabel tone={user.role === 'admin' ? 'purple' : 'accent'}>{user.role}</StatusLabel></TableCell>
-                    <TableCell className="text-app-ink" title={cellTitle('Position', user.position)}>{user.position}</TableCell>
-                    <TableCell className="text-app-ink" title={cellTitle('Branch', branchName(user.branchId))}>{branchName(user.branchId)}</TableCell>
+                    <TableCell className="text-ink-gray-8" title={cellTitle('Position', user.position)}>{user.position}</TableCell>
+                    <TableCell className="text-ink-gray-8" title={cellTitle('Branch', branchName(user.branchId))}>{branchName(user.branchId)}</TableCell>
                   </TableRow>
                 ))}
                 {users.length === 0 && (
                   <TableRow className="hover:bg-transparent">
-                    <TableCell colSpan={7} className="whitespace-normal py-10 text-center text-sm text-app-text-muted">No users match your search.</TableCell>
+                    <TableCell colSpan={7} className="whitespace-normal py-10 text-center text-sm text-ink-gray-6">No users match your search.</TableCell>
                   </TableRow>
                 )}
               </TableBody>

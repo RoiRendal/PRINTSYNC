@@ -27,7 +27,7 @@ const ThemeIcon: React.FC<{ theme: 'light' | 'dark' | 'system'; isDark: boolean 
     <Monitor
       className={cn(
         'h-4 w-4',
-        isDark ? 'text-app-accent' : 'text-app-ink',
+        isDark ? 'text-surface-gray-10' : 'text-ink-gray-8',
       )}
     />
   );
@@ -133,7 +133,7 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
        right. The flex default `align-items: stretch` is what makes the sidebar
        reach from the top of the window to the bottom — it is never given a
        height of its own. */
-    <div className="relative flex h-screen w-full overflow-hidden bg-[var(--app-surface)] text-[var(--app-text)] font-sans">
+    <div className="relative flex h-screen w-full overflow-hidden bg-[var(--color-surface-base)] text-[var(--color-ink-gray-8)] font-sans">
       {/* Left sidebar — full height, and the home of the business LOGO (the name
           now lives in the top header's left). On small screens it becomes an
           overlay drawer. It has to sit ABOVE the header (`z-[70]` vs the header's
@@ -166,10 +166,10 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
             business LOGO stays in the sidebar. The bar carries the name on the
             left and the global controls on the right, so it is a justified row
             rather than the old right-only one. */}
-        <header className="relative z-[60] flex h-12 shrink-0 items-center justify-between border-b border-[var(--app-border-frame)] bg-[var(--app-surface)] px-3 lg:px-5 xl:px-6">
+        <header className="relative z-[60] flex h-12 shrink-0 items-center justify-between border-b border-[var(--color-outline-gray-2)] bg-[var(--color-surface-base)] px-3 lg:px-5 xl:px-6">
           <div className="flex min-w-0 items-center">
             <span
-              className="truncate text-sm font-semibold text-app-ink"
+              className="truncate text-sm font-semibold text-ink-gray-8"
               title={businessDisplayName}
             >
               {businessDisplayName}
@@ -190,7 +190,7 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
               onClick={toggleTheme}
               title={`Theme: ${theme}. Click to switch to ${NEXT_THEME_LABEL[theme]}.`}
               aria-label={`Theme is ${theme}. Activate to switch to ${NEXT_THEME_LABEL[theme]}.`}
-              className="rounded-full text-app-text-muted hover:text-app-ink"
+              className="rounded-full text-ink-gray-6 hover:text-ink-gray-8"
             >
               <ThemeIcon theme={theme} isDark={isDark} />
             </Button>
@@ -204,7 +204,7 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
                 variant="ghost"
                 aria-label="Notifications"
                 aria-expanded={isNotificationsOpen}
-                className="relative rounded-full text-app-text-muted hover:text-app-ink"
+                className="relative rounded-full text-ink-gray-6 hover:text-ink-gray-8"
               >
                 <Bell className="h-4 w-4" />
                 {/* The count used to sit at `right-1.5 top-1.5` at 16px square —
@@ -215,7 +215,7 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
                     the bell's box. `px-0.5` is deliberate: at `px-1` the "9+"
                     label alone widens the pill back across the icon. */}
                 {unreadCount > 0 && (
-                  <span className="absolute -right-1 -top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full border border-white bg-app-danger px-0.5 text-2xs font-regular text-white dark:border-zinc-950">
+                  <span className="absolute -right-1 -top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full border border-white bg-ink-red-8 px-0.5 text-2xs font-regular text-white dark:border-zinc-950">
                     {unreadCount > 9 ? '9+' : unreadCount}
                   </span>
                 )}
@@ -245,7 +245,7 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
               ) : (
                 <button
                   type="button"
-                  className="flex cursor-pointer items-center rounded-[var(--radius-card)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-accent active:scale-[0.98]"
+                  className="flex cursor-pointer items-center rounded-[var(--radius-card)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-surface-gray-10 active:scale-[0.98]"
                   aria-expanded={isProfileOpen}
                   aria-label={`Account menu for ${currentUser.name}`}
                 >
@@ -262,14 +262,14 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
                   /* Same fix as the notification panel: `surface-panel` has no
                      background of its own, which is correct for a card on the
                      page and wrong for a menu floating over it. */
-                  className="animate-menu-in surface-panel absolute right-0 top-full z-[100] mt-2 w-64 overflow-hidden rounded-2xl bg-[var(--app-surface-raised)] py-1 shadow-elevation-2xl"
+                  className="animate-menu-in surface-panel absolute right-0 top-full z-[100] mt-2 w-64 overflow-hidden rounded-2xl bg-[var(--color-surface-elevation-1)] py-1 shadow-elevation-2xl"
                   onClick={(e) => e.stopPropagation()}
                 >
                     <div className="border-b px-4 py-3">
-                      <p className="text-sm font-regular leading-tight text-app-ink">
+                      <p className="text-sm font-regular leading-tight text-ink-gray-8">
                         {currentUser?.name ?? 'Admin'}
                       </p>
-                      <p className="mt-1 text-2xs font-semibold text-app-text-muted">
+                      <p className="mt-1 text-2xs font-semibold text-ink-gray-6">
                         {(currentUser?.role ?? 'admin').replace(/_/g, ' ')}
                       </p>
                       {/* `truncate` is load-bearing: the panel is a fixed 256px,
@@ -277,7 +277,7 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
                           when there is one, so the block does not leave a blank
                           line for a session that has no email. */}
                       {currentUser?.email && (
-                        <p className="mt-1 truncate text-2xs text-[var(--app-text-muted)]" title={currentUser.email}>
+                        <p className="mt-1 truncate text-2xs text-[var(--color-ink-gray-6)]" title={currentUser.email}>
                           {currentUser.email}
                         </p>
                       )}
@@ -285,12 +285,12 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
                     <button
                       type="button"
                       onClick={logout}
-                      /* `text-app-danger` (#ff3b30) measured 3.55:1 at rest on the
+                      /* `text-ink-red-8` (#ff3b30) measured 3.55:1 at rest on the
                          raised panel and 3.01:1 on the red hover tint — and 3.93 /
                          3.37 in dark. This label is 12px, so it needs the full
                          4.5:1, not the 3:1 large-text allowance. red-700 / red-300
                          measure 6.42 / 5.45 and 7.26 / 6.24 (browser-resolved). */
-                      className="w-full cursor-pointer px-4 py-2.5 text-left text-xs font-semibold text-ink-red-8 hover:bg-[var(--app-tint-red)]"
+                      className="w-full cursor-pointer px-4 py-2.5 text-left text-xs font-semibold text-ink-red-8 hover:bg-[var(--color-surface-red-2)]"
                     >
                       Logout
                     </button>
@@ -340,7 +340,7 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
             while the business name in the header's left carries the bold. The two
             are distinct on purpose — the bar names the page, the header names the
             business. */}
-        <div className="relative z-[40] mx-3 mt-2 flex h-8 shrink-0 items-center justify-between rounded-2xl border border-[var(--app-border-frame)] bg-[var(--app-surface)] px-2 lg:mx-5 xl:mx-6">
+        <div className="relative z-[40] mx-3 mt-2 flex h-8 shrink-0 items-center justify-between rounded-2xl border border-[var(--color-outline-gray-2)] bg-[var(--color-surface-base)] px-2 lg:mx-5 xl:mx-6">
           <div className="flex min-w-0 items-center gap-3">
             <Button
               size="icon"
@@ -348,14 +348,14 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
               onClick={toggleCollapse}
               title={isCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
               aria-label={isCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
-              className="rounded-full text-app-text-muted hover:text-app-ink"
+              className="rounded-full text-ink-gray-6 hover:text-ink-gray-8"
             >
               {isCollapsed ? <PanelLeft className="h-3.5 w-3.5" /> : <ChevronLeft className="h-3.5 w-3.5" />}
             </Button>
             {/* No wrapper div: the span is the only child, so the flex row
                 already lays it out. The extra box was a leftover from the
                 two-line block (title + 10px sub-label) that used to sit here. */}
-            <span className="block min-w-0 truncate text-xl text-app-ink">{currentLabel}</span>
+            <span className="block min-w-0 truncate text-xl text-ink-gray-8">{currentLabel}</span>
           </div>
           <ConnectionStatus className="shrink-0" />
         </div>
@@ -379,7 +379,7 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
             </div>
           ) : (
             <div className="flex-1 overflow-y-auto p-3 pt-2 scrollbar-hide lg:p-5 lg:pt-2 xl:p-6 xl:pt-2">
-              <section className="min-h-full rounded-[1.5rem] border border-[var(--app-border-frame)] bg-[var(--app-surface)] p-3 lg:p-4">
+              <section className="min-h-full rounded-[1.5rem] border border-[var(--color-outline-gray-2)] bg-[var(--color-surface-base)] p-3 lg:p-4">
                 {children}
               </section>
             </div>

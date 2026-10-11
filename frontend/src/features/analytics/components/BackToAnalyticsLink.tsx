@@ -12,7 +12,7 @@ export function BackToAnalyticsLink() {
   return (
     <Link
       to="/analytics"
-      className="inline-block rounded-md text-xs text-app-text-muted underline-offset-2 hover:text-app-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-accent"
+      className="inline-block rounded-md text-xs text-ink-gray-6 underline-offset-2 hover:text-ink-gray-8 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-surface-gray-10"
     >
       Back to Analytics
     </Link>

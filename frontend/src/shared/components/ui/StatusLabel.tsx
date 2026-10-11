@@ -13,17 +13,17 @@ import type { BadgeVariant } from './Badge';
  * had one possible answer and was deleted (see the note in `Badge.tsx`). Every
  * remaining caller names its own tone.
  *
- * Red is the app's inline alert red (`text-app-danger`) rather than Badge's
+ * Red is the app's inline alert red (`text-ink-red-8`) rather than Badge's
  * darker `text-red-700`, so a row cannot show two different reds side by side —
  * the Orders table places this label next to the overdue date, which is that
  * same red.
  */
 const toneClasses: Record<BadgeVariant, string> = {
-  neutral: 'text-app-text-muted',
-  gray: 'text-app-text-muted',
-  accent: 'text-app-accent dark:text-app-accent-soft',
+  neutral: 'text-ink-gray-6',
+  gray: 'text-ink-gray-6',
+  accent: 'text-surface-gray-10 dark:text-app-accent-soft',
   green: 'text-ink-green-8',
-  red: 'text-app-danger',
+  red: 'text-ink-red-8',
   orange: 'text-ink-orange-8',
   purple: 'text-ink-purple-7',
 };

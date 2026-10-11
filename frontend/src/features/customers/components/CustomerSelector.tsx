@@ -140,7 +140,7 @@ export function CustomerSelector({ customers, customerId, customerName, onChange
    * stacking context, so it only has to outrank the panel it hangs out of.
    */
   const listClasses =
-    'animate-menu-in z-[1100] max-h-48 overflow-auto rounded-[var(--radius-card)] border border-[var(--app-border-hairline)] bg-[var(--app-surface-raised)] shadow-elevation-2xl';
+    'animate-menu-in z-[1100] max-h-48 overflow-auto rounded-[var(--radius-card)] border border-[var(--color-outline-gray-1)] bg-[var(--color-surface-elevation-1)] shadow-elevation-2xl';
   const listStyle: CSSProperties | undefined = anchor
     ? { position: 'fixed', top: anchor.top, left: anchor.left, width: anchor.width }
     : undefined;
@@ -162,7 +162,7 @@ export function CustomerSelector({ customers, customerId, customerName, onChange
           <button
             type="button"
             onClick={handleClear}
-            className="absolute right-2 top-1/2 -translate-y-1/2 text-app-text-muted hover:text-app-ink"
+            className="absolute right-2 top-1/2 -translate-y-1/2 text-ink-gray-6 hover:text-ink-gray-8"
             aria-label="Clear customer"
           >
             <X className="h-3 w-3" aria-hidden="true" />
@@ -177,11 +177,11 @@ export function CustomerSelector({ customers, customerId, customerName, onChange
               key={customer.id}
               type="button"
               onClick={() => handleSelect(customer)}
-              className="flex w-full flex-col items-start gap-0.5 px-3 py-2 text-left text-xs hover:bg-[var(--app-state-hover)]"
+              className="flex w-full flex-col items-start gap-0.5 px-3 py-2 text-left text-xs hover:bg-[var(--color-surface-gray-2)]"
             >
-              <span className="font-medium text-app-ink">{customer.name}</span>
+              <span className="font-medium text-ink-gray-8">{customer.name}</span>
               {(customer.phone || customer.email) && (
-                <span className="text-2xs text-app-text-muted">
+                <span className="text-2xs text-ink-gray-6">
                   {customer.phone}{customer.phone && customer.email ? ' · ' : ''}{customer.email}
                 </span>
               )}
@@ -191,14 +191,14 @@ export function CustomerSelector({ customers, customerId, customerName, onChange
       )}
 
       {isOpen && anchor && query && filtered.length === 0 && (
-        <div style={listStyle} className={`${listClasses} px-3 py-2 text-xs text-app-text-muted`}>
+        <div style={listStyle} className={`${listClasses} px-3 py-2 text-xs text-ink-gray-6`}>
           No matching customers. Type to create a new one.
         </div>
       )}
 
       {selectedCustomer && (
-        <div className="mt-1.5 flex items-center gap-1.5 text-2xs font-regular text-app-accent dark:text-app-accent-soft">
-          <span className="inline-block h-1.5 w-1.5 rounded-full bg-app-accent" />
+        <div className="mt-1.5 flex items-center gap-1.5 text-2xs font-regular text-surface-gray-10 dark:text-app-accent-soft">
+          <span className="inline-block h-1.5 w-1.5 rounded-full bg-surface-gray-10" />
           Linked to customer record
         </div>
       )}

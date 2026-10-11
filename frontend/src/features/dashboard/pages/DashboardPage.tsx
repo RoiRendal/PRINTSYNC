@@ -155,7 +155,7 @@ export default function Dashboard() {
       </StatTileRow>
 
       {workWaiting === 0 && (
-        <p className="text-xs text-app-text-muted">
+        <p className="text-xs text-ink-gray-6">
           Nothing is waiting right now — every queue is clear.
         </p>
       )}

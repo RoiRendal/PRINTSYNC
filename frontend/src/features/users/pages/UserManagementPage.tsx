@@ -512,7 +512,7 @@ export default function UserManagement() {
               {passwordProblem ? (
                 <p className="mt-1.5 text-xs text-ink-red-8">{passwordProblem}</p>
               ) : (
-                <p className="mt-1.5 text-xs text-app-text-muted">
+                <p className="mt-1.5 text-xs text-ink-gray-6">
                   {editingUserId ? PASSWORD_HINT_EDIT : PASSWORD_HINT_CREATE}
                 </p>
               )}
@@ -531,7 +531,7 @@ export default function UserManagement() {
               in the same dialog one save later, without hunting for the feature.
             */}
             {!editingUserId ? (
-              <p className="text-xs text-app-text-muted">
+              <p className="text-xs text-ink-gray-6">
                 Save this user first — a photo can be added once the account exists.
               </p>
             ) : (
@@ -544,7 +544,7 @@ export default function UserManagement() {
                 */}
                 <Avatar name={form.name} imageUrl={photoUrl} className="h-12 w-12 text-sm" />
                 <div className="min-w-0 flex-1 space-y-2">
-                  <p className="text-xs text-app-text-muted">
+                  <p className="text-xs text-ink-gray-6">
                     Optional. Shown in the account menu, and on this person's card in the Image View.
                     You will choose the square to keep after picking a file.
                   </p>
@@ -602,11 +602,11 @@ export default function UserManagement() {
                 const item = NAV_ITEMS.find((nav) => nav.key === key);
                 if (!item) return null;
                 return (
-                  <label key={key} className="inline-flex items-center gap-2 rounded-[var(--radius-button)] border px-3 py-2 text-md font-medium text-app-ink">
+                  <label key={key} className="inline-flex items-center gap-2 rounded-[var(--radius-button)] border px-3 py-2 text-md font-medium text-ink-gray-8">
                     {/*
                       The shared Checkbox, not a bare input. This was the last
                       hand-rolled box in the app — it had drifted to `rounded
-                      border accent-app-accent`, a mix of Tailwind's default
+                      border accent-surface-gray-10`, a mix of Tailwind's default
                       radius and a native accent, so it was already a different
                       shape from every other box on screen. Read-only: the page
                       access grid is derived from the role, not ticked by hand.

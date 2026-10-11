@@ -168,7 +168,7 @@ export function PhotoCropModal({ sourceDataUrl, fileName, onCancel, onConfirm }:
       }
     >
       <div className="space-y-4">
-        <p className="text-xs text-app-text-muted">
+        <p className="text-xs text-ink-gray-6">
           Drag to reposition and use the slider to zoom. A profile photo is shown as a square, so
           this is what will be saved for {fileName}.
         </p>
@@ -178,7 +178,7 @@ export function PhotoCropModal({ sourceDataUrl, fileName, onCancel, onConfirm }:
           absolutely. `touch-none` is set by the library's own stylesheet, which
           is what lets a touch drag pan the image instead of scrolling the page.
         */}
-        <div className="relative h-64 w-full overflow-hidden rounded-[var(--radius-card)] bg-[var(--app-surface-sub)]">
+        <div className="relative h-64 w-full overflow-hidden rounded-[var(--radius-card)] bg-[var(--color-surface-gray-2)]">
           {sourceDataUrl && (
             <Cropper
               image={sourceDataUrl}
@@ -219,7 +219,7 @@ export function PhotoCropModal({ sourceDataUrl, fileName, onCancel, onConfirm }:
             step={0.01}
             value={zoom}
             onChange={(event) => setZoom(Number(event.target.value))}
-            className="w-full cursor-pointer accent-[var(--color-app-accent)]"
+            className="w-full cursor-pointer accent-[var(--color-surface-gray-10)]"
           />
         </div>
 

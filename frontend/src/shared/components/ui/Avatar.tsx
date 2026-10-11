@@ -56,8 +56,8 @@ export function Avatar({ name, imageUrl, size = 'sm', className }: AvatarProps) 
         'flex shrink-0 items-center justify-center overflow-hidden rounded-[var(--radius-card)]',
         sizeClass,
         hasImage
-          ? 'bg-[var(--app-surface-sub)]'
-          : 'bg-app-accent text-2xs font-regular text-[var(--app-accent-ink)]',
+          ? 'bg-[var(--color-surface-gray-2)]'
+          : 'bg-surface-gray-10 text-2xs font-regular text-[var(--color-ink-base)]',
         className,
       )}
     >

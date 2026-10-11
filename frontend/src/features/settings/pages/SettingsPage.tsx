@@ -27,15 +27,15 @@ function ExportButton({ label, detail, onClick }: { label: string; detail: strin
     <button
       type="button"
       onClick={onClick}
-      className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-[var(--radius-card)] border p-3 text-left hover:border-[var(--app-border-control)] hover:bg-[var(--app-state-hover)] dark:hover:bg-[var(--app-tint-neutral)]"
+      className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-[var(--radius-card)] border p-3 text-left hover:border-[var(--color-outline-gray-5)] hover:bg-[var(--color-surface-gray-2)] dark:hover:bg-[var(--app-tint-neutral)]"
     >
       <span className="min-w-0">
-        <span className="block text-xs font-semibold text-app-ink">{label}</span>
+        <span className="block text-xs font-semibold text-ink-gray-8">{label}</span>
         {detail && (
-          <span className="block text-2xs text-app-text-muted">{detail}</span>
+          <span className="block text-2xs text-ink-gray-6">{detail}</span>
         )}
       </span>
-      <span className="shrink-0 text-2xs text-app-text-muted">XLSX</span>
+      <span className="shrink-0 text-2xs text-ink-gray-6">XLSX</span>
     </button>
   );
 }
@@ -299,15 +299,15 @@ export default function Settings() {
                   to change the logo is to upload one, which is why there is a
                   single button here. */}
               {businessLogoUrl === '' ? (
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center text-2xl font-bold text-app-accent dark:text-app-accent-soft">
+                <div className="flex h-14 w-14 shrink-0 items-center justify-center text-2xl font-bold text-surface-gray-10 dark:text-app-accent-soft">
                   {businessInitials(businessDisplayName)}
                 </div>
               ) : (
                 <img src={businessLogoUrl} alt="" className="h-14 w-14 shrink-0 object-contain" />
               )}
               <div className="min-w-0 flex-1 space-y-2">
-                <p className="text-xs font-semibold text-app-ink">Business logo</p>
-                <p className="text-xs leading-relaxed text-app-text-muted">
+                <p className="text-xs font-semibold text-ink-gray-8">Business logo</p>
+                <p className="text-xs leading-relaxed text-ink-gray-6">
                   Stored in Supabase Storage, up to{' '}
                   <span className="font-mono text-2xs">{Math.round(maxBusinessLogoBytes / (1024 * 1024))} MB</span>. Upload a new
                   image to replace the current logo.
@@ -374,10 +374,10 @@ export default function Settings() {
             </div>
 
             <SurfaceCard className="space-y-4 p-4">
-              <h3 className="label-caps text-app-text-muted">Current Defaults</h3>
+              <h3 className="label-caps text-ink-gray-6">Current Defaults</h3>
               <div className="space-y-3 text-2xs">
-                <div className="flex justify-between gap-3"><span className="font-regular text-app-text-muted">VAT Rate</span><span className="tabular-nums font-medium text-app-ink">{vatRate}%</span></div>
-                <div className="flex justify-between gap-3"><span className="font-regular text-app-text-muted">Currency</span><span className="tabular-nums font-medium text-app-ink">{currencySymbol}</span></div>
+                <div className="flex justify-between gap-3"><span className="font-regular text-ink-gray-6">VAT Rate</span><span className="tabular-nums font-medium text-ink-gray-8">{vatRate}%</span></div>
+                <div className="flex justify-between gap-3"><span className="font-regular text-ink-gray-6">Currency</span><span className="tabular-nums font-medium text-ink-gray-8">{currencySymbol}</span></div>
               </div>
             </SurfaceCard>
           </CardContent>
@@ -457,11 +457,11 @@ export default function Settings() {
             Both copies are gone, and this is the shared Checkbox.
           */}
           <div className="space-y-3">
-            <label className="flex cursor-pointer items-center gap-2 text-md font-medium text-app-ink">
+            <label className="flex cursor-pointer items-center gap-2 text-md font-medium text-ink-gray-8">
               <Checkbox checked={settings.exportAlertsEnabled} onChange={toggleExportAlerts} />
               Export Completion Alerts
             </label>
-            <label className="flex cursor-pointer items-center gap-2 text-md font-medium text-app-ink">
+            <label className="flex cursor-pointer items-center gap-2 text-md font-medium text-ink-gray-8">
               <Checkbox checked={settings.stockAlertsEnabled} onChange={toggleStockAlerts} />
               Stock Level Critical Warnings
             </label>

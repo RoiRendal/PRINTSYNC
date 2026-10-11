@@ -88,7 +88,7 @@ export function ProductTrendSection({
       description={`Per-product demand by ${periodLabel[trendPeriod].toLowerCase()} segment with total volume tracking.`}
       controls={<div className="space-y-2"><PeriodSelector value={trendPeriod} onChange={onTrendPeriodChange} prefix="trend" />{trendBucketLabels.length > 0 && <Select value={safeTrendSelection} onChange={(event) => setTrendSelection(event.target.value)}>{trendBucketLabels.map((option) => <option key={option} value={option}>{option}</option>)}</Select>}</div>}
     >
-      {isLoading ? <AnalyticsSectionSkeleton chartHeight={380} /> : error ? <ErrorState message={error} /> : productTrendData.length === 0 ? <p className="text-xs text-app-text-muted">No product sales data available for this period.</p> : (
+      {isLoading ? <AnalyticsSectionSkeleton chartHeight={380} /> : error ? <ErrorState message={error} /> : productTrendData.length === 0 ? <p className="text-xs text-ink-gray-6">No product sales data available for this period.</p> : (
         <>
           <InsightPanel state={trendInsight} onGenerate={generateTrendInsight} />
           <div className="my-4">
@@ -106,7 +106,7 @@ export function ProductTrendSection({
                 <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: colors.axis }} />
                 <YAxis yAxisId="units" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: colors.axis }} />
                 <YAxis yAxisId="total" orientation="right" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: colors.axis }} />
-                <RechartsTooltip formatter={(value) => [Number(value ?? 0).toLocaleString(), 'Units']} labelStyle={{ color: 'var(--app-text)', fontSize: 12 }} contentStyle={chartTooltipStyle} />
+                <RechartsTooltip formatter={(value) => [Number(value ?? 0).toLocaleString(), 'Units']} labelStyle={{ color: 'var(--color-ink-gray-8)', fontSize: 12 }} contentStyle={chartTooltipStyle} />
                 <Legend />
                 <Bar yAxisId="units" dataKey="units" name="Units Sold" fill={colors.neutral} radius={[8, 8, 0, 0]} isAnimationActive={false} />
                 <Line yAxisId="total" type="monotone" dataKey="totalUnits" name="Total Units" stroke={colors.positive} strokeWidth={3} dot={{ r: 4 }} isAnimationActive={false} />
@@ -125,8 +125,8 @@ export function ProductTrendSection({
                 {productTrendSummary.ranked.map((item, index) => (
                   <TableRow key={item.label}>
                     <TableCell title={cellTitle('Rank', index + 1)}>{index + 1}</TableCell>
-                    <TableCell className="text-app-ink" title={cellTitle('Product', item.label)}>{item.label}</TableCell>
-                    <TableCell className="text-right tabular-nums text-app-ink" title={cellTitle('Units', item.units.toLocaleString())}>{item.units.toLocaleString()}</TableCell>
+                    <TableCell className="text-ink-gray-8" title={cellTitle('Product', item.label)}>{item.label}</TableCell>
+                    <TableCell className="text-right tabular-nums text-ink-gray-8" title={cellTitle('Units', item.units.toLocaleString())}>{item.units.toLocaleString()}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

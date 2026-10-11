@@ -20,7 +20,7 @@ export interface LabelProps extends HTMLAttributes<HTMLElement> {
   ERPNext, read off the live stylesheet: `--text-sm` (13px), `--font-weight-regular`
   (420), `--text-muted`. Not eyeballed.
 
-  What it replaces: `text-2xs font-bold text-app-text-muted` — 10px at weight 700,
+  What it replaces: `text-2xs font-bold text-ink-gray-6` — 10px at weight 700,
   hand-written at ~32 field labels across 8 files. Both halves of that were wrong, and
   they are the same two things wrong with the app's text generally: 10px sits below
   ERPNext's 11px floor, and 700 is a heading weight doing a label's job. ERPNext's rule
@@ -49,7 +49,7 @@ export interface LabelProps extends HTMLAttributes<HTMLElement> {
 */
 export function Label({ as = 'label', className, htmlFor, ...props }: LabelProps) {
   const classes = cn(
-    'block text-md font-regular text-app-text-muted',
+    'block text-md font-regular text-ink-gray-6',
     className,
   );
 

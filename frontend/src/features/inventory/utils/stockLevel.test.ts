@@ -48,7 +48,7 @@ describe('stockLevel', () => {
 
 describe('stockFigureClass', () => {
   it('gives an out-of-stock figure the danger red', () => {
-    expect(stockFigureClass({ stock: 0, reorderLevel: 10 })).toContain('text-app-danger');
+    expect(stockFigureClass({ stock: 0, reorderLevel: 10 })).toContain('text-ink-red-8');
   });
 
   /*
@@ -142,8 +142,8 @@ describe('stockPillClass', () => {
    */
   it('gives a healthy figure the raised surface, leaving its ink as body ink', () => {
     const cls = stockPillClass({ stock: 50, reorderLevel: 10 });
-    expect(cls).toContain('bg-[var(--app-surface-raised)]');
-    expect(cls).toContain('text-app-ink');
+    expect(cls).toContain('bg-[var(--color-surface-elevation-1)]');
+    expect(cls).toContain('text-ink-gray-8');
     expect(cls).not.toContain('bg-red-600');
     expect(cls).not.toContain('bg-app-low-stock');
   });

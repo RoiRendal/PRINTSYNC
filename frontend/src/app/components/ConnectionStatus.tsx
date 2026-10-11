@@ -120,7 +120,7 @@ export function ConnectionStatus({ className }: { className?: string }) {
         aria-live="polite"
         aria-label={`Live updates: ${presentation.label}. ${description}`}
         className={cn(
-          'inline-flex select-none items-center gap-1.5 whitespace-nowrap text-2xs font-regular text-app-ink',
+          'inline-flex select-none items-center gap-1.5 whitespace-nowrap text-2xs font-regular text-ink-gray-8',
           className,
         )}
       >

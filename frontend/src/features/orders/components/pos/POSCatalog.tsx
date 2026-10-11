@@ -44,7 +44,7 @@ export function POSCatalog({
    */
   return (
     <SurfaceCard padding="none" className="flex min-h-0 min-w-0 shrink-0 flex-col overflow-hidden xl:shrink">
-      <CardHeader className="mb-0 shrink-0 flex-col gap-3 border-b border-[var(--app-border-hairline)] p-3 lg:flex-row lg:items-center">
+      <CardHeader className="mb-0 shrink-0 flex-col gap-3 border-b border-[var(--color-outline-gray-1)] p-3 lg:flex-row lg:items-center">
         {/*
           Deliberately NOT the list toolbar's `TOOLBAR_SEARCH_WIDTH_CLASS`.
 
@@ -77,8 +77,8 @@ export function POSCatalog({
                 // status chips and the segmented control. Border keeps its 1px
                 // box but takes the fill's colour, so only the hue changes.
                 activeCategory === cat
-                  ? 'border-[var(--app-state-hover-sub)] bg-[var(--app-state-hover-sub)] text-app-ink'
-                  : 'text-app-text-muted hover:border-[var(--app-border-control)] hover:text-app-accent dark:hover:text-app-accent-soft',
+                  ? 'border-[var(--color-surface-gray-3)] bg-[var(--color-surface-gray-3)] text-ink-gray-8'
+                  : 'text-ink-gray-6 hover:border-[var(--color-outline-gray-5)] hover:text-surface-gray-10 dark:hover:text-app-accent-soft',
               )}
             >
               {cat}
@@ -101,15 +101,15 @@ export function POSCatalog({
             onClick={() => onAddToCart(product)}
             disabled={product.stock <= 0}
             className={cn(
-              'group flex cursor-pointer flex-col rounded-[var(--radius-card)] border p-2 text-left hover:border-[var(--app-border-control)]',
+              'group flex cursor-pointer flex-col rounded-[var(--radius-card)] border p-2 text-left hover:border-[var(--color-outline-gray-5)]',
               product.stock <= 0 && 'cursor-not-allowed opacity-50 grayscale',
             )}
           >
-            <div className="relative mb-2 flex h-28 items-center justify-center overflow-hidden rounded-[0.65rem] border bg-[var(--app-state-hover)] dark:bg-[var(--app-state-hover)] xl:h-32">
+            <div className="relative mb-2 flex h-28 items-center justify-center overflow-hidden rounded-[0.65rem] border bg-[var(--color-surface-gray-2)] dark:bg-[var(--color-surface-gray-2)] xl:h-32">
               {product.imageUrl ? (
                 <img src={product.imageUrl} alt={product.name} className="h-full w-full object-cover" />
               ) : (
-                <div className="flex flex-col items-center text-app-text-muted group-hover:text-app-accent dark:group-hover:text-app-accent-soft">
+                <div className="flex flex-col items-center text-ink-gray-6 group-hover:text-surface-gray-10 dark:group-hover:text-app-accent-soft">
                   <ShoppingBag className="h-9 w-9 stroke-1" aria-hidden="true" />
                   <span className="mt-1 text-3xs">No image</span>
                 </div>
@@ -127,14 +127,14 @@ export function POSCatalog({
               */}
               <span
                 className={cn(
-                  'absolute right-1.5 top-1.5 rounded-full bg-[var(--app-surface-raised)] px-2 py-0.5 tabular-nums text-2xs font-regular',
-                  stockFigureClass(product) ?? 'text-app-text-muted',
+                  'absolute right-1.5 top-1.5 rounded-full bg-[var(--color-surface-elevation-1)] px-2 py-0.5 tabular-nums text-2xs font-regular',
+                  stockFigureClass(product) ?? 'text-ink-gray-6',
                 )}
               >
                 {product.stock}
               </span>
             </div>
-            <h3 className="truncate text-xs font-semibold text-app-ink xl:text-xs">{product.name}</h3>
+            <h3 className="truncate text-xs font-semibold text-ink-gray-8 xl:text-xs">{product.name}</h3>
             {/*
               Three cues: image, name, price. The `+` glyph is gone — the whole
               tile is already the button, so the plus was a second affordance
@@ -147,9 +147,9 @@ export function POSCatalog({
               is part of the item, not of this tile, so it is set on the product
               and not here.
             */}
-            <p className="mt-2 tabular-nums text-2xs font-medium text-app-ink xl:text-xs">
+            <p className="mt-2 tabular-nums text-2xs font-medium text-ink-gray-8 xl:text-xs">
               {currencySymbol}{product.price.toFixed(2)}
-              <span className="font-medium text-app-text-muted"> / {product.uom}</span>
+              <span className="font-medium text-ink-gray-6"> / {product.uom}</span>
             </p>
           </button>
         ))}

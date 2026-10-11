@@ -443,18 +443,18 @@ export function DateField({
   };
 
   const navButtonClass =
-    'flex h-6 w-6 items-center justify-center rounded-[var(--radius-button)] text-app-text-muted hover:bg-[var(--app-state-hover)] hover:text-app-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-border-control)]';
+    'flex h-6 w-6 items-center justify-center rounded-[var(--radius-button)] text-ink-gray-6 hover:bg-[var(--color-surface-gray-2)] hover:text-ink-gray-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-outline-gray-5)]';
   const titleButtonClass =
-    'rounded-[var(--radius-button)] px-1.5 py-0.5 text-sm font-medium text-app-ink hover:bg-[var(--app-state-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-border-control)]';
+    'rounded-[var(--radius-button)] px-1.5 py-0.5 text-sm font-medium text-ink-gray-8 hover:bg-[var(--color-surface-gray-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-outline-gray-5)]';
 
   /* Shared by the month and year grids: a 3-wide tile that fills its cell. */
   const tileClass = (isSelected: boolean, isDisabled: boolean) =>
     cn(
       'h-9 w-full rounded-[var(--radius-button)] text-center text-sm',
-      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-border-control)]',
+      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-outline-gray-5)]',
       isSelected
-        ? 'bg-[var(--app-state-selected)] font-medium text-app-ink'
-        : 'text-app-text-muted hover:bg-[var(--app-state-hover)] hover:text-app-ink',
+        ? 'bg-[var(--color-surface-gray-3)] font-medium text-ink-gray-8'
+        : 'text-ink-gray-6 hover:bg-[var(--color-surface-gray-2)] hover:text-ink-gray-8',
       isDisabled &&
         'cursor-not-allowed opacity-40 hover:bg-transparent dark:hover:bg-transparent',
     );
@@ -480,7 +480,7 @@ export function DateField({
             `--app-border-control`. Only the native calendar it used to summon is
             gone.
           */
-          'w-full rounded-[var(--radius-button)] !border-transparent bg-[var(--app-surface-sub)] px-2 text-sm text-app-ink placeholder:text-[var(--app-text-muted)] transition-shadow duration-fast focus:!border-transparent focus:outline-none focus:!ring-2 focus:!ring-[var(--app-border-control)] dark:placeholder:text-zinc-500',
+          'w-full rounded-[var(--radius-button)] !border-transparent bg-[var(--color-surface-gray-2)] px-2 text-sm text-ink-gray-8 placeholder:text-[var(--color-ink-gray-6)] transition-shadow duration-fast focus:!border-transparent focus:outline-none focus:!ring-2 focus:!ring-[var(--color-outline-gray-5)] dark:placeholder:text-zinc-500',
           'h-7 cursor-pointer disabled:cursor-not-allowed',
           className,
         )}
@@ -512,14 +512,14 @@ export function DateField({
             role="dialog"
             aria-label={ariaLabel ? `${ariaLabel} calendar` : 'Calendar'}
             onKeyDown={onGridKeyDown}
-            className="animate-menu-in fixed z-[9999] w-[248px] overflow-hidden rounded-[var(--radius-card)] border border-[var(--app-border-hairline)] bg-[var(--app-surface-raised)] p-1 shadow-elevation-2xl"
+            className="animate-menu-in fixed z-[9999] w-[248px] overflow-hidden rounded-[var(--radius-card)] border border-[var(--color-outline-gray-1)] bg-[var(--color-surface-elevation-1)] p-1 shadow-elevation-2xl"
             style={{
               top: placement ? `${placement.top}px` : 0,
               left: placement ? `${placement.left}px` : 0,
               visibility: placement ? 'visible' : 'hidden',
             }}
           >
-            <div className="flex items-center justify-between border-b border-[var(--app-border-hairline)] px-1 pb-1">
+            <div className="flex items-center justify-between border-b border-[var(--color-outline-gray-1)] px-1 pb-1">
               <button
                 type="button"
                 aria-label={`Previous ${navStepLabel}`}
@@ -565,7 +565,7 @@ export function DateField({
                 </button>
               )}
               {view === 'years' && (
-                <span className="px-1.5 text-sm font-medium text-app-ink">
+                <span className="px-1.5 text-sm font-medium text-ink-gray-8">
                   {yearRangeLabel}
                 </span>
               )}
@@ -590,7 +590,7 @@ export function DateField({
                       aria-label={[
                         'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday',
                       ][index]}
-                      className="py-0.5 text-center text-2xs text-app-text-muted"
+                      className="py-0.5 text-center text-2xs text-ink-gray-6"
                     >
                       {initial}
                     </span>
@@ -619,21 +619,21 @@ export function DateField({
                           onClick={() => commit(day)}
                           className={cn(
                             'h-7 rounded-[var(--radius-button)] text-center text-sm tabular-nums',
-                            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-border-control)]',
+                            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-outline-gray-5)]',
                             /*
                               Today is marked with an OUTLINE, not a border: an
                               outline is drawn outside the box, so a border would
                               make today's cell 2px larger and shift its whole row.
                             */
-                            isToday && 'outline outline-1 outline-offset-[-1px] outline-[var(--app-border-frame)]',
+                            isToday && 'outline outline-1 outline-offset-[-1px] outline-[var(--color-outline-gray-2)]',
                             // Selected is one grey step — the app's rule for a
                             // chosen state (R23), never the accent.
                             isSelected
-                              ? 'bg-[var(--app-state-selected)] font-medium text-app-ink'
-                              : 'text-app-text-muted hover:bg-[var(--app-state-hover)] hover:text-app-ink',
+                              ? 'bg-[var(--color-surface-gray-3)] font-medium text-ink-gray-8'
+                              : 'text-ink-gray-6 hover:bg-[var(--color-surface-gray-2)] hover:text-ink-gray-8',
                             isOtherMonth && !isSelected && 'opacity-60',
                             isDisabled &&
-                              'cursor-not-allowed text-[var(--app-text-muted)] opacity-40 hover:bg-transparent',
+                              'cursor-not-allowed text-[var(--color-ink-gray-6)] opacity-40 hover:bg-transparent',
                           )}
                         >
                           {day.getDate()}
@@ -686,12 +686,12 @@ export function DateField({
               </div>
             )}
 
-            <div className="border-t border-[var(--app-border-hairline)] px-1 pt-1">
+            <div className="border-t border-[var(--color-outline-gray-1)] px-1 pt-1">
               <button
                 type="button"
                 disabled={!todayIsSelectable}
                 onClick={() => commit(today)}
-                className="w-full rounded-[var(--radius-button)] px-2 py-1 text-left text-2xs text-app-ink hover:bg-[var(--app-state-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-border-control)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+                className="w-full rounded-[var(--radius-button)] px-2 py-1 text-left text-2xs text-ink-gray-8 hover:bg-[var(--color-surface-gray-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-outline-gray-5)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
               >
                 Today
               </button>

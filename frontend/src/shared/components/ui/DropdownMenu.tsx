@@ -250,7 +250,7 @@ export function DropdownMenu<T extends string>({
             role="menu"
             aria-label={ariaLabel}
             onKeyDown={onPanelKeyDown}
-            className="animate-menu-in fixed z-[9999] w-max min-w-[9rem] origin-top overflow-y-auto rounded-[var(--radius-card)] border border-[var(--app-border-hairline)] bg-[var(--app-surface-raised)] p-1 shadow-elevation-2xl"
+            className="animate-menu-in fixed z-[9999] w-max min-w-[9rem] origin-top overflow-y-auto rounded-[var(--radius-card)] border border-[var(--color-outline-gray-1)] bg-[var(--color-surface-elevation-1)] p-1 shadow-elevation-2xl"
             style={{
               top: placement ? `${placement.top}px` : 0,
               left: placement ? `${placement.left}px` : 0,
@@ -288,7 +288,7 @@ export function DropdownMenu<T extends string>({
                       is marked by its grey fill (below), not by going bold.
                     */
                     'flex w-full cursor-pointer items-center justify-between gap-3 rounded-[var(--radius-button)] px-2 py-1.5 text-left text-sm font-normal',
-                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-border-control)]',
+                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-outline-gray-5)]',
                     /*
                       Selected is one grey step darker — the app's rule for a
                       chosen state (R23) — never the accent. A coloured tick or
@@ -296,8 +296,8 @@ export function DropdownMenu<T extends string>({
                       control whose label already says which one is picked.
                     */
                     isSelected
-                      ? 'bg-[var(--app-state-hover)] text-app-ink'
-                      : 'text-app-text-muted hover:bg-[var(--app-state-hover)] hover:text-app-ink',
+                      ? 'bg-[var(--color-surface-gray-2)] text-ink-gray-8'
+                      : 'text-ink-gray-6 hover:bg-[var(--color-surface-gray-2)] hover:text-ink-gray-8',
                   )}
                 >
                   {option.label}

@@ -31,10 +31,10 @@ export const money = new Intl.NumberFormat('en-PH', {
 });
 
 export const chartTooltipStyle = {
-  border: '1px solid var(--app-border-hairline)',
+  border: '1px solid var(--color-outline-gray-1)',
   borderRadius: '14px',
   fontSize: '12px',
-  background: 'var(--app-surface-raised)',
+  background: 'var(--color-surface-elevation-1)',
 };
 
 /**
