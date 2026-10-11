@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AppError } from '../../shared/errors.js';
 import { logger } from '../../shared/logger.js';
+import { fetchAllPages } from '../../shared/pagination.js';
 import { getShopTimeZone, shopDateParts, shopDayEnd, shopDayStart } from '../../shared/shopClock.js';
 
 export interface AnalyticsRange {
@@ -81,6 +82,8 @@ interface TransactionRow {
 }
 
 interface TransactionItemRow {
+  /** Read only as the paging tiebreaker — the offset order must be total. */
+  id: string;
   name: string;
   quantity: number;
   unit_price: number;
@@ -89,6 +92,8 @@ interface TransactionItemRow {
 }
 
 interface ForecastItemRow {
+  /** Read only as the paging tiebreaker — the offset order must be total. */
+  id: string;
   inventory_item_id: string | null;
   name: string;
   quantity: number;
@@ -313,23 +318,33 @@ export async function getSalesTimeline(
    * inventory reads that used to run alongside were there to build a cost map for
    * COGS, and both went when the margin figures did — this is one query now
    * instead of three.
+   *
+   * Paged, because PostgREST caps an un-ranged read at 1,000 rows **silently**.
+   * Left unbounded, a range with more than 1,000 completed sales returned the first
+   * 1,000 and computed revenue and the transaction count from them — a smaller
+   * number, drawn as a chart, with no error to say part of the range was missing.
+   * `id` breaks ties in the sort because offset paging needs a total order: two
+   * transactions can share a `created_at`, and a duplicate sort key lets a page
+   * skip one row and repeat another.
    */
-  const transactionsResult = await applyBranch(
-    supabase
-      .from('sales_transactions')
-      .select('total, created_at')
-      .eq('status', 'completed')
-      .gte('created_at', normalizedRange.from)
-      .lte('created_at', normalizedRange.to)
-      .order('created_at', { ascending: true }),
-    branchId,
-  );
+  const transactions = await fetchAllPages(async (start, end) => {
+    const { data, error } = await applyBranch(
+      supabase
+        .from('sales_transactions')
+        .select('total, created_at')
+        .eq('status', 'completed')
+        .gte('created_at', normalizedRange.from)
+        .lte('created_at', normalizedRange.to)
+        .order('created_at', { ascending: true })
+        .order('id', { ascending: true }),
+      branchId,
+    ).range(start, end);
 
-  if (transactionsResult.error) {
-    throw new AppError(503, 'ANALYTICS_LOOKUP_FAILED', 'Sales timeline could not be generated.');
-  }
-
-  const transactions = transactionsResult.data as TransactionRow[];
+    if (error) {
+      throw new AppError(503, 'ANALYTICS_LOOKUP_FAILED', 'Sales timeline could not be generated.');
+    }
+    return data as TransactionRow[];
+  });
 
   const revenueByBucket = new Map<string, { revenue: number; transactionCount: number; firstDate: Date }>();
   for (const txn of transactions) {
@@ -377,22 +392,29 @@ export async function getProductTrends(
   const normalizedRange = normalizeRange(range, timeZone);
   // Scoped through the joined parent — `sales_transaction_items` has no
   // `branch_id` of its own. See `getSalesTimeline` for the full reasoning.
-  const itemsResult = await applyBranch(
-    supabase
-      .from('sales_transaction_items')
-      .select('name, quantity, transaction:sales_transactions!inner(total, created_at)')
-      .eq('transaction.status', 'completed')
-      .gte('transaction.created_at', normalizedRange.from)
-      .lte('transaction.created_at', normalizedRange.to),
-    branchId,
-    'transaction.branch_id',
-  );
+  //
+  // Paged for the same reason: a range that sold more than 1,000 line items used
+  // to be trended on its first 1,000, which understates demand for every product
+  // outside that slice while still rendering a plausible chart. Ordered by `id`
+  // for a total order — the join multiplies rows, so ties are likely here.
+  const items = await fetchAllPages(async (start, end) => {
+    const { data, error } = await applyBranch(
+      supabase
+        .from('sales_transaction_items')
+        .select('id, name, quantity, transaction:sales_transactions!inner(total, created_at)')
+        .eq('transaction.status', 'completed')
+        .gte('transaction.created_at', normalizedRange.from)
+        .lte('transaction.created_at', normalizedRange.to)
+        .order('id', { ascending: true }),
+      branchId,
+      'transaction.branch_id',
+    ).range(start, end);
 
-  if (itemsResult.error) {
-    throw new AppError(503, 'ANALYTICS_LOOKUP_FAILED', 'Product trends could not be generated.');
-  }
-
-  const items = itemsResult.data as unknown as TransactionItemRow[];
+    if (error) {
+      throw new AppError(503, 'ANALYTICS_LOOKUP_FAILED', 'Product trends could not be generated.');
+    }
+    return data as unknown as TransactionItemRow[];
+  });
 
   const bucketMap = new Map<string, { firstDate: Date; items: Map<string, number> }>();
 
@@ -584,32 +606,57 @@ export async function getInventoryForecast(
   const periodDays = rangeSpanDays / periodCount;
   const horizonPeriods = horizonDays / periodDays;
 
-  const [itemsResult, inventoryResult] = await Promise.all([
+  /*
+   * Both reads are paged, for the reason given on `getSalesTimeline` — and here
+   * the failure is worse than a smaller total. The forecast is a regression fitted
+   * to the per-period demand series; if the history is truncated at 1,000 rows, the
+   * last periods read as *zero demand* and the fitted line slopes down. A growing
+   * item then forecasts less than it sold, and the reorder recommendation is short.
+   *
+   * The inventory read is bounded too, though it is small today: it has no filter
+   * of its own, so it is the read most likely to cross 1,000 rows as lines are
+   * added, and it would do so silently.
+   */
+  const [items, inventoryItems] = await Promise.all([
     // Demand comes from the branch's own completed sales; stock on hand from the
     // branch's own inventory. Leaving either unscoped would forecast one shop's
     // demand against the other shop's stock — a recommendation that is wrong twice.
-    applyBranch(
-      supabase
-        .from('sales_transaction_items')
-        .select('inventory_item_id, name, quantity, unit_price, transaction:sales_transactions!inner(created_at)')
-        .eq('transaction.status', 'completed')
-        .gte('transaction.created_at', normalizedRange.from)
-        .lte('transaction.created_at', normalizedRange.to),
-      branchId,
-      'transaction.branch_id',
-    ),
-    applyBranch(
-      supabase.from('inventory_items').select('id, name, sku, stock, reorder_level, price'),
-      branchId,
-    ),
+    fetchAllPages(async (start, end) => {
+      const { data, error } = await applyBranch(
+        supabase
+          .from('sales_transaction_items')
+          .select(
+            'id, inventory_item_id, name, quantity, unit_price, transaction:sales_transactions!inner(created_at)',
+          )
+          .eq('transaction.status', 'completed')
+          .gte('transaction.created_at', normalizedRange.from)
+          .lte('transaction.created_at', normalizedRange.to)
+          // `id` last, as a total order for the offset paging.
+          .order('id', { ascending: true }),
+        branchId,
+        'transaction.branch_id',
+      ).range(start, end);
+
+      if (error) {
+        throw new AppError(503, 'ANALYTICS_LOOKUP_FAILED', 'Inventory forecast could not be generated.');
+      }
+      return data as unknown as ForecastItemRow[];
+    }),
+    fetchAllPages(async (start, end) => {
+      const { data, error } = await applyBranch(
+        supabase
+          .from('inventory_items')
+          .select('id, name, sku, stock, reorder_level, price')
+          .order('id', { ascending: true }),
+        branchId,
+      ).range(start, end);
+
+      if (error) {
+        throw new AppError(503, 'ANALYTICS_LOOKUP_FAILED', 'Inventory forecast could not be generated.');
+      }
+      return data as InventoryItemRow[];
+    }),
   ]);
-
-  if (itemsResult.error || inventoryResult.error) {
-    throw new AppError(503, 'ANALYTICS_LOOKUP_FAILED', 'Inventory forecast could not be generated.');
-  }
-
-  const items = itemsResult.data as unknown as ForecastItemRow[];
-  const inventoryItems = inventoryResult.data as InventoryItemRow[];
 
   // Aggregate quantity sold per inventory_item_id, kept **per period** — the
   // per-period series is what the regression is fitted to, so collapsing it to a
