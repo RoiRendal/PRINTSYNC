@@ -1,0 +1,1009 @@
+/*
+ * The ERPNext / Espresso token scale — the design language this app is moving onto.
+ *
+ * Source-audited from `frappe/frappe` v17.0.0-dev, `public/css/espresso/`:
+ *   effects.css  → the elevation scale and the focus rings
+ *   radius.css   → the radius scale
+ *   colors.css   → the semantic colour ramps (generated; see the marker below)
+ *
+ * ⚠ **NOTHING CONSUMES THESE YET.** They are staged for Phase 2 (elevation and
+ * motion in the shared primitives) and Phase 3 (the colour migration). Landing
+ * the whole scale at once is deliberate: it keeps Phase 3 a mechanical re-point
+ * of existing references instead of a migration that also has to invent the
+ * thing it is migrating to.
+ *
+ * ⚠ **The vocabulary here is "elevation", never the other word.** The
+ * visual-language gate reads comments as well as code, so a bare mention of the
+ * property these tokens generate would fail the build. That is why every
+ * explanation below says "elevation".
+ *
+ * ## What is deliberately NOT ported
+ *
+ * - **The raw palette.** Espresso's raw names are `gray-50`, `red-500`,
+ *   `violet-200` and so on — which are Tailwind's OWN colour names. Declaring
+ *   them as theme keys would silently redefine every existing `bg-gray-*`,
+ *   `text-red-*` and `border-amber-*` in the app. Only the SEMANTIC layer is
+ *   ported, with its values inlined, so the ramps are self-contained and cannot
+ *   collide with anything.
+ * - **The named radius aliases** (`sm`/`md`/`lg`/`xl`/`2xl`/`full`). Espresso's
+ *   values for those differ from Tailwind's — its `lg` is 12px against
+ *   Tailwind's 8px — and 11 call sites in this app already use `rounded-md`,
+ *   `rounded-lg`, `rounded-xl` and `rounded-2xl`. Redefining the keys would
+ *   rescale all 11 silently. The numeric steps carry no such risk and are
+ *   ported in full.
+ *
+ * ## Why this file is separate from `index.css`
+ *
+ * It is a mechanical port of someone else's scale, not a set of decisions this
+ * app made. Keeping it in its own file means `index.css` stays the record of
+ * *our* reasoning, and this stays a reference table that can be regenerated and
+ * diffed against the source.
+ *
+ * ## The one thing that is not free
+ *
+ * Tailwind v4 tree-shakes an unused theme key completely — measured, a build
+ * with two unused keys added comes out byte-identical. So the colour ramps'
+ * LIGHT values cost nothing until something reads them. Their DARK values
+ * cannot be free: a theme key cannot express a per-theme override, so they are
+ * plain `.dark` declarations and are emitted unconditionally. That is ~14 KB
+ * raw (about 2.5 KB gzipped) carried for one phase. It is still the right
+ * trade — a ramp that works in light and silently does nothing in dark is
+ * exactly the failure this app has been bitten by before, where an undefined
+ * `var()` makes a whole declaration invalid at computed-value time with no
+ * warning and no fallback.
+ */
+
+@theme {
+  /* -------------------------------------------------------------- elevation
+     Espresso 2.0. Every layer is a composite: an inset white highlight that
+     gives the top edge a crisp lip, then a hairline ring, then a soft drop. The
+     strongest layer (`2xl`) tops out near 10% black.
+
+     ⚠ These names begin with the exact word the gate's bare-utility rule looks
+     for, which is why that rule carries a lookahead excluding `-elevation`.
+     Without it, every one of these would be refused. Do not "simplify" it. */
+  --shadow-elevation-sm: inset 0px 0.25px 1.5px 0px #ffffff29, 0px 0px 1px 0px #00000033, 0px 1px 3px 0px #00000024;
+  --shadow-elevation-base: inset 0px 0.25px 1.5px 0px #ffffff29, 0px 0px 1.5px 0px #00000029, 0px 2px 5px 0px #00000024;
+  --shadow-elevation-md: inset 0px 0.25px 1.5px 0px #ffffff29, 0px 0px 1.5px 0px #00000026, 0px 0px 6px 2px #0000000a, 0px 6px 12px -2px #00000014;
+  --shadow-elevation-lg: inset 0px 0.25px 1.5px 0px #ffffff29, 0px 0px 1.5px 0px #0000002e, 0px 0px 6px 3px #00000008, 0px 18px 22px -6px #0000001a;
+  --shadow-elevation-xl: inset 0px 0.25px 1.5px 0px #ffffff29, 0px 0px 1px 0px #00000033, 0px 0px 10px 2px #0000000a, 0px 24px 30px -8px #0000001a;
+  --shadow-elevation-2xl: inset 0px 0.25px 2px 0px #ffffff29, 0px 0px 1.5px 0px #00000040, 0px 0px 10px 2px #00000008, 0px 44px 52px -10px #0000001a;
+
+  /* A pure-spread layer: 0 offset, 0 blur, so it is a RING rather than a lift.
+     Kept under the elevation namespace because that is where Espresso keeps it,
+     but do not read it as depth. */
+  --shadow-elevation-status: 0px 0px 0px 1.5px #ffffff;
+
+  /* ----------------------------------------------------------------- motion
+     Espresso's durations are role-based, not a linear ramp: a button changes
+     colour in 120ms, a menu opens in 180ms but closes in 140ms. Exposed as
+     theme keys so inline styles and non-Tailwind consumers can reach the same
+     numbers the utilities use. */
+  --motion-duration-fast: 120ms;
+  --motion-duration-quick: 150ms;
+  --motion-duration-base: 180ms;
+  --motion-duration-toast: 250ms;
+  --motion-duration-slow: 300ms;
+  --motion-duration-exit-fast: 100ms;
+  --motion-duration-exit-base: 140ms;
+  --motion-duration-exit-slow: 200ms;
+  --motion-duration-breathe: 2000ms;
+
+  /* The signature curve. Every floating surface in Espresso — menu, popover,
+     tooltip, toast — uses this one; `ease-out` and `ease-in` are Tailwind's own
+     and are what Espresso uses for the toast pair, so they are not duplicated
+     here. */
+  --ease-standard: cubic-bezier(0.23, 1, 0.32, 1);
+
+  /* ----------------------------------------------------------------- radius
+     Espresso's numeric scale. The named aliases are NOT ported — see the
+     header. */
+  --radius-0: 0px;
+  --radius-1: 4px;
+  --radius-2: 5px;
+  --radius-3: 6px;
+  --radius-4: 8px;
+  --radius-5: 10px;
+  --radius-6: 12px;
+  --radius-7: 16px;
+  --radius-8: 20px;
+  --radius-9: 999px;
+
+  /* ------------------------------------------------------------ focus rings
+     ⚠ A theme key cannot express a per-theme override, so the dark values live
+     in the plain `.dark` block below and are always emitted. They are small. */
+  --focus-default: 0px 0px 0px 2px #c9c9c9e5;
+  --focus-outline-default: 2px solid #c9c9c9e5;
+  --focus-red: 0px 0px 0px 2px #fa9c9de5;
+  --focus-outline-red: 2px solid #fa9c9de5;
+  --focus-green: 0px 0px 0px 2px #5ed29ce5;
+  --focus-outline-green: 2px solid #5ed29ce5;
+  --focus-amber: 0px 0px 0px 2px #ffda7ce5;
+  --focus-outline-amber: 2px solid #ffda7ce5;
+  --focus-blue: 0px 0px 0px 2px #65b9fce5;
+  --focus-outline-blue: 2px solid #65b9fce5;
+  --focus-violet: 0px 0px 0px 2px #bea2fce5;
+  --focus-outline-violet: 2px solid #bea2fce5;
+}
+
+/*
+ * The duration utilities.
+ *
+ * ⚠ These MUST be `@utility` rules, not theme keys. **Tailwind v4 has no
+ * `--duration-*` theme namespace** — `--default-transition-duration` is the only
+ * duration key it defines — so a `--duration-fast` theme key would generate
+ * NOTHING and `duration-fast` would be a class that silently does nothing.
+ * Verified by build: a theme key produced no rule; `@utility` produced
+ * `.duration-fast { transition-duration: var(--motion-duration-fast) }`.
+ *
+ * This is the mechanism the visual-language gate's "durations must name a token"
+ * rule is written against. If someone later "fixes" this by adding theme keys,
+ * the gate stays green and every duration in the app stops working.
+ */
+@utility duration-fast {
+  transition-duration: var(--motion-duration-fast);
+}
+@utility duration-quick {
+  transition-duration: var(--motion-duration-quick);
+}
+@utility duration-base {
+  transition-duration: var(--motion-duration-base);
+}
+@utility duration-toast {
+  transition-duration: var(--motion-duration-toast);
+}
+@utility duration-slow {
+  transition-duration: var(--motion-duration-slow);
+}
+@utility duration-exit-fast {
+  transition-duration: var(--motion-duration-exit-fast);
+}
+@utility duration-exit-base {
+  transition-duration: var(--motion-duration-exit-base);
+}
+@utility duration-exit-slow {
+  transition-duration: var(--motion-duration-exit-slow);
+}
+@utility duration-breathe {
+  transition-duration: var(--motion-duration-breathe);
+}
+
+/* Focus rings, dark theme. Espresso inverts these and only these — the
+   elevation scale is identical in both themes, which is Espresso's stated
+   decision rather than an omission here. */
+.dark {
+  --focus-default: 0px 0px 0px 3px #464646cc;
+  --focus-outline-default: 3px solid #464646cc;
+  --focus-red: 0px 0px 0px 3px #751819cc;
+  --focus-outline-red: 3px solid #751819cc;
+  --focus-green: 0px 0px 0px 3px #1d563bcc;
+  --focus-outline-green: 3px solid #1d563bcc;
+  --focus-amber: 0px 0px 0px 3px #744811cc;
+  --focus-outline-amber: 3px solid #744811cc;
+  --focus-blue: 0px 0px 0px 3px #0e3d62cc;
+  --focus-outline-blue: 3px solid #0e3d62cc;
+  --focus-violet: 0px 0px 0px 3px #412d87cc;
+  --focus-outline-violet: 3px solid #412d87cc;
+}
+
+/* ------------------------------------------------------------------ colour --
+ * GENERATED from `frappe/frappe/public/css/espresso/colors.css` by
+ * `.tmp-verify/gen-tokens.mjs`, which resolves the reference's `var()` chains
+ * per theme. Do not hand-edit between the markers: re-run the generator.
+ *
+ * The names are `--color-surface-*` / `--color-ink-*` / `--color-outline-*`, so
+ * Tailwind generates `bg-surface-*`, `text-ink-*` and `border-outline-*`. The
+ * `color-` prefix is Tailwind's, not Espresso's — the same convention the app's
+ * own `--color-app-*` keys already use.
+ */
+/* >>> GENERATED-COLOUR-RAMPS >>> */
+/* 406 semantic tokens. 395 of them invert in dark; the
+   other 11 are the same value in both themes. */
+
+@theme {
+  --color-surface-base: #ffffff;
+  --color-surface-gray-1: #f8f8f8;
+  --color-surface-gray-2: #f3f3f3;
+  --color-surface-gray-3: #ededed;
+  --color-surface-gray-4: #e2e2e2;
+  --color-surface-gray-5: #c7c7c7;
+  --color-surface-gray-6: #999999;
+  --color-surface-gray-7: #7c7c7c;
+  --color-surface-gray-8: #525252;
+  --color-surface-gray-9: #383838;
+  --color-surface-gray-10: #171717;
+  --color-surface-sidebar: #f8f8f8;
+  --color-surface-elevation-1: #ffffff;
+  --color-surface-elevation-2: #ffffff;
+  --color-surface-elevation-3: #ffffff;
+  --color-surface-red-1: #fff5f5;
+  --color-surface-red-2: #ffe7e7;
+  --color-surface-red-3: #ffd8d8;
+  --color-surface-red-4: #fdc2c2;
+  --color-surface-red-5: #f79596;
+  --color-surface-red-6: #e03434;
+  --color-surface-red-7: #ce2c2c;
+  --color-surface-red-8: #b41d1d;
+  --color-surface-red-9: #941f1f;
+  --color-surface-red-10: #6b1515;
+  --color-surface-blue-1: #f1f8fe;
+  --color-surface-blue-2: #e6f4ff;
+  --color-surface-blue-3: #d1eaff;
+  --color-surface-blue-4: #b5ddfd;
+  --color-surface-blue-5: #61afef;
+  --color-surface-blue-6: #0d8ef8;
+  --color-surface-blue-7: #077ddf;
+  --color-surface-blue-8: #0375d3;
+  --color-surface-blue-9: #005cad;
+  --color-surface-blue-10: #004880;
+  --color-surface-green-1: #f0faf3;
+  --color-surface-green-2: #e4faeb;
+  --color-surface-green-3: #bdefcc;
+  --color-surface-green-4: #a8e6be;
+  --color-surface-green-5: #7edaa1;
+  --color-surface-green-6: #43ac79;
+  --color-surface-green-7: #268c5c;
+  --color-surface-green-8: #14804d;
+  --color-surface-green-9: #075e35;
+  --color-surface-green-10: #173b2c;
+  --color-surface-amber-1: #fdf8ed;
+  --color-surface-amber-2: #fff4d3;
+  --color-surface-amber-3: #f6eac0;
+  --color-surface-amber-4: #f3e3b4;
+  --color-surface-amber-5: #f4cd80;
+  --color-surface-amber-6: #df9311;
+  --color-surface-amber-7: #ca7e0c;
+  --color-surface-amber-8: #bb6f0c;
+  --color-surface-amber-9: #91400d;
+  --color-surface-amber-10: #763813;
+  --color-surface-violet-1: #f7f6fe;
+  --color-surface-violet-2: #eee8ff;
+  --color-surface-violet-3: #dbd5ff;
+  --color-surface-violet-4: #d2c5fc;
+  --color-surface-violet-5: #b5a1fc;
+  --color-surface-violet-6: #7757ee;
+  --color-surface-violet-7: #6e57d1;
+  --color-surface-violet-8: #4f3da1;
+  --color-surface-violet-9: #392980;
+  --color-surface-violet-10: #251959;
+  --color-surface-yellow-1: #fcfbe8;
+  --color-surface-yellow-2: #fff7d3;
+  --color-surface-yellow-3: #f7e9a8;
+  --color-surface-yellow-4: #f5e171;
+  --color-surface-yellow-5: #f2d14b;
+  --color-surface-yellow-6: #edba13;
+  --color-surface-yellow-7: #ab790d;
+  --color-surface-yellow-8: #9a6304;
+  --color-surface-yellow-9: #8c5600;
+  --color-surface-yellow-10: #733f12;
+  --color-surface-orange-1: #fff4ed;
+  --color-surface-orange-2: #ffefe4;
+  --color-surface-orange-3: #ffdec5;
+  --color-surface-orange-4: #ffcba3;
+  --color-surface-orange-5: #f4b07f;
+  --color-surface-orange-6: #e86c13;
+  --color-surface-orange-7: #d35a09;
+  --color-surface-orange-8: #bd3e0c;
+  --color-surface-orange-9: #9e3513;
+  --color-surface-orange-10: #6b2711;
+  --color-surface-teal-1: #eefbf8;
+  --color-surface-teal-2: #e6f7f4;
+  --color-surface-teal-3: #bae8e1;
+  --color-surface-teal-4: #97ded4;
+  --color-surface-teal-5: #73d1c4;
+  --color-surface-teal-6: #36baad;
+  --color-surface-teal-7: #0a857b;
+  --color-surface-teal-8: #0f736b;
+  --color-surface-teal-9: #115c57;
+  --color-surface-teal-10: #114541;
+  --color-surface-cyan-1: #f2fbfd;
+  --color-surface-cyan-2: #ddf7ff;
+  --color-surface-cyan-3: #b3e8f7;
+  --color-surface-cyan-4: #99e2f8;
+  --color-surface-cyan-5: #72d5f3;
+  --color-surface-cyan-6: #3bbde5;
+  --color-surface-cyan-7: #1f8cad;
+  --color-surface-cyan-8: #1d7f9d;
+  --color-surface-cyan-9: #125c73;
+  --color-surface-cyan-10: #164759;
+  --color-surface-purple-1: #f8f3fb;
+  --color-surface-purple-2: #f6e9ff;
+  --color-surface-purple-3: #ecd3ff;
+  --color-surface-purple-4: #e2b9fc;
+  --color-surface-purple-5: #bf78fa;
+  --color-surface-purple-6: #9c45e3;
+  --color-surface-purple-7: #8e49ca;
+  --color-surface-purple-8: #6e399d;
+  --color-surface-purple-9: #5c2f83;
+  --color-surface-purple-10: #401863;
+  --color-surface-pink-1: #fff7fc;
+  --color-surface-pink-2: #fde8f5;
+  --color-surface-pink-3: #ffd5f0;
+  --color-surface-pink-4: #f9b9e0;
+  --color-surface-pink-5: #f77cc6;
+  --color-surface-pink-6: #e34aa6;
+  --color-surface-pink-7: #cf3a96;
+  --color-surface-pink-8: #9c2671;
+  --color-surface-pink-9: #801458;
+  --color-surface-pink-10: #570f3e;
+  --color-surface-alert-button-default: #ffffff;
+  --color-surface-alert-button-info: #ffffff;
+  --color-surface-alert-button-success: #ffffff;
+  --color-surface-alert-button-warning: #ffffff;
+  --color-surface-alert-button-error: #ffffff;
+  --color-surface-alpha-base: #ffffff;
+  --color-surface-alpha-gray-1: #00000008;
+  --color-surface-alpha-gray-2: #0000000b;
+  --color-surface-alpha-gray-3: #00000012;
+  --color-surface-alpha-gray-4: #0000001d;
+  --color-surface-alpha-gray-5: #00000038;
+  --color-surface-alpha-gray-6: #00000066;
+  --color-surface-alpha-gray-7: #00000083;
+  --color-surface-alpha-gray-8: #000000ad;
+  --color-surface-alpha-gray-9: #000000c7;
+  --color-surface-alpha-gray-10: #000000e8;
+  --color-surface-alpha-sidebar: #f8f8f8;
+  --color-surface-alpha-elevation-1: #ffffff;
+  --color-surface-alpha-elevation-2: #ffffff;
+  --color-surface-alpha-elevation-3: #ffffff;
+  --color-surface-alpha-gray-2-overlay: #00000017;
+  --color-ink-base: #ffffff;
+  --color-ink-gray-1: #ededed;
+  --color-ink-gray-2: #e2e2e2;
+  --color-ink-gray-3: #c7c7c7;
+  --color-ink-gray-4: #999999;
+  --color-ink-gray-5: #7c7c7c;
+  --color-ink-gray-6: #525252;
+  --color-ink-gray-7: #383838;
+  --color-ink-gray-8: #171717;
+  --color-ink-gray-9: #0f0f0f;
+  --color-ink-red-1: #ffffff;
+  --color-ink-red-2: #ffe7e7;
+  --color-ink-red-3: #ffd8d8;
+  --color-ink-red-4: #fdc2c2;
+  --color-ink-red-5: #f79596;
+  --color-ink-red-6: #e03434;
+  --color-ink-red-7: #ce2c2c;
+  --color-ink-red-8: #b41d1d;
+  --color-ink-red-9: #941f1f;
+  --color-ink-red-10: #6b1515;
+  --color-ink-blue-1: #ffffff;
+  --color-ink-blue-2: #e6f4ff;
+  --color-ink-blue-3: #d1eaff;
+  --color-ink-blue-4: #b5ddfd;
+  --color-ink-blue-5: #61afef;
+  --color-ink-blue-6: #0d8ef8;
+  --color-ink-blue-7: #077ddf;
+  --color-ink-blue-8: #0375d3;
+  --color-ink-blue-9: #005cad;
+  --color-ink-blue-10: #004880;
+  --color-ink-green-1: #ffffff;
+  --color-ink-green-2: #e4faeb;
+  --color-ink-green-3: #bdefcc;
+  --color-ink-green-4: #a8e6be;
+  --color-ink-green-5: #7edaa1;
+  --color-ink-green-6: #43ac79;
+  --color-ink-green-7: #268c5c;
+  --color-ink-green-8: #14804d;
+  --color-ink-green-9: #075e35;
+  --color-ink-green-10: #173b2c;
+  --color-ink-amber-1: #ffffff;
+  --color-ink-amber-2: #fff4d3;
+  --color-ink-amber-3: #f6eac0;
+  --color-ink-amber-4: #f3e3b4;
+  --color-ink-amber-5: #f4cd80;
+  --color-ink-amber-6: #df9311;
+  --color-ink-amber-7: #ca7e0c;
+  --color-ink-amber-8: #bb6f0c;
+  --color-ink-amber-9: #91400d;
+  --color-ink-amber-10: #763813;
+  --color-ink-violet-1: #ffffff;
+  --color-ink-violet-2: #eee8ff;
+  --color-ink-violet-3: #dbd5ff;
+  --color-ink-violet-4: #d2c5fc;
+  --color-ink-violet-5: #b5a1fc;
+  --color-ink-violet-6: #7757ee;
+  --color-ink-violet-7: #6e57d1;
+  --color-ink-violet-8: #4f3da1;
+  --color-ink-violet-9: #392980;
+  --color-ink-violet-10: #251959;
+  --color-ink-yellow-1: #ffffff;
+  --color-ink-yellow-2: #fff7d3;
+  --color-ink-yellow-3: #f7e9a8;
+  --color-ink-yellow-4: #f5e171;
+  --color-ink-yellow-5: #f2d14b;
+  --color-ink-yellow-6: #edba13;
+  --color-ink-yellow-7: #ab790d;
+  --color-ink-yellow-8: #9a6304;
+  --color-ink-yellow-9: #8c5600;
+  --color-ink-yellow-10: #733f12;
+  --color-ink-orange-1: #ffffff;
+  --color-ink-orange-2: #ffefe4;
+  --color-ink-orange-3: #ffdec5;
+  --color-ink-orange-4: #ffcba3;
+  --color-ink-orange-5: #f4b07f;
+  --color-ink-orange-6: #e86c13;
+  --color-ink-orange-7: #d35a09;
+  --color-ink-orange-8: #bd3e0c;
+  --color-ink-orange-9: #9e3513;
+  --color-ink-orange-10: #6b2711;
+  --color-ink-teal-1: #ffffff;
+  --color-ink-teal-2: #e6f7f4;
+  --color-ink-teal-3: #bae8e1;
+  --color-ink-teal-4: #97ded4;
+  --color-ink-teal-5: #73d1c4;
+  --color-ink-teal-6: #36baad;
+  --color-ink-teal-7: #0a857b;
+  --color-ink-teal-8: #0f736b;
+  --color-ink-teal-9: #115c57;
+  --color-ink-teal-10: #114541;
+  --color-ink-cyan-1: #ffffff;
+  --color-ink-cyan-2: #ddf7ff;
+  --color-ink-cyan-3: #b3e8f7;
+  --color-ink-cyan-4: #99e2f8;
+  --color-ink-cyan-5: #72d5f3;
+  --color-ink-cyan-6: #3bbde5;
+  --color-ink-cyan-7: #1f8cad;
+  --color-ink-cyan-8: #1d7f9d;
+  --color-ink-cyan-9: #125c73;
+  --color-ink-cyan-10: #164759;
+  --color-ink-purple-1: #ffffff;
+  --color-ink-purple-2: #f6e9ff;
+  --color-ink-purple-3: #ecd3ff;
+  --color-ink-purple-4: #e2b9fc;
+  --color-ink-purple-5: #bf78fa;
+  --color-ink-purple-6: #9c45e3;
+  --color-ink-purple-7: #8e49ca;
+  --color-ink-purple-8: #6e399d;
+  --color-ink-purple-9: #5c2f83;
+  --color-ink-purple-10: #401863;
+  --color-ink-pink-1: #ffffff;
+  --color-ink-pink-2: #fde8f5;
+  --color-ink-pink-3: #ffd5f0;
+  --color-ink-pink-4: #f9b9e0;
+  --color-ink-pink-5: #f77cc6;
+  --color-ink-pink-6: #e34aa6;
+  --color-ink-pink-7: #cf3a96;
+  --color-ink-pink-8: #9c2671;
+  --color-ink-pink-9: #801458;
+  --color-ink-pink-10: #570f3e;
+  --color-ink-alert-button-default: #171717;
+  --color-ink-alert-button-info: #171717;
+  --color-ink-alert-button-success: #171717;
+  --color-ink-alert-button-warning: #171717;
+  --color-ink-alert-button-error: #171717;
+  --color-ink-blue-link: #0d8ef8;
+  --color-outline-base: #ffffff;
+  --color-outline-gray-1: #ededed;
+  --color-outline-gray-2: #e2e2e2;
+  --color-outline-gray-3: #c7c7c7;
+  --color-outline-gray-4: #999999;
+  --color-outline-gray-5: #7c7c7c;
+  --color-outline-gray-6: #525252;
+  --color-outline-gray-7: #383838;
+  --color-outline-gray-8: #171717;
+  --color-outline-gray-9: #0f0f0f;
+  --color-outline-red-1: #ffe7e7;
+  --color-outline-red-2: #ffd8d8;
+  --color-outline-red-3: #fdc2c2;
+  --color-outline-red-4: #f79596;
+  --color-outline-red-5: #e03434;
+  --color-outline-red-6: #ce2c2c;
+  --color-outline-red-7: #b41d1d;
+  --color-outline-red-8: #941f1f;
+  --color-outline-red-9: #6b1515;
+  --color-outline-red-10: #4c0d0d;
+  --color-outline-blue-1: #e6f4ff;
+  --color-outline-blue-2: #d1eaff;
+  --color-outline-blue-3: #b5ddfd;
+  --color-outline-blue-4: #61afef;
+  --color-outline-blue-5: #0d8ef8;
+  --color-outline-blue-6: #077ddf;
+  --color-outline-blue-7: #0375d3;
+  --color-outline-blue-8: #005cad;
+  --color-outline-blue-9: #004880;
+  --color-outline-blue-10: #032e63;
+  --color-outline-green-1: #e4faeb;
+  --color-outline-green-2: #bdefcc;
+  --color-outline-green-3: #a8e6be;
+  --color-outline-green-4: #7edaa1;
+  --color-outline-green-5: #43ac79;
+  --color-outline-green-6: #268c5c;
+  --color-outline-green-7: #14804d;
+  --color-outline-green-8: #075e35;
+  --color-outline-green-9: #173b2c;
+  --color-outline-green-10: #0a3020;
+  --color-outline-amber-1: #fff4d3;
+  --color-outline-amber-2: #f6eac0;
+  --color-outline-amber-3: #f3e3b4;
+  --color-outline-amber-4: #f4cd80;
+  --color-outline-amber-5: #df9311;
+  --color-outline-amber-6: #ca7e0c;
+  --color-outline-amber-7: #bb6f0c;
+  --color-outline-amber-8: #91400d;
+  --color-outline-amber-9: #763813;
+  --color-outline-amber-10: #4e2209;
+  --color-outline-violet-1: #eee8ff;
+  --color-outline-violet-2: #dbd5ff;
+  --color-outline-violet-3: #d2c5fc;
+  --color-outline-violet-4: #b5a1fc;
+  --color-outline-violet-5: #7757ee;
+  --color-outline-violet-6: #6e57d1;
+  --color-outline-violet-7: #4f3da1;
+  --color-outline-violet-8: #392980;
+  --color-outline-violet-9: #251959;
+  --color-outline-violet-10: #150655;
+  --color-outline-yellow-1: #fff7d3;
+  --color-outline-yellow-2: #f7e9a8;
+  --color-outline-yellow-3: #f5e171;
+  --color-outline-yellow-4: #f2d14b;
+  --color-outline-yellow-5: #edba13;
+  --color-outline-yellow-6: #ab790d;
+  --color-outline-yellow-7: #9a6304;
+  --color-outline-yellow-8: #8c5600;
+  --color-outline-yellow-9: #733f12;
+  --color-outline-yellow-10: #542e0d;
+  --color-outline-orange-1: #ffefe4;
+  --color-outline-orange-2: #ffdec5;
+  --color-outline-orange-3: #ffcba3;
+  --color-outline-orange-4: #f4b07f;
+  --color-outline-orange-5: #e86c13;
+  --color-outline-orange-6: #d35a09;
+  --color-outline-orange-7: #bd3e0c;
+  --color-outline-orange-8: #9e3513;
+  --color-outline-orange-9: #6b2711;
+  --color-outline-orange-10: #491605;
+  --color-outline-teal-1: #e6f7f4;
+  --color-outline-teal-2: #bae8e1;
+  --color-outline-teal-3: #97ded4;
+  --color-outline-teal-4: #73d1c4;
+  --color-outline-teal-5: #36baad;
+  --color-outline-teal-6: #0a857b;
+  --color-outline-teal-7: #0f736b;
+  --color-outline-teal-8: #115c57;
+  --color-outline-teal-9: #114541;
+  --color-outline-teal-10: #053734;
+  --color-outline-cyan-1: #ddf7ff;
+  --color-outline-cyan-2: #b3e8f7;
+  --color-outline-cyan-3: #99e2f8;
+  --color-outline-cyan-4: #72d5f3;
+  --color-outline-cyan-5: #3bbde5;
+  --color-outline-cyan-6: #1f8cad;
+  --color-outline-cyan-7: #1d7f9d;
+  --color-outline-cyan-8: #125c73;
+  --color-outline-cyan-9: #164759;
+  --color-outline-cyan-10: #05383f;
+  --color-outline-purple-1: #f6e9ff;
+  --color-outline-purple-2: #ecd3ff;
+  --color-outline-purple-3: #e2b9fc;
+  --color-outline-purple-4: #bf78fa;
+  --color-outline-purple-5: #9c45e3;
+  --color-outline-purple-6: #8e49ca;
+  --color-outline-purple-7: #6e399d;
+  --color-outline-purple-8: #5c2f83;
+  --color-outline-purple-9: #401863;
+  --color-outline-purple-10: #2d084e;
+  --color-outline-pink-1: #fde8f5;
+  --color-outline-pink-2: #ffd5f0;
+  --color-outline-pink-3: #f9b9e0;
+  --color-outline-pink-4: #f77cc6;
+  --color-outline-pink-5: #e34aa6;
+  --color-outline-pink-6: #cf3a96;
+  --color-outline-pink-7: #9c2671;
+  --color-outline-pink-8: #801458;
+  --color-outline-pink-9: #570f3e;
+  --color-outline-pink-10: #40062c;
+  --color-outline-elevation-1: #ededed;
+  --color-outline-elevation-2: #ededed;
+  --color-outline-alpha-base: #ffffff;
+  --color-outline-alpha-gray-1: #00000012;
+  --color-outline-alpha-gray-2: #0000001d;
+  --color-outline-alpha-gray-3: #00000038;
+  --color-outline-alpha-gray-4: #00000066;
+  --color-outline-alpha-gray-5: #00000083;
+  --color-outline-alpha-gray-6: #000000ad;
+  --color-outline-alpha-gray-7: #000000c7;
+  --color-outline-alpha-gray-8: #000000e8;
+  --color-outline-alpha-gray-9: #000000f0;
+  --color-outline-alpha-elevation-1: #00000012;
+  --color-outline-alpha-elevation-2: #00000012;
+}
+
+.dark {
+  --color-surface-base: #171717;
+  --color-surface-gray-1: #1f1f1f;
+  --color-surface-gray-2: #292929;
+  --color-surface-gray-3: #383838;
+  --color-surface-gray-4: #424242;
+  --color-surface-gray-5: #575757;
+  --color-surface-gray-6: #7a7a7a;
+  --color-surface-gray-7: #999999;
+  --color-surface-gray-8: #afafaf;
+  --color-surface-gray-9: #d9d9d9;
+  --color-surface-gray-10: #f8f8f8;
+  --color-surface-sidebar: #ffffff00;
+  --color-surface-elevation-1: #1f1f1f;
+  --color-surface-elevation-2: #242424;
+  --color-surface-elevation-3: #383838;
+  --color-surface-red-1: #391416;
+  --color-surface-red-2: #592222;
+  --color-surface-red-3: #742a2a;
+  --color-surface-red-4: #852929;
+  --color-surface-red-5: #8e2e2e;
+  --color-surface-red-6: #b03030;
+  --color-surface-red-7: #c23838;
+  --color-surface-red-8: #eb4c4c;
+  --color-surface-red-9: #ff7575;
+  --color-surface-red-10: #ffc1c1;
+  --color-surface-blue-1: #0f233d;
+  --color-surface-blue-2: #0a2e5c;
+  --color-surface-blue-3: #063465;
+  --color-surface-blue-4: #074783;
+  --color-surface-blue-5: #0c59a2;
+  --color-surface-blue-6: #1c6ec4;
+  --color-surface-blue-7: #2480cc;
+  --color-surface-blue-8: #349bef;
+  --color-surface-blue-9: #76bef9;
+  --color-surface-blue-10: #add2f5;
+  --color-surface-green-1: #072716;
+  --color-surface-green-2: #0e3521;
+  --color-surface-green-3: #0a4229;
+  --color-surface-green-4: #085934;
+  --color-surface-green-5: #077241;
+  --color-surface-green-6: #117846;
+  --color-surface-green-7: #128251;
+  --color-surface-green-8: #359768;
+  --color-surface-green-9: #7dc5a2;
+  --color-surface-green-10: #9be6c1;
+  --color-surface-amber-1: #331c06;
+  --color-surface-amber-2: #452608;
+  --color-surface-amber-3: #5a2d07;
+  --color-surface-amber-4: #753a07;
+  --color-surface-amber-5: #985315;
+  --color-surface-amber-6: #af5e0e;
+  --color-surface-amber-7: #bd660f;
+  --color-surface-amber-8: #c67515;
+  --color-surface-amber-9: #e9a144;
+  --color-surface-amber-10: #f4c25f;
+  --color-surface-violet-1: #1e1646;
+  --color-surface-violet-2: #2f236c;
+  --color-surface-violet-3: #3c2a92;
+  --color-surface-violet-4: #423691;
+  --color-surface-violet-5: #403397;
+  --color-surface-violet-6: #593bbf;
+  --color-surface-violet-7: #6c4dd5;
+  --color-surface-violet-8: #9175f0;
+  --color-surface-violet-9: #baa8f5;
+  --color-surface-violet-10: #c2b0fc;
+  --color-surface-yellow-1: #261d03;
+  --color-surface-yellow-2: #3a2c04;
+  --color-surface-yellow-3: #5b4605;
+  --color-surface-yellow-4: #705606;
+  --color-surface-yellow-5: #99780a;
+  --color-surface-yellow-6: #9c7e1c;
+  --color-surface-yellow-7: #bb972a;
+  --color-surface-yellow-8: #ecc02e;
+  --color-surface-yellow-9: #f8d76a;
+  --color-surface-yellow-10: #ffe386;
+  --color-surface-orange-1: #2b1708;
+  --color-surface-orange-2: #361c09;
+  --color-surface-orange-3: #532707;
+  --color-surface-orange-4: #683108;
+  --color-surface-orange-5: #823906;
+  --color-surface-orange-6: #984509;
+  --color-surface-orange-7: #e16914;
+  --color-surface-orange-8: #e3701c;
+  --color-surface-orange-9: #fa8a40;
+  --color-surface-orange-10: #ffa873;
+  --color-surface-teal-1: #0b2320;
+  --color-surface-teal-2: #0a2d29;
+  --color-surface-teal-3: #0b3a35;
+  --color-surface-teal-4: #0b4942;
+  --color-surface-teal-5: #145b54;
+  --color-surface-teal-6: #1b7169;
+  --color-surface-teal-7: #2ca094;
+  --color-surface-teal-8: #28bcac;
+  --color-surface-teal-9: #51decf;
+  --color-surface-teal-10: #7ef3e7;
+  --color-surface-cyan-1: #0b2028;
+  --color-surface-cyan-2: #0b2932;
+  --color-surface-cyan-3: #0d3b49;
+  --color-surface-cyan-4: #104f62;
+  --color-surface-cyan-5: #0c6783;
+  --color-surface-cyan-6: #107b9b;
+  --color-surface-cyan-7: #249cc2;
+  --color-surface-cyan-8: #3cb8dc;
+  --color-surface-cyan-9: #62cae9;
+  --color-surface-cyan-10: #95e3f6;
+  --color-surface-purple-1: #23132f;
+  --color-surface-purple-2: #2c1042;
+  --color-surface-purple-3: #391457;
+  --color-surface-purple-4: #491870;
+  --color-surface-purple-5: #622195;
+  --color-surface-purple-6: #7a2db9;
+  --color-surface-purple-7: #a26fce;
+  --color-surface-purple-8: #b168e8;
+  --color-surface-purple-9: #c993ef;
+  --color-surface-purple-10: #d9aff5;
+  --color-surface-pink-1: #2e0f22;
+  --color-surface-pink-2: #42132f;
+  --color-surface-pink-3: #5b183f;
+  --color-surface-pink-4: #6f1d4d;
+  --color-surface-pink-5: #892660;
+  --color-surface-pink-6: #ac377d;
+  --color-surface-pink-7: #cb5d9e;
+  --color-surface-pink-8: #e359ab;
+  --color-surface-pink-9: #ed77be;
+  --color-surface-pink-10: #f69ad1;
+  --color-surface-alert-button-default: #424242;
+  --color-surface-alert-button-info: #074783;
+  --color-surface-alert-button-success: #085934;
+  --color-surface-alert-button-warning: #753a07;
+  --color-surface-alert-button-error: #852929;
+  --color-surface-alpha-base: #0000000a;
+  --color-surface-alpha-gray-1: #ffffff0e;
+  --color-surface-alpha-gray-2: #ffffff14;
+  --color-surface-alpha-gray-3: #ffffff24;
+  --color-surface-alpha-gray-4: #ffffff2f;
+  --color-surface-alpha-gray-5: #ffffff46;
+  --color-surface-alpha-gray-6: #ffffff6c;
+  --color-surface-alpha-gray-7: #ffffff8f;
+  --color-surface-alpha-gray-8: #ffffffa8;
+  --color-surface-alpha-gray-9: #ffffffd4;
+  --color-surface-alpha-gray-10: #fffffff7;
+  --color-surface-alpha-sidebar: #0000000a;
+  --color-surface-alpha-elevation-1: #ffffff09;
+  --color-surface-alpha-elevation-2: #ffffff0e;
+  --color-surface-alpha-elevation-3: #ffffff24;
+  --color-surface-alpha-gray-2-overlay: #ffffff1a;
+  --color-ink-base: #171717;
+  --color-ink-gray-1: #242424;
+  --color-ink-gray-2: #383838;
+  --color-ink-gray-3: #424242;
+  --color-ink-gray-4: #7a7a7a;
+  --color-ink-gray-5: #7a7a7a;
+  --color-ink-gray-6: #999999;
+  --color-ink-gray-7: #afafaf;
+  --color-ink-gray-8: #d9d9d9;
+  --color-ink-gray-9: #f8f8f8;
+  --color-ink-red-2: #742a2a;
+  --color-ink-red-3: #852929;
+  --color-ink-red-4: #8e2e2e;
+  --color-ink-red-5: #b03030;
+  --color-ink-red-6: #c23838;
+  --color-ink-red-7: #eb4c4c;
+  --color-ink-red-8: #ff7575;
+  --color-ink-red-9: #ffc1c1;
+  --color-ink-red-10: #ffdede;
+  --color-ink-blue-2: #063465;
+  --color-ink-blue-3: #074783;
+  --color-ink-blue-4: #0c59a2;
+  --color-ink-blue-5: #1c6ec4;
+  --color-ink-blue-6: #2480cc;
+  --color-ink-blue-7: #349bef;
+  --color-ink-blue-8: #76bef9;
+  --color-ink-blue-9: #add2f5;
+  --color-ink-blue-10: #c9e0f5;
+  --color-ink-green-2: #0a4229;
+  --color-ink-green-3: #085934;
+  --color-ink-green-4: #077241;
+  --color-ink-green-5: #117846;
+  --color-ink-green-6: #128251;
+  --color-ink-green-7: #359768;
+  --color-ink-green-8: #7dc5a2;
+  --color-ink-green-9: #9be6c1;
+  --color-ink-green-10: #c8f3de;
+  --color-ink-amber-2: #5a2d07;
+  --color-ink-amber-3: #753a07;
+  --color-ink-amber-4: #985315;
+  --color-ink-amber-5: #af5e0e;
+  --color-ink-amber-6: #bd660f;
+  --color-ink-amber-7: #c67515;
+  --color-ink-amber-8: #e9a144;
+  --color-ink-amber-9: #f4c25f;
+  --color-ink-amber-10: #ffe59a;
+  --color-ink-violet-2: #3c2a92;
+  --color-ink-violet-3: #423691;
+  --color-ink-violet-4: #403397;
+  --color-ink-violet-5: #593bbf;
+  --color-ink-violet-6: #6c4dd5;
+  --color-ink-violet-7: #9175f0;
+  --color-ink-violet-8: #baa8f5;
+  --color-ink-violet-9: #c2b0fc;
+  --color-ink-violet-10: #d0c2ff;
+  --color-ink-yellow-2: #5b4605;
+  --color-ink-yellow-3: #705606;
+  --color-ink-yellow-4: #99780a;
+  --color-ink-yellow-5: #9c7e1c;
+  --color-ink-yellow-6: #bb972a;
+  --color-ink-yellow-7: #ecc02e;
+  --color-ink-yellow-8: #f8d76a;
+  --color-ink-yellow-9: #ffe386;
+  --color-ink-yellow-10: #ffeeb8;
+  --color-ink-orange-2: #532707;
+  --color-ink-orange-3: #683108;
+  --color-ink-orange-4: #823906;
+  --color-ink-orange-5: #984509;
+  --color-ink-orange-6: #e16914;
+  --color-ink-orange-7: #e3701c;
+  --color-ink-orange-8: #fa8a40;
+  --color-ink-orange-9: #ffa873;
+  --color-ink-orange-10: #ffcdad;
+  --color-ink-teal-2: #0b3a35;
+  --color-ink-teal-3: #0b4942;
+  --color-ink-teal-4: #145b54;
+  --color-ink-teal-5: #1b7169;
+  --color-ink-teal-6: #2ca094;
+  --color-ink-teal-7: #28bcac;
+  --color-ink-teal-8: #51decf;
+  --color-ink-teal-9: #7ef3e7;
+  --color-ink-teal-10: #a0f7ed;
+  --color-ink-cyan-2: #0d3b49;
+  --color-ink-cyan-3: #104f62;
+  --color-ink-cyan-4: #0c6783;
+  --color-ink-cyan-5: #107b9b;
+  --color-ink-cyan-6: #249cc2;
+  --color-ink-cyan-7: #3cb8dc;
+  --color-ink-cyan-8: #62cae9;
+  --color-ink-cyan-9: #95e3f6;
+  --color-ink-cyan-10: #d0f0fa;
+  --color-ink-purple-2: #391457;
+  --color-ink-purple-3: #491870;
+  --color-ink-purple-4: #622195;
+  --color-ink-purple-5: #7a2db9;
+  --color-ink-purple-6: #a26fce;
+  --color-ink-purple-7: #b168e8;
+  --color-ink-purple-8: #c993ef;
+  --color-ink-purple-9: #d9aff5;
+  --color-ink-purple-10: #e5c6fb;
+  --color-ink-pink-2: #5b183f;
+  --color-ink-pink-3: #6f1d4d;
+  --color-ink-pink-4: #892660;
+  --color-ink-pink-5: #ac377d;
+  --color-ink-pink-6: #cb5d9e;
+  --color-ink-pink-7: #e359ab;
+  --color-ink-pink-8: #ed77be;
+  --color-ink-pink-9: #f69ad1;
+  --color-ink-pink-10: #ffbbe4;
+  --color-ink-alert-button-default: #f8f8f8;
+  --color-ink-alert-button-info: #76bef9;
+  --color-ink-alert-button-success: #7dc5a2;
+  --color-ink-alert-button-warning: #e9a144;
+  --color-ink-alert-button-error: #ff7575;
+  --color-ink-blue-link: #1c6ec4;
+  --color-outline-base: #171717;
+  --color-outline-gray-1: #242424;
+  --color-outline-gray-2: #383838;
+  --color-outline-gray-3: #424242;
+  --color-outline-gray-4: #575757;
+  --color-outline-gray-5: #7a7a7a;
+  --color-outline-gray-6: #999999;
+  --color-outline-gray-7: #afafaf;
+  --color-outline-gray-8: #d9d9d9;
+  --color-outline-gray-9: #f8f8f8;
+  --color-outline-red-1: #592222;
+  --color-outline-red-2: #742a2a;
+  --color-outline-red-3: #852929;
+  --color-outline-red-4: #8e2e2e;
+  --color-outline-red-5: #b03030;
+  --color-outline-red-6: #c23838;
+  --color-outline-red-7: #eb4c4c;
+  --color-outline-red-8: #ff7575;
+  --color-outline-red-9: #ffc1c1;
+  --color-outline-red-10: #ffdede;
+  --color-outline-blue-1: #0a2e5c;
+  --color-outline-blue-2: #063465;
+  --color-outline-blue-3: #074783;
+  --color-outline-blue-4: #0c59a2;
+  --color-outline-blue-5: #1c6ec4;
+  --color-outline-blue-6: #2480cc;
+  --color-outline-blue-7: #349bef;
+  --color-outline-blue-8: #76bef9;
+  --color-outline-blue-9: #add2f5;
+  --color-outline-blue-10: #c9e0f5;
+  --color-outline-green-1: #0e3521;
+  --color-outline-green-2: #0a4229;
+  --color-outline-green-3: #085934;
+  --color-outline-green-4: #077241;
+  --color-outline-green-5: #117846;
+  --color-outline-green-6: #128251;
+  --color-outline-green-7: #359768;
+  --color-outline-green-8: #7dc5a2;
+  --color-outline-green-9: #9be6c1;
+  --color-outline-green-10: #c8f3de;
+  --color-outline-amber-1: #452608;
+  --color-outline-amber-2: #5a2d07;
+  --color-outline-amber-3: #753a07;
+  --color-outline-amber-4: #985315;
+  --color-outline-amber-5: #af5e0e;
+  --color-outline-amber-6: #bd660f;
+  --color-outline-amber-7: #c67515;
+  --color-outline-amber-8: #e9a144;
+  --color-outline-amber-9: #f4c25f;
+  --color-outline-amber-10: #ffe59a;
+  --color-outline-violet-1: #2f236c;
+  --color-outline-violet-2: #3c2a92;
+  --color-outline-violet-3: #423691;
+  --color-outline-violet-4: #403397;
+  --color-outline-violet-5: #593bbf;
+  --color-outline-violet-6: #6c4dd5;
+  --color-outline-violet-7: #9175f0;
+  --color-outline-violet-8: #baa8f5;
+  --color-outline-violet-9: #c2b0fc;
+  --color-outline-violet-10: #d0c2ff;
+  --color-outline-yellow-1: #3a2c04;
+  --color-outline-yellow-2: #5b4605;
+  --color-outline-yellow-3: #705606;
+  --color-outline-yellow-4: #99780a;
+  --color-outline-yellow-5: #9c7e1c;
+  --color-outline-yellow-6: #bb972a;
+  --color-outline-yellow-7: #ecc02e;
+  --color-outline-yellow-8: #f8d76a;
+  --color-outline-yellow-9: #ffe386;
+  --color-outline-yellow-10: #ffeeb8;
+  --color-outline-orange-1: #361c09;
+  --color-outline-orange-2: #532707;
+  --color-outline-orange-3: #683108;
+  --color-outline-orange-4: #823906;
+  --color-outline-orange-5: #984509;
+  --color-outline-orange-6: #e16914;
+  --color-outline-orange-7: #e3701c;
+  --color-outline-orange-8: #fa8a40;
+  --color-outline-orange-9: #ffa873;
+  --color-outline-orange-10: #ffcdad;
+  --color-outline-teal-1: #0a2d29;
+  --color-outline-teal-2: #0b3a35;
+  --color-outline-teal-3: #0b4942;
+  --color-outline-teal-4: #145b54;
+  --color-outline-teal-5: #1b7169;
+  --color-outline-teal-6: #2ca094;
+  --color-outline-teal-7: #28bcac;
+  --color-outline-teal-8: #51decf;
+  --color-outline-teal-9: #7ef3e7;
+  --color-outline-teal-10: #a0f7ed;
+  --color-outline-cyan-1: #0b2932;
+  --color-outline-cyan-2: #0d3b49;
+  --color-outline-cyan-3: #104f62;
+  --color-outline-cyan-4: #0c6783;
+  --color-outline-cyan-5: #107b9b;
+  --color-outline-cyan-6: #249cc2;
+  --color-outline-cyan-7: #3cb8dc;
+  --color-outline-cyan-8: #62cae9;
+  --color-outline-cyan-9: #95e3f6;
+  --color-outline-cyan-10: #d0f0fa;
+  --color-outline-purple-1: #2c1042;
+  --color-outline-purple-2: #391457;
+  --color-outline-purple-3: #491870;
+  --color-outline-purple-4: #622195;
+  --color-outline-purple-5: #7a2db9;
+  --color-outline-purple-6: #a26fce;
+  --color-outline-purple-7: #b168e8;
+  --color-outline-purple-8: #c993ef;
+  --color-outline-purple-9: #d9aff5;
+  --color-outline-purple-10: #e5c6fb;
+  --color-outline-pink-1: #42132f;
+  --color-outline-pink-2: #5b183f;
+  --color-outline-pink-3: #6f1d4d;
+  --color-outline-pink-4: #892660;
+  --color-outline-pink-5: #ac377d;
+  --color-outline-pink-6: #cb5d9e;
+  --color-outline-pink-7: #e359ab;
+  --color-outline-pink-8: #ed77be;
+  --color-outline-pink-9: #f69ad1;
+  --color-outline-pink-10: #ffbbe4;
+  --color-outline-elevation-1: #292929;
+  --color-outline-elevation-2: #383838;
+  --color-outline-alpha-base: #0000000a;
+  --color-outline-alpha-gray-1: #ffffff0e;
+  --color-outline-alpha-gray-2: #ffffff24;
+  --color-outline-alpha-gray-3: #ffffff2f;
+  --color-outline-alpha-gray-4: #ffffff46;
+  --color-outline-alpha-gray-5: #ffffff6c;
+  --color-outline-alpha-gray-6: #ffffff8f;
+  --color-outline-alpha-gray-7: #ffffffa8;
+  --color-outline-alpha-gray-8: #ffffffd4;
+  --color-outline-alpha-gray-9: #fffffff7;
+  --color-outline-alpha-elevation-1: #ffffff14;
+  --color-outline-alpha-elevation-2: #ffffff24;
+}
+/* <<< GENERATED-COLOUR-RAMPS <<< */

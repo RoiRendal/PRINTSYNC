@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./styles/espresso-tokens.css";
 
 @variant dark (&:where(.dark, .dark *));
 
