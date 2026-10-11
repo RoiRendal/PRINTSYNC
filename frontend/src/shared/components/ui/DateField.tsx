@@ -512,7 +512,7 @@ export function DateField({
             role="dialog"
             aria-label={ariaLabel ? `${ariaLabel} calendar` : 'Calendar'}
             onKeyDown={onGridKeyDown}
-            className="fixed z-[9999] w-[248px] overflow-hidden rounded-[var(--radius-card)] border border-[var(--app-border-hairline)] bg-[var(--app-surface-raised)] p-1"
+            className="animate-menu-in fixed z-[9999] w-[248px] overflow-hidden rounded-[var(--radius-card)] border border-[var(--app-border-hairline)] bg-[var(--app-surface-raised)] p-1 shadow-elevation-2xl"
             style={{
               top: placement ? `${placement.top}px` : 0,
               left: placement ? `${placement.left}px` : 0,

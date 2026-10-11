@@ -140,7 +140,7 @@ export function CustomerSelector({ customers, customerId, customerName, onChange
    * stacking context, so it only has to outrank the panel it hangs out of.
    */
   const listClasses =
-    'z-[1100] max-h-48 overflow-auto rounded-[var(--radius-card)] border border-[var(--app-border-hairline)] bg-[var(--app-surface-raised)]';
+    'animate-menu-in z-[1100] max-h-48 overflow-auto rounded-[var(--radius-card)] border border-[var(--app-border-hairline)] bg-[var(--app-surface-raised)] shadow-elevation-2xl';
   const listStyle: CSSProperties | undefined = anchor
     ? { position: 'fixed', top: anchor.top, left: anchor.left, width: anchor.width }
     : undefined;
