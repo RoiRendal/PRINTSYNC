@@ -78,7 +78,7 @@ export const Sidebar = ({
         /* Full-height column on the left edge of the shell. It carries the
            right border that separates it from the header/toolbar/body stack, so
            it runs edge to edge rather than sitting in an inset rounded panel. */
-        'flex shrink-0 flex-col overflow-hidden bg-[var(--color-surface-gray-1)] text-ink-gray-8',
+        'flex shrink-0 flex-col overflow-hidden bg-surface-sidebar text-ink-gray-8',
         'border-r border-[var(--color-outline-gray-2)]',
         className,
       )}
@@ -96,10 +96,10 @@ export const Sidebar = ({
 
             The rule that used to sit under this block is gone. It was there to
             separate the brand from the navigation, but the sidebar already has
-            its own tint and its own right border, so the line was doing no
-            separating work — it just cut the column in two. The row keeps the
-            header's `h-12` so the navigation still starts on the same line as the
-            toolbar in the column beside it. */}
+            its semantic surface step in light mode and its own right border, so
+            the line was doing no separating work — it just cut the column in two.
+            The row keeps the header's `h-12` so the navigation still starts on
+            the same line as the toolbar in the column beside it. */}
         <div className="flex h-12 shrink-0 items-center justify-center px-2.5">
           {showInitials ? (
             <div className="flex h-7 w-7 shrink-0 items-center justify-center text-sm font-bold text-surface-gray-10 dark:text-app-accent-soft">
