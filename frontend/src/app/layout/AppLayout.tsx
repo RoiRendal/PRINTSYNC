@@ -362,16 +362,17 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
 
         {/* Main Content Area. The body card sits in the same 12 / 20 / 24 gutter
             as the header and the toolbar above it, so all three share one left
-            and right edge down the column. The 8px of top padding is the same 8px
-            that sits above the toolbar.
+            and right edge down the column. It is the shell's raised page surface:
+            white on the white canvas, separated by the same Phase 2 elevation +
+            hairline pairing used by the feature cards. The 8px top inset matches
+            the gap above the toolbar.
 
             `/pos` is the one route that opts out of that card. It is a till: it
             fills whatever height is left and never scrolls as a page, because a
             cashier's panels (catalog, cart, totals) have to stay put while only
-            the lists inside them move. Every other route keeps the scrolling
-            body card exactly as it was — this branch is route-aware, not a new
-            default, and the gutter is the same 12 / 20 / 24 either way so the
-            POS still reads as part of the app. */}
+            the lists inside them move. Its two panels are already shared raised
+            cards, so it gets no extra outer card or duplicate elevation. The
+            gutter stays 12 / 20 / 24 either way. */}
         <main className="flex flex-1 flex-col overflow-hidden bg-transparent">
           {isPosRoute ? (
             <div className="min-h-0 flex-1 p-3 pt-2 lg:p-5 lg:pt-2 xl:p-6 xl:pt-2">
@@ -379,7 +380,7 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
             </div>
           ) : (
             <div className="flex-1 overflow-y-auto p-3 pt-2 scrollbar-hide lg:p-5 lg:pt-2 xl:p-6 xl:pt-2">
-              <section className="min-h-full rounded-[1.5rem] border border-[var(--color-outline-gray-2)] bg-[var(--color-surface-base)] p-3 lg:p-4">
+              <section className="min-h-full rounded-[1.5rem] border border-[var(--color-outline-gray-2)] bg-[var(--color-surface-base)] p-3 shadow-elevation-sm lg:p-4">
                 {children}
               </section>
             </div>
