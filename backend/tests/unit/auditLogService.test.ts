@@ -90,4 +90,73 @@ describe('services/auditLogService', () => {
       'AUDIT_WRITE_FAILED',
     );
   });
+
+  /*
+   * The branch (Wave 4).
+   *
+   * `p_branch_id` is sent on every write, and its default when none is supplied
+   * is what the *database* decides. Two rules are pinned here:
+   *
+   *   1. It is never inferred. There is no request context to fall back to — the
+   *      branch is a property of the operation, not of the request — so a caller
+   *      that does not pass one must send an explicit null, not an ambient value.
+   *   2. A caller that does pass one has it recorded verbatim.
+   */
+  it('sends an explicit null branch when the caller names none', async () => {
+    const db = createFakeSupabase();
+    db.queueRpc('write_audit_log', { data: null });
+
+    await runWithRequestContext(REQUEST_CONTEXT, () =>
+      writeAuditLog(db.client, {
+        actorId: 'actor-1',
+        action: 'customer.created',
+        entityType: 'customer',
+        entityId: 'customer-1',
+      }),
+    );
+
+    const payload = db.lastCall('write_audit_log')?.payload as Record<string, unknown>;
+    // Present as a key with a null value, NOT absent. A missing key would let the
+    // RPC's own default apply, which is correct today but would silently change
+    // meaning if the default ever became something other than null.
+    assert.equal('p_branch_id' in payload, true);
+    assert.equal(payload.p_branch_id, null);
+  });
+
+  it('records the branch the caller supplies', async () => {
+    const db = createFakeSupabase();
+    db.queueRpc('write_audit_log', { data: null });
+
+    await writeAuditLog(db.client, {
+      actorId: 'actor-1',
+      action: 'order.created',
+      entityType: 'order',
+      branchId: 'branch-balayan',
+    });
+
+    const payload = db.lastCall('write_audit_log')?.payload as Record<string, unknown>;
+    assert.equal(payload.p_branch_id, 'branch-balayan');
+  });
+
+  it('does not borrow a branch from the request context', async () => {
+    // NEGATIVE. The context carries no branch at all, and a row written inside a
+    // request that happens to concern a branch must still be branch-less unless
+    // the caller names one. If a future change made the branch ambient, this
+    // would start returning a value and the honest-null contract would be gone.
+    const db = createFakeSupabase();
+    db.queueRpc('write_audit_log', { data: null });
+
+    await runWithRequestContext(
+      { ...REQUEST_CONTEXT, branchId: 'branch-from-context' } as typeof REQUEST_CONTEXT,
+      () =>
+        writeAuditLog(db.client, {
+          actorId: 'actor-1',
+          action: 'customer.created',
+          entityType: 'customer',
+        }),
+    );
+
+    const payload = db.lastCall('write_audit_log')?.payload as Record<string, unknown>;
+    assert.equal(payload.p_branch_id, null);
+  });
 });

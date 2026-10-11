@@ -49,7 +49,10 @@ vi.mock('../hooks/useAuditLogs', () => ({
   }),
 }));
 
-function log(id: string): AuditLogRecord {
+const BALAYAN_ID = 'b0000000-0000-0000-0000-00000000000a';
+const NASUGBU_ID = 'b0000000-0000-0000-0000-00000000000b';
+
+function log(id: string, branch: { branchId: string | null; branchName: string | null } = { branchId: BALAYAN_ID, branchName: 'Balayan' }): AuditLogRecord {
   return {
     id,
     action: 'order.status_changed',
@@ -57,9 +60,13 @@ function log(id: string): AuditLogRecord {
     actorName: 'Ada Reyes',
     entityType: 'order',
     entityId: 'o1',
+    entityName: null,
     createdAt: '2026-10-06T02:00:00.000Z',
     metadata: {},
-  } as AuditLogRecord;
+    ipAddress: null,
+    userAgent: null,
+    ...branch,
+  };
 }
 
 function renderPage() {
@@ -147,5 +154,70 @@ describe('AuditLogPage — a refetch never unmounts the page', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /retry/i }));
     expect(h.state.refresh).toHaveBeenCalled();
+  });
+});
+
+/*
+ * The branch column — Wave 4.
+ *
+ * An audit row now records the branch the action happened in, and a historical
+ * row may have no branch at all. The plan's rule is that "unknown" is shown as
+ * an explicit marker: not a blank cell (which reads as "none"), and never the
+ * branch the reader happens to be viewing from (which would be a guess). These
+ * tests pin both halves, and the table header, because a column that renders a
+ * value but has no heading is unusable.
+ */
+describe('AuditLogPage — the branch column states unknown, never guesses', () => {
+  it('lists a branch per row, headed as a column', () => {
+    h.state.items = [log('a1'), log('a2', { branchId: NASUGBU_ID, branchName: 'Nasugbu' })];
+    renderPage();
+
+    expect(screen.getByRole('columnheader', { name: 'Branch' })).toBeInTheDocument();
+    expect(screen.getByText('Balayan')).toBeInTheDocument();
+    expect(screen.getByText('Nasugbu')).toBeInTheDocument();
+  });
+
+  /**
+   * NEGATIVE TEST. A row with no branch must render the marker and must not
+   * borrow another row's branch — the failure mode this guards against is a
+   * cell that silently inherits the branch of the row above it, or of the
+   * viewing user, and so looks like real data.
+   */
+  it('marks an unknown branch explicitly and borrows no other branch', () => {
+    h.state.items = [
+      log('a1', { branchId: NASUGBU_ID, branchName: 'Nasugbu' }),
+      log('a2', { branchId: null, branchName: null }),
+    ];
+    renderPage();
+
+    expect(screen.getByText('Unknown')).toBeInTheDocument();
+    // The known row's name appears exactly once — the unknown row did not copy it.
+    expect(screen.getAllByText('Nasugbu')).toHaveLength(1);
+  });
+
+  /**
+   * An unresolved name is not the same as an unknown branch: the branch IS
+   * known, it just could not be named. Showing "Unknown" there would be false.
+   */
+  it('shows the raw branch id when only the name is missing', () => {
+    h.state.items = [log('a1', { branchId: BALAYAN_ID, branchName: null })];
+    renderPage();
+
+    expect(screen.queryByText('Unknown')).toBeNull();
+    expect(screen.getByText(BALAYAN_ID)).toBeInTheDocument();
+  });
+
+  /** The column is only useful if the log can be narrowed to it. */
+  it('matches the branch in the search box, including the unknown marker', () => {
+    h.state.items = [
+      log('a1', { branchId: BALAYAN_ID, branchName: 'Balayan' }),
+      log('a2', { branchId: NASUGBU_ID, branchName: 'Nasugbu' }),
+    ];
+    renderPage();
+
+    fireEvent.change(screen.getByPlaceholderText(/search/i), { target: { value: 'nasugbu' } });
+
+    expect(screen.queryByText('Balayan')).toBeNull();
+    expect(screen.getByText('Nasugbu')).toBeInTheDocument();
   });
 });

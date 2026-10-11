@@ -1,7 +1,15 @@
 import type { ReactNode } from 'react';
 import { Modal } from '../../../shared/components/ui';
 import type { AuditLogRecord } from '../types';
-import { actionLabel, actorLabel, detailEntries, entityLabel, formatWhen } from '../labels';
+import {
+  actionLabel,
+  actorLabel,
+  branchLabel,
+  detailEntries,
+  entityLabel,
+  formatWhen,
+  isBranchUnknown,
+} from '../labels';
 
 /*
  * The full text of one audit row.
@@ -38,6 +46,8 @@ function DetailBody({ log }: { log: AuditLogRecord }) {
   const when = formatWhen(log.createdAt);
   const typeLabel = entityLabel(log.entityType);
   const actor = actorLabel(log.actorId, log.actorName);
+  const branch = branchLabel(log.branchId, log.branchName);
+  const branchUnknown = isBranchUnknown(log.branchId);
   const entries = detailEntries(log.metadata);
   const hasSource = Boolean(log.ipAddress || log.userAgent);
 
@@ -69,6 +79,32 @@ function DetailBody({ log }: { log: AuditLogRecord }) {
       <Field label="Who">
         {actor}
         {log.actorId && <span className="ml-2 text-ink-gray-6">{log.actorId}</span>}
+      </Field>
+
+      {/*
+        The branch the row happened in.
+
+        ⚠ An unknown branch is stated in words, and the raw id is shown beside a
+        resolved name for the same reason the actor UUID is: the name is what a
+        person recognises, the id is what survives a rename. Unlike the other
+        fields, a null here must NOT degrade to a blank line — blank reads as
+        "not applicable", and the truthful answer is "we do not know". The modal
+        is also the only place the caveat can be explained in full.
+      */}
+      <Field label="Branch">
+        {branchUnknown ? (
+          <span className="text-ink-gray-6">
+            Unknown
+            <span className="ml-2">No branch was recorded for this entry.</span>
+          </span>
+        ) : (
+          <>
+            {branch}
+            {log.branchName && log.branchId && (
+              <span className="ml-2 text-ink-gray-6">{log.branchId}</span>
+            )}
+          </>
+        )}
       </Field>
 
       <div>

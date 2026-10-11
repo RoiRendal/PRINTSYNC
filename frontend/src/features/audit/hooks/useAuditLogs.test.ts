@@ -42,6 +42,14 @@ function log(id: string): AuditLogListResult['items'][number] {
     metadata: {},
     ipAddress: '10.0.0.1',
     userAgent: 'test',
+    /*
+     * Deliberately a branch this hook never sends and never chooses: the branch
+     * a row belongs to is decided by the backend from the caller's profile, so
+     * the fixture simply carries whatever the API returned. See the scoping test
+     * below — the hook must not derive it from anything the client controls.
+     */
+    branchId: 'b0000000-0000-0000-0000-00000000000a',
+    branchName: 'Balayan',
     createdAt: '2026-10-11T02:00:00.000Z',
   };
 }
@@ -137,6 +145,36 @@ describe('useAuditLogs — a superseded response is discarded', () => {
       first.resolve(page('older'));
     });
     expect(result.current.isLoading).toBe(false);
+  });
+});
+
+describe('useAuditLogs — the branch is never chosen by the client', () => {
+  /**
+   * NEGATIVE TEST for the Wave 4 scoping rule.
+   *
+   * The branch a reader may see is decided on the server from their profile —
+   * `canViewAllBranches` decides whether the query is narrowed at all. If this
+   * hook ever sent a branch, a caller could widen or narrow their own view by
+   * editing a request, which is exactly the hole `check-branch-source` exists to
+   * catch. The gate runs over source, not over a request, so this asserts the
+   * other half: the query object the hook builds carries no branch key.
+   */
+  it('sends no branch parameter, whichever filters are set', async () => {
+    api.list.mockResolvedValue(page('any'));
+
+    const { result } = renderHook(() => useAuditLogs());
+
+    await waitFor(() => expect(api.list).toHaveBeenCalled());
+    await act(async () => {
+      result.current.setActionFilter('inventory.adjusted');
+      result.current.setEntityTypeFilter('inventory_item');
+    });
+    await waitFor(() => expect(api.list.mock.calls.length).toBeGreaterThan(1));
+
+    for (const [params] of api.list.mock.calls) {
+      expect(params).not.toHaveProperty('branch');
+      expect(params).not.toHaveProperty('branchId');
+    }
   });
 });
 

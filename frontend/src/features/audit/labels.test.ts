@@ -4,11 +4,13 @@ import {
   actionLabel,
   actionTone,
   actorLabel,
+  branchLabel,
   buildActionOptions,
   buildEntityOptions,
   entityLabel,
   formatDetails,
   formatWhen,
+  isBranchUnknown,
 } from './labels';
 
 describe('audit/labels — actionLabel', () => {
@@ -172,6 +174,72 @@ describe('audit/labels — actorLabel', () => {
   it('says Deleted user rather than a UUID when the profile is gone', () => {
     expect(actorLabel('uuid-1', null)).toBe('Deleted user');
     expect(actorLabel('uuid-1', null)).not.toBe(actorLabel(null, null));
+  });
+});
+
+/**
+ * The Wave 4 output rule, at the level it can actually be enforced.
+ *
+ * `branchLabel` is the single place a row's branch becomes text, so the rule
+ * "never guess an unknown branch" is testable here rather than only through a
+ * rendered cell. Two of these are negative tests: they assert what the function
+ * must NOT return.
+ */
+describe('audit/labels — branchLabel', () => {
+  const BRANCH_ID = 'b0000000-0000-0000-0000-00000000000a';
+
+  it('shows the resolved branch name', () => {
+    expect(branchLabel(BRANCH_ID, 'Balayan')).toBe('Balayan');
+  });
+
+  /**
+   * NEGATIVE TEST. The load-bearing rule of Wave 4.
+   *
+   * A null branch means unknown. If this ever returned an empty string the cell
+   * would read as "none applies"; if it returned a name it would be inventing
+   * one. Neither is acceptable, so the marker is asserted AND the two plausible
+   * wrong answers are asserted away.
+   */
+  it('returns an explicit marker for an unknown branch, never a blank or a name', () => {
+    const label = branchLabel(null, null);
+    expect(label).toBe('Unknown');
+    expect(label).not.toBe('');
+    expect(label).not.toBe('Balayan');
+  });
+
+  /**
+   * A name can be null while the branch is known — the lookup is best-effort and
+   * never fails the request. Reporting that as "Unknown" would be a lie: we do
+   * know which branch. The raw id is ugly but true, and it is the only handle
+   * left for tracing the row.
+   */
+  it('falls back to the raw id when the name is missing but the branch is known', () => {
+    expect(branchLabel(BRANCH_ID, null)).toBe(BRANCH_ID);
+    expect(branchLabel(BRANCH_ID, null)).not.toBe('Unknown');
+  });
+
+  /**
+   * `isBranchUnknown` must key off the ID alone, never the name.
+   *
+   * The trap is that `branchName` is null in two different situations — an
+   * unknown branch (id null) and a known branch whose name did not resolve. A
+   * styling helper that branched on the name would render the second one as a
+   * caveat, marking a perfectly well-recorded row as unknown. Both cases are
+   * asserted here, so the two must stay distinguishable.
+   */
+  it('keys off the branch id, not the name, so styling cannot drift', () => {
+    expect(isBranchUnknown(null)).toBe(true);
+    expect(isBranchUnknown(BRANCH_ID)).toBe(false);
+
+    // The two null-name cases must not be conflated.
+    expect(isBranchUnknown(null)).toBe(true);
+    expect(branchLabel(null, null)).toBe('Unknown');
+    expect(isBranchUnknown(BRANCH_ID)).toBe(false);
+    expect(branchLabel(BRANCH_ID, null)).not.toBe('Unknown');
+
+    // And the marker is emitted exactly when, and only when, the id is null.
+    expect(branchLabel(null, null) === 'Unknown').toBe(isBranchUnknown(null));
+    expect(branchLabel(BRANCH_ID, null) === 'Unknown').toBe(isBranchUnknown(BRANCH_ID));
   });
 });
 

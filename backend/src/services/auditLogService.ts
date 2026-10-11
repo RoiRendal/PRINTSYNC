@@ -17,6 +17,20 @@ interface AuditLogInput {
   ipAddress?: string | null | undefined;
   userAgent?: string | null | undefined;
   requestId?: string | null | undefined;
+  /**
+   * The branch the recorded operation happened in.
+   *
+   * NOT taken from the request context. Unlike the three above, a branch is a
+   * property of the operation, not of the request — the caller already holds it
+   * as `branchId` (resolved from the authenticated profile at the route), and two
+   * calls in one request can concern different branches.
+   *
+   * Omitted or `null` stores "unknown branch", which the audit list renders as an
+   * explicit marker. The viewer must never substitute the branch the reader is
+   * looking from; a guessed branch in an audit trail is worse than a gap. See
+   * `20261011000300_audit_log_branch.sql`.
+   */
+  branchId?: string | null | undefined;
 }
 
 /**
@@ -65,6 +79,9 @@ export async function writeAuditLog(supabase: SupabaseClient, input: AuditLogInp
     p_ip_address: input.ipAddress ?? context?.ipAddress ?? null,
     p_user_agent: input.userAgent ?? context?.userAgent ?? null,
     p_request_id: input.requestId ?? context?.requestId ?? null,
+    // Passed through as given — never defaulted to the request's branch, because
+    // there is no such thing. A caller that does not know the branch writes null.
+    p_branch_id: input.branchId ?? null,
   });
 
   if (error) {

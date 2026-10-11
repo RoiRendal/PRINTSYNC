@@ -17,6 +17,17 @@ export type { AuditLogRecord };
 
 type ListAuditLogsInput = ListAuditLogsParams;
 
+/**
+ * A uuid no row can hold, used to scope a list for an account with no branch.
+ *
+ * An account with neither a branch nor `canViewAllBranches` cannot be attributed
+ * to a shop. Scoping to this value returns an empty page rather than every row —
+ * the alternative, letting the predicate fall away, would show a branch-less
+ * account the whole company's log. `branch_id` is a uuid, so this literal never
+ * matches; a malformed value would raise, which is why it is written out in full.
+ */
+const ZERO_UUID = '00000000-0000-0000-0000-000000000000';
+
 interface AuditLogRow {
   id: string;
   actor_id: string | null;
@@ -26,6 +37,7 @@ interface AuditLogRow {
   metadata: Record<string, unknown> | null;
   ip_address: string | null;
   user_agent: string | null;
+  branch_id: string | null;
   created_at: string;
 }
 
@@ -177,6 +189,34 @@ function entityNameFor(row: AuditLogRow, resolved: Map<string, string>): string 
   return resolved.get(`${row.entity_type}:${row.entity_id}`) ?? null;
 }
 
+/**
+ * Resolves the page's distinct branch ids to branch names.
+ *
+ * Same shape and same reasoning as `resolveActorNames`: one `.in()` for the whole
+ * page, best-effort, never fails the read. A branch that has since been renamed
+ * shows its current name; the id on the row is what stays stable.
+ *
+ * There is no `Unknown` here on purpose. A row with a null `branch_id` is not
+ * passed to this function at all, and its display string is chosen by the
+ * *viewer*, which knows the reader's own branch and can therefore refuse to show
+ * it. Substituting a name for a null branch is the one thing this wave must not
+ * do, so it does not happen at either layer.
+ */
+async function resolveBranchNames(
+  supabase: SupabaseClient,
+  branchIds: string[],
+): Promise<Map<string, string>> {
+  if (branchIds.length === 0) return new Map();
+
+  const { data, error } = await supabase.from('branches').select('id, name').in('id', branchIds);
+
+  // Best-effort, like the actor and entity lookups. A missing branch name falls
+  // back to the id in the viewer, which is still a true statement about the row.
+  if (error || !data) return new Map();
+
+  return new Map(data.map((branch) => [branch.id as string, branch.name as string]));
+}
+
 export async function listAuditLogs(
   supabase: SupabaseClient,
   input: ListAuditLogsInput,
@@ -185,12 +225,42 @@ export async function listAuditLogs(
   const end = start + input.pageSize - 1;
   let query = supabase
     .from('audit_logs')
-    .select('id, actor_id, action, entity_type, entity_id, metadata, ip_address, user_agent, created_at', { count: 'exact' })
+    .select(
+      'id, actor_id, action, entity_type, entity_id, metadata, ip_address, user_agent, branch_id, created_at',
+      { count: 'exact' },
+    )
     .order('created_at', { ascending: false })
     .range(start, end);
 
   if (input.action) query = query.eq('action', input.action);
   if (input.entityType) query = query.eq('entity_type', input.entityType);
+
+  /*
+   * Branch scoping — applied to a branch-scoped reader, withheld from head office.
+   *
+   * Two rules, and the second is the subtle one:
+   *
+   *   1. A branch-scoped reader is filtered to `branch_id = <their branch>`. They
+   *      see their own shop's rows and nothing else — including not seeing the
+   *      unknown-branch rows, which cannot be shown to them without deciding which
+   *      shop they belong to, and that is precisely the guess Wave 4 refuses.
+   *
+   *   2. A head-office reader (`canViewAllBranches`) gets NO predicate at all, so
+   *      the result includes the null-branch rows. A filter of
+   *      `branch_id in (<all known ids>)` would look equivalent and would silently
+   *      drop every unknown row — a third way of hiding the gap, after the
+   *      backfill (`null`) and the renderer (an explicit marker). The only way to
+   *      *show* an unknown row is to not filter it out, so the combined view is
+   *      genuinely unfiltered.
+   *
+   * A branch-scoped reader with no branch of their own cannot be attributed to a
+   * shop at all. Rather than fail the whole list — an admin opening the page would
+   * get an error — the query is scoped to a value no row can equal, so it returns
+   * an empty page. That is the honest answer: this account may see no audit rows.
+   */
+  if (!input.canViewAllBranches) {
+    query = query.eq('branch_id', input.branchId ?? ZERO_UUID);
+  }
 
   const { data, error, count } = await query;
   if (error) throw new AppError(503, 'AUDIT_LOG_LOOKUP_FAILED', 'Audit logs could not be loaded.');
@@ -200,7 +270,11 @@ export async function listAuditLogs(
   const actorIds = Array.from(
     new Set(rows.map((row) => row.actor_id).filter((id): id is string => typeof id === 'string' && id !== '')),
   );
+  const branchIds = Array.from(
+    new Set(rows.map((row) => row.branch_id).filter((id): id is string => typeof id === 'string' && id !== '')),
+  );
   const actorNames = await resolveActorNames(supabase, actorIds);
+  const branchNames = await resolveBranchNames(supabase, branchIds);
   const entityNames = await resolveEntityNames(supabase, rows);
 
   return {
@@ -214,6 +288,11 @@ export async function listAuditLogs(
       entityType: row.entity_type,
       entityId: row.entity_id,
       entityName: entityNameFor(row, entityNames),
+      // Returned as-is, including `null`. The API must not omit the field and must
+      // not substitute the caller's branch: the viewer needs the null to render an
+      // explicit "unknown" marker, and a substituted value would be a guess.
+      branchId: row.branch_id,
+      branchName: row.branch_id ? branchNames.get(row.branch_id) ?? null : null,
       metadata: row.metadata ?? {},
       ipAddress: row.ip_address,
       userAgent: row.user_agent,
