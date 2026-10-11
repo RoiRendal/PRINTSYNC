@@ -313,22 +313,16 @@ export async function createTransaction(
 
 export async function voidTransaction(supabase: SupabaseClient, id: string, actorId: string, branchId: string): Promise<TransactionRecord> {
   /*
-   * `void_transaction` takes no branch and voids by id, so the sale is checked as
-   * belonging to this branch first — the same shape as `deleteOrder`. A new RPC
-   * parameter would leave the old arity behind as an overload.
+   * The branch is enforced inside the RPC as of `20261011000200`: the `for update`
+   * select carries `and branch_id = p_branch_id`, so a sale belonging to another
+   * branch is never locked and falls through to the same refusal a missing id
+   * gets. That replaced a pre-check here, which was check-then-act across two
+   * round trips and had to be repeated at every call site.
    */
-  const { data: owned, error: lookupError } = await supabase
-    .from('sales_transactions')
-    .select('id')
-    .eq('id', id)
-    .eq('branch_id', branchId)
-    .maybeSingle();
-  if (lookupError) throw new AppError(503, 'TRANSACTIONS_LOOKUP_FAILED', 'The sale could not be checked.');
-  if (!owned) throw new AppError(404, 'TRANSACTION_NOT_FOUND', 'The transaction was not found.');
-
   const { data, error } = await supabase.rpc('void_transaction', {
     p_transaction_id: id,
     p_voided_by: actorId,
+    p_branch_id: branchId,
     ...auditRpcArguments(),
   });
   if (error || !data) throw new AppError(400, 'TRANSACTION_VOID_FAILED', error?.message ?? 'The transaction could not be voided.');
@@ -405,6 +399,7 @@ export async function deleteTransaction(
     const { data: voided, error: voidError } = await supabase.rpc('void_transaction', {
       p_transaction_id: id,
       p_voided_by: actorId,
+      p_branch_id: branchId,
       ...auditRpcArguments(),
     });
     if (voidError || !voided) {

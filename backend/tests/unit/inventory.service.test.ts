@@ -347,41 +347,44 @@ describe('inventory.service', () => {
   });
 
   describe('adjustInventoryStock', () => {
-    it('checks the item belongs to the caller\'s branch before moving any stock', async () => {
-      // `adjust_inventory_stock` takes only an item id and has no branch
-      // predicate inside it, so the check has to happen here. Without it a
-      // Nasugbu staff member who knew a Balayan item id could move Balayan's
-      // stock — so the read is asserted, not just the RPC call.
+    it('passes the caller\'s branch into the RPC, which is where the boundary now lives', async () => {
+      // `adjust_inventory_stock` gained `p_branch_id` in 20261011000200 and the
+      // UPDATE inside it carries `and branch_id = p_branch_id`. The check that
+      // used to happen here — an id-only read before the call — is gone, because
+      // it was check-then-act across two round trips. What the service must do
+      // now is hand the branch to the function.
       const db = createFakeSupabase();
-      db.queueTable('inventory_items', { data: { id: 'inv-1' }, error: null });
       db.queueRpc('adjust_inventory_stock', { data: { ...ITEM_ROW, stock: 22 } });
 
       await adjustInventoryStock(db.client, 'inv-1', BRANCH, -3, 'Damaged in transit', 'actor-1');
 
-      assert.deepEqual(FakeSupabase.filtersOf(db.lastCall('inventory_items', 'select'), 'eq'), [
-        ['id', 'inv-1'],
-        ['branch_id', BRANCH],
-      ]);
+      const payload = db.lastCall('adjust_inventory_stock')?.payload as Record<string, unknown>;
+      assert.equal(payload.p_branch_id, BRANCH);
+      assert.equal(
+        db.callsFor('inventory_items', 'select').length,
+        0,
+        'no pre-check read: the branch test happens in the same statement as the write',
+      );
     });
 
-    it('refuses to move stock for an item outside the caller\'s branch', async () => {
-      // The ownership read finds nothing, so the RPC is never reached: a 404
-      // rather than a successful adjustment of the other shop's shelf.
+    it('surfaces the RPC\'s own refusal for an item outside the caller\'s branch', async () => {
+      // The function raises when the row does not match the branch, and the
+      // service maps that to INVENTORY_ADJUSTMENT_FAILED. There is no 404 here
+      // any more — the pre-check that produced one is gone.
       const db = createFakeSupabase();
-      db.queueTable('inventory_items', { data: null, error: null });
-      db.queueRpc('adjust_inventory_stock', { data: { ...ITEM_ROW, stock: 22 } });
+      db.queueRpc('adjust_inventory_stock', { data: null, error: { message: 'Item not found for this branch' } });
 
       await assertAppError(
         () => adjustInventoryStock(db.client, 'inv-1', BRANCH, -3, 'Damaged in transit', 'actor-1'),
-        404,
-        'INVENTORY_NOT_FOUND',
+        400,
+        'INVENTORY_ADJUSTMENT_FAILED',
       );
-      assert.equal(db.callsFor('adjust_inventory_stock').length, 0);
+      // And nothing was written: the refusal is the function's, not a follow-up.
+      assert.equal(db.callsFor('inventory_items', 'update').length, 0);
     });
 
     it('forwards the movement to the RPC and returns the recalculated item', async () => {
       const db = createFakeSupabase();
-      db.queueTable('inventory_items', { data: { id: 'inv-1' }, error: null });
       db.queueRpc('adjust_inventory_stock', { data: { ...ITEM_ROW, stock: 22 } });
 
       const item = await adjustInventoryStock(db.client, 'inv-1', BRANCH, -3, 'Damaged in transit', 'actor-1');
@@ -391,12 +394,12 @@ describe('inventory.service', () => {
       assert.equal(payload.p_quantity, -3);
       assert.equal(payload.p_reason, 'Damaged in transit');
       assert.equal(payload.p_actor_id, 'actor-1');
+      assert.equal(payload.p_branch_id, BRANCH);
       assert.equal(item.stock, 22);
     });
 
     it('accepts a positive restock movement', async () => {
       const db = createFakeSupabase();
-      db.queueTable('inventory_items', { data: { id: 'inv-1' }, error: null });
       db.queueRpc('adjust_inventory_stock', { data: { ...ITEM_ROW, stock: 40 } });
 
       const item = await adjustInventoryStock(db.client, 'inv-1', BRANCH, 15, 'Delivery received', 'actor-1');
@@ -406,24 +409,12 @@ describe('inventory.service', () => {
 
     it('maps an adjustment failure to a 400 INVENTORY_ADJUSTMENT_FAILED', async () => {
       const db = createFakeSupabase();
-      db.queueTable('inventory_items', { data: { id: 'inv-1' }, error: null });
       db.queueRpc('adjust_inventory_stock', { data: null, error: { message: 'stock cannot go negative' } });
 
       await assertAppError(
         () => adjustInventoryStock(db.client, 'inv-1', BRANCH, -100, 'Correction', 'actor-1'),
         400,
         'INVENTORY_ADJUSTMENT_FAILED',
-      );
-    });
-
-    it('reports a failed ownership read as an outage, not a missing item', async () => {
-      const db = createFakeSupabase();
-      db.queueTable('inventory_items', { data: null, error: { message: 'timeout' } });
-
-      await assertAppError(
-        () => adjustInventoryStock(db.client, 'inv-1', BRANCH, -3, 'Damaged', 'actor-1'),
-        503,
-        'INVENTORY_LOOKUP_FAILED',
       );
     });
   });

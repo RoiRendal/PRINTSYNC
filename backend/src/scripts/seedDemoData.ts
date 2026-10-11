@@ -798,6 +798,7 @@ async function seedInventory(
         p_quantity: opening,
         p_reason: 'Opening inventory count',
         p_actor_id: adminId,
+        p_branch_id: branch.id,
       });
       if (rpcError) throw new Error(rpcError.message);
     });
@@ -925,14 +926,26 @@ async function createSales(
   // Two mis-keyed sales, voided straight away: shows the void flow in history.
   const voidable = stamped.filter((_, index) => index % 240 === 7).slice(0, 2);
   for (const entry of voidable) {
-    await supabase.rpc('void_transaction', { p_transaction_id: entry.id, p_voided_by: entry.actorId });
+    await supabase.rpc('void_transaction', {
+      p_transaction_id: entry.id,
+      p_voided_by: entry.actorId,
+      p_branch_id: branch.id,
+    });
   }
 
   console.log(`  ${stamped.length} sales created, ${voidable.length} voided`);
 }
 
-async function reconcileStock(supabase: SupabaseClient, inventory: SeededInventory, adminId: string): Promise<void> {
-  const { data, error } = await supabase.from('inventory_items').select('id, sku, stock');
+async function reconcileStock(
+  supabase: SupabaseClient,
+  inventory: SeededInventory,
+  adminId: string,
+  branchId: string,
+): Promise<void> {
+  const { data, error } = await supabase
+    .from('inventory_items')
+    .select('id, sku, stock')
+    .eq('branch_id', branchId);
   if (error || !data) throw new Error(`Could not reconcile stock: ${error?.message ?? 'no rows'}`);
   let adjusted = 0;
   for (const row of data as Array<{ id: string; sku: string; stock: number }>) {
@@ -945,6 +958,7 @@ async function reconcileStock(supabase: SupabaseClient, inventory: SeededInvento
       p_quantity: -delta,
       p_reason: 'Monthly stock take correction',
       p_actor_id: adminId,
+      p_branch_id: branchId,
     });
     adjusted += 1;
   }
@@ -1247,7 +1261,7 @@ async function main(): Promise<void> {
     const createdOrders = await createOrders(supabase, orders, inventory, customerIds, branch);
     await createOrderPayments(supabase, createdOrders);
     await createSales(supabase, sales, inventory, branch);
-    await reconcileStock(supabase, inventory, adminId);
+    await reconcileStock(supabase, inventory, adminId, branch.id);
     await seedExpenses(supabase, adminId, branch.id);
     // Audit rows are rewritten wholesale by the first branch's wipe, so the log
     // is built once, after every branch's business data exists.
