@@ -510,7 +510,7 @@ export default function UserManagement() {
                 placeholder={editingUserId ? 'New password' : 'Password'}
               />
               {passwordProblem ? (
-                <p className="mt-1.5 text-xs text-red-700 dark:text-red-300">{passwordProblem}</p>
+                <p className="mt-1.5 text-xs text-ink-red-8">{passwordProblem}</p>
               ) : (
                 <p className="mt-1.5 text-xs text-app-text-muted">
                   {editingUserId ? PASSWORD_HINT_EDIT : PASSWORD_HINT_CREATE}

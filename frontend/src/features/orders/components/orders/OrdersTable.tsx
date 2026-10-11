@@ -278,7 +278,7 @@ export function OrdersTable({
                     <TableCell className="text-right tabular-nums" title={cellTitle('Due Date', order.dueDate)}>
                       {order.dueDate ? (
                         new Date(order.dueDate) < new Date(new Date().toISOString().slice(0, 10)) && order.status !== 'Completed' && order.status !== 'Delivered' ? (
-                          <span className="text-app-danger dark:text-red-300">{order.dueDate}</span>
+                          <span className="text-app-danger">{order.dueDate}</span>
                         ) : (
                           <span className="text-app-text-muted">{order.dueDate}</span>
                         )

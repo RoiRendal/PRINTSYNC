@@ -22,10 +22,10 @@ const toneClasses: Record<BadgeVariant, string> = {
   neutral: 'text-app-text-muted',
   gray: 'text-app-text-muted',
   accent: 'text-app-accent dark:text-app-accent-soft',
-  green: 'text-green-700 dark:text-green-300',
-  red: 'text-app-danger dark:text-red-300',
-  orange: 'text-orange-700 dark:text-orange-300',
-  purple: 'text-purple-700 dark:text-purple-300',
+  green: 'text-ink-green-8',
+  red: 'text-app-danger',
+  orange: 'text-ink-orange-8',
+  purple: 'text-ink-purple-7',
 };
 
 export interface StatusLabelProps extends HTMLAttributes<HTMLSpanElement> {

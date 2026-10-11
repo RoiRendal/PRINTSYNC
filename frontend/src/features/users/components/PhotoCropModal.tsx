@@ -223,7 +223,7 @@ export function PhotoCropModal({ sourceDataUrl, fileName, onCancel, onConfirm }:
           />
         </div>
 
-        {error && <p className="text-xs text-red-700 dark:text-red-300">{error}</p>}
+        {error && <p className="text-xs text-ink-red-8">{error}</p>}
       </div>
     </Modal>
   );

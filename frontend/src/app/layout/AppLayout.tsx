@@ -290,7 +290,7 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
                          3.37 in dark. This label is 12px, so it needs the full
                          4.5:1, not the 3:1 large-text allowance. red-700 / red-300
                          measure 6.42 / 5.45 and 7.26 / 6.24 (browser-resolved). */
-                      className="w-full cursor-pointer px-4 py-2.5 text-left text-xs font-semibold text-red-700 hover:bg-[var(--app-tint-red)] dark:text-red-300"
+                      className="w-full cursor-pointer px-4 py-2.5 text-left text-xs font-semibold text-ink-red-8 hover:bg-[var(--app-tint-red)]"
                     >
                       Logout
                     </button>

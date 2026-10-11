@@ -218,7 +218,7 @@ export function OrderDetailModal({ order, onClose, onEditOrder, onAdvancePhase, 
                   <p className={cn(
                     'text-sm font-medium',
                     new Date(order.dueDate) < new Date(new Date().toISOString().slice(0, 10)) && order.status !== 'Completed' && order.status !== 'Delivered'
-                      ? 'text-app-danger dark:text-red-300'
+                      ? 'text-app-danger'
                       : 'text-app-ink',
                   )}>
                     {order.dueDate}
@@ -269,11 +269,11 @@ export function OrderDetailModal({ order, onClose, onEditOrder, onAdvancePhase, 
                     <>
                       <div className="flex justify-between py-2 text-xs">
                         <span className="font-regular text-app-text-muted">Total Paid</span>
-                        <span className="tabular-nums font-medium text-app-success dark:text-green-300">{currencySymbol}{totalPaid.toFixed(2)}</span>
+                        <span className="tabular-nums font-medium text-app-success">{currencySymbol}{totalPaid.toFixed(2)}</span>
                       </div>
                       <div className="flex justify-between py-2 text-xs">
                         <span className="font-regular text-app-text-muted">Balance Due</span>
-                        <span className={cn('tabular-nums font-medium', balanceDue > 0 ? 'text-app-danger dark:text-red-300' : 'text-app-ink')}>
+                        <span className={cn('tabular-nums font-medium', balanceDue > 0 ? 'text-app-danger' : 'text-app-ink')}>
                           {currencySymbol}{balanceDue.toFixed(2)}
                         </span>
                       </div>
