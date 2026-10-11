@@ -90,7 +90,7 @@ const ALLOWED = [
   },
   {
     file: 'src/routes/users.routes.ts',
-    line: 27,
+    line: 60,
     reason:
       'User administration: `branchId` is a FIELD OF THE USER RECORD being created or ' +
       'edited, not a scope for the caller’s own request. An admin chooses which branch a ' +

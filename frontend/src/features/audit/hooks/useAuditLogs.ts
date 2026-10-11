@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { auditApi } from '../api/auditApi';
+import { describeApiError } from '../../../shared/api/errors';
 import { subscribeToDataChanges } from '../../../shared/store/dataEvents';
 import { DEFAULT_PAGE_SIZE } from '../../../shared/store/createListStore';
 import type { AuditLogListResult, AuditLogRecord } from '../types';
@@ -17,7 +18,20 @@ export function useAuditLogs() {
   const [actionFilter, setActionFilter] = useState('');
   const [entityTypeFilter, setEntityTypeFilter] = useState('');
 
+  /*
+   * Only the newest request may write state.
+   *
+   * Turning the page or changing a filter re-runs `fetchLogs`, and a slower
+   * earlier request can land *after* the one that replaced it. Without this
+   * guard the later response is overwritten by the older one and the table shows
+   * a page the reader has already left — with no error and no loading state to
+   * say so. `createListStore` guards its own fetches the same way; this hook
+   * predates it and was the one data path that never got the guard.
+   */
+  const requestIdRef = useRef(0);
+
   const fetchLogs = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
     setIsLoading(true);
     setError(null);
     try {
@@ -27,12 +41,19 @@ export function useAuditLogs() {
         action: actionFilter || undefined,
         entityType: entityTypeFilter || undefined,
       });
+      // A superseded response is discarded whole — rows and the total together,
+      // so the pager can never describe a different page than the rows show.
+      if (requestId !== requestIdRef.current) return;
       setResult(data);
       setItems(data.items);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Audit logs could not be loaded.');
+      if (requestId !== requestIdRef.current) return;
+      // Through `describeApiError`, not `err.message`: this screen is admin-only,
+      // so a 403 is the most likely failure and the sentence a person needs is the
+      // one keyed to the status, not a bare string off the error object.
+      setError(describeApiError(err, 'Audit logs could not be loaded.'));
     } finally {
-      setIsLoading(false);
+      if (requestId === requestIdRef.current) setIsLoading(false);
     }
   }, [page, pageSize, actionFilter, entityTypeFilter]);
 
