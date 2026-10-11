@@ -2,6 +2,69 @@
 
 Migrations for the PRINTSYNC database live in `supabase/migrations`.
 
+## Before you push — read this first
+
+`supabase db push` **applies migrations and does not roll them back.** There is no down-migration in
+this project and no `supabase db undo`. Two consequences:
+
+1. **Take a snapshot first.** On a plan without PITR, dump the schema before every push:
+   ```text
+   pg_dump "$DATABASE_URL" --schema=public --no-owner --no-acl -Fc -f printsync-pre-<wave>.dump
+   ```
+   Keep the dump outside the repository.
+
+2. **Confirm the live database matches the migration set.** Run
+   `supabase/scripts/preflight.sql` in the SQL editor before each push. It is read-only and every
+   section returns a `verdict` column — anything other than `PASS` means stop and resolve.
+
+Two things make step 2 necessary rather than optional:
+
+- **Supabase tracks applied migrations by filename, not by content.** Editing a migration after it
+  has been applied means already-applied environments never receive the correction. That happened
+  here: `20260910001000_orders.sql` and `20260910002100_order_due_date.sql` were both edited in
+  place twelve days after their timestamps, and one migration in the set states outright
+  `LIVE STATE IS UNVERIFIED`. Section 8 of the pre-flight checks whether the corrected bodies
+  actually reached production.
+- **Stale function overloads.** Postgres overloads on name *and* argument types, so
+  `create or replace function` with a changed parameter list creates a second overload instead of
+  replacing — the old one stays callable forever unless it is explicitly dropped. Section 5 of the
+  pre-flight reports any function with more than one live arity.
+
+## Replay gate
+
+```text
+node supabase/scripts/replay-migrations.mjs            # static scan
+node supabase/scripts/replay-migrations.mjs --strict    # exit non-zero on ERROR
+node supabase/scripts/replay-migrations.mjs --apply <scratch-url>   # real replay, needs psql
+```
+
+This file had gone missing from the repository while `20260921000700_index_foreign_keys.sql` was
+still citing it as the authority for its own correctness. It is restored, and it now reports two
+severities deliberately:
+
+- **ERROR** — a from-empty replay breaks, or a stale overload survives: a duplicate object name with
+  an unguarded site, or a new function arity introduced without dropping the one it replaces.
+- **NOTE** — unguarded DDL such as `create table` without `if not exists`. Not a hazard for a single
+  forward pass (`supabase db push` runs each file once); it only breaks on a re-run. Excluded from
+  `--strict`.
+
+The split matters: an earlier version of this gate reported 96 findings against a set that replays
+cleanly, 85 of them noise. A gate that cries wolf gets ignored.
+
+**Current baseline:** 3 ERRORs, all genuine — `20260910002400_update_order_rpc.sql` re-creates
+`create_order_with_items` and `replace_order_with_items` at new arities with no `drop function`
+anywhere in the file, and `20260916000001_optimistic_order_updates.sql` introduces another arity
+while an earlier one is still live. Expect stale overloads to be present in the live database until
+these are repaired with a new timestamped migration. Do not add `--strict` to CI until the baseline
+is zero.
+
+A real `--apply` replay needs `psql`, which is not installed on every machine. The equivalent with
+the Supabase CLI is a local reset, which needs Docker running:
+
+```text
+supabase start && supabase db reset
+```
+
 ## Apply the migration
 
 After installing the Supabase CLI and linking this repository to the Supabase project, run:
