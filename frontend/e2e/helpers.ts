@@ -46,6 +46,37 @@ export async function login(page: Page): Promise<void> {
   await expect(page).not.toHaveURL(/\/login/, { timeout: 30_000 });
 }
 
+/**
+ * The second account, on a *different* branch — the cross-branch tests need it.
+ *
+ * A sale's branch is read from the auth token (`getCallerBranch`), never from the
+ * request body, so a cross-branch replay cannot be forged by editing a payload:
+ * it takes a genuinely different login. These are a separate secret pair from the
+ * primary credentials for that reason, and their absence is a skip, not a failure.
+ */
+export const E2E_OTHER_EMAIL = process.env.E2E_OTHER_EMAIL ?? '';
+export const E2E_OTHER_PASSWORD = process.env.E2E_OTHER_PASSWORD ?? '';
+
+/** Why the cross-branch suite cannot run, or `null` when it can. */
+export function otherBranchSkipReason(): string | null {
+  const base = skipReason();
+  if (base !== null) return base;
+  const missing: string[] = [];
+  if (!E2E_OTHER_EMAIL) missing.push('E2E_OTHER_EMAIL');
+  if (!E2E_OTHER_PASSWORD) missing.push('E2E_OTHER_PASSWORD');
+  if (missing.length === 0) return null;
+  return `cross-branch E2E configuration missing (${missing.join(', ')}) — needs a second account on another branch`;
+}
+
+/** Signs in as the second account. Same wait-on-URL contract as `login`. */
+export async function loginOtherBranch(page: Page): Promise<void> {
+  await page.goto('/login');
+  await page.getByLabel('Email address').fill(E2E_OTHER_EMAIL);
+  await page.getByLabel('Password').fill(E2E_OTHER_PASSWORD);
+  await page.getByRole('button', { name: 'Login' }).click();
+  await expect(page).not.toHaveURL(/\/login/, { timeout: 30_000 });
+}
+
 export interface InventoryRow {
   id: string;
   name: string;
