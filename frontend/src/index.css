@@ -524,6 +524,20 @@ html {
    * `-webkit-` form as well makes Lightning CSS collapse the pair and keep the
    * prefixed one, which silently drops the reset in every engine that reads the
    * standard property — measured, the ancestor still computed `blur(12px)`.
+   *
+   * `animation` is cleared for the same reason the transform is: Phase 2 gave
+   * the dialog an entrance animation (`dialog-in`, 180ms, `fill-mode: both`),
+   * and a fill-mode animation keeps the element acting as a containing block
+   * for absolutely positioned descendants even after it finishes — measured in
+   * Chromium with print media emulated, the static-positioned panel remained
+   * `#receipt-content`'s offsetParent while the animation existed, so the slip's
+   * `width: 100%` resolved to the dialog's 446px instead of the page, which is
+   * the exact pre-R5 symptom returning through a new door. Clearing the
+   * animation drops the panel from the chain (measured: the offsetParent walks
+   * to the page) and prints the slip full width. Nothing on paper is animated
+   * anyway, and a dialog caught mid-fade now prints fully opaque rather than
+   * translucent, which is the safer direction for the one artefact that leaves
+   * the building.
    */
   body * {
     overflow: visible !important;
@@ -532,6 +546,7 @@ html {
     will-change: auto !important;
     transform: none !important;
     filter: none !important;
+    animation: none !important;
     position: static !important;
   }
 

@@ -104,6 +104,16 @@ describe('the printed receipt is self-contained', () => {
     // ...which the slip must outrank, or it loses the absolute positioning that
     // keeps it pinned to the top of the page.
     expect(declarations).toMatch(/#receipt-content\s*\{[^}]*position:\s*absolute\s*!important/);
+
+    // The dialog's entrance animation must not survive to paper either. Phase 2
+    // added `dialog-in` (180ms, `fill-mode: both`) to the panel, and a fill-mode
+    // animation keeps the element acting as the containing block for absolutely
+    // positioned descendants even after it finishes — measured in Chromium with
+    // print media emulated, the static-positioned panel remained the slip's
+    // offsetParent while the animation existed, so `width: 100%` resolved to the
+    // dialog's 446px instead of the page: the pre-R5 narrow-slip symptom through
+    // a new door. Clearing the animation drops the panel from the chain.
+    expect(declarations).toMatch(/body \*\s*\{[^}]*animation:\s*none\s*!important/);
   });
 
   it('forces black-on-white so a dark-theme screen prints readable paper', () => {
