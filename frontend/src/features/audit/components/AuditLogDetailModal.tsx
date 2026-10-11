@@ -26,10 +26,10 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div>
       {/* Form-label role: 13px / 420 / muted. `text-md` is the 13px step. */}
-      <div className="text-md text-app-text-muted dark:text-zinc-500">{label}</div>
+      <div className="text-md text-app-text-muted">{label}</div>
       {/* `break-words` matters: a UUID, a user-agent string and a long file name
           all have no break opportunity, so without it they overflow the panel. */}
-      <div className="mt-1.5 whitespace-pre-wrap break-words text-app-ink dark:text-zinc-100">{children}</div>
+      <div className="mt-1.5 whitespace-pre-wrap break-words text-app-ink">{children}</div>
     </div>
   );
 }
@@ -52,35 +52,35 @@ function DetailBody({ log }: { log: AuditLogRecord }) {
           API filters on. It is the one place in the app where showing a machine
           code is correct — the reader here is trying to match a row to a source.
         */}
-        <span className="ml-2 text-app-text-muted dark:text-zinc-500">{log.action}</span>
+        <span className="ml-2 text-app-text-muted">{log.action}</span>
       </Field>
 
       <Field label="Record">
         {typeLabel}
         {log.entityName && <span className="ml-2">{log.entityName}</span>}
         {log.entityId && (
-          <span className="ml-2 text-app-text-muted dark:text-zinc-500">{log.entityId}</span>
+          <span className="ml-2 text-app-text-muted">{log.entityId}</span>
         )}
         {!log.entityId && !log.entityName && (
-          <span className="ml-2 text-app-text-muted dark:text-zinc-500">No specific record</span>
+          <span className="ml-2 text-app-text-muted">No specific record</span>
         )}
       </Field>
 
       <Field label="Who">
         {actor}
-        {log.actorId && <span className="ml-2 text-app-text-muted dark:text-zinc-500">{log.actorId}</span>}
+        {log.actorId && <span className="ml-2 text-app-text-muted">{log.actorId}</span>}
       </Field>
 
       <div>
-        <div className="text-md text-app-text-muted dark:text-zinc-500">Details</div>
+        <div className="text-md text-app-text-muted">Details</div>
         {entries.length === 0 ? (
-          <div className="mt-1.5 text-app-text-muted dark:text-zinc-500">No additional details recorded.</div>
+          <div className="mt-1.5 text-app-text-muted">No additional details recorded.</div>
         ) : (
           <dl className="mt-1.5 space-y-1.5">
             {entries.map((entry) => (
               <div key={entry.label} className="flex flex-wrap gap-x-2">
-                <dt className="text-app-text-muted dark:text-zinc-500">{entry.label}:</dt>
-                <dd className="min-w-0 break-words text-app-ink dark:text-zinc-100">{entry.value}</dd>
+                <dt className="text-app-text-muted">{entry.label}:</dt>
+                <dd className="min-w-0 break-words text-app-ink">{entry.value}</dd>
               </div>
             ))}
           </dl>
@@ -92,7 +92,7 @@ function DetailBody({ log }: { log: AuditLogRecord }) {
           <div className="space-y-1">
             {log.ipAddress && <div>{log.ipAddress}</div>}
             {log.userAgent && (
-              <div className="text-app-text-muted dark:text-zinc-500">{log.userAgent}</div>
+              <div className="text-app-text-muted">{log.userAgent}</div>
             )}
           </div>
         </Field>

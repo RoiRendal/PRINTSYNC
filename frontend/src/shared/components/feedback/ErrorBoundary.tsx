@@ -72,7 +72,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
   render(): React.ReactNode {
     if (this.state.hasError) {
       return (
-        <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[var(--app-surface)] px-4 text-app-ink dark:text-zinc-100">
+        <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[var(--app-surface)] px-4 text-app-ink">
           <section className="w-full max-w-[400px]">
             {/*
               `.page-card-head`'s slot — `pb-3.5 pt-[max(5vh,30px)]`, centred, sized to a 42px mark.
@@ -85,7 +85,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
               is what actually reserves the slot, since nothing is competing with it there.
             */}
             <div className="flex items-center justify-center pb-3.5 pt-[max(5vh,30px)] text-center">
-              <h1 className="flex h-[42px] items-center text-lg font-semibold text-app-ink dark:text-zinc-100">
+              <h1 className="flex h-[42px] items-center text-lg font-semibold text-app-ink">
                 Something went wrong
               </h1>
             </div>
@@ -94,7 +94,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
             <div className="rounded-[var(--radius-card)] border border-[var(--app-border-hairline)] bg-[var(--app-surface-raised)] px-2.5 py-[45px] shadow-elevation-sm">
               {/* `.page-card form { max-width: 320px; margin: 0 auto }` */}
               <div className="mx-auto max-w-[320px]">
-                <p className="text-xs leading-relaxed text-app-text-muted dark:text-zinc-400">
+                <p className="text-xs leading-relaxed text-app-text-muted">
                   An unexpected error occurred while rendering this page. Reloading will restore a clean application state.
                 </p>
 
@@ -114,7 +114,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
                     className={cn(
                       'mt-4 whitespace-pre-wrap break-words rounded-[var(--radius-button)]',
                       'bg-[var(--app-surface-sub)] px-2 py-1.5 text-left font-mono text-xs',
-                      'text-app-text-muted dark:text-zinc-300',
+                      'text-app-text-muted',
                     )}
                   >
                     {this.state.error.message}

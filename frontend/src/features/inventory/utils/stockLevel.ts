@@ -137,7 +137,7 @@ export function stockPillClass(item: StockThresholds): string {
   const level = stockLevel(item);
   if (level === 'out') return PILL_BASE + ' bg-red-600 text-white';
   if (level === 'low') return PILL_BASE + ' bg-app-low-stock text-app-low-stock-ink';
-  return PILL_BASE + ' bg-[var(--app-surface-raised)] text-app-ink dark:text-zinc-100';
+  return PILL_BASE + 'bg-[var(--app-surface-raised)] text-app-ink';
 }
 
 /**

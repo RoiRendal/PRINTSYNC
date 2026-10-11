@@ -53,8 +53,8 @@ export const NotificationPanel = React.forwardRef<
       {/* Header */}
       <div className="flex items-center justify-between border-b px-4 py-3">
         <div className="flex items-center gap-2">
-          <Bell className="h-4 w-4 text-app-text-muted dark:text-zinc-500" aria-hidden="true" />
-          <h3 className="text-sm font-semibold text-app-ink dark:text-zinc-100">Notifications</h3>
+          <Bell className="h-4 w-4 text-app-text-muted" aria-hidden="true" />
+          <h3 className="text-sm font-semibold text-app-ink">Notifications</h3>
           {unreadCount > 0 && (
             <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-app-danger px-1.5 text-2xs font-regular text-white">
               {unreadCount}
@@ -68,7 +68,7 @@ export const NotificationPanel = React.forwardRef<
                 type="button"
                 onClick={markAllAsRead}
                 title="Mark all as read"
-                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-app-text-muted hover:bg-[var(--app-state-hover)] hover:text-app-ink dark:text-zinc-400 dark:hover:text-zinc-100"
+                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-app-text-muted hover:bg-[var(--app-state-hover)] hover:text-app-ink"
               >
                 <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -76,7 +76,7 @@ export const NotificationPanel = React.forwardRef<
                 type="button"
                 onClick={clearAll}
                 title="Clear all"
-                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-app-text-muted hover:bg-[var(--app-state-hover)] hover:text-app-danger dark:text-zinc-400 dark:hover:text-red-300"
+                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-app-text-muted hover:bg-[var(--app-state-hover)] hover:text-app-danger dark:hover:text-red-300"
               >
                 <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
@@ -91,7 +91,7 @@ export const NotificationPanel = React.forwardRef<
             onClick={onClose}
             title="Close"
             aria-label="Close notifications"
-            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-app-text-muted hover:bg-[var(--app-state-hover)] hover:text-app-ink dark:text-zinc-400 dark:hover:text-zinc-100"
+            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-app-text-muted hover:bg-[var(--app-state-hover)] hover:text-app-ink"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
@@ -105,7 +105,7 @@ export const NotificationPanel = React.forwardRef<
             <div
               className="flex flex-col items-center justify-center gap-2 px-4 py-8 text-center"
             >
-              <p className="text-xs font-semibold text-app-text-muted dark:text-zinc-500">No notifications yet</p>
+              <p className="text-xs font-semibold text-app-text-muted">No notifications yet</p>
               <p className="text-2xs text-[var(--app-text-muted)]">Alerts for stock and orders appear here.</p>
             </div>
           ) : (
@@ -125,19 +125,19 @@ export const NotificationPanel = React.forwardRef<
                   so the tint added nothing and made the list read as a stack of
                   badges. Muted, like the message beside it.
                 */}
-                <span className="mt-0.5 shrink-0 text-app-text-muted dark:text-zinc-400">
+                <span className="mt-0.5 shrink-0 text-app-text-muted">
                   <NotificationIcon type={notification.type} />
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-start justify-between gap-2">
-                    <p className={cn('text-xs font-medium', notification.read ? 'text-app-text-muted dark:text-zinc-500' : 'text-app-ink dark:text-zinc-100')}>
+                    <p className={cn('text-xs font-medium', notification.read ? 'text-app-text-muted' : 'text-app-ink')}>
                       {notification.title}
                     </p>
                     <span className="shrink-0 text-2xs text-[var(--app-text-muted)]">
                       {formatTimeAgo(notification.createdAt)}
                     </span>
                   </div>
-                  <p className="mt-0.5 text-xs leading-relaxed text-app-text-muted dark:text-zinc-400">
+                  <p className="mt-0.5 text-xs leading-relaxed text-app-text-muted">
                     {notification.message}
                   </p>
                 </div>
@@ -147,7 +147,7 @@ export const NotificationPanel = React.forwardRef<
                       type="button"
                       onClick={() => markAsRead(notification.id)}
                       title="Mark as read"
-                      className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-app-text-muted hover:bg-[var(--app-state-hover)] hover:text-app-ink dark:text-zinc-500 dark:hover:text-zinc-100"
+                      className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-app-text-muted hover:bg-[var(--app-state-hover)] hover:text-app-ink"
                     >
                       <CheckCheck className="h-3 w-3" aria-hidden="true" />
                     </button>
@@ -156,7 +156,7 @@ export const NotificationPanel = React.forwardRef<
                     type="button"
                     onClick={() => dismissNotification(notification.id)}
                     title="Dismiss"
-                    className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-app-text-muted hover:bg-[var(--app-state-hover)] hover:text-app-danger dark:text-zinc-500 dark:hover:text-red-300"
+                    className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-app-text-muted hover:bg-[var(--app-state-hover)] hover:text-app-danger dark:hover:text-red-300"
                   >
                     <X className="h-3 w-3" aria-hidden="true" />
                   </button>

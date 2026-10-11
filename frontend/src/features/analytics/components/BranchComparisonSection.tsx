@@ -130,7 +130,7 @@ export function BranchComparisonSection({ comparison, error, isLoading }: Branch
               ))}
               {rows.length === 0 && (
                 <TableRow className="hover:bg-transparent">
-                  <TableCell colSpan={7} className="py-4 text-center text-app-text-muted dark:text-zinc-400">
+                  <TableCell colSpan={7} className="py-4 text-center text-app-text-muted">
                     No branches are active yet.
                   </TableCell>
                 </TableRow>

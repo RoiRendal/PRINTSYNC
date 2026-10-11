@@ -49,7 +49,7 @@ export interface LabelProps extends HTMLAttributes<HTMLElement> {
 */
 export function Label({ as = 'label', className, htmlFor, ...props }: LabelProps) {
   const classes = cn(
-    'block text-md font-regular text-app-text-muted dark:text-zinc-500',
+    'block text-md font-regular text-app-text-muted',
     className,
   );
 

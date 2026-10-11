@@ -296,8 +296,8 @@ export function DropdownMenu<T extends string>({
                       control whose label already says which one is picked.
                     */
                     isSelected
-                      ? 'bg-[var(--app-state-hover)] text-app-ink dark:text-zinc-100'
-                      : 'text-app-text-muted hover:bg-[var(--app-state-hover)] hover:text-app-ink dark:text-zinc-400 dark:hover:text-zinc-200',
+                      ? 'bg-[var(--app-state-hover)] text-app-ink'
+                      : 'text-app-text-muted hover:bg-[var(--app-state-hover)] hover:text-app-ink',
                   )}
                 >
                   {option.label}

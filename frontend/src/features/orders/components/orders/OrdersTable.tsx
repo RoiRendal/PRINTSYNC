@@ -235,11 +235,11 @@ export function OrdersTable({
                           aria-label={`Select order ${order.id}`}
                         />
                       </TableSelectCell>
-                      <TableCell className="text-app-ink dark:text-zinc-100" title={cellTitle('Order ID', orderRef)}>
+                      <TableCell className="text-app-ink" title={cellTitle('Order ID', orderRef)}>
                         {orderRef}
                       </TableCell>
                       <TableCell title={cellTitle('Project / Client', order.customer)}>
-                        <span className="text-app-ink dark:text-zinc-100">{order.customer}</span>
+                        <span className="text-app-ink">{order.customer}</span>
                       </TableCell>
                       <TableCell title={cellTitle('Work Phase', order.status)}>
                         {/* `min-w-0`: a flex child refuses to shrink below its
@@ -280,14 +280,14 @@ export function OrdersTable({
                         new Date(order.dueDate) < new Date(new Date().toISOString().slice(0, 10)) && order.status !== 'Completed' && order.status !== 'Delivered' ? (
                           <span className="text-app-danger dark:text-red-300">{order.dueDate}</span>
                         ) : (
-                          <span className="text-app-text-muted dark:text-zinc-500">{order.dueDate}</span>
+                          <span className="text-app-text-muted">{order.dueDate}</span>
                         )
                       ) : (
-                        <span className="text-app-text-muted dark:text-zinc-500">—</span>
+                        <span className="text-app-text-muted">—</span>
                       )}
                     </TableCell>
                     <TableCell
-                      className="text-right tabular-nums text-app-ink dark:text-zinc-100"
+                      className="text-right tabular-nums text-app-ink"
                       title={cellTitle('Value', `${currencySymbol}${order.amount.toFixed(2)}`)}
                     >
                       {currencySymbol}{order.amount.toFixed(2)}
@@ -296,7 +296,7 @@ export function OrdersTable({
                       {isCustom && (order.balanceDue ?? 0) > 0 ? (
                         <StatusLabel tone="red">{balanceText}</StatusLabel>
                       ) : (
-                        <span className="text-app-text-muted dark:text-zinc-500">{isCustom ? balanceText : '—'}</span>
+                        <span className="text-app-text-muted">{isCustom ? balanceText : '—'}</span>
                       )}
                     </TableCell>
                   </TableRow>
@@ -305,7 +305,7 @@ export function OrdersTable({
               {orders.length === 0 && (
                 <TableRow className="hover:bg-transparent">
                   <TableCell colSpan={7} className="whitespace-normal py-12">
-                    <div className="text-center text-sm text-app-text-muted dark:text-zinc-500">No matching orders found.</div>
+                    <div className="text-center text-sm text-app-text-muted">No matching orders found.</div>
                   </TableCell>
                 </TableRow>
               )}

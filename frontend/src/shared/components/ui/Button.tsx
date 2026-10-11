@@ -68,7 +68,7 @@ const variantClasses: Record<ButtonVariant, string> = {
   primary:
     'bg-app-accent text-[var(--app-accent-ink)] hover:bg-app-accent-hover active:bg-app-accent-hover dark:bg-app-accent-hover dark:hover:bg-app-accent',
   secondary:
-    'bg-[var(--app-surface-sub)] text-app-ink hover:bg-[var(--app-state-hover-sub)] dark:text-zinc-100',
+    'bg-[var(--app-surface-sub)] text-app-ink hover:bg-[var(--app-state-hover-sub)]',
   ghost:
     'bg-transparent text-gray-700 hover:bg-[var(--app-state-hover)] active:bg-[var(--app-state-hover-sub)] dark:text-zinc-200',
   danger:

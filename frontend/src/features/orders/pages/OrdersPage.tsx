@@ -360,8 +360,8 @@ export default function Orders() {
                             was inverted, so only the selected state changes.
                           */
                           isActive
-                            ? 'bg-[var(--app-state-hover-sub)] text-app-ink dark:text-zinc-100'
-                            : 'border text-app-text-muted hover:bg-[var(--app-state-hover)] hover:text-app-ink dark:text-zinc-400 dark:hover:bg-[var(--app-tint-neutral)] dark:hover:text-zinc-200',
+                            ? 'bg-[var(--app-state-hover-sub)] text-app-ink'
+                            : 'border text-app-text-muted hover:bg-[var(--app-state-hover)] hover:text-app-ink dark:hover:bg-[var(--app-tint-neutral)]',
                         )}
                       >
                         {filter.label}
@@ -384,7 +384,7 @@ export default function Orders() {
                     placeholder="From"
                     className="w-24 text-2xs"
                   />
-                  <span className="text-2xs text-app-text-muted dark:text-zinc-500">to</span>
+                  <span className="text-2xs text-app-text-muted">to</span>
                   <DateField
                     value={dateTo}
                     onChange={setDateTo}

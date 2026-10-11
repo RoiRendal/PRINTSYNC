@@ -85,7 +85,7 @@ export const ImageGridCard = forwardRef<HTMLDivElement, ImageGridCardProps>(
                   initials would only repeat it to a screen reader. */}
               <span
                 aria-hidden="true"
-                className="text-2xl font-bold text-app-text-muted dark:text-zinc-500"
+                className="text-2xl font-bold text-app-text-muted"
               >
                 {fallbackLabel}
               </span>

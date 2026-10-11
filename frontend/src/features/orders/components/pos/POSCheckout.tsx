@@ -163,7 +163,7 @@ export function POSCheckout({
             type="button"
             onClick={onBack}
             disabled={isSubmitting}
-            className="flex cursor-pointer items-center gap-1.5 text-2xs font-regular text-app-text-muted hover:text-app-ink disabled:cursor-not-allowed disabled:opacity-50 dark:text-zinc-400 dark:hover:text-zinc-100"
+            className="flex cursor-pointer items-center gap-1.5 text-2xs font-regular text-app-text-muted hover:text-app-ink disabled:cursor-not-allowed disabled:opacity-50"
           >
             <ChevronLeft className="h-3 w-3" aria-hidden="true" />
             Back to cart
@@ -180,14 +180,14 @@ export function POSCheckout({
                 what the check shape and the heading below it already say. It
                 takes the same muted ink as the rest of the feedback family, so a
                 success reads as a state the page is in rather than a status light. */}
-            <span className="text-app-text-muted dark:text-zinc-400">
+            <span className="text-app-text-muted">
               <CheckCircle2 className="h-10 w-10" aria-hidden="true" />
             </span>
             <div>
-              <h4 className="text-lg font-semibold text-app-ink dark:text-zinc-100">
+              <h4 className="text-lg font-semibold text-app-ink">
                 {posMode === 'retail' ? 'Transaction Successful' : 'Order Created'}
               </h4>
-              <p className="text-xs text-app-text-muted dark:text-zinc-400">
+              <p className="text-xs text-app-text-muted">
                 {posMode === 'retail' ? 'Inventory updated and record saved.' : 'Custom job entered into production pipeline.'}
               </p>
               {recovered && (
@@ -215,7 +215,7 @@ export function POSCheckout({
               <InlineAlert message={checkoutError.message} className="text-2xs" />
             ))}
 
-            <div className="space-y-1 border-b border-[var(--app-border-hairline)] pb-3 tabular-nums text-2xs text-app-text-muted dark:text-zinc-500">
+            <div className="space-y-1 border-b border-[var(--app-border-hairline)] pb-3 tabular-nums text-2xs text-app-text-muted">
               <div className="flex justify-between"><span>Subtotal</span><span>{currencySymbol}{subtotal.toFixed(2)}</span></div>
               {totals.lineDiscounts > 0 && (
                 <div className="flex justify-between"><span>Line discounts</span><span>−{currencySymbol}{totals.lineDiscounts.toFixed(2)}</span></div>
@@ -285,7 +285,7 @@ export function POSCheckout({
                       <span className={cn('font-medium', shortfall ? 'text-red-700 dark:text-red-300' : 'text-app-text-muted')}>
                         {item.qty}x {item.name}
                       </span>
-                      <span className={cn('tabular-nums', shortfall ? 'text-red-700 dark:text-red-300' : 'text-app-ink dark:text-zinc-300')}>
+                      <span className={cn('tabular-nums', shortfall ? 'text-red-700 dark:text-red-300' : 'text-app-ink')}>
                         {currencySymbol}{lineNet.toFixed(2)}
                       </span>
                     </div>
@@ -320,15 +320,15 @@ export function POSCheckout({
           */}
           <div className="grid grid-cols-3 divide-x divide-[var(--app-border-hairline)] rounded-[var(--radius-card)] border border-[var(--app-border-hairline)]">
             <div className="px-3 py-2">
-              <span className="block text-3xs font-regular text-app-text-muted dark:text-zinc-400">Grand Total</span>
-              <span className="tabular-nums text-xs font-medium text-app-ink dark:text-zinc-100">{currencySymbol}{total.toFixed(2)}</span>
+              <span className="block text-3xs font-regular text-app-text-muted">Grand Total</span>
+              <span className="tabular-nums text-xs font-medium text-app-ink">{currencySymbol}{total.toFixed(2)}</span>
             </div>
             <div className="px-3 py-2">
-              <span className="block text-3xs font-regular text-app-text-muted dark:text-zinc-400">Paid Amount</span>
-              <span className="tabular-nums text-xs font-medium text-app-ink dark:text-zinc-100">{currencySymbol}{paid.toFixed(2)}</span>
+              <span className="block text-3xs font-regular text-app-text-muted">Paid Amount</span>
+              <span className="tabular-nums text-xs font-medium text-app-ink">{currencySymbol}{paid.toFixed(2)}</span>
             </div>
             <div className="px-3 py-2">
-              <span className="block text-3xs font-regular text-app-text-muted dark:text-zinc-400">
+              <span className="block text-3xs font-regular text-app-text-muted">
                 {remaining > 0 ? 'Remaining' : 'Change'}
               </span>
               <span
@@ -338,7 +338,7 @@ export function POSCheckout({
                     ? 'text-app-danger dark:text-red-300'
                     : remaining < 0
                       ? 'text-app-success'
-                      : 'text-app-ink dark:text-zinc-100',
+                      : 'text-app-ink',
                 )}
               >
                 {currencySymbol}{Math.abs(remaining).toFixed(2)}

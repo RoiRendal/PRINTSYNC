@@ -144,7 +144,7 @@ export function ForecastSection({
       description={`Units expected over the next ${inventoryForecast?.horizonDays ?? 0} days, projected from the fitted trend line, against what is on the shelf now.`}
       controls={<PeriodSelector value={forecastPeriod} onChange={onForecastPeriodChange} prefix="forecast" />}
     >
-      {isLoading ? <AnalyticsSectionSkeleton chartHeight={390} /> : error ? <ErrorState message={error} /> : !inventoryForecast || inventoryForecast.items.length === 0 ? <p className="text-xs text-app-text-muted dark:text-zinc-400">No inventory forecast data available for this period.</p> : (
+      {isLoading ? <AnalyticsSectionSkeleton chartHeight={390} /> : error ? <ErrorState message={error} /> : !inventoryForecast || inventoryForecast.items.length === 0 ? <p className="text-xs text-app-text-muted">No inventory forecast data available for this period.</p> : (
         <>
           <InsightPanel state={forecastInsight} onGenerate={generateForecastInsight} />
           <div className="my-4">
@@ -169,7 +169,7 @@ export function ForecastSection({
             </ResponsiveContainer>
           </div>
           <TableContainer className="mt-4">
-            <div className="border-b p-3"><p className="text-xs font-semibold text-app-ink dark:text-zinc-100">Inventory Reorder Recommendations ({inventoryForecast.horizonDays}-day horizon)</p></div>
+            <div className="border-b p-3"><p className="text-xs font-semibold text-app-ink">Inventory Reorder Recommendations ({inventoryForecast.horizonDays}-day horizon)</p></div>
             <Table>
               <colgroup>
                 <col style={{ width: '100px' }} />
@@ -192,13 +192,13 @@ export function ForecastSection({
                     <TableCell title={cellTitle('Status', item.status)}>
                       <StatusLabel tone={item.status === 'critical' ? 'red' : item.status === 'warning' ? 'orange' : 'green'}>{item.status}</StatusLabel>
                     </TableCell>
-                    <TableCell className="text-app-ink dark:text-zinc-100" title={cellTitle('Item', item.name)}>{item.name}</TableCell>
+                    <TableCell className="text-app-ink" title={cellTitle('Item', item.name)}>{item.name}</TableCell>
                     <TableCell className="text-right tabular-nums" title={cellTitle('Stock', item.currentStock.toLocaleString())}>{item.currentStock.toLocaleString()}</TableCell>
                     <TableCell className="text-right tabular-nums" title={cellTitle('Reorder Lvl', item.reorderLevel.toLocaleString())}>{item.reorderLevel.toLocaleString()}</TableCell>
                     <TableCell className="text-right tabular-nums" title={cellTitle('Avg Daily', item.avgDailyDemand.toFixed(1))}>{item.avgDailyDemand.toFixed(1)}</TableCell>
                     <TableCell className="text-right tabular-nums" title={cellTitle('Forecast', item.forecastDemand.toLocaleString())}>{item.forecastDemand.toLocaleString()}</TableCell>
                     <TableCell
-                      className="text-right tabular-nums text-app-ink dark:text-zinc-100"
+                      className="text-right tabular-nums text-app-ink"
                       title={cellTitle('Reorder Qty', item.recommendedReorder > 0 ? item.recommendedReorder.toLocaleString() : undefined)}
                     >
                       {item.recommendedReorder > 0 ? item.recommendedReorder.toLocaleString() : '—'}

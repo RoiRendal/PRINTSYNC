@@ -497,7 +497,7 @@ export function RetailSalesTable({ onNewOrder, onRefresh, isRefreshing = false }
                             aria-label={`Select ${refDisplay}`}
                           />
                         </TableSelectCell>
-                        <TableCell className="text-app-text-muted dark:text-zinc-500" title={cellTitle('Ref ID', refDisplay)}>
+                        <TableCell className="text-app-text-muted" title={cellTitle('Ref ID', refDisplay)}>
                           <span className="flex min-w-0 items-center gap-2">
                             <span className="truncate">{refDisplay}</span>
                             {/*
@@ -524,17 +524,17 @@ export function RetailSalesTable({ onNewOrder, onRefresh, isRefreshing = false }
                           customer column.
                         */}
                         <TableCell
-                          className={customerName ? 'text-app-ink dark:text-zinc-100' : 'text-app-text-muted dark:text-zinc-500'}
+                          className={customerName ? 'text-app-ink' : 'text-app-text-muted'}
                           title={cellTitle('Customer', customerText)}
                         >
                           {customerText}
                         </TableCell>
-                        <TableCell className="text-app-text-muted dark:text-zinc-400" title={cellTitle('Date', trx.date)}>{trx.date}</TableCell>
+                        <TableCell className="text-app-text-muted" title={cellTitle('Date', trx.date)}>{trx.date}</TableCell>
                         <TableCell title={cellTitle('Items', itemsText)}>
-                          <span className="tabular-nums text-app-ink dark:text-zinc-100">{itemsText}</span>
+                          <span className="tabular-nums text-app-ink">{itemsText}</span>
                         </TableCell>
                         <TableCell title={cellTitle('Method', methodText)}><StatusLabel tone="accent">{methodText}</StatusLabel></TableCell>
-                        <TableCell className="text-right tabular-nums text-app-ink dark:text-zinc-100" title={cellTitle('Total', totalText)}>{totalText}</TableCell>
+                        <TableCell className="text-right tabular-nums text-app-ink" title={cellTitle('Total', totalText)}>{totalText}</TableCell>
                       </TableRow>
                     );
                   })}
@@ -587,7 +587,7 @@ export function RetailSalesTable({ onNewOrder, onRefresh, isRefreshing = false }
                 {history.selectedTransaction.items.map((item, idx) => (
                   <div key={`${item.id}-${idx}`} className="flex items-center justify-between rounded-xl border p-2 text-2xs">
                     <div className="min-w-0 flex-1 pr-2">
-                      <p className="truncate font-regular text-app-ink dark:text-zinc-100">{item.name}</p>
+                      <p className="truncate font-regular text-app-ink">{item.name}</p>
                       <p className="text-3xs text-app-text-muted">{item.qty} × ₱{item.price.toFixed(2)}</p>
                     </div>
                     <p className="shrink-0 tabular-nums font-medium">₱{(item.price * item.qty).toFixed(2)}</p>
@@ -601,11 +601,11 @@ export function RetailSalesTable({ onNewOrder, onRefresh, isRefreshing = false }
               {(history.selectedTransaction.discount ?? 0) > 0 && <div className="flex justify-between"><span>Discount</span><span className="tabular-nums">−₱{(history.selectedTransaction.discount ?? 0).toFixed(2)}</span></div>}
               <div className="flex justify-between"><span>VAT ({history.selectedTransaction.vatRatePercent ?? 12}%)</span><span className="tabular-nums">₱{history.selectedTransaction.tax.toFixed(2)}</span></div>
               <div className="mt-2 flex items-center justify-between border-t pt-2">
-                <span className="text-2xs font-regular text-app-ink dark:text-zinc-100">Total Amount</span>
-                <span className="tabular-nums text-sm font-medium text-app-ink dark:text-zinc-100">₱{history.selectedTransaction.total.toFixed(2)}</span>
+                <span className="text-2xs font-regular text-app-ink">Total Amount</span>
+                <span className="tabular-nums text-sm font-medium text-app-ink">₱{history.selectedTransaction.total.toFixed(2)}</span>
               </div>
               <div className="mt-2 flex items-center justify-between rounded-xl bg-[var(--app-state-hover)] p-2 dark:bg-[var(--app-tint-gray)]">
-                <span className="text-3xs font-regular text-app-ink dark:text-zinc-100">Payment</span>
+                <span className="text-3xs font-regular text-app-ink">Payment</span>
                 <Badge variant="accent">{history.selectedTransaction.paymentMethod}</Badge>
               </div>
             </div>

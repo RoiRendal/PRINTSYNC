@@ -354,16 +354,16 @@ export default function CustomersPage() {
                             a table row is identified by its text, not by a badge.
                           */}
                           <TableCell title={cellTitle('Name', customer.name)}>
-                            <span className="leading-none text-app-ink dark:text-zinc-100">{customer.name}</span>
+                            <span className="leading-none text-app-ink">{customer.name}</span>
                           </TableCell>
                           <TableCell title={cellTitle('Phone', customer.phone)}>{customer.phone || '—'}</TableCell>
                           <TableCell title={cellTitle('Email', customer.email)}>{customer.email || '—'}</TableCell>
-                          <TableCell className="text-app-text-muted dark:text-zinc-500" title={cellTitle('Date Created', customer.createdAt.slice(0, 10))}>{customer.createdAt.slice(0, 10)}</TableCell>
+                          <TableCell className="text-app-text-muted" title={cellTitle('Date Created', customer.createdAt.slice(0, 10))}>{customer.createdAt.slice(0, 10)}</TableCell>
                         </TableRow>
                       ))}
                       {filtered.length === 0 && (
                         <TableRow className="hover:bg-transparent">
-                          <TableCell colSpan={5} className="whitespace-normal py-10 text-center text-sm text-app-text-muted dark:text-zinc-500">No customers match your search.</TableCell>
+                          <TableCell colSpan={5} className="whitespace-normal py-10 text-center text-sm text-app-text-muted">No customers match your search.</TableCell>
                         </TableRow>
                       )}
                     </TableBody>
@@ -408,7 +408,7 @@ export default function CustomersPage() {
         onConfirm={confirmDelete}
       >
         {isCheckingOrders && (
-          <p className="text-2xs font-semibold text-app-text-muted dark:text-zinc-500">
+          <p className="text-2xs font-semibold text-app-text-muted">
             Checking {customersToDelete.length > 1 ? 'these customers’' : "this customer's"} order history…
           </p>
         )}
