@@ -79,6 +79,12 @@ export const Sidebar = ({
            right border that separates it from the header/toolbar/body stack, so
            it runs edge to edge rather than sitting in an inset rounded panel. */
         'flex shrink-0 flex-col overflow-hidden bg-surface-sidebar text-ink-gray-8',
+        /* The desktop sidebar is a column beside the page, so its dark semantic
+           surface is transparent. On mobile it becomes a drawer OVER the page;
+           give that open drawer elevation-1 so the screen behind the scrim cannot
+           show through the navigation labels. Light sidebar is the same step for
+           both states. */
+        'max-lg:dark:bg-surface-elevation-1',
         'border-r border-[var(--color-outline-gray-2)]',
         className,
       )}
