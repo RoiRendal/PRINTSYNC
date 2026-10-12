@@ -245,6 +245,9 @@ export async function getOrdersSummary(supabase: SupabaseClient, branchId: strin
     lowStock: number;
     totalStock: number;
     totalValue: number;
+    unpaidCount: number;
+    totalReceivable: number;
+    intake14: Array<{ date: string; count: number }> | null;
   };
 
   /*
@@ -283,6 +286,28 @@ export async function getOrdersSummary(supabase: SupabaseClient, branchId: strin
      */
     totalStock: Number(raw.totalStock),
     totalValue: Number(raw.totalValue),
+    /*
+     * The unpaid figures follow the same rule: the RPC coalesces an empty branch
+     * to `0`, and the numeric sums arrive as JSON numbers the contract types as
+     * `number`. `totalReceivable` is a snapshot — money owed, no date range —
+     * which is why it may sit on the Workspace when revenue may not.
+     */
+    unpaidCount: Number(raw.unpaidCount ?? 0),
+    totalReceivable: Number(raw.totalReceivable ?? 0),
+    /*
+     * The intake series is shape-checked rather than date-recomputed: the RPC
+     * zero-fills all 14 days against the shop's own clock, and the service does
+     * not know that clock well enough to rebuild the date keys without a second
+     * read of `business_settings` — a second opinion that could disagree with
+     * the one the RPC just used. What the boundary guarantees here is the shape:
+     * an array, every entry carrying a string date and a numeric count, ordered
+     * as the RPC ordered them (oldest first). An absent array from an older
+     * database degrades to an empty one, so the chart renders "nothing yet"
+     * rather than crashing.
+     */
+    intake14: (raw.intake14 ?? [])
+      .filter((entry) => entry && typeof entry.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(entry.date))
+      .map((entry) => ({ date: entry.date, count: Number(entry.count ?? 0) })),
   };
 }
 
@@ -293,8 +318,38 @@ export async function listOrders(
   status?: OrderStatus,
   /** `true` reads the archive instead of the live board. */
   archived = false,
+  /** `true` narrows the board to orders with money still owed. */
+  unpaid = false,
 ): Promise<PaginatedResponse<OrderRecord>> {
   const { start, end } = calculateRange(params.page, params.limit);
+
+  /*
+   * The unpaid board is one RPC, not a PostgREST filter, because its predicate
+   * — `amount` greater than the sum of the order's payments — compares a column
+   * to an aggregate over a child table, which no REST filter can express. The
+   * RPC pages in SQL with an exact total and hands back rows in this service's
+   * own `orderSelect` shape, so the same `mapOrders` pipeline (items, payment
+   * sums, shop clock) consumes them unchanged and the ledger stays read in one
+   * place. The archive is excluded by the RPC itself: unpaid is a board figure,
+   * and the board/archive choice stays a two-way one — the route refuses the
+   * combination rather than silently ignoring one of its two filters.
+   */
+  if (unpaid) {
+    const { data, error } = await supabase.rpc('list_unpaid_orders', {
+      p_branch_id: branchId,
+      p_limit: params.limit,
+      p_offset: start,
+      p_status: status ?? null,
+    });
+    if (error || !data) {
+      logger.error('Unpaid orders RPC failed', { error: error?.message });
+      throw new AppError(503, 'ORDERS_LOOKUP_FAILED', 'Orders could not be loaded.');
+    }
+    const payload = data as { total: number; orders: Record<string, unknown>[] | null };
+    const orders = await mapOrders(supabase, payload.orders ?? [], branchId);
+    return createPaginatedResponse(orders, Number(payload.total ?? 0), params.page, params.limit);
+  }
+
   /*
    * The status filter belongs in the database, not in the browser, and that is the
    * whole reason it exists. The list used to fetch page 1 of 20 and filter those
