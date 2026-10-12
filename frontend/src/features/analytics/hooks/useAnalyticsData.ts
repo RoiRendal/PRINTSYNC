@@ -14,7 +14,7 @@ import {
   subscribeToDataChanges,
   type DataDomain,
 } from '../../../shared/store/dataEvents';
-import { periodToBucket, periodToComparisonBucket, periodToHorizonDays, type Period } from '../components/analytics-types';
+import { periodToBucket, periodToHorizonDays, type Period } from '../components/analytics-types';
 
 /**
  * Domains that can move a number on any analytics screen. Analytics is fully
@@ -66,29 +66,30 @@ function useAnalyticsDateRange(): { from: string; to: string } {
 }
 
 /**
- * How far back the sales comparison reaches, per period.
+ * How far back a period-bucketed analytics series reaches, per period.
  *
- * The comparison needs at least TWO periods of the chosen size to offer, so the
- * window is sized per period rather than shared year-to-date: twelve years is
- * more than two years can ever need, twelve months is the least that holds two
- * months, twelve weeks the least that holds two weeks.
+ * Both period-bucketed sections need at least TWO periods of the chosen size
+ * to offer, so the window is sized per period rather than shared
+ * year-to-date: twelve years is more than two years can ever need, twelve
+ * months is the least that holds two months, twelve weeks the least that
+ * holds two weeks.
  *
  * Every other analytics panel keeps the shared year-to-date window above — the
- * comparison is the one panel whose whole question is "these two periods", and
- * a year-to-date window can only ever hold a single year.
+ * two series sections are the ones whose whole question is "these periods",
+ * and a year-to-date window can only ever hold a single year.
  */
-const COMPARISON_WINDOW_DAYS: Record<Period, number> = {
+const PERIOD_WINDOW_DAYS: Record<Period, number> = {
   weekly: 84,
   monthly: 365,
   yearly: 1095,
 };
 
-/** The comparison's window — enough history to always offer two periods. */
-function useSalesComparisonDateRange(period: Period): { from: string; to: string } {
+/** The window a period-bucketed series is drawn over — enough for two periods. */
+function useSeriesDateRange(period: Period): { from: string; to: string } {
   return useMemo(() => {
     const now = new Date();
     const to = now.toISOString().slice(0, 10);
-    const from = new Date(now.getTime() - COMPARISON_WINDOW_DAYS[period] * 86_400_000)
+    const from = new Date(now.getTime() - PERIOD_WINDOW_DAYS[period] * 86_400_000)
       .toISOString()
       .slice(0, 10);
     return { from, to };
@@ -269,11 +270,11 @@ export function useSalesTimeline(
   // Its own window and its own bucket size: this fetch exists to offer two
   // periods of `period`'s size to compare, which the shared year-to-date
   // window cannot do (it holds one year at most). See
-  // `useSalesComparisonDateRange` and `periodToComparisonBucket`.
-  const range = useSalesComparisonDateRange(period);
+  // `useSeriesDateRange` and `periodToBucket`.
+  const range = useSeriesDateRange(period);
   const reloadToken = useAnalyticsReloadToken();
   return useAnalyticsResource(
-    () => analyticsApi.salesTimeline(range.from, range.to, periodToComparisonBucket[period], branchScope),
+    () => analyticsApi.salesTimeline(range.from, range.to, periodToBucket[period], branchScope),
     [range.from, range.to, period, branchScope, reloadToken],
     'Sales timeline could not be loaded.',
   );
@@ -283,7 +284,12 @@ export function useProductTrends(
   period: Period,
   branchScope: BranchScope = undefined,
 ): AnalyticsResource<ProductTrends> {
-  const range = useAnalyticsDateRange();
+  // Same repair as the sales comparison: the switcher names whole periods, so
+  // the segment dropdown offers weeks in "Weekly" and months in "Monthly" —
+  // it used to offer days and weeks, one granularity finer than the label
+  // promised. The per-period window keeps the segment list to a readable
+  // dozen instead of the ~290 daily slices year-to-date produced.
+  const range = useSeriesDateRange(period);
   const reloadToken = useAnalyticsReloadToken();
   return useAnalyticsResource(
     () => analyticsApi.productTrends(range.from, range.to, periodToBucket[period], branchScope),

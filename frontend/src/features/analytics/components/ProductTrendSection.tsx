@@ -27,6 +27,7 @@ import {
 import {
   chartTooltipStyle,
   createEmptyInsightState,
+  currentPeriodLabel,
   getChartColors,
   periodLabel,
   runInsightRequest,
@@ -58,7 +59,16 @@ export function ProductTrendSection({
   const colors = getChartColors();
 
   const trendBucketLabels = useMemo(() => productTrends?.buckets.map((b) => b.label) ?? [], [productTrends]);
-  const safeTrendSelection = trendBucketLabels.includes(trendSelection) ? trendSelection : trendBucketLabels[0] ?? '';
+  /*
+   * Defaults to the NEWEST segment, not the oldest: the question this panel
+   * opens with is "what is selling now", and year-to-date bucketing used to
+   * make the oldest segment — long before any recent change — the default.
+   * A selection no longer in the list (the period was switched, and a week
+   * label is not a month label) falls back the same way.
+   */
+  const safeTrendSelection = trendBucketLabels.includes(trendSelection)
+    ? trendSelection
+    : trendBucketLabels[trendBucketLabels.length - 1] ?? '';
 
   const productTrendData = useMemo(() => {
     if (!productTrends) return [];
@@ -75,6 +85,10 @@ export function ProductTrendSection({
     return { totalUnits, ranked, leadingProduct, lowestProduct };
   }, [productTrendData]);
 
+  // The segment that is still accumulating sales — same partial-period
+  // caveat as the sales comparison, one granularity over.
+  const inProgressSegment = safeTrendSelection !== '' && safeTrendSelection === currentPeriodLabel(trendPeriod, new Date());
+
   const generateTrendInsight = useCallback(async () => {
     await runInsightRequest(
       { feature: 'trend', totalUnits: productTrendSummary.totalUnits, leadingProduct: productTrendSummary.leadingProduct?.label ?? '-', leadingUnits: productTrendSummary.leadingProduct?.units ?? 0, lowestProduct: productTrendSummary.lowestProduct?.label ?? '-' },
@@ -86,7 +100,7 @@ export function ProductTrendSection({
     <SectionCard
       title="Product Trend Identification"
       description={`Per-product demand by ${periodLabel[trendPeriod].toLowerCase()} segment with total volume tracking.`}
-      controls={<div className="space-y-2"><PeriodSelector value={trendPeriod} onChange={onTrendPeriodChange} prefix="trend" />{trendBucketLabels.length > 0 && <Select value={safeTrendSelection} onChange={(event) => setTrendSelection(event.target.value)}>{trendBucketLabels.map((option) => <option key={option} value={option}>{option}</option>)}</Select>}</div>}
+      controls={<div className="space-y-2"><PeriodSelector value={trendPeriod} onChange={onTrendPeriodChange} prefix="trend" />{trendBucketLabels.length > 0 && <Select value={safeTrendSelection} onChange={(event) => setTrendSelection(event.target.value)}>{trendBucketLabels.map((option) => <option key={option} value={option}>{option}</option>)}</Select>}{inProgressSegment && <p className="text-2xs text-ink-gray-6">In progress — sales so far, not the full period.</p>}</div>}
     >
       {isLoading ? <AnalyticsSectionSkeleton chartHeight={380} /> : error ? <ErrorState message={error} /> : productTrendData.length === 0 ? <p className="text-xs text-ink-gray-6">No product sales data available for this period.</p> : (
         <>

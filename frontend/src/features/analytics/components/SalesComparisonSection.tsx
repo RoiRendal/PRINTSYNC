@@ -17,6 +17,7 @@ import {
   chartTooltipStyle,
   comparisonFigures,
   createEmptyInsightState,
+  currentPeriodLabel,
   getChartColors,
   money,
   periodNoun,
@@ -115,6 +116,10 @@ export function SalesComparisonSection({
   /** Two periods of sales are the minimum a comparison can be built from. */
   const hasComparablePeriods = salesBucketLabels.length >= 2;
   const noun = periodNoun[salesPeriod];
+  // The bucket that is still accumulating sales — the week / month / year
+  // containing today. A selection equal to it is partial by definition, and
+  // the default B (the newest period) usually is exactly that.
+  const inProgressLabel = currentPeriodLabel(salesPeriod, new Date());
   const differenceLabel = `${difference > 0 ? '+' : difference < 0 ? '-' : ''}${money.format(Math.abs(difference))}`;
 
   return (
@@ -137,8 +142,14 @@ export function SalesComparisonSection({
         ) : (
           <>
             <div className="grid gap-3 md:grid-cols-2">
-              <label className="block space-y-1.5"><Label as="span">Timeline A</Label><Select value={safeSelectionA} onChange={(event) => setSelectionA(event.target.value)}>{salesBucketLabels.map((option) => <option key={option} value={option}>{option}</option>)}</Select></label>
-              <label className="block space-y-1.5"><Label as="span">Timeline B</Label><Select value={safeSelectionB} onChange={(event) => setSelectionB(event.target.value)}>{salesBucketLabels.map((option) => <option key={option} value={option}>{option}</option>)}</Select></label>
+              <div className="space-y-1.5">
+                <label className="block space-y-1.5"><Label as="span">Timeline A</Label><Select value={safeSelectionA} onChange={(event) => setSelectionA(event.target.value)}>{salesBucketLabels.map((option) => <option key={option} value={option}>{option}</option>)}</Select></label>
+                {safeSelectionA === inProgressLabel && <p className="text-2xs text-ink-gray-6">In progress — sales so far, not the full period.</p>}
+              </div>
+              <div className="space-y-1.5">
+                <label className="block space-y-1.5"><Label as="span">Timeline B</Label><Select value={safeSelectionB} onChange={(event) => setSelectionB(event.target.value)}>{salesBucketLabels.map((option) => <option key={option} value={option}>{option}</option>)}</Select></label>
+                {safeSelectionB === inProgressLabel && <p className="text-2xs text-ink-gray-6">In progress — sales so far, not the full period.</p>}
+              </div>
             </div>
             <InsightPanel state={salesInsight} onGenerate={generateSalesInsight} />
           </>

@@ -4,28 +4,18 @@ import { describeApiError } from '../../../shared/api/errors';
 
 export type Period = 'weekly' | 'monthly' | 'yearly';
 
-export const periodToBucket: Record<Period, AnalyticsBucket> = {
-  weekly: 'day',
-  monthly: 'week',
-  yearly: 'quarter',
-};
-
 /**
- * The bucket the Comparative Sales Performance section asks for — the size of
- * each period it compares, not the size of the slices inside one.
+ * The bucket size each period name asks for — the whole period the switcher
+ * names: a week, a month, a year.
  *
- * The switcher on that section reads "Weekly / Monthly / Yearly" and its Timeline
- * dropdowns must therefore offer whole weeks, whole months and whole years
- * ("2026 W06", "February 2026", "2025"). It used to borrow the mapping above,
- * which is one granularity finer: "weekly" offered single days, "monthly"
- * offered weeks, "yearly" offered quarters — so a reader could never actually
- * compare two of the periods the switcher named.
- *
- * The mapping above is left as it is on purpose: it belongs to the product
- * trends panel, whose chart is a series inside one window rather than a choice
- * between two periods, and is out of scope here.
+ * Both period-bucketed analytics surfaces read this map: the sales
+ * comparison's Timeline dropdowns and the product trends' segment dropdown.
+ * It used to sit one granularity finer (weekly→day, monthly→week,
+ * yearly→quarter), so the "Weekly" switcher offered single days and the
+ * "Monthly" switcher offered weeks — a label that promised periods it could
+ * not deliver. The forecast keeps its own horizon days and is unaffected.
  */
-export const periodToComparisonBucket: Record<Period, AnalyticsBucket> = {
+export const periodToBucket: Record<Period, AnalyticsBucket> = {
   weekly: 'week',
   monthly: 'month',
   yearly: 'year',
@@ -77,6 +67,52 @@ export function comparisonFigures(totalA: number, totalB: number): {
   const difference = totalB - totalA;
   const growth = totalA === 0 ? null : (difference / totalA) * 100;
   return { difference, growth };
+}
+
+const MONTH_NAMES = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+] as const;
+
+/** ISO-8601 week number of a LOCAL calendar date (the shop reads its own clock). */
+function isoWeekOfLocalDate(date: Date): number {
+  const thursday = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const dayNum = thursday.getDay() || 7;
+  thursday.setDate(thursday.getDate() + 4 - dayNum);
+  const yearStart = new Date(thursday.getFullYear(), 0, 1);
+  return Math.ceil(((thursday.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7);
+}
+
+/**
+ * The bucket label of the period that is still running right now — the week,
+ * month or year containing `now`, in the same shape the server labels its
+ * buckets.
+ *
+ * Both analytics sections use it to mark a selection as partial: a period that
+ * is still accumulating sales is not comparable to a finished one, and the
+ * default comparison (newest period against the previous) usually includes it.
+ * A running period only has a bucket at all when it has already made a sale,
+ * so the label simply matches nothing until then — no note, no special case.
+ *
+ * Local date parts, not UTC: the shop's day is the shop's own, and a Manila
+ * manager browsing at 07:00 is in the day the server would call tomorrow.
+ */
+export function currentPeriodLabel(period: Period, now: Date): string {
+  const year = now.getFullYear();
+
+  if (period === 'yearly') return String(year);
+  if (period === 'monthly') return `${MONTH_NAMES[now.getMonth()]} ${year}`;
+  return `${year} W${String(isoWeekOfLocalDate(now)).padStart(2, '0')}`;
 }
 
 export const money = new Intl.NumberFormat('en-PH', {
