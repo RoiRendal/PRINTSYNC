@@ -7,6 +7,7 @@ import {
   CardHeader,
   Checkbox,
   SearchInput,
+  Select,
   Skeleton,
   StatusLabel,
   Table,
@@ -27,13 +28,61 @@ import type { RowSelection } from '../../../../shared/hooks/useRowSelection';
 // The `#PS-…` reference rule now lives in shared/lib so the audit log names an
 // order the same way this column does. It used to be written inline below.
 import { formatOrderRef } from '../../../../shared/lib/orderRef';
-import type { Order } from '../../types';
+import type { Order, OrderStatus } from '../../types';
 import { isCustomOrder } from '../../utils/orderType';
+
+/**
+ * The status filter's options, in the order the dropdown shows them.
+ *
+ * The work phases in job order rather than alphabetically — the list is read as
+ * "where can this order be", and an alphabetical one scatters the flow.
+ * "All statuses" leads and clears the filter, the same first-option idiom the
+ * Audit Log's dropdowns use ("All Actions" / "All Records"), so a dropdown with
+ * no visible label still names what it is filtering.
+ *
+ * These used to be pill buttons in a row above this card; the Boss asked for
+ * them as a dropdown in the table's toolbar instead, alongside the audit log's.
+ */
+const STATUS_FILTER_OPTIONS: ReadonlyArray<{ label: string; value: OrderStatus | 'All' }> = [
+  { label: 'All statuses', value: 'All' },
+  { label: 'Pending', value: 'Pending' },
+  { label: 'Designing', value: 'Designing' },
+  { label: 'In Production', value: 'In Production' },
+  { label: 'Ready for Pickup', value: 'Ready for Pickup' },
+  { label: 'Completed', value: 'Completed' },
+  { label: 'Delivered', value: 'Delivered' },
+];
+
+/**
+ * The payment filter's options.
+ *
+ * A second, independent dimension — "Pending AND unpaid" is a combination the
+ * server applies on top of the status — so it stays its own dropdown rather
+ * than folding into the status one.
+ */
+const UNPAID_FILTER_OPTIONS: ReadonlyArray<{ label: string; value: 'all' | 'unpaid' }> = [
+  { label: 'All orders', value: 'all' },
+  { label: 'Unpaid only', value: 'unpaid' },
+];
 
 interface OrdersTableProps {
   orders: Order[];
   searchTerm: string;
   onSearchTermChange: (value: string) => void;
+  /**
+   * The status filter the page is applying, and the way to change it.
+   *
+   * The URL is the source of truth for the value (see `useUrlFilter` in
+   * `OrdersPage`); this table only renders the control for it, exactly as it
+   * already does for the search box. It used to be a row of pill buttons above
+   * this card; the Boss asked for it as a dropdown in the toolbar instead, so
+   * it now sits in the same region as the search box and Refresh.
+   */
+  statusFilter: OrderStatus | 'All';
+  onStatusFilterChange: (value: OrderStatus | 'All') => void;
+  /** Whether the list is narrowed to orders with a balance still due. */
+  unpaidOnly: boolean;
+  onUnpaidOnlyChange: (unpaidOnly: boolean) => void;
   onSelectOrder: (order: Order) => void;
   /** Opens the POS to ring up a new sale — the header's "+" control. */
   onNewOrder: () => void;
@@ -69,6 +118,10 @@ export function OrdersTable({
   orders,
   searchTerm,
   onSearchTermChange,
+  statusFilter,
+  onStatusFilterChange,
+  unpaidOnly,
+  onUnpaidOnlyChange,
   onSelectOrder,
   onNewOrder,
   onRefresh,
@@ -90,6 +143,39 @@ export function OrdersTable({
       */}
       <CardHeader className="mb-0 flex-col gap-3 border-b p-4 md:flex-row md:items-center md:justify-end">
         <div className={TOOLBAR_ROW_CLASS}>
+          {/*
+            The two filters LEAD the toolbar row — left of the search box — so
+            the documented order (search → refresh → trash → +) is untouched and
+            the dark `+` stays rightmost. Below `sm` this row is a column, so
+            each dropdown takes its own line instead of squeezing the search box.
+
+            The dropdowns are the Audit Log's control, moved here from the row of
+            pills that used to sit above this card: one way of narrowing the
+            list, in the same region as the search box and Refresh. They are
+            unlabelled on screen — the selected option names the dimension
+            ("All statuses") — and carry an `aria-label` for anyone who cannot
+            see that.
+          */}
+          <Select
+            aria-label="Filter by status"
+            className="w-full sm:w-44"
+            value={statusFilter}
+            onChange={(e) => onStatusFilterChange(e.target.value as OrderStatus | 'All')}
+          >
+            {STATUS_FILTER_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>{option.label}</option>
+            ))}
+          </Select>
+          <Select
+            aria-label="Filter by payment"
+            className="w-full sm:w-36"
+            value={unpaidOnly ? 'unpaid' : 'all'}
+            onChange={(e) => onUnpaidOnlyChange(e.target.value === 'unpaid')}
+          >
+            {UNPAID_FILTER_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>{option.label}</option>
+            ))}
+          </Select>
           <SearchInput
             className={TOOLBAR_SEARCH_WIDTH_CLASS}
             value={searchTerm}

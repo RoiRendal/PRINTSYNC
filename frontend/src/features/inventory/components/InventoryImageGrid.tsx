@@ -10,6 +10,7 @@ import {
   ImageGrid,
   ImageGridCard,
   SearchInput,
+  Select,
   StatusLabel,
   ViewSelect,
 } from '../../../shared/components/ui';
@@ -18,12 +19,20 @@ import { TOOLBAR_ROW_CLASS, TOOLBAR_SEARCH_WIDTH_CLASS } from '../../../shared/l
 import { thumbnailUrl } from '../../../shared/lib/thumbnail';
 import type { RowSelection } from '../../../shared/hooks/useRowSelection';
 import type { InventoryItem } from '../types';
+import { LOW_STOCK_FILTER_OPTIONS } from '../utils/lowStockFilter';
 import { stockFigureClass } from '../utils/stockLevel';
 
 interface InventoryImageGridProps {
   items: InventoryItem[];
   searchTerm: string;
   onSearchTermChange: (value: string) => void;
+  /**
+   * Whether the list is narrowed to items at or below their reorder level, and
+   * the way to change it — the same props, from the same page state, the table
+   * shape takes, so switching views cannot silently drop the filter.
+   */
+  lowStockOnly: boolean;
+  onLowStockOnlyChange: (lowStockOnly: boolean) => void;
   onRefresh: () => void;
   /** See `InventoryTable` — the page dims the rows; this only guards the button. */
   isRefreshing?: boolean;
@@ -72,6 +81,8 @@ export function InventoryImageGrid({
   items,
   searchTerm,
   onSearchTermChange,
+  lowStockOnly,
+  onLowStockOnlyChange,
   onRefresh,
   isRefreshing = false,
   onAddItem,
@@ -105,6 +116,19 @@ export function InventoryImageGrid({
           {/* Leading edge of the toolbar row, left of the search box — the same
               position the table puts it in, so the two shapes read alike. */}
           <ViewSelect value={view} onChange={onViewChange} ariaLabel="Stock view" />
+          {/* The low-stock filter, in the same position the table puts it: the
+              Audit Log's dropdown control, moved here from the pill that used to
+              sit in a row above this card. */}
+          <Select
+            aria-label="Filter by stock level"
+            className="w-full sm:w-40"
+            value={lowStockOnly ? 'low' : 'all'}
+            onChange={(e) => onLowStockOnlyChange(e.target.value === 'low')}
+          >
+            {LOW_STOCK_FILTER_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>{option.label}</option>
+            ))}
+          </Select>
           <SearchInput
             className={TOOLBAR_SEARCH_WIDTH_CLASS}
             value={searchTerm}

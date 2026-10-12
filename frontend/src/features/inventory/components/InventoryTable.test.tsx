@@ -43,10 +43,12 @@ const ITEMS = [item('i1', 'SKU-1'), item('i2', 'SKU-2'), item('i3', 'SKU-3')];
 function Harness({
   items = ITEMS,
   onEditItem = vi.fn(),
+  onLowStockOnlyChange = vi.fn(),
   onViewChange = vi.fn(),
 }: {
   items?: InventoryItem[];
   onEditItem?: (item: InventoryItem) => void;
+  onLowStockOnlyChange?: (lowStockOnly: boolean) => void;
   onViewChange?: (view: ViewShape) => void;
 }) {
   const selection = useRowSelection(items.map((entry) => entry.id));
@@ -59,6 +61,8 @@ function Harness({
         searchTerm=""
         onRefresh={vi.fn()}
         onSearchTermChange={vi.fn()}
+        lowStockOnly={false}
+        onLowStockOnlyChange={onLowStockOnlyChange}
         onAddItem={vi.fn()}
         onEditItem={onEditItem}
         onDeleteSelected={() => setRequested([...selection.selectedIds].join(','))}
@@ -198,20 +202,24 @@ describe('InventoryTable — the toolbar row', () => {
     return Array.from(row.children).map((child) => {
       if (child.tagName === 'INPUT') return 'search';
       if (child.tagName === 'BUTTON') return child.getAttribute('aria-label') ?? 'button';
+      // A dropdown is its own control, not a wrapper around one: its accessible
+      // name sits on the `<select>` itself.
+      if (child.tagName === 'SELECT') return child.getAttribute('aria-label') ?? 'select';
       const inner = child.querySelector('button');
       return inner?.getAttribute('aria-label') ?? child.tagName;
     });
   }
 
-  it('leads with the view picker, then search, refresh, delete, add', () => {
+  it('leads with the view picker, then the filter, search, refresh, delete, add', () => {
     render(<Harness />);
     const order = toolbarOrder();
-    expect(order).toHaveLength(5);
+    expect(order).toHaveLength(6);
     expect(order[0]).toBe('Stock view');
-    expect(order[1]).toBe('search');
-    expect(order[2]).toBe('Refresh');
-    expect(order[3]).toMatch(/^Delete/);
-    expect(order[4]).toBe('Add Stock');
+    expect(order[1]).toBe('Filter by stock level');
+    expect(order[2]).toBe('search');
+    expect(order[3]).toBe('Refresh');
+    expect(order[4]).toMatch(/^Delete/);
+    expect(order[5]).toBe('Add Stock');
   });
 
   it('puts the view picker to the LEFT of the search box', () => {
@@ -234,6 +242,22 @@ describe('InventoryTable — the toolbar row', () => {
     fireEvent.click(screen.getByRole('menuitemradio', { name: 'Image View' }));
 
     expect(onViewChange).toHaveBeenCalledWith('image');
+  });
+
+  /*
+    The low-stock dropdown, pinned at the component level.
+   *
+   * The page tests prove the URL and the store are kept in step; this proves the
+   * toolbar's dropdown is actually wired to the page's callback — a control
+   * that renders but reports nothing would pass every page test above it.
+   */
+  it('hands the low-stock choice back to the page', () => {
+    const onLowStockOnlyChange = vi.fn();
+    render(<Harness onLowStockOnlyChange={onLowStockOnlyChange} />);
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Filter by stock level' }), { target: { value: 'low' } });
+
+    expect(onLowStockOnlyChange).toHaveBeenCalledWith(true);
   });
 
   it('shows the current view on the trigger', () => {

@@ -4,7 +4,6 @@ import { ErrorState } from '../../../shared/components/feedback/ErrorState';
 import { TableSkeleton } from '../../../shared/components/feedback/TableSkeleton';
 import { InlineAlert } from '../../../shared/components/feedback/InlineAlert';
 import { Button, DateField, DeleteConfirmModal, Pagination, SegmentedControl } from '../../../shared/components/ui';
-import { cn } from '../../../shared/lib/cn';
 import { ApiError } from '../../../shared/api/errors';
 import { useRowSelection } from '../../../shared/hooks/useRowSelection';
 import { OrderDetailModal } from '../components/orders/OrderDetailModal';
@@ -18,32 +17,22 @@ import { useUrlFilter } from '../../../shared/hooks/useUrlFilter';
 import type { Order, OrderStatus } from '../types';
 import { workPhases } from '../components/orders/PhaseProgress';
 
-const STATUS_FILTERS: Array<{ label: string; value: OrderStatus | 'All' }> = [
-  { label: 'All', value: 'All' },
-  { label: 'Pending', value: 'Pending' },
-  { label: 'Designing', value: 'Designing' },
-  { label: 'In Production', value: 'In Production' },
-  { label: 'Ready', value: 'Ready for Pickup' },
-  { label: 'Completed', value: 'Completed' },
-  { label: 'Delivered', value: 'Delivered' },
-];
-
 export default function Orders() {
   const { orders, total, page, limit, isLoading, error, refresh, goToPage, updateOrder, deleteOrder, refreshOrder, setFilters } = useOrders();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchTerm, setSearchTerm] = useState('');
   // The URL is the one source of truth for the status filter. The param is read
-  // here and written by the filter buttons; "All" deletes the param so the URL
-  // stays clean (`/orders`, not `/orders?status=All`).
+  // here and written by the filter dropdown in the table's toolbar; "All statuses"
+  // deletes the param so the URL stays clean (`/orders`, not `/orders?status=All`).
   const [statusParam, setStatusParam] = useUrlFilter('status', 'All');
   const statusFilter = (statusParam ?? 'All') as OrderStatus | 'All';
   /*
-   * The unpaid chip, like the status chips, lives in the URL: the Workspace's
+   * The unpaid filter, like the status filter, lives in the URL: the Workspace's
    * "Unpaid orders" card deep-links here with `?unpaid=true`, and the URL is the
-   * one source of truth for what the list is narrowed to. The chip toggles
+   * one source of truth for what the list is narrowed to. The dropdown toggles
    * between 'true' and '' (empty deletes the param), so the URL stays clean when
-   * the chip is off.
+   * the filter is off.
    */
   const [unpaidParam, setUnpaidParam] = useUrlFilter('unpaid', '');
   const isUnpaidFilter = unpaidParam === 'true';
@@ -321,7 +310,7 @@ export default function Orders() {
       {/*
         Retail sales need none of this page's own state — the status filter, the
         date range, the search box and the summary cards are all properties of
-        the CUSTOM-ORDERS list, and showing them above a table of till receipts
+        the CUSTOM-ORDERS list, and showing them over a table of till receipts
         would be four controls that do nothing. So the two lists are siblings,
         not a shared frame with a table swapped inside it.
       */}
@@ -353,53 +342,14 @@ export default function Orders() {
             <ErrorState message={error} onRetry={refresh} className="min-h-64" />
           ) : (
             <>
+              {/*
+                The status and unpaid filters are no longer a row of pills above
+                the table — they are the two dropdowns in the table's toolbar,
+                in the same region as the search box and Refresh (the Audit Log's
+                control). What is left up here is the date range, which is a pair
+                of fields rather than a choice from a list.
+              */}
               <div className="flex flex-col gap-3">
-                <div className="flex flex-wrap gap-1.5">
-                  {STATUS_FILTERS.map((filter) => {
-                    const isActive = statusFilter === filter.value;
-                    return (
-                      <button
-                        key={filter.value}
-                        type="button"
-                        onClick={() => setStatusParam(filter.value)}
-                        className={cn(
-                          'cursor-pointer rounded-full px-3 py-[5px] text-md leading-4 font-regular',
-                          /*
-                            The active chip is a grey step, not the accent. ERPNext's own
-                            active filter chip (`.btn-primary-light`) is `#e2e2e2` with
-                            dark ink — it never spends the dark fill on "which filter am
-                            I on". Inactive chips are untouched: only the selected state
-                            was inverted, so only the selected state changes.
-                          */
-                          isActive
-                            ? 'bg-[var(--color-surface-gray-3)] text-ink-gray-8'
-                            : 'border text-ink-gray-6 hover:bg-[var(--color-surface-gray-2)] hover:text-ink-gray-8 dark:hover:bg-[var(--app-tint-neutral)]',
-                        )}
-                      >
-                        {filter.label}
-                      </button>
-                    );
-                  })}
-                  {/*
-                    The money filter, kept visually identical to the status chips:
-                    it is one more way of narrowing this list, not a different kind
-                    of control. It combines with whichever status chip is active —
-                    "Pending AND unpaid" — and the server applies both.
-                  */}
-                  <button
-                    type="button"
-                    onClick={() => setUnpaidParam(isUnpaidFilter ? '' : 'true')}
-                    aria-pressed={isUnpaidFilter}
-                    className={cn(
-                      'cursor-pointer rounded-full px-3 py-[5px] text-md leading-4 font-regular',
-                      isUnpaidFilter
-                        ? 'bg-[var(--color-surface-gray-3)] text-ink-gray-8'
-                        : 'border text-ink-gray-6 hover:bg-[var(--color-surface-gray-2)] hover:text-ink-gray-8 dark:hover:bg-[var(--app-tint-neutral)]',
-                    )}
-                  >
-                    Unpaid
-                  </button>
-                </div>
                 <div className="flex flex-wrap items-center gap-2">
                   {/*
                     Two single-date fields, not one range picker. The toolbar
@@ -441,6 +391,10 @@ export default function Orders() {
                 orders={filteredOrders}
                 searchTerm={searchTerm}
                 onSearchTermChange={setSearchTerm}
+                statusFilter={statusFilter}
+                onStatusFilterChange={setStatusParam}
+                unpaidOnly={isUnpaidFilter}
+                onUnpaidOnlyChange={(unpaidOnly) => setUnpaidParam(unpaidOnly ? 'true' : '')}
                 onSelectOrder={setSelectedOrder}
                 // The custom-orders "+" opens the till already switched to Custom,
                 // so a job ticket does not begin with a mode change.

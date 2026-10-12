@@ -4,7 +4,6 @@ import { DesignRepository } from '../../designs/components/DesignRepository';
 import { ErrorState } from '../../../shared/components/feedback/ErrorState';
 import { ImageGridSkeleton } from '../../../shared/components/feedback/ImageGridSkeleton';
 import { TableSkeleton } from '../../../shared/components/feedback/TableSkeleton';
-import { cn } from '../../../shared/lib/cn';
 import { InventoryFormModal } from '../components/InventoryFormModal';
 import { InventoryImageGrid } from '../components/InventoryImageGrid';
 import { InventoryTable } from '../components/InventoryTable';
@@ -214,21 +213,13 @@ export default function Inventory() {
 
       {viewMode === 'inventory' ? (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setLowStockParam(lowStockOnly ? '' : '1')}
-              aria-pressed={lowStockOnly}
-              className={cn(
-                'cursor-pointer rounded-full px-3 py-[5px] text-md leading-4 font-regular',
-                lowStockOnly
-                  ? 'bg-[var(--color-surface-gray-3)] text-ink-gray-8'
-                  : 'border text-ink-gray-6 hover:bg-[var(--color-surface-gray-2)] hover:text-ink-gray-8 dark:hover:bg-[var(--app-tint-neutral)]',
-              )}
-            >
-              Low stock only
-            </button>
-          </div>
+          {/*
+            The low-stock filter is no longer a pill button in a row above the
+            card — it is the dropdown in the table's toolbar, in the same region
+            as the search box and Refresh (the Audit Log's control). Both shapes
+            are handed the same filter props below, so switching views cannot
+            silently drop it.
+          */}
 
           {/*
             The footer is handed over only when there is more than one page: the
@@ -246,6 +237,8 @@ export default function Inventory() {
               items={filteredItems}
               searchTerm={searchTerm}
               onSearchTermChange={setSearchTerm}
+              lowStockOnly={lowStockOnly}
+              onLowStockOnlyChange={(next) => setLowStockParam(next ? '1' : '')}
               onRefresh={refresh}
               isRefreshing={isLoading}
               onAddItem={() => handleOpenModal()}
@@ -261,6 +254,8 @@ export default function Inventory() {
               items={filteredItems}
               searchTerm={searchTerm}
               onSearchTermChange={setSearchTerm}
+              lowStockOnly={lowStockOnly}
+              onLowStockOnlyChange={(next) => setLowStockParam(next ? '1' : '')}
               onRefresh={refresh}
               isRefreshing={isLoading}
               onAddItem={() => handleOpenModal()}
