@@ -76,7 +76,7 @@ const querySchema = z.object({
 const bucketQuerySchema = z.object({
   from: z.string().date(),
   to: z.string().date(),
-  bucket: z.enum(['day', 'week', 'quarter']).default('day'),
+  bucket: z.enum(['day', 'week', 'month', 'quarter', 'year']).default('day'),
 });
 
 const forecastQuerySchema = z.object({
@@ -157,14 +157,14 @@ analyticsRouter.get('/summary', authenticate, requirePermission('analytics.read'
 
 analyticsRouter.get('/sales-timeline', authenticate, requirePermission('analytics.read'), async (request, response) => {
   const parsed = bucketQuerySchema.safeParse(request.query);
-  if (!parsed.success) throw new AppError(400, 'INVALID_ANALYTICS_QUERY', 'Both from and to dates are required. Bucket must be day, week, or quarter.');
+  if (!parsed.success) throw new AppError(400, 'INVALID_ANALYTICS_QUERY', 'Both from and to dates are required. Bucket must be day, week, month, quarter, or year.');
   const branch = effectiveBranch(request);
   sendSuccess(response, await getSalesTimeline(getSupabase(), parsed.data, parsed.data.bucket as AnalyticsBucket, branch.branchId));
 });
 
 analyticsRouter.get('/product-trends', authenticate, requirePermission('analytics.read'), async (request, response) => {
   const parsed = bucketQuerySchema.safeParse(request.query);
-  if (!parsed.success) throw new AppError(400, 'INVALID_ANALYTICS_QUERY', 'Both from and to dates are required. Bucket must be day, week, or quarter.');
+  if (!parsed.success) throw new AppError(400, 'INVALID_ANALYTICS_QUERY', 'Both from and to dates are required. Bucket must be day, week, month, quarter, or year.');
   const branch = effectiveBranch(request);
   sendSuccess(response, await getProductTrends(getSupabase(), parsed.data, parsed.data.bucket as AnalyticsBucket, branch.branchId));
 });

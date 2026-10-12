@@ -10,6 +10,27 @@ export const periodToBucket: Record<Period, AnalyticsBucket> = {
   yearly: 'quarter',
 };
 
+/**
+ * The bucket the Comparative Sales Performance section asks for — the size of
+ * each period it compares, not the size of the slices inside one.
+ *
+ * The switcher on that section reads "Weekly / Monthly / Yearly" and its Timeline
+ * dropdowns must therefore offer whole weeks, whole months and whole years
+ * ("2026 W06", "February 2026", "2025"). It used to borrow the mapping above,
+ * which is one granularity finer: "weekly" offered single days, "monthly"
+ * offered weeks, "yearly" offered quarters — so a reader could never actually
+ * compare two of the periods the switcher named.
+ *
+ * The mapping above is left as it is on purpose: it belongs to the product
+ * trends panel, whose chart is a series inside one window rather than a choice
+ * between two periods, and is out of scope here.
+ */
+export const periodToComparisonBucket: Record<Period, AnalyticsBucket> = {
+  weekly: 'week',
+  monthly: 'month',
+  yearly: 'year',
+};
+
 export const periodToHorizonDays: Record<Period, number> = {
   weekly: 7,
   monthly: 30,
@@ -22,7 +43,41 @@ export const periodLabel: Record<Period, string> = {
   yearly: 'Yearly',
 };
 
+/** The noun the comparison's copy uses — "Compare two weeks by revenue…". */
+export const periodNoun: Record<Period, string> = {
+  weekly: 'week',
+  monthly: 'month',
+  yearly: 'year',
+};
+
 export const periods: Period[] = ['weekly', 'monthly', 'yearly'];
+
+/**
+ * The two change figures the comparison's tiles show, measured against
+ * timeline A.
+ *
+ * A is the baseline — the earlier of the two periods, the one B is compared
+ * against — so `difference` is B − A and `growth` is that difference over A.
+ * That is the reading the switcher promises: with A = ₱5,818 and B = ₱6,535
+ * the tiles say "+₱717" and "+12.3%".
+ *
+ * Both used to be computed the other way round (`A − B`, divided by **B**),
+ * which made every improvement read as a loss: the same two periods displayed
+ * "−₱717" and "−11.0%" — a period that outsold its baseline, reported as a
+ * decline. The Growth figure is also what the insight report is sent, so the
+ * written report repeated the backwards number.
+ *
+ * `growth` is `null` when A is zero: there is no baseline to divide by, and
+ * the arithmetic would produce Infinity%. The Difference tile still shows B.
+ */
+export function comparisonFigures(totalA: number, totalB: number): {
+  difference: number;
+  growth: number | null;
+} {
+  const difference = totalB - totalA;
+  const growth = totalA === 0 ? null : (difference / totalA) * 100;
+  return { difference, growth };
+}
 
 export const money = new Intl.NumberFormat('en-PH', {
   style: 'currency',

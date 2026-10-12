@@ -1,9 +1,9 @@
 import { useCallback, useMemo, useState } from 'react';
 import {
+  Bar,
+  BarChart,
   CartesianGrid,
-  Legend,
-  Line,
-  LineChart as RechartsLineChart,
+  Cell,
   ResponsiveContainer,
   Tooltip as RechartsTooltip,
   XAxis,
@@ -15,10 +15,11 @@ import { AnalyticsSectionSkeleton } from './AnalyticsSectionSkeleton';
 import { Label, Select, StatTile, StatTileRow } from '../../../shared/components/ui';
 import {
   chartTooltipStyle,
+  comparisonFigures,
   createEmptyInsightState,
   getChartColors,
   money,
-  periodLabel,
+  periodNoun,
   runInsightRequest,
   type InsightState,
   type Period,
@@ -35,6 +36,20 @@ interface SalesComparisonSectionProps {
   onSalesPeriodChange: (period: Period) => void;
 }
 
+/**
+ * Two periods of the switcher's size, side by side: which earned more, by how
+ * much, and in what direction.
+ *
+ * The Timeline dropdowns are the bucket labels the server returned for the
+ * selected period — whole weeks in "Weekly" ("2026 W06"), whole months in
+ * "Monthly" ("February 2026"), whole years in "Yearly" ("2025"). They used to
+ * be one granularity finer (days, weeks, quarters), so the switcher promised a
+ * comparison of weeks and the dropdowns offered days.
+ *
+ * Timeline A is the baseline and B is the newer period: the tiles report B
+ * against A (+₱717, +12.3%), not the other way round, and the chart is one bar
+ * per timeline — a line chart of one row per series drew two dots.
+ */
 export function SalesComparisonSection({
   salesTimeline,
   error,
@@ -48,39 +63,78 @@ export function SalesComparisonSection({
   const colors = getChartColors();
 
   const salesBucketLabels = useMemo(() => salesTimeline?.buckets.map((b) => b.label) ?? [], [salesTimeline]);
-  const safeSelectionA = salesBucketLabels.includes(selectionA) ? selectionA : salesBucketLabels[0] ?? '';
-  const safeSelectionB = salesBucketLabels.includes(selectionB) ? selectionB : salesBucketLabels[Math.min(1, salesBucketLabels.length - 1)] ?? '';
 
-  const comparisonData = useMemo(() => {
-    if (!salesTimeline) return [];
-    const bucketA = salesTimeline.buckets.find((b) => b.label === safeSelectionA);
-    const bucketB = salesTimeline.buckets.find((b) => b.label === safeSelectionB);
-    return [{ label: safeSelectionA || 'A', timelineA: bucketA?.revenue ?? 0, timelineB: bucketB?.revenue ?? 0, delta: (bucketA?.revenue ?? 0) - (bucketB?.revenue ?? 0) }];
-  }, [salesTimeline, safeSelectionA, safeSelectionB]);
+  /*
+   * Defaults: the two most recent periods, B the newer one — the first
+   * comparison anyone asks for is "this period against the last one".
+   *
+   * A selection that is no longer in the list (the period was switched, and a
+   * week label is not a month label) falls back to the default rather than to
+   * a stale value the server never returned.
+   */
+  const defaultSelectionB = salesBucketLabels[salesBucketLabels.length - 1] ?? '';
+  const defaultSelectionA = salesBucketLabels[Math.max(0, salesBucketLabels.length - 2)] ?? '';
+  const safeSelectionA = salesBucketLabels.includes(selectionA) ? selectionA : defaultSelectionA;
+  const safeSelectionB = salesBucketLabels.includes(selectionB) ? selectionB : defaultSelectionB;
 
-  const totals = useMemo(() => {
-    const totalA = comparisonData.reduce((acc, item) => acc + item.timelineA, 0);
-    const totalB = comparisonData.reduce((acc, item) => acc + item.timelineB, 0);
-    const absoluteDiff = totalA - totalB;
-    const growth = totalB === 0 ? 0 : (absoluteDiff / totalB) * 100;
-    return { totalA, totalB, absoluteDiff, growth };
-  }, [comparisonData]);
+  const bucketA = salesTimeline?.buckets.find((b) => b.label === safeSelectionA);
+  const bucketB = salesTimeline?.buckets.find((b) => b.label === safeSelectionB);
+  const totalA = bucketA?.revenue ?? 0;
+  const totalB = bucketB?.revenue ?? 0;
+
+  // B measured against A — see `comparisonFigures` for why the direction
+  // matters as much as the arithmetic.
+  const { difference, growth } = comparisonFigures(totalA, totalB);
+
+  /** One row per timeline: a two-bar chart, not a one-row line chart. */
+  const comparisonData = useMemo(
+    () => [
+      { period: safeSelectionA, timeline: 'Timeline A', revenue: totalA },
+      { period: safeSelectionB, timeline: 'Timeline B', revenue: totalB },
+    ],
+    [safeSelectionA, safeSelectionB, totalA, totalB],
+  );
 
   const generateSalesInsight = useCallback(async () => {
     await runInsightRequest(
-      { feature: 'sales', growth: totals.growth, totalA: totals.totalA, totalB: totals.totalB, selectionA: safeSelectionA, selectionB: safeSelectionB },
+      {
+        feature: 'sales',
+        totalA,
+        totalB,
+        // The figure the Growth tile shows. A null (no baseline to divide by)
+        // is sent as 0 — the report also receives both totals, so it can see
+        // for itself that A is zero rather than trust the percentage.
+        growth: growth ?? 0,
+        selectionA: safeSelectionA,
+        selectionB: safeSelectionB,
+      },
       setSalesInsight,
     );
-  }, [totals.growth, totals.totalA, totals.totalB, safeSelectionA, safeSelectionB]);
+  }, [totalA, totalB, growth, safeSelectionA, safeSelectionB]);
+
+  /** Two periods of sales are the minimum a comparison can be built from. */
+  const hasComparablePeriods = salesBucketLabels.length >= 2;
+  const noun = periodNoun[salesPeriod];
+  const differenceLabel = `${difference > 0 ? '+' : difference < 0 ? '-' : ''}${money.format(Math.abs(difference))}`;
 
   return (
     <div className="space-y-5">
       <SectionCard
         title="Comparative Sales Performance"
-        description={`Compare two time periods by ${periodLabel[salesPeriod].toLowerCase()} sales using real transaction data.`}
+        description={`Compare two ${noun}s by revenue using real transaction data.`}
         controls={<PeriodSelector value={salesPeriod} onChange={onSalesPeriodChange} prefix="sales" />}
       >
-        {isLoading ? <AnalyticsSectionSkeleton chartHeight={340} /> : error ? <ErrorState message={error} /> : salesBucketLabels.length === 0 ? <p className="text-xs text-ink-gray-6">No transaction data available for this period.</p> : (
+        {isLoading ? (
+          <AnalyticsSectionSkeleton chartHeight={340} />
+        ) : error ? (
+          <ErrorState message={error} />
+        ) : salesBucketLabels.length === 0 ? (
+          <p className="text-xs text-ink-gray-6">No transaction data available for this period.</p>
+        ) : !hasComparablePeriods ? (
+          <p className="text-xs text-ink-gray-6">
+            {`Only one ${noun} has sales so far — there is nothing to compare it against yet.`}
+          </p>
+        ) : (
           <>
             <div className="grid gap-3 md:grid-cols-2">
               <label className="block space-y-1.5"><Label as="span">Timeline A</Label><Select value={safeSelectionA} onChange={(event) => setSelectionA(event.target.value)}>{salesBucketLabels.map((option) => <option key={option} value={option}>{option}</option>)}</Select></label>
@@ -91,27 +145,35 @@ export function SalesComparisonSection({
         )}
       </SectionCard>
 
-      {salesBucketLabels.length > 0 && !isLoading && !error && (
-        <SectionCard title="Sales Comparison Chart" description="Revenue split between the selected timelines.">
+      {hasComparablePeriods && !isLoading && !error && (
+        <SectionCard title="Sales Comparison Chart" description="Revenue for each of the selected timelines.">
           <div className="mb-4">
             <StatTileRow columns={4}>
-              <StatTile label="Total A" value={money.format(totals.totalA)} />
-              <StatTile label="Total B" value={money.format(totals.totalB)} />
-              <StatTile label="Difference" value={money.format(totals.absoluteDiff)} />
-              <StatTile label="Growth" value={`${totals.growth.toFixed(1)}%`} />
+              <StatTile label="Total A" value={money.format(totalA)} />
+              <StatTile label="Total B" value={money.format(totalB)} />
+              <StatTile label="Difference (B − A)" value={differenceLabel} />
+              {/* An explicit sign on both change tiles: the figures that were
+                  reported backwards once already. 0.0% carries no sign. */}
+              <StatTile label="Growth" value={growth === null ? '—' : `${growth > 0 ? '+' : ''}${growth.toFixed(1)}%`} />
             </StatTileRow>
           </div>
           <div className="h-[340px] w-full min-w-0">
             <ResponsiveContainer width="100%" height="100%">
-              <RechartsLineChart data={comparisonData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+              <BarChart data={comparisonData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                 <CartesianGrid stroke="rgba(142,142,147,0.24)" strokeDasharray="4 4" vertical={false} />
-                <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: colors.axis }} />
-                <YAxis tickFormatter={(value) => `₱${(value / 1000).toFixed(0)}k`} axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: colors.axis }} />
-                <RechartsTooltip formatter={(value, name) => [money.format(Number(value ?? 0)), String(name)]} labelStyle={{ color: 'var(--color-ink-gray-8)', fontSize: 12 }} contentStyle={chartTooltipStyle} />
-                <Legend />
-                <Line type="monotone" dataKey="timelineA" name={safeSelectionA} stroke={colors.neutral} strokeWidth={3} dot={{ r: 4 }} isAnimationActive={false} />
-                <Line type="monotone" dataKey="timelineB" name={safeSelectionB} stroke={colors.secondary} strokeWidth={3} dot={{ r: 4 }} isAnimationActive={false} />
-              </RechartsLineChart>
+                <XAxis dataKey="period" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: colors.axis }} />
+                <YAxis tickFormatter={(value) => `₱${(value / 1000).toFixed(0)}k`} axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: colors.axis }} width={44} />
+                <RechartsTooltip
+                  formatter={(value) => [money.format(Number(value ?? 0)), 'Revenue']}
+                  labelStyle={{ color: 'var(--color-ink-gray-8)', fontSize: 12 }}
+                  contentStyle={chartTooltipStyle}
+                />
+                <Bar dataKey="revenue" name="Revenue" maxBarSize={96} radius={[8, 8, 0, 0]} isAnimationActive={false}>
+                  {comparisonData.map((entry) => (
+                    <Cell key={entry.period} fill={entry.timeline === 'Timeline A' ? colors.neutral : colors.secondary} />
+                  ))}
+                </Bar>
+              </BarChart>
             </ResponsiveContainer>
           </div>
         </SectionCard>
