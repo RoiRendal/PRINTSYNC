@@ -95,9 +95,6 @@ export function POSCart({
   onCancelEdit,
 }: POSCartProps) {
   const { subtotal, discount: appliedDiscount, tax, total } = totals;
-  /** Whether the discount field is open. Local, because it is a property of this
-   *  panel's layout, not of the sale. */
-  const [isEditingDiscount, setIsEditingDiscount] = useState(false);
   /**
    * Which line is open in Item Details, if any.
    *
@@ -121,10 +118,9 @@ export function POSCart({
    * keeps a one-line summary of the same facts instead, which is what still tells
    * the cashier whose order they are building.
    *
-   * The state is local, like `selectedLine` and `isEditingDiscount`: it is a
-   * property of this panel's layout, not of the sale. It also means the panel
-   * needs no new props — it already receives every value and setter the dialog
-   * needs.
+   * The state is local, like `selectedLine`: it is a property of this panel's
+   * layout, not of the sale. It also means the panel needs no new props — it
+   * already receives every value and setter the dialog needs.
    */
   const [isOrderDetailsOpen, setIsOrderDetailsOpen] = useState(false);
   /**
@@ -428,46 +424,37 @@ export function POSCart({
                 </div>
               )}
               {/*
-                ERPNext's `add-discount-wrapper`: the discount is a dashed button
-                until someone asks for one. Most sales have no discount, so a
-                permanently visible numeric field spends footer height — the height
-                the pinned totals need — on a control that is usually zero.
+                The discount is a plain numeric field, always visible once the
+                breakdown is open — the same shape as the VAT rate below it.
 
-                Once a discount exists the field stays open, so the number you typed
-                remains visible and editable; setting it back to 0 collapses it to
-                the button again.
+                It used to be ERPNext's `add-discount-wrapper`: a dashed button
+                that opened the field on click, on the grounds that most sales
+                have no discount and a permanent field spends footer height on a
+                control that is usually zero. That was overruled (2026-10-12):
+                the VAT rate beside it was already permanent, the pair should
+                read the same way, and a number the cashier may need to correct
+                at any time should not cost a click to reach.
               */}
-              {isEditingDiscount || cartDiscount > 0 ? (
-                <div className="flex items-center justify-between gap-2 text-2xs tabular-nums text-ink-gray-6">
-                  <span className="shrink-0 font-regular">Discount ({currencySymbol})</span>
-                  <NumberField
-                    autoFocus
-                    aria-label="Cart discount"
-                    min={0}
-                    className="w-28"
-                    inputClassName="px-2 text-right tabular-nums text-2xs"
-                    value={String(cartDiscount)}
-                    onChange={(raw) => { const v = parseFloat(raw); onCartDiscountChange(Number.isFinite(v) ? Math.max(0, v) : 0); }}
-                    onBlur={() => setIsEditingDiscount(false)}
-                  />
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setIsEditingDiscount(true)}
+              <div className="flex items-center justify-between gap-2 text-2xs tabular-nums text-ink-gray-6">
+                <span className="shrink-0 font-regular">Discount ({currencySymbol})</span>
+                <NumberField
+                  aria-label="Cart discount"
+                  min={0}
+                  className="w-28"
                   /*
-                    A dashed full-width affordance, not a `Button`: ERPNext has no dashed button
-                    at all (nothing in its espresso CSS uses `border-style: dashed`), so this is
-                    PrintSync's own "add something here" shape. It is given the button height
-                    explicitly — 29px — rather than being left to its border and padding, which
-                    produced 31px and made it the one control in the app at a height nothing else
-                    used. The label is regular weight for the same reason every other button is.
+                    The arrows sit on the LEFT edge for both money fields in this
+                    breakdown: the value is right-aligned, and arrows on the
+                    right edge used to land exactly on top of the digits — a `−`
+                    printed over the number. `pr-2` keeps the 8px gutter on the
+                    value's side; the 54px gutter on the arrow side is the
+                    component's own.
                   */
-                  className="h-[29px] w-full rounded-[var(--radius-button)] border border-dashed border-[var(--color-outline-gray-5)] text-2xs font-regular text-ink-gray-6 hover:border-[var(--color-outline-gray-2)] hover:text-ink-gray-8"
-                >
-                  Add Discount
-                </button>
-              )}
+                  inputClassName="pr-2 text-right tabular-nums text-2xs"
+                  value={String(cartDiscount)}
+                  onChange={(raw) => { const v = parseFloat(raw); onCartDiscountChange(Number.isFinite(v) ? Math.max(0, v) : 0); }}
+                  arrowSide="left"
+                />
+              </div>
               {appliedDiscount > 0 && <div className="flex justify-between text-2xs tabular-nums text-ink-gray-6"><span className="font-regular">After discount</span><span className="text-ink-gray-8">{currencySymbol}{totals.afterDiscount.toFixed(2)}</span></div>}
               <div className="flex items-center justify-between gap-2 text-2xs tabular-nums text-ink-gray-6">
                 <span className="shrink-0 font-regular">VAT rate (%)</span>
@@ -475,9 +462,10 @@ export function POSCart({
                   aria-label="VAT rate"
                   min={0}
                   className="w-28"
-                  inputClassName="px-2 text-right tabular-nums text-2xs"
+                  inputClassName="pr-2 text-right tabular-nums text-2xs"
                   value={String(vatRatePercent)}
                   onChange={(raw) => { const v = parseFloat(raw); onVatRatePercentChange(Number.isFinite(v) ? Math.max(0, v) : 0); }}
+                  arrowSide="left"
                 />
               </div>
               <div className="flex justify-between text-2xs tabular-nums text-ink-gray-6"><span className="font-regular">VAT ({totals.vatRatePercent}%)</span><span className="text-ink-gray-8">{currencySymbol}{tax.toFixed(2)}</span></div>

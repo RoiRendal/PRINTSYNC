@@ -156,3 +156,56 @@ describe('NumberField', () => {
     expect(onChange).toHaveBeenCalledWith('101');
   });
 });
+
+/*
+ * Which edge the arrows sit on, and the padding that keeps the value clear of
+ * them.
+ *
+ * The till's discount and VAT boxes render the value RIGHT-aligned. With the
+ * arrows on the right edge — the default — the buttons land exactly where the
+ * digits end, which is how a `−` came to be printed over the number. The fix
+ * moves the arrows to the LEFT edge; the input's arrow-side padding has to move
+ * with them or the gutter is simply missing on the other side.
+ *
+ * The classes asserted here are the mechanism, not decoration: `left-0.5`/
+ * `right-0.5` is what pins the buttons to an edge, and `pl-[54px]`/`pr-[54px]`
+ * is the 54px the two 24px buttons plus their gap actually occupy.
+ */
+describe('NumberField — which edge the arrows sit on', () => {
+  /** The absolute wrapper that carries the two buttons to an edge. */
+  const arrowStrip = () => up().parentElement as HTMLElement;
+
+  it('keeps both arrows on the right edge by default', () => {
+    setup();
+
+    expect(arrowStrip()).toHaveClass('right-0.5');
+    expect(arrowStrip()).not.toHaveClass('left-0.5');
+    expect(screen.getByRole('spinbutton', { name: 'Unit Price' })).toHaveClass('pr-[54px]');
+  });
+
+  it('moves both arrows to the left edge, and the gutter with them, when asked', () => {
+    setup({ arrowSide: 'left' });
+
+    expect(arrowStrip()).toHaveClass('left-0.5');
+    expect(arrowStrip()).not.toHaveClass('right-0.5');
+
+    const input = screen.getByRole('spinbutton', { name: 'Unit Price' });
+    expect(input).toHaveClass('pl-[54px]');
+    // The gutter must MOVE, not duplicate: padding on the old edge would leave
+    // the value clear of buttons that are no longer there.
+    expect(input).not.toHaveClass('pr-[54px]');
+  });
+
+  it('keeps the left gutter even when the caller pads the field itself', () => {
+    // Exactly the till's classes: a right-aligned value with an 8px gutter on
+    // the value's side. A `px-*` shorthand from the caller must not be able to
+    // erase the component's 54px arrow reservation — that collision is what
+    // put the buttons on top of the digits in the first place.
+    setup({ arrowSide: 'left', inputClassName: 'pr-2 text-right tabular-nums text-2xs' });
+
+    const input = screen.getByRole('spinbutton', { name: 'Unit Price' });
+    expect(input).toHaveClass('pl-[54px]');
+    expect(input).toHaveClass('pr-2');
+    expect(arrowStrip()).toHaveClass('left-0.5');
+  });
+});
