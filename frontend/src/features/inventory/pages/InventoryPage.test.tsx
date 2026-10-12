@@ -80,28 +80,40 @@ function stockItem(id: string): InventoryItem {
 
 beforeEach(resetStore);
 
+/*
+ * The low-stock filter is a dropdown in the table's toolbar (the Audit Log's
+ * control, moved up from the pill that used to sit above the card). What is
+ * pinned here is unchanged: the URL is the source of truth and the store is
+ * driven from it.
+ */
 describe('InventoryPage — URL lowStock filter', () => {
+  const stockLevelFilter = () => screen.getByRole('combobox', { name: 'Filter by stock level' });
+
   it('seeds the server-side low-stock filter from the URL on arrival', () => {
     h.setFilters.mockClear();
     renderAt('/inventory?lowStock=1');
     expect(h.setFilters).toHaveBeenCalledWith({ lowStock: 1 });
   });
 
+  it('shows the low-stock option as selected when the URL asks for it', () => {
+    renderAt('/inventory?lowStock=1');
+    expect(stockLevelFilter()).toHaveValue('low');
+  });
+
   it('toggles low stock on and off, driving the store each time', () => {
     h.setFilters.mockClear();
     renderAt('/inventory');
-    const toggle = screen.getByRole('button', { name: /low stock only/i });
 
-    fireEvent.click(toggle);
+    fireEvent.change(stockLevelFilter(), { target: { value: 'low' } });
     expect(h.setFilters).toHaveBeenLastCalledWith({ lowStock: 1 });
 
-    fireEvent.click(toggle);
+    fireEvent.change(stockLevelFilter(), { target: { value: 'all' } });
     expect(h.setFilters).toHaveBeenLastCalledWith({});
   });
 
-  it('renders the low-stock toggle in the inventory view', () => {
+  it('renders the low-stock filter in the inventory view', () => {
     renderAt('/inventory');
-    expect(screen.getByRole('button', { name: /low stock only/i })).toBeInTheDocument();
+    expect(stockLevelFilter()).toBeInTheDocument();
   });
 });
 
@@ -114,20 +126,22 @@ describe('InventoryPage — URL lowStock filter', () => {
  * refresh from the repository dropped you back on the stock list.
  */
 describe('InventoryPage — surface in the URL', () => {
+  const stockLevelFilter = () => screen.queryByRole('combobox', { name: 'Filter by stock level' });
+
   it('opens the stock list by default', () => {
     renderAt('/inventory');
-    expect(screen.getByRole('button', { name: /low stock only/i })).toBeInTheDocument();
+    expect(stockLevelFilter()).toBeInTheDocument();
   });
 
   it('opens the design repository when the URL asks for it', () => {
     renderAt('/inventory?surface=designs');
-    expect(screen.queryByRole('button', { name: /low stock only/i })).toBeNull();
+    expect(stockLevelFilter()).toBeNull();
     expect(screen.getByRole('button', { name: 'Design view' })).toBeInTheDocument();
   });
 
   it('falls back to the stock list for a value it does not recognise', () => {
     renderAt('/inventory?surface=artwork');
-    expect(screen.getByRole('button', { name: /low stock only/i })).toBeInTheDocument();
+    expect(stockLevelFilter()).toBeInTheDocument();
   });
 
   it('the two surfaces read their own view param and ignore the other', () => {
@@ -207,23 +221,23 @@ describe('InventoryPage — stock view in the URL', () => {
  * screen is a REFRESH and must keep everything the user was looking at.
  */
 describe('InventoryPage — a refresh keeps the screen', () => {
-  const lowStockChip = () => screen.queryByRole('button', { name: /low stock only/i });
+  const stockLevelFilter = () => screen.queryByRole('combobox', { name: 'Filter by stock level' });
 
   it('shows the skeleton when there is nothing to show yet', () => {
     h.state.isLoading = true;
     h.state.items = [];
     renderAt('/inventory');
-    expect(lowStockChip()).toBeNull();
+    expect(stockLevelFilter()).toBeNull();
   });
 
-  it('keeps the toolbar, the filter chip and the rows while refreshing', () => {
+  it('keeps the toolbar, the filter and the rows while refreshing', () => {
     h.state.isLoading = true;
     h.state.items = [stockItem('i1'), stockItem('i2')];
     renderAt('/inventory');
 
     // The controls that used to be destroyed by the skeleton are still here...
     expect(screen.getByRole('button', { name: 'Stock view' })).toBeInTheDocument();
-    expect(lowStockChip()).not.toBeNull();
+    expect(stockLevelFilter()).not.toBeNull();
     expect(screen.getByLabelText('Refresh')).toBeInTheDocument();
 
     // ...the stale rows are deliberately still on offer...

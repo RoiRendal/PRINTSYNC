@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import { OrdersTable } from './OrdersTable';
 import { useRowSelection } from '../../../../shared/hooks/useRowSelection';
 import { makeOrder } from '../../../../test/fixtures';
@@ -36,13 +36,25 @@ const PHASES: OrderStatus[] = [
 const HUE = /green|red|orange|purple|amber|violet|yellow/;
 
 /** Stands in for the page, which owns the tick state — as `OrdersPage` does. */
-function Harness({ orders }: { orders: Order[] }) {
+function Harness({
+  orders,
+  onStatusFilterChange = vi.fn(),
+  onUnpaidOnlyChange = vi.fn(),
+}: {
+  orders: Order[];
+  onStatusFilterChange?: (value: OrderStatus | 'All') => void;
+  onUnpaidOnlyChange?: (unpaidOnly: boolean) => void;
+}) {
   const selection = useRowSelection(orders.map((entry) => entry.id));
   return (
     <OrdersTable
       orders={orders}
       searchTerm=""
       onSearchTermChange={vi.fn()}
+      statusFilter="All"
+      onStatusFilterChange={onStatusFilterChange}
+      unpaidOnly={false}
+      onUnpaidOnlyChange={onUnpaidOnlyChange}
       onSelectOrder={vi.fn()}
       onNewOrder={vi.fn()}
       onRefresh={vi.fn()}
@@ -57,9 +69,52 @@ describe('OrdersTable — the work phase carries no colour', () => {
   it('renders every phase as plain uncoloured text', () => {
     render(<Harness orders={PHASES.map((phase) => makeOrder({ id: `ORD-${phase}`, status: phase }))} />);
 
-    for (const phase of PHASES) {
+    /*
+      Scoped to the table's rows. The status dropdown in the toolbar carries
+      the same words as its options, so a whole-document query would find the
+      phases twice — once as a row's own text and once as a native `<option>`
+      the stylesheet never reaches. The row's cell is what is being pinned.
+    */
+    const rows = within(screen.getByRole('table')).getAllByRole('row');
+    for (const [index, phase] of PHASES.entries()) {
       // The phase appears once per row: the Work Phase cell's own text node.
-      expect(screen.getByText(phase).className).not.toMatch(HUE);
+      expect(within(rows[index + 1]!).getByText(phase).className).not.toMatch(HUE);
     }
+  });
+});
+
+/*
+ * The filter dropdowns, pinned at the component level.
+ *
+ * The page tests prove the URL and the store are kept in step; these prove the
+ * toolbar's dropdowns are actually wired to the page's callbacks — a control
+ * that renders but reports nothing would pass every page test above it.
+ */
+describe('OrdersTable — the filter dropdowns report the choice', () => {
+  it('hands the chosen status and payment filter back to the page', () => {
+    const onStatusFilterChange = vi.fn();
+    const onUnpaidOnlyChange = vi.fn();
+    render(
+      <Harness
+        orders={[]}
+        onStatusFilterChange={onStatusFilterChange}
+        onUnpaidOnlyChange={onUnpaidOnlyChange}
+      />,
+    );
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Filter by status' }), { target: { value: 'Designing' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Filter by payment' }), { target: { value: 'unpaid' } });
+
+    expect(onStatusFilterChange).toHaveBeenCalledWith('Designing');
+    expect(onUnpaidOnlyChange).toHaveBeenCalledWith(true);
+  });
+
+  it('reports the payment filter as off when "All orders" is chosen', () => {
+    const onUnpaidOnlyChange = vi.fn();
+    render(<Harness orders={[]} onUnpaidOnlyChange={onUnpaidOnlyChange} />);
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Filter by payment' }), { target: { value: 'all' } });
+
+    expect(onUnpaidOnlyChange).toHaveBeenCalledWith(false);
   });
 });

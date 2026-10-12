@@ -50,6 +50,7 @@ function selection(overrides: Partial<RowSelection> = {}): RowSelection {
 function renderGrid(props: Partial<React.ComponentProps<typeof InventoryImageGrid>> = {}) {
   const handlers = {
     onSearchTermChange: vi.fn(),
+    onLowStockOnlyChange: vi.fn(),
     onRefresh: vi.fn(),
     onAddItem: vi.fn(),
     onEditItem: vi.fn(),
@@ -59,6 +60,7 @@ function renderGrid(props: Partial<React.ComponentProps<typeof InventoryImageGri
     <InventoryImageGrid
       items={[item()]}
       searchTerm=""
+      lowStockOnly={false}
       selection={selection()}
       view="image"
       onViewChange={vi.fn()}
@@ -214,8 +216,10 @@ describe('InventoryImageGrid', () => {
       <InventoryImageGrid
         items={[item()]}
         searchTerm=""
+        lowStockOnly={false}
         selection={selection()}
         onSearchTermChange={vi.fn()}
+        onLowStockOnlyChange={vi.fn()}
         onRefresh={vi.fn()}
         onAddItem={vi.fn()}
         onEditItem={vi.fn()}

@@ -78,32 +78,47 @@ function renderAt(path: string, state?: Record<string, unknown>) {
   );
 }
 
+/*
+ * The status and payment filters are dropdowns in the table's toolbar (the
+ * Audit Log's control, moved up from the pills that used to sit above the
+ * card). What is pinned here is unchanged: the URL is the source of truth, the
+ * store is driven from it, and the control reports it.
+ */
 describe('OrdersPage — URL status filter', () => {
+  const statusFilter = () => screen.getByRole('combobox', { name: 'Filter by status' });
+
   it('seeds the server-side filter from the URL on arrival', () => {
     h.setFilters.mockClear();
     renderAt('/orders?status=Pending');
     expect(h.setFilters).toHaveBeenCalledWith({ status: 'Pending' });
   });
 
-  it('clears the filter (clean URL) when "All" is chosen from a filtered URL', () => {
+  it('clears the filter (clean URL) when "All statuses" is chosen from a filtered URL', () => {
     h.setFilters.mockClear();
     renderAt('/orders?status=Pending');
-    fireEvent.click(screen.getByRole('button', { name: 'All' }));
+    fireEvent.change(statusFilter(), { target: { value: 'All' } });
     expect(h.setFilters).toHaveBeenLastCalledWith({});
   });
 
   it('writes the URL and drives the store when a status is chosen from a clean URL', () => {
     h.setFilters.mockClear();
     renderAt('/orders');
-    fireEvent.click(screen.getByRole('button', { name: 'Ready' }));
+    fireEvent.change(statusFilter(), { target: { value: 'Ready for Pickup' } });
     expect(h.setFilters).toHaveBeenLastCalledWith({ status: 'Ready for Pickup' });
   });
 
-  it('marks the active filter pill from the URL on arrival', () => {
+  it('reports the active status from the URL on arrival', () => {
     renderAt('/orders?status=Designing');
-    // The "Designing" pill carries the active (accent) style; the accessible name
-    // is enough to prove the derived value tracked the URL.
-    expect(screen.getByRole('button', { name: 'Designing' })).toBeInTheDocument();
+    // The dropdown carries the derived value, so it shows whichever status the
+    // URL names rather than always resting on "All statuses".
+    expect(statusFilter()).toHaveValue('Designing');
+  });
+
+  it('narrows to unpaid orders when the payment dropdown asks for them', () => {
+    h.setFilters.mockClear();
+    renderAt('/orders');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Filter by payment' }), { target: { value: 'unpaid' } });
+    expect(h.setFilters).toHaveBeenLastCalledWith({ unpaid: true });
   });
 });
 

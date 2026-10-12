@@ -8,6 +8,7 @@ import {
   CardHeader,
   Checkbox,
   SearchInput,
+  Select,
   StatusLabel,
   Table,
   TableBody,
@@ -27,11 +28,23 @@ import { TOOLBAR_ROW_CLASS, TOOLBAR_SEARCH_WIDTH_CLASS } from '../../../shared/l
 import type { RowSelection } from '../../../shared/hooks/useRowSelection';
 import type { InventoryItem } from '../types';
 import { stockPillClass } from '../utils/stockLevel';
+import { LOW_STOCK_FILTER_OPTIONS } from '../utils/lowStockFilter';
 
 interface InventoryTableProps {
   items: InventoryItem[];
   searchTerm: string;
   onSearchTermChange: (value: string) => void;
+  /**
+   * Whether the list is narrowed to items at or below their reorder level, and
+   * the way to change it.
+   *
+   * The URL is the source of truth for the value (see `useUrlFilter` in
+   * `InventoryPage`); this table only renders the control for it, exactly as it
+   * already does for the search box. It used to be a pill button in a row above
+   * this card; the Boss asked for it as a dropdown in the toolbar instead.
+   */
+  lowStockOnly: boolean;
+  onLowStockOnlyChange: (lowStockOnly: boolean) => void;
   /** Re-reads the stock list from the server. */
   onRefresh: () => void;
   /**
@@ -63,6 +76,8 @@ export function InventoryTable({
   items,
   searchTerm,
   onSearchTermChange,
+  lowStockOnly,
+  onLowStockOnlyChange,
   onRefresh,
   isRefreshing = false,
   onAddItem,
@@ -85,6 +100,23 @@ export function InventoryTable({
             instead of squeezing the search box.
           */}
           <ViewSelect value={view} onChange={onViewChange} ariaLabel="Stock view" />
+          {/*
+            The low-stock filter sits beside the view picker, at the leading
+            edge and just left of the search box — the Audit Log's dropdown
+            control, moved here from the pill that used to sit in a row above
+            this card. Unlabelled on screen (the selected option names the
+            dimension), with an `aria-label` for anyone who cannot see that.
+          */}
+          <Select
+            aria-label="Filter by stock level"
+            className="w-full sm:w-40"
+            value={lowStockOnly ? 'low' : 'all'}
+            onChange={(e) => onLowStockOnlyChange(e.target.value === 'low')}
+          >
+            {LOW_STOCK_FILTER_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>{option.label}</option>
+            ))}
+          </Select>
           <SearchInput
             className={TOOLBAR_SEARCH_WIDTH_CLASS}
             value={searchTerm}
