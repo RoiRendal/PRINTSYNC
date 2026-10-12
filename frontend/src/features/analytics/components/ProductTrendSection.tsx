@@ -25,6 +25,7 @@ import {
   cellTitle,
 } from '../../../shared/components/ui';
 import {
+  chartTooltipItemStyle,
   chartTooltipStyle,
   createEmptyInsightState,
   currentPeriodLabel,
@@ -120,7 +121,7 @@ export function ProductTrendSection({
                 <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: colors.axis }} />
                 <YAxis yAxisId="units" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: colors.axis }} />
                 <YAxis yAxisId="total" orientation="right" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: colors.axis }} />
-                <RechartsTooltip formatter={(value) => [Number(value ?? 0).toLocaleString(), 'Units']} labelStyle={{ color: 'var(--color-ink-gray-8)', fontSize: 12 }} contentStyle={chartTooltipStyle} />
+                <RechartsTooltip formatter={(value) => [Number(value ?? 0).toLocaleString(), 'Units']} labelStyle={{ color: 'var(--color-ink-gray-8)', fontSize: 12 }} itemStyle={chartTooltipItemStyle} contentStyle={chartTooltipStyle} cursor={false} />
                 <Legend />
                 <Bar yAxisId="units" dataKey="units" name="Units Sold" fill={colors.neutral} radius={[8, 8, 0, 0]} isAnimationActive={false} />
                 <Line yAxisId="total" type="monotone" dataKey="totalUnits" name="Total Units" stroke={colors.positive} strokeWidth={3} dot={{ r: 4 }} isAnimationActive={false} />

@@ -14,6 +14,7 @@ import { ErrorState } from '../../../shared/components/feedback/ErrorState';
 import { AnalyticsSectionSkeleton } from './AnalyticsSectionSkeleton';
 import { Label, Select, StatTile, StatTileRow } from '../../../shared/components/ui';
 import {
+  chartTooltipItemStyle,
   chartTooltipStyle,
   comparisonFigures,
   createEmptyInsightState,
@@ -177,7 +178,9 @@ export function SalesComparisonSection({
                 <RechartsTooltip
                   formatter={(value) => [money.format(Number(value ?? 0)), 'Revenue']}
                   labelStyle={{ color: 'var(--color-ink-gray-8)', fontSize: 12 }}
+                  itemStyle={chartTooltipItemStyle}
                   contentStyle={chartTooltipStyle}
+                  cursor={false}
                 />
                 <Bar dataKey="revenue" name="Revenue" maxBarSize={96} radius={[8, 8, 0, 0]} isAnimationActive={false}>
                   {comparisonData.map((entry) => (

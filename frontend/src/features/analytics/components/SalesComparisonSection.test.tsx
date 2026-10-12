@@ -12,6 +12,16 @@ import type { SalesTimeline } from '../api/analyticsApi';
  * panel's *content*, and keeps the suite's output clean enough to read. Same
  * pattern as ForecastSection.test.tsx.
  */
+/*
+ * Hover behaviour cannot be observed in jsdom — there is no layout, so
+ * recharts never computes an active index and neither the cursor nor the
+ * tooltip content ever renders. The guard is therefore the tooltip's prop
+ * contract: recharts paints a grey cursor rectangle over the whole plot on
+ * hover and hard-codes the item text to #000 unless both are overridden, so
+ * `cursor: false` and the themed `itemStyle` are the fix and the assertion
+ * at once. Removing either makes the contract test below fail.
+ */
+const tooltipProps = vi.hoisted(() => vi.fn());
 vi.mock('recharts', async (importOriginal) => {
   const original = await importOriginal<typeof import('recharts')>();
   return {
@@ -19,6 +29,10 @@ vi.mock('recharts', async (importOriginal) => {
     ResponsiveContainer: ({ children }: { children: ReactElement<{ width?: number; height?: number }> }) => (
       <div style={{ width: 800, height: 400 }}>{cloneElement(children, { width: 800, height: 400 })}</div>
     ),
+    Tooltip: (props: { cursor?: unknown; itemStyle?: { color?: string } }) => {
+      tooltipProps(props);
+      return null;
+    },
   };
 });
 
@@ -180,5 +194,24 @@ describe('SalesComparisonSection — a running period is marked partial', () => 
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+/**
+ * The hover fix, asserted as a prop contract — see the recharts mock at the
+ * top of this file for why the DOM cannot answer it. A grey cursor band over
+ * the plot and #000 item text are both recharts defaults; the fix is their
+ * absence, so this test fails the moment either guard is dropped.
+ */
+describe('SalesComparisonSection — the hovered chart stays clean', () => {
+  it('hovers without a grey cursor and with readable item text', () => {
+    renderSection(THREE_WEEKS);
+
+    const props = tooltipProps.mock.calls.at(-1)?.[0] as
+      | { cursor?: unknown; itemStyle?: { color?: string } }
+      | undefined;
+
+    expect(props?.cursor).toBe(false);
+    expect(props?.itemStyle?.color).toBe('var(--color-ink-gray-8)');
   });
 });

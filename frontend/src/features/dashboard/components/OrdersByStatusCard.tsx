@@ -8,7 +8,7 @@ import {
   YAxis,
 } from 'recharts';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../../shared/components/ui';
-import { chartTooltipStyle, getChartColors } from '../../analytics/components/analytics-types';
+import { chartTooltipItemStyle, chartTooltipStyle, getChartColors } from '../../analytics/components/analytics-types';
 import type { OrderStatusCount } from '../../orders/types';
 
 /**
@@ -51,7 +51,9 @@ export function OrdersByStatusCard({ byStatus }: { byStatus: OrderStatusCount[] 
                 <RechartsTooltip
                   formatter={(value) => [Number(value ?? 0).toLocaleString(), 'Orders']}
                   labelStyle={{ color: 'var(--color-ink-gray-8)', fontSize: 12 }}
+                  itemStyle={chartTooltipItemStyle}
                   contentStyle={chartTooltipStyle}
+                  cursor={false}
                 />
                 <Bar dataKey="count" name="Orders" fill={colors.neutral} radius={[0, 8, 8, 0]} isAnimationActive={false} />
               </BarChart>
