@@ -1,9 +1,10 @@
 import { ShoppingBag } from '../../../../shared/components/ui/icons';
 import type { InventoryItem } from '../../../inventory/types';
 import { stockFigureClass } from '../../../inventory/utils/stockLevel';
-import { CardContent, CardHeader, SearchInput, SurfaceCard } from '../../../../shared/components/ui';
+import { CardContent, CardHeader, SearchInput, Select, SurfaceCard } from '../../../../shared/components/ui';
 import { EmptyState } from '../../../../shared/components/feedback/EmptyState';
 import { cn } from '../../../../shared/lib/cn';
+import { ALL_CATEGORIES } from '../../hooks/useFilteredProducts';
 
 import type { RefObject } from 'react';
 
@@ -46,15 +47,42 @@ export function POSCatalog({
     <SurfaceCard padding="none" className="flex min-h-0 min-w-0 shrink-0 flex-col overflow-hidden xl:shrink">
       <CardHeader className="mb-0 shrink-0 flex-col gap-3 border-b border-[var(--color-outline-gray-1)] p-3 lg:flex-row lg:items-center">
         {/*
+          The category filter LEADS the header row — left of the search box —
+          the position every other list filter now holds (the tables' toolbars,
+          the Audit Log). It is the Audit Log's dropdown control, replacing the
+          row of category pills that used to scroll horizontally here: one
+          control instead of a strip, and no category is unreachable because
+          the strip ran out of width. Unlabelled on screen (the selected option
+          names the dimension), with an `aria-label` for anyone who cannot see
+          that.
+        */}
+        <Select
+          aria-label="Filter by category"
+          className="w-full lg:w-44"
+          value={activeCategory}
+          onChange={(e) => onCategoryChange(e.target.value)}
+        >
+          {categories.map((cat) => (
+            /*
+              The sentinel is the first option but reads as words here —
+              "All categories", not a bare "All" — so the dropdown still names
+              what it is filtering, the idiom the Audit Log's "All Actions"
+              established. Its VALUE is unchanged: the page seeds the filter
+              with it and `useFilteredProducts` clears on it.
+            */
+            <option key={cat} value={cat}>{cat === ALL_CATEGORIES ? 'All categories' : cat}</option>
+          ))}
+        </Select>
+
+        {/*
           Deliberately NOT the list toolbar's `TOOLBAR_SEARCH_WIDTH_CLASS`.
 
           The list tables give their search box one fixed 20rem because a list
           toolbar is a row of controls with room to spare. This is a till side
-          panel: the field shares its row with a horizontally scrolling category
-          strip, and at 20rem the strip would be pushed off the edge on a normal
-          till screen. The width steps with the panel instead (`lg:w-56`,
-          `xl:w-64`) because the panel itself is the constraint here, not the
-          toolbar convention.
+          panel: the field shares its row with the category dropdown, and at
+          20rem the pair would be pushed to the edge on a normal till screen.
+          The width steps with the panel instead (`lg:w-56`, `xl:w-64`) because
+          the panel itself is the constraint here, not the toolbar convention.
         */}
         <SearchInput
           ref={searchRef}
@@ -64,33 +92,12 @@ export function POSCatalog({
           autoFocus
           className="lg:w-56 xl:w-64"
         />
-
-        <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
-          {categories.map(cat => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => onCategoryChange(cat)}
-              className={cn(
-                'whitespace-nowrap rounded-full border px-3 py-[5px] text-md leading-4 font-regular',
-                // Active category: the grey "selected" step, matching the
-                // status chips and the segmented control. Border keeps its 1px
-                // box but takes the fill's colour, so only the hue changes.
-                activeCategory === cat
-                  ? 'border-[var(--color-surface-gray-3)] bg-[var(--color-surface-gray-3)] text-ink-gray-8'
-                  : 'text-ink-gray-6 hover:border-[var(--color-outline-gray-5)] hover:text-surface-gray-10 dark:hover:text-app-accent-soft',
-              )}
-            >
-              {cat}
-            </button>
-          ))}
-        </div>
       </CardHeader>
 
       {/*
         The grid is the catalog's scroll owner, so the search box and the
-        category row stay put while the tiles move — the two controls you reach
-        for most were the two that used to leave the screen first.
+        category dropdown stay put while the tiles move — the two controls you
+        reach for most were the two that used to leave the screen first.
       */}
       <CardContent className="scrollbar-thin p-3 xl:min-h-0 xl:flex-1 xl:overflow-y-auto">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
