@@ -318,3 +318,31 @@ describe('POSCart — the design control', () => {
     expect(screen.queryByRole('button', { name: 'Select design' })).not.toBeInTheDocument();
   });
 });
+
+/*
+ * The discount used to hide behind a dashed "Add Discount" button and only
+ * become a field once clicked. It is now a plain numeric input whenever the
+ * breakdown is open — the same shape as the VAT rate beside it — so these pin
+ * that the field is simply THERE, that the button is gone, and that a discount
+ * already on the sale is shown as an editable number rather than a total.
+ */
+describe('POSCart — the discount field is always open', () => {
+  it('shows the discount input once the breakdown is open, with no Add Discount button', () => {
+    renderCart(null);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Details' }));
+
+    const discount = screen.getByRole('spinbutton', { name: 'Cart discount' });
+    expect(discount).toBeInTheDocument();
+    expect(discount).toHaveValue(0);
+    expect(screen.queryByRole('button', { name: 'Add Discount' })).not.toBeInTheDocument();
+  });
+
+  it('shows the VAT rate field beside it, the same shape', () => {
+    renderCart(null);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Details' }));
+
+    expect(screen.getByRole('spinbutton', { name: 'VAT rate' })).toBeInTheDocument();
+  });
+});

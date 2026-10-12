@@ -27,6 +27,17 @@ export interface NumberFieldProps
   min?: number;
   max?: number;
   /**
+   * Which edge of the field the two arrow buttons sit on. Defaults to `'right'`.
+   *
+   * `'left'` exists for fields whose VALUE is right-aligned: there the arrows
+   * on the right edge sit exactly where the number ends, which is how the till's
+   * discount and VAT boxes came to render a `−` on top of the digits. Moving
+   * them to the left edge puts them where a right-aligned number never reaches,
+   * so the overlap is impossible rather than merely unlikely. The arrow-side
+   * padding below switches edges with the buttons for the same reason.
+   */
+  arrowSide?: 'left' | 'right';
+  /**
    * Classes for the INNER input — its text alignment, size and width.
    *
    * `className` styles the wrapper (the positioning context for the arrows), so
@@ -55,7 +66,18 @@ export interface NumberFieldProps
  */
 export const NumberField = forwardRef<HTMLInputElement, NumberFieldProps>(
   (
-    { value, onChange, 'aria-label': ariaLabel, step = 1, min, max, className, inputClassName, ...props },
+    {
+      value,
+      onChange,
+      'aria-label': ariaLabel,
+      step = 1,
+      min,
+      max,
+      arrowSide = 'right',
+      className,
+      inputClassName,
+      ...props
+    },
     ref,
   ) => {
     const nudge = (direction: 1 | -1) => {
@@ -85,6 +107,16 @@ export const NumberField = forwardRef<HTMLInputElement, NumberFieldProps>(
     */
     const keepFocus = (event: ReactMouseEvent) => event.preventDefault();
 
+    /*
+      The arrows sit on ONE edge — `right-0.5`/`left-0.5` — and the input
+      reserves padding on the SAME edge, so the value and the buttons can never
+      occupy the same pixels. The two move together on purpose: padding on the
+      opposite edge would leave the field one gap short and the overlap would
+      simply move.
+    */
+    const edgeClass = arrowSide === 'left' ? 'left-0.5' : 'right-0.5';
+    const arrowPaddingClass = arrowSide === 'left' ? 'pl-[54px]' : 'pr-[54px]';
+
     return (
       <div className={cn('relative', className)}>
         <Input
@@ -97,10 +129,10 @@ export const NumberField = forwardRef<HTMLInputElement, NumberFieldProps>(
           value={value}
           onChange={(event) => onChange(event.target.value)}
           aria-label={ariaLabel}
-          className={cn('app-stepper-input pr-[54px]', inputClassName)}
+          className={cn('app-stepper-input', arrowPaddingClass, inputClassName)}
           {...props}
         />
-        <div className="absolute right-0.5 top-1/2 flex -translate-y-1/2 items-center gap-0.5">
+        <div className={cn('absolute top-1/2 flex -translate-y-1/2 items-center gap-0.5', edgeClass)}>
           <button
             type="button"
             onMouseDown={keepFocus}
