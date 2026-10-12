@@ -12,7 +12,7 @@ export interface AnalyticsSummary {
   inventoryAlerts: number;
 }
 
-export type AnalyticsBucket = 'day' | 'week' | 'quarter';
+export type AnalyticsBucket = 'day' | 'week' | 'month' | 'quarter' | 'year';
 
 export interface SalesTimelineBucket {
   label: string;

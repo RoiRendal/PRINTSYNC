@@ -9,7 +9,16 @@ export interface AnalyticsRange {
   to: string;
 }
 
-export type AnalyticsBucket = 'day' | 'week' | 'quarter';
+/**
+ * The granularity an analytics series is bucketed at.
+ *
+ * `month` and `year` exist for the Comparative Sales Performance section: its
+ * period switcher compares two periods *of the chosen size* — two weeks, two
+ * months, two years — so the bucket list has to be able to name a whole month
+ * or a whole year. Before they existed the switcher could only offer the next
+ * size down (a week inside "monthly", a quarter inside "yearly").
+ */
+export type AnalyticsBucket = 'day' | 'week' | 'month' | 'quarter' | 'year';
 
 export interface AnalyticsSummary {
   range: AnalyticsRange;
@@ -255,14 +264,36 @@ export async function getAnalyticsSummary(
 /* ---------------------------------------------------------------------------
  * Feature 1 — Historical POS Data (Descriptive Analytics)
  *
- * Buckets completed sales transactions by day/week/quarter and reports revenue
- * and transaction count per bucket.
+ * Buckets completed sales transactions by day/week/month/quarter/year and reports
+ * revenue and transaction count per bucket.
  *
  * COGS, gross profit and margin used to be computed here as well. They were
  * removed with the Profit Margin panel that consumed them: the thesis names
  * neither profit nor margin anywhere, so a figure the study never asked for was
  * being computed on every request and shipped to a screen that is now gone.
  * ------------------------------------------------------------------------ */
+
+/**
+ * Month names for the `month` bucket's label.
+ *
+ * The label is what a reader picks in the comparison's Timeline dropdown, so it
+ * is written for a person ("February 2026"), not as a sortable key. Ordering
+ * never reads these strings: buckets are sorted by the first sale in them.
+ */
+const MONTH_NAMES = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+] as const;
 
 /**
  * The bucket an instant belongs to, in the shop's zone.
@@ -285,6 +316,12 @@ function bucketKey(value: string | Date, bucket: AnalyticsBucket, timeZone: stri
   }
   if (bucket === 'week') {
     return `${paddedYear} W${String(isoWeek(year, month, day)).padStart(2, '0')}`;
+  }
+  if (bucket === 'month') {
+    return `${MONTH_NAMES[month - 1]} ${paddedYear}`;
+  }
+  if (bucket === 'year') {
+    return paddedYear;
   }
   return `${paddedYear} Q${Math.floor((month - 1) / 3) + 1}`;
 }
