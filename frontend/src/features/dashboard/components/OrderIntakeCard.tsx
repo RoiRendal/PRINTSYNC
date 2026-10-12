@@ -8,7 +8,7 @@ import {
   YAxis,
 } from 'recharts';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../../shared/components/ui';
-import { chartTooltipStyle, getChartColors } from '../../analytics/components/analytics-types';
+import { chartTooltipItemStyle, chartTooltipStyle, getChartColors } from '../../analytics/components/analytics-types';
 
 /**
  * The Dashboard's intake chart: orders taken per shop-local day, last 14 days.
@@ -57,7 +57,9 @@ export function OrderIntakeCard({ series }: { series: Array<{ date: string; coun
                 <RechartsTooltip
                   formatter={(value) => [Number(value ?? 0).toLocaleString(), 'Orders']}
                   labelStyle={{ color: 'var(--color-ink-gray-8)', fontSize: 12 }}
+                  itemStyle={chartTooltipItemStyle}
                   contentStyle={chartTooltipStyle}
+                  cursor={false}
                 />
                 <Bar dataKey="count" name="Orders" fill={colors.neutral} radius={[8, 8, 0, 0]} isAnimationActive={false} />
               </BarChart>

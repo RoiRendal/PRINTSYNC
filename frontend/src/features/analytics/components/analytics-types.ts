@@ -129,6 +129,20 @@ export const chartTooltipStyle = {
 };
 
 /**
+ * Tooltip **item** text colour — the series name and value.
+ *
+ * Recharts' default item style hard-codes `color: '#000'` and merges last,
+ * so it beats inheritance: the tooltip's label picks up the theme's ink (it
+ * is styled explicitly) but the items render pure black — invisible on the
+ * dark tooltip surface. The wrapper cannot fix this for them because the
+ * items carry their own colour; every `<Tooltip>` therefore passes this
+ * `itemStyle`, which recharts merges over its own default.
+ */
+export const chartTooltipItemStyle = {
+  color: 'var(--color-ink-gray-8)',
+};
+
+/**
  * The one place a chart colour is written down.
  *
  * Recharts paints its lines, bars and axis labels as SVG attributes, and an SVG
