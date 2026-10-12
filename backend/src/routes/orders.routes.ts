@@ -77,7 +77,20 @@ const listOrdersQuerySchema = paginationQuerySchema.extend({
    * including its absence, means the live board.
    */
   archived: z.literal('true').optional(),
-});
+  /**
+   * Narrows the board to orders with money still owed — the Workspace's
+   * "Unpaid orders" card deep-links here. Same string rule as `archived`.
+   *
+   * The archive is a two-way choice (on the board or in it), and unpaid is a
+   * board figure, so the combination is refused rather than silently resolved:
+   * a filter that stops filtering without saying so leaves the page looking
+   * like it worked.
+   */
+  unpaid: z.literal('true').optional(),
+})
+  .refine(({ archived, unpaid }) => !(archived && unpaid), {
+    message: 'An unpaid list is a board view and cannot be combined with the archive.',
+  });
 
 export const updateSchema = orderSchema.partial().extend({
   /**
@@ -106,8 +119,8 @@ ordersRouter.get('/', authenticate, requirePermission('orders.read'), async (req
   if (!parsed.success) {
     throw new AppError(400, 'INVALID_ORDER_QUERY', 'The order filters are invalid.');
   }
-  const { status, archived, ...pagination } = parsed.data;
-  sendSuccess(response, await listOrders(getSupabase(), pagination, getCallerBranch(request), status, archived === 'true'));
+  const { status, archived, unpaid, ...pagination } = parsed.data;
+  sendSuccess(response, await listOrders(getSupabase(), pagination, getCallerBranch(request), status, archived === 'true', unpaid === 'true'));
 });
 
 /*

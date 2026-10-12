@@ -7,6 +7,7 @@ import {
   deleteOrder,
   exportOrders,
   getOrder,
+  getOrdersSummary,
   listOrders,
   restoreOrder,
   updateOrder,
@@ -937,6 +938,140 @@ describe('orders.service', () => {
       db.queueTable('orders', { data: null, error: { message: 'down' } });
 
       await assertAppError(() => exportOrders(db.client, BRANCH), 503, 'ORDERS_LOOKUP_FAILED');
+    });
+  });
+
+  describe('getOrdersSummary', () => {
+    const RAW_SUMMARY = {
+      total: '73',
+      open: 14,
+      byStatus: [
+        { status: 'Pending', count: 3 },
+        { status: 'In Production', count: 4 },
+      ],
+      lowStock: 5,
+      totalStock: '148',
+      totalValue: 52340.5,
+      unpaidCount: 7,
+      totalReceivable: 4125.5,
+      intake14: [
+        { date: '2026-09-30', count: 2 },
+        { date: 'bogus', count: 9 },
+      ],
+    };
+
+    function queueSummary(db: FakeSupabase, data: unknown = RAW_SUMMARY, error: unknown = null): void {
+      db.queueRpc('get_orders_summary', { data, error });
+    }
+
+    it('reads the caller\'s branch through the RPC, and nothing else', async () => {
+      const db = createFakeSupabase();
+      queueSummary(db);
+
+      await getOrdersSummary(db.client, BRANCH);
+
+      const [call] = db.callsFor('get_orders_summary', 'rpc');
+      assert.ok(call);
+      assert.deepEqual(call.payload, { p_branch_id: BRANCH });
+    });
+
+    it('zero-fills the statuses, coerces the numerics, and keeps only well-formed intake rows', async () => {
+      const db = createFakeSupabase();
+      queueSummary(db);
+
+      const summary = await getOrdersSummary(db.client, BRANCH);
+
+      // PostgREST hands sums back as strings and the payload may drop a status;
+      // the contract boundary coerces and zero-fills, exactly as it does today.
+      assert.equal(summary.total, 73);
+      assert.equal(summary.totalStock, 148);
+      const designing = summary.byStatus.find((entry) => entry.status === 'Designing');
+      assert.ok(designing);
+      assert.equal(designing.count, 0);
+      assert.equal(summary.unpaidCount, 7);
+      assert.equal(summary.totalReceivable, 4125.5);
+      // The malformed row is dropped rather than rendered as a NaN column.
+      assert.deepEqual(summary.intake14, [{ date: '2026-09-30', count: 2 }]);
+    });
+
+    it('degrades an absent intake series to an empty one', async () => {
+      const db = createFakeSupabase();
+      // A database older than the intake migration simply has no key. The page
+      // must render "nothing yet", not crash.
+      queueSummary(db, { ...RAW_SUMMARY, intake14: null });
+
+      const summary = await getOrdersSummary(db.client, BRANCH);
+      assert.deepEqual(summary.intake14, []);
+    });
+
+    it('maps an RPC failure to a 503 with no fallback', async () => {
+      const db = createFakeSupabase();
+      queueSummary(db, null, { message: 'down' });
+
+      await assertAppError(() => getOrdersSummary(db.client, BRANCH), 503, 'ORDERS_SUMMARY_FAILED');
+    });
+  });
+
+  describe('listOrders — the unpaid board', () => {
+    /** Queues the RPC page plus the child reads the hydration performs. */
+    function queueUnpaidPage(db: FakeSupabase, rows: Record<string, unknown>[], total = rows.length): void {
+      db.queueRpc('list_unpaid_orders', { data: { total, orders: rows }, error: null });
+      queueOrderChildren(db);
+      queueShopTimeZone(db);
+    }
+
+    it('pages through the RPC with branch, page window and status', async () => {
+      const db = createFakeSupabase();
+      queueUnpaidPage(db, [ORDER_ROW]);
+
+      await listOrders(db.client, { page: 2, limit: 20 }, BRANCH, 'Pending', false, true);
+
+      const [call] = db.callsFor('list_unpaid_orders', 'rpc');
+      assert.ok(call);
+      assert.deepEqual(call.payload, {
+        p_branch_id: BRANCH,
+        p_limit: 20,
+        p_offset: 20,
+        p_status: 'Pending',
+      });
+      // The REST path is skipped entirely — the unpaid predicate is not
+      // expressible as a PostgREST filter, so the board query must not run.
+      assert.deepEqual(db.callsFor('orders'), []);
+    });
+
+    it('hydrates the RPC rows through the same mapping as the board', async () => {
+      const db = createFakeSupabase();
+      queueUnpaidPage(db, [ORDER_ROW]);
+
+      const [order] = (await listOrders(db.client, { page: 1, limit: 20 }, BRANCH, undefined, false, true)).data;
+
+      assert.ok(order);
+      assert.equal(order.id, 'order-1');
+      // The payment sum is the shared rule's, re-read through the same loader —
+      // the RPC does not carry a paid total of its own, so there is exactly one
+      // place the ledger is read.
+      assert.equal(order.totalPaid, 250);
+      assert.equal(order.balanceDue, 250);
+    });
+
+    it('reports the RPC total as the filtered count', async () => {
+      const db = createFakeSupabase();
+      queueUnpaidPage(db, [ORDER_ROW], 41);
+
+      const page = await listOrders(db.client, { page: 1, limit: 20 }, BRANCH, undefined, false, true);
+
+      assert.equal(page.total, 41);
+    });
+
+    it('maps an RPC failure to a 503', async () => {
+      const db = createFakeSupabase();
+      db.queueRpc('list_unpaid_orders', { data: null, error: { message: 'down' } });
+
+      await assertAppError(
+        () => listOrders(db.client, { page: 1, limit: 20 }, BRANCH, undefined, false, true),
+        503,
+        'ORDERS_LOOKUP_FAILED',
+      );
     });
   });
 });

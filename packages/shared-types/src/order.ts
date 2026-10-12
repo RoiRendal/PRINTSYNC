@@ -167,7 +167,7 @@ export interface OrderStatusCount {
  * "Today's Revenue" read ₱0 beside orders carrying real values. The counts here are
  * over the whole table, never a page.
  *
- * Two rules the consumer depends on:
+ * Rules the consumer depends on:
  *
  * 1. **`byStatus` is zero-filled.** Every one of the six known statuses appears,
  *    carrying `0` when no order is in it. A card must be able to render a zero; a
@@ -175,6 +175,11 @@ export interface OrderStatusCount {
  * 2. **It counts work waiting, not revenue.** `open` is the orders still moving —
  *    everything not `Completed` and not `Delivered`. Revenue is deliberately absent:
  *    it is a figure with a date range and belongs on Analytics, not here.
+ *
+ * The board figures count only orders on the board — `archived_at is null` — so a
+ * card's count can always be reproduced by the filtered list it opens. `intake14`
+ * is the deliberate exception: it is a history of demand, and archiving a finished
+ * job must not make the day it was taken look quieter than it was.
  *
  * The inventory figures ride along on an order-shaped payload on purpose: the
  * Workspace's cards are one screen fetched in one round trip, and splitting the
@@ -186,12 +191,16 @@ export interface OrderStatusCount {
  *   - `totalStock` and `totalValue` are the Inventory page's own two totals,
  *     summed over the whole branch rather than over page 1 of a 20-row list.
  *     `totalValue` is `stock * price` — a stock valuation, not revenue. It is
- *     the one money figure on the Workspace, and it is allowed here because a
- *     valuation is a snapshot with no period, unlike the revenue rule 2 keeps
- *     out.
+ *     money on the Workspace, and it is allowed here because a valuation is a
+ *     snapshot with no period, unlike the revenue rule 2 keeps out.
+ *   - `unpaidCount` and `totalReceivable` are snapshots too — money the shop is
+ *     owed on work it has already done, with no date range. The unpaid predicate
+ *     is `balanceFromTotals`' own rule read in SQL (`amount > paid`), so the
+ *     card, the `?unpaid=true` list behind it and the payment ceiling cannot
+ *     disagree.
  */
 export interface OrdersSummary {
-  /** Every order in the table, regardless of status. */
+  /** Every order on the board — archived jobs excluded. */
   total: number;
   /** Orders still moving: not `Completed`, not `Delivered`. */
   open: number;
@@ -203,4 +212,14 @@ export interface OrdersSummary {
   totalStock: number;
   /** The branch's stock valuation — `stock * price` summed, not revenue. */
   totalValue: number;
+  /** Board orders with money still owed (`amount > paid`). */
+  unpaidCount: number;
+  /** The sum of those balances — money the shop is owed, no date range. */
+  totalReceivable: number;
+  /**
+   * Orders taken per shop-local day, oldest first, exactly 14 entries ending
+   * today, zero-filled. Counts every order ever taken on the day (archived
+   * included) — see the class doc.
+   */
+  intake14: Array<{ date: string; count: number }>;
 }

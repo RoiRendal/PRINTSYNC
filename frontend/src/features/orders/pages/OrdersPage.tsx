@@ -38,6 +38,15 @@ export default function Orders() {
   // stays clean (`/orders`, not `/orders?status=All`).
   const [statusParam, setStatusParam] = useUrlFilter('status', 'All');
   const statusFilter = (statusParam ?? 'All') as OrderStatus | 'All';
+  /*
+   * The unpaid chip, like the status chips, lives in the URL: the Workspace's
+   * "Unpaid orders" card deep-links here with `?unpaid=true`, and the URL is the
+   * one source of truth for what the list is narrowed to. The chip toggles
+   * between 'true' and '' (empty deletes the param), so the URL stays clean when
+   * the chip is off.
+   */
+  const [unpaidParam, setUnpaidParam] = useUrlFilter('unpaid', '');
+  const isUnpaidFilter = unpaidParam === 'true';
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
@@ -53,8 +62,11 @@ export default function Orders() {
    * a render loop would refetch the list in a storm; this does not.
    */
   useEffect(() => {
-    setFilters(statusParam ? { status: statusParam as OrderStatus } : {});
-  }, [statusParam, setFilters]);
+    setFilters({
+      status: statusParam ? (statusParam as OrderStatus) : undefined,
+      unpaid: unpaidParam === 'true' ? true : undefined,
+    });
+  }, [statusParam, unpaidParam, setFilters]);
 
   /** The order the till asked to have put back on screen, carried in the router state. */
   const reopenOrderId = (location.state as { openOrderId?: string } | null)?.openOrderId ?? null;
@@ -368,6 +380,25 @@ export default function Orders() {
                       </button>
                     );
                   })}
+                  {/*
+                    The money filter, kept visually identical to the status chips:
+                    it is one more way of narrowing this list, not a different kind
+                    of control. It combines with whichever status chip is active —
+                    "Pending AND unpaid" — and the server applies both.
+                  */}
+                  <button
+                    type="button"
+                    onClick={() => setUnpaidParam(isUnpaidFilter ? '' : 'true')}
+                    aria-pressed={isUnpaidFilter}
+                    className={cn(
+                      'cursor-pointer rounded-full px-3 py-[5px] text-md leading-4 font-regular',
+                      isUnpaidFilter
+                        ? 'bg-[var(--color-surface-gray-3)] text-ink-gray-8'
+                        : 'border text-ink-gray-6 hover:bg-[var(--color-surface-gray-2)] hover:text-ink-gray-8 dark:hover:bg-[var(--app-tint-neutral)]',
+                    )}
+                  >
+                    Unpaid
+                  </button>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   {/*
