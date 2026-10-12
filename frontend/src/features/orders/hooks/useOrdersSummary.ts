@@ -11,17 +11,17 @@ import {
 /**
  * Domains that can move a number on the Workspace.
  *
- * Exactly two, and both are needed:
+ * Three, and all are needed:
  *
- *   - `orders` — every status count, and `open`.
+ *   - `orders` — every status count, `open`, and the intake chart.
  *   - `inventory` — `lowStock`. A POS sale decrements stock and creates an order,
  *     announcing both at once, so leaving inventory out would leave the Low stock
  *     card stale after the very action most likely to change it.
- *
- * `payments` is deliberately absent: a payment moves a balance, not a status, and
- * the Workspace shows no money figure.
+ *   - `payments` — the Unpaid orders card. A payment moves a balance without
+ *     moving a status, so the `orders` domain alone would leave the card reading
+ *     the balance from before the money arrived.
  */
-const SUMMARY_DOMAINS: readonly DataDomain[] = ['orders', 'inventory'];
+const SUMMARY_DOMAINS: readonly DataDomain[] = ['orders', 'inventory', 'payments'];
 
 /**
  * One user action can announce several domains at once (a POS sale touches orders

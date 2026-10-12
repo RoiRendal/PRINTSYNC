@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
+import { cloneElement, type ReactElement } from 'react';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import DashboardPage from './DashboardPage';
@@ -9,6 +10,22 @@ const hook = vi.hoisted(() => ({ useOrdersSummary: vi.fn() }));
 vi.mock('../../orders/hooks/useOrdersSummary', () => ({
   useOrdersSummary: hook.useOrdersSummary,
 }));
+
+/*
+ * jsdom has no layout, so `ResponsiveContainer` measures 0×0 and recharts prints
+ * a "width(-1) and height(-1)" warning on every render — the same mock the
+ * analytics tests carry. Handing the chart a fixed size keeps the assertions
+ * below about the cards' *content*.
+ */
+vi.mock('recharts', async (importOriginal) => {
+  const original = await importOriginal<typeof import('recharts')>();
+  return {
+    ...original,
+    ResponsiveContainer: ({ children }: { children: ReactElement<{ width?: number; height?: number }> }) => (
+      <div style={{ width: 800, height: 240 }}>{cloneElement(children, { width: 800, height: 240 })}</div>
+    ),
+  };
+});
 
 const SUMMARY: OrdersSummary = {
   total: 73,
@@ -24,6 +41,13 @@ const SUMMARY: OrdersSummary = {
   lowStock: 5,
   totalStock: 148,
   totalValue: 52340.5,
+  unpaidCount: 7,
+  totalReceivable: 4125.5,
+  intake14: Array.from({ length: 14 }, (_, index) => {
+    const day = new Date(Date.UTC(2026, 9, 12, 0, 0, 0));
+    day.setUTCDate(day.getUTCDate() - (13 - index));
+    return { date: day.toISOString().slice(0, 10), count: index };
+  }),
 };
 
 interface StateShape {
@@ -88,6 +112,54 @@ describe('DashboardPage — the Workspace', () => {
     expect(screen.getByRole('link', { name: /low stock/i })).toHaveTextContent('5');
   });
 
+  it('shows the unpaid figures in the money-and-stock row, both linked to the unpaid list', () => {
+    setState({ summary: SUMMARY });
+    renderPage();
+
+    expect(screen.getByText('Unpaid orders')).toBeInTheDocument();
+    expect(screen.getByText('7')).toBeInTheDocument();
+    expect(screen.getByText('Receivables')).toBeInTheDocument();
+    expect(screen.getByText('₱4125.50')).toBeInTheDocument();
+
+    // Both tiles open the same board list, which is the list both figures are
+    // counted from — a number the reader cannot walk behind is a number they
+    // cannot trust.
+    expect(hrefFor(/unpaid orders/i)).toBe('/orders?unpaid=true');
+    expect(hrefFor(/receivables/i)).toBe('/orders?unpaid=true');
+  });
+
+  it('renders both charts from the summary payload, with no dated money anywhere', () => {
+    setState({ summary: SUMMARY });
+    renderPage();
+
+    expect(screen.getByText('Order intake')).toBeInTheDocument();
+    expect(screen.getByText('Orders by status')).toBeInTheDocument();
+    // Every phase appears — the zero-filled statuses must not vanish from the
+    // axis, or "no bar" would read as "no such phase".
+    expect(screen.getByText('Designing')).toBeInTheDocument();
+
+    // The page's money figures are snapshots. A dated revenue figure belongs to
+    // Analytics, and its absence here is the rule, not an oversight.
+    expect(screen.queryByText(/revenue/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/sales/i)).not.toBeInTheDocument();
+  });
+
+  it('counts unpaid orders as work waiting in the all-clear note', () => {
+    setState({
+      summary: {
+        ...SUMMARY,
+        unpaidCount: 3,
+        lowStock: 0,
+        byStatus: SUMMARY.byStatus.map((entry) => ({ ...entry, count: 0 })),
+      },
+    });
+    renderPage();
+
+    // The queues are clear but three orders are owed money — the note must not
+    // claim the shop has nothing to do.
+    expect(screen.queryByText(/nothing is waiting/i)).not.toBeInTheDocument();
+  });
+
   it('shows a loading state on first load, before any count exists', () => {
     setState({ summary: null, isLoading: true });
     renderPage();
@@ -113,6 +185,7 @@ describe('DashboardPage — the Workspace', () => {
     setState({
       summary: {
         ...SUMMARY,
+        unpaidCount: 0,
         lowStock: 0,
         byStatus: SUMMARY.byStatus.map((entry) => ({ ...entry, count: 0 })),
       },

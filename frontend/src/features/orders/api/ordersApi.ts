@@ -43,7 +43,7 @@ export function readOrderConflict(error: unknown): OrderConflictDetails | null {
  * An absent `status` means "every status"; there is deliberately no `'All'`
  * member, because the server would reject it as an unknown status.
  */
-export type OrderListFilters = { status?: OrderStatus };
+export type OrderListFilters = { status?: OrderStatus; unpaid?: boolean };
 
 export function createOrdersApi(client: ApiClient = apiClient) {
   return {
@@ -56,8 +56,14 @@ export function createOrdersApi(client: ApiClient = apiClient) {
      * a value it accepts. Translating here means a store filter can never carry it.
      */
     list: (query?: { page?: number; limit?: number } & OrderListFilters & { archived?: boolean }) => {
-      const { archived, ...rest } = query ?? {};
-      return client.get<PaginatedResponse<Order>>('/orders', archived ? { ...rest, archived: 'true' } : rest);
+      const { archived, unpaid, ...rest } = query ?? {};
+      const params: Record<string, string | number | undefined> = { ...rest };
+      // Both flags translate to the literal the server accepts, for the same
+      // reason `archived` does: a boolean `false` serializes as the string
+      // `"false"`, which the server rejects.
+      if (archived) params.archived = 'true';
+      if (unpaid) params.unpaid = 'true';
+      return client.get<PaginatedResponse<Order>>('/orders', params);
     },
     get: (id: string) => client.get<Order>(`/orders/${id}`),
     create: (payload: CreateOrder) => client.post<Order, CreateOrder>('/orders', payload),

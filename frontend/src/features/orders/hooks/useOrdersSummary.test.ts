@@ -25,6 +25,12 @@ const SUMMARY: OrdersSummary = {
   lowStock: 5,
   totalStock: 148,
   totalValue: 52340.5,
+  unpaidCount: 7,
+  totalReceivable: 4125.5,
+  intake14: [
+    { date: '2026-09-30', count: 2 },
+    { date: '2026-10-01', count: 5 },
+  ],
 };
 
 describe('useOrdersSummary', () => {
