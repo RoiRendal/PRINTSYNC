@@ -135,3 +135,50 @@ describe('SalesComparisonSection — two whole periods, measured the right way r
     expect(screen.getByText('Compare two months by revenue using real transaction data.')).toBeInTheDocument();
   });
 });
+
+/**
+ * The "so far" note. The default Timeline B is the newest period, which in a
+ * part-elapsed month is still accumulating sales — the page now says so
+ * instead of letting a reader compare a complete month against twelve days
+ * and draw a conclusion. The note keys on the server's own bucket label for
+ * the running period, so the clock here is fixed to a date inside it.
+ */
+describe('SalesComparisonSection — a running period is marked partial', () => {
+  it('notes the running month under the timeline that sits on it', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 9, 12, 10, 0, 0)); // Monday 12 October 2026
+    try {
+      renderSection(
+        timeline([
+          { label: 'September 2026', revenue: 5818, transactionCount: 12 },
+          { label: 'October 2026', revenue: 6535, transactionCount: 14 },
+        ]),
+        'monthly',
+      );
+
+      // B defaults to the newest period — October, which is still running.
+      expect(screen.getByText('In progress — sales so far, not the full period.')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('drops the note once a completed period is chosen', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 9, 12, 10, 0, 0));
+    try {
+      renderSection(
+        timeline([
+          { label: 'September 2026', revenue: 5818, transactionCount: 12 },
+          { label: 'October 2026', revenue: 6535, transactionCount: 14 },
+        ]),
+        'monthly',
+      );
+
+      fireEvent.change(screen.getByLabelText('Timeline B'), { target: { value: 'September 2026' } });
+      expect(screen.queryByText('In progress — sales so far, not the full period.')).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

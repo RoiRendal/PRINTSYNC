@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { comparisonFigures } from './analytics-types';
+import { comparisonFigures, currentPeriodLabel } from './analytics-types';
 
 /**
  * The two change figures the comparison tiles show, and the direction they
@@ -53,5 +53,41 @@ describe('comparisonFigures measures B against A', () => {
 
     expect(figures.difference).toBe(0);
     expect(figures.growth).toBeNull();
+  });
+});
+
+/**
+ * The label of the period still running — what the "in progress" note keys
+ * on. It has to agree with the server's bucket labels exactly, or the note
+ * silently never appears (or appears on the wrong period), so the ISO-week
+ * arithmetic is pinned against known dates rather than derived from the
+ * implementation.
+ */
+describe('currentPeriodLabel names the period still running', () => {
+  it('names the month, the ISO week and the year containing the date', () => {
+    // Monday 12 October 2026.
+    const now = new Date(2026, 9, 12, 10, 30);
+
+    expect(currentPeriodLabel('monthly', now)).toBe('October 2026');
+    expect(currentPeriodLabel('weekly', now)).toBe('2026 W42');
+    expect(currentPeriodLabel('yearly', now)).toBe('2026');
+  });
+
+  it('puts New Year\'s Day in week one', () => {
+    // 1 January 2026 is a Thursday, so it belongs to ISO week 1 — the
+    // boundary an off-by-one in the week arithmetic gets wrong first.
+    expect(currentPeriodLabel('weekly', new Date(2026, 0, 1))).toBe('2026 W01');
+  });
+
+  it('handles a 53-week year', () => {
+    // 2026 has 53 ISO weeks; 31 December 2026 is a Thursday of week 53.
+    expect(currentPeriodLabel('weekly', new Date(2026, 11, 31))).toBe('2026 W53');
+  });
+
+  it('rolls the year and month labels at the boundary', () => {
+    expect(currentPeriodLabel('monthly', new Date(2025, 11, 31, 23, 59))).toBe('December 2025');
+    expect(currentPeriodLabel('monthly', new Date(2026, 0, 1, 0, 1))).toBe('January 2026');
+    expect(currentPeriodLabel('yearly', new Date(2025, 11, 31, 23, 59))).toBe('2025');
+    expect(currentPeriodLabel('yearly', new Date(2026, 0, 1, 0, 1))).toBe('2026');
   });
 });
