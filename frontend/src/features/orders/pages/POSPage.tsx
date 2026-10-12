@@ -14,7 +14,7 @@ import { POSDesignSelectorModal } from '../components/pos/POSDesignSelectorModal
 import { POSToolbar } from '../components/pos/POSToolbar';
 import { useCartTotals } from '../hooks/useCartTotals';
 import { useCheckoutAttemptKey } from '../hooks/useCheckoutAttemptKey';
-import { useFilteredProducts } from '../hooks/useFilteredProducts';
+import { ALL_CATEGORIES, useFilteredProducts } from '../hooks/useFilteredProducts';
 import { printDocument, usePOSReceipts } from '../hooks/usePOSReceipts';
 import { usePOSCart, type PosMode } from '../hooks/usePOSCart';
 import { usePOSKeyboardShortcuts } from '../hooks/usePOSKeyboardShortcuts';
@@ -69,7 +69,7 @@ export default function POS() {
    */
   const { recordCommitted, recordReconciled } = usePOSTransactions({ inventory });
   const [searchTerm, setSearchTerm] = useState('');
-  const [activeCategory, setActiveCategory] = useState('All');
+  const [activeCategory, setActiveCategory] = useState(ALL_CATEGORIES);
   const [posMode, setPosMode] = useState<PosMode>('retail');
   /**
    * What the right column is showing.
@@ -84,7 +84,10 @@ export default function POS() {
   /** Every piece of paper the till can produce, frozen at the moment of sale. */
   const receipts = usePOSReceipts();
 
-  const categories = ['All', ...new Set(inventory.map(item => item.category))];
+  // The catalog's category dropdown is built from the stock on hand: the
+  // sentinel leads (it is the "no filter" option) and every distinct category
+  // follows, in the order the inventory reports it.
+  const categories = [ALL_CATEGORIES, ...new Set(inventory.map(item => item.category))];
   const filteredProducts = useFilteredProducts(inventory, searchTerm, activeCategory);
   const totals = useCartTotals(cart, cartDiscount, vatRatePercent);
 
