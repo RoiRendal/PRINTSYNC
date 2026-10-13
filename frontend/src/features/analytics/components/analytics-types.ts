@@ -185,31 +185,106 @@ export type InsightReport = {
   confidence: number;
 };
 
+/**
+ * One entry in a section's insight history: a report and the moment it was
+ * generated.
+ *
+ * The timestamp is the entry's identity as well as its label — it is what the
+ * history picker addresses an entry by, and what the "previous insights" list
+ * shows. `new Date().toISOString()` is millisecond-precise, and one report per
+ * click over a network round trip makes two identical values practically
+ * impossible.
+ */
+export type InsightHistoryEntry = {
+  report: InsightReport;
+  generatedAt: string;
+};
+
+/**
+ * How many past reports a section keeps, newest first.
+ *
+ * The history exists so a manager can re-read the report behind a decision —
+ * not as an archive. A manager generating twice a day keeps a quarter of them
+ * here; past the cap the oldest simply fall off the end rather than growing
+ * the saved payload without bound.
+ */
+export const INSIGHT_HISTORY_LIMIT = 50;
+
 export type InsightState = {
   isLoading: boolean;
-  report: InsightReport | null;
-  lastGeneratedAt: string | null;
+  /**
+   * Every report this section has generated, NEWEST FIRST.
+   *
+   * A single `report` field used to be the whole model: generate, and the last
+   * report silently replaced the one before it. The manager could not check
+   * what the insight had said an hour ago — the comparison a decision was made
+   * from. This list is that record, and it is what the "Clear Insights" button
+   * clears.
+   */
+  history: InsightHistoryEntry[];
+  /**
+   * The entry currently on screen, by its `generatedAt`. `null` means the
+   * newest one, which is also what a reload and a fresh generation show.
+   *
+   * `null`-means-newest rather than "always set" so the empty state is one
+   * field, not a special case, and so a reload cannot resurrect whichever
+   * entry happened to be open when the tab was closed.
+   */
+  viewingGeneratedAt: string | null;
   /**
    * A sentence to show when the last attempt failed, or `null` when it did not.
    *
    * Held in state rather than thrown so the section keeps rendering: a manager
    * whose AI report is unavailable should still see the chart and the tiles
-   * behind it, with one line explaining what happened.
+   * behind it, with one line explaining what happened. Deliberately NOT part of
+   * the history — a failed call produced no report to keep.
    */
   error: string | null;
 };
 
 export const createEmptyInsightState = (): InsightState => ({
   isLoading: false,
-  report: null,
-  lastGeneratedAt: null,
+  history: [],
+  viewingGeneratedAt: null,
   error: null,
 });
+
+/** Prepend a fresh report to a history, keeping it within the limit. */
+export function appendInsightHistory(
+  history: InsightHistoryEntry[],
+  entry: InsightHistoryEntry,
+): InsightHistoryEntry[] {
+  return [entry, ...history].slice(0, INSIGHT_HISTORY_LIMIT);
+}
+
+/**
+ * The entry the panel shows: the one picked out of the history, or the newest.
+ *
+ * Falls back to the newest when the viewed entry is gone (it was cleared, or
+ * aged past the limit), so the panel can never point at nothing while the
+ * history still has something to read.
+ */
+export function displayedInsightEntry(state: InsightState): InsightHistoryEntry | null {
+  const [newest] = state.history;
+  if (!newest) return null;
+  if (state.viewingGeneratedAt === null) return newest;
+  return state.history.find((entry) => entry.generatedAt === state.viewingGeneratedAt) ?? newest;
+}
 
 export const formatInsightTime = (timestamp: string | null) => {
   if (!timestamp) return 'Not generated yet';
   return new Date(timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 };
+
+/**
+ * The same instant, but dated — "Oct 12, 9:31 AM".
+ *
+ * `formatInsightTime` shows only the clock, which is all "Last generated" needs.
+ * A list of entries needs more: yesterday 9:31 AM and today 9:31 AM are two
+ * different reports, and without the date they would read as one label.
+ */
+export const formatInsightStamp = (timestamp: string) =>
+  new Date(timestamp).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 /**
  * Ask the backend for an insight report and return it.
@@ -246,10 +321,10 @@ export async function generateInsight(context: InsightRequest): Promise<InsightR
 /**
  * Runs one insight request and folds the outcome back into `InsightState`.
  *
- * Shared by the four sections because they differ only in which figures they
- * send — the loading flag, the error handling, the timestamp and the report all
- * behave identically, and four copies of that is four places for the error path
- * to be forgotten in.
+ * Shared by `useInsightState`, which the three sections use, because they differ
+ * only in which figures they send — the loading flag, the error handling, the
+ * history append and the report all behave identically, and three copies of that
+ * is three places for the error path to be forgotten in.
  *
  * ### Why the failure is stored rather than thrown
  *
@@ -258,6 +333,14 @@ export async function generateInsight(context: InsightRequest): Promise<InsightR
  * an unhandled rejection, and the chart behind it would have no reason to
  * disappear. So it is caught here, turned into a sentence for a person, and put
  * in state for the panel to show.
+ *
+ * ### What the success path writes
+ *
+ * The new report goes to the TOP of the section's history and becomes the one
+ * on screen, even when an older report was being read — what you just asked for
+ * is what you see. `lastGeneratedAt` was a separate field once; it is now the
+ * top of `history`, so there is one source of truth for "when was this
+ * generated" and the history can never disagree with the caption.
  *
  * The message comes from the server where it has one: `describeApiError` prefers
  * the server's own words for a 4xx/5xx and only falls back to the generic
@@ -272,11 +355,12 @@ export async function runInsightRequest(
   setState((previous) => ({ ...previous, isLoading: true, error: null }));
   try {
     const report = await generateInsight(context);
+    const generatedAt = new Date().toISOString();
     setState((previous) => ({
       ...previous,
       isLoading: false,
-      report,
-      lastGeneratedAt: new Date().toISOString(),
+      history: appendInsightHistory(previous.history, { report, generatedAt }),
+      viewingGeneratedAt: generatedAt,
       error: null,
     }));
   } catch (error) {

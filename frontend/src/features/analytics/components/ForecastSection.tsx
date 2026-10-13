@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 import {
   Bar,
   BarChart,
@@ -25,13 +25,11 @@ import {
 } from '../../../shared/components/ui';
 import {
   chartTooltipStyle,
-  createEmptyInsightState,
   getChartColors,
-  runInsightRequest,
-  type InsightState,
   type Period,
 } from './analytics-types';
 import { InsightPanel } from './InsightPanel';
+import { useInsightState } from './insightHistory';
 import { StatTile, StatTileRow } from '../../../shared/components/ui';
 import { PeriodSelector } from './PeriodSelector';
 import { SectionCard } from './SectionCard';
@@ -84,7 +82,7 @@ export function ForecastSection({
   forecastPeriod,
   onForecastPeriodChange,
 }: ForecastSectionProps) {
-  const [forecastInsight, setForecastInsight] = useState<InsightState>(createEmptyInsightState());
+  const forecastInsight = useInsightState('forecast');
   const colors = getChartColors();
 
   const forecastStats = useMemo(() => {
@@ -125,7 +123,7 @@ export function ForecastSection({
   }, [inventoryForecast]);
 
   const generateForecastInsight = useCallback(async () => {
-    await runInsightRequest(
+    await forecastInsight.generate(
       {
         feature: 'forecast',
         horizonDays: inventoryForecast?.horizonDays ?? 0,
@@ -134,9 +132,8 @@ export function ForecastSection({
         itemsToReorder: forecastStats.itemsToReorder,
         leadingItem: forecastStats.leadingItem,
       },
-      setForecastInsight,
     );
-  }, [inventoryForecast?.horizonDays, forecastStats]);
+  }, [forecastInsight.generate, inventoryForecast?.horizonDays, forecastStats]);
 
   return (
     <SectionCard
@@ -146,7 +143,12 @@ export function ForecastSection({
     >
       {isLoading ? <AnalyticsSectionSkeleton chartHeight={390} /> : error ? <ErrorState message={error} /> : !inventoryForecast || inventoryForecast.items.length === 0 ? <p className="text-xs text-ink-gray-6">No inventory forecast data available for this period.</p> : (
         <>
-          <InsightPanel state={forecastInsight} onGenerate={generateForecastInsight} />
+          <InsightPanel
+            state={forecastInsight.state}
+            onGenerate={generateForecastInsight}
+            onClear={forecastInsight.clear}
+            onViewEntry={forecastInsight.view}
+          />
           <div className="my-4">
             <StatTileRow columns={4}>
               <StatTile label="Forecast demand" value={forecastStats.totalDemand.toLocaleString()} />

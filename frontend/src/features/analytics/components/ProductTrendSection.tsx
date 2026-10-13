@@ -27,15 +27,13 @@ import {
 import {
   chartTooltipItemStyle,
   chartTooltipStyle,
-  createEmptyInsightState,
   currentPeriodLabel,
   getChartColors,
   periodLabel,
-  runInsightRequest,
-  type InsightState,
   type Period,
 } from './analytics-types';
 import { InsightPanel } from './InsightPanel';
+import { useInsightState } from './insightHistory';
 import { StatTile, StatTileRow } from '../../../shared/components/ui';
 import { PeriodSelector } from './PeriodSelector';
 import { SectionCard } from './SectionCard';
@@ -56,7 +54,7 @@ export function ProductTrendSection({
   onTrendPeriodChange,
 }: ProductTrendSectionProps) {
   const [trendSelection, setTrendSelection] = useState('');
-  const [trendInsight, setTrendInsight] = useState<InsightState>(createEmptyInsightState());
+  const trendInsight = useInsightState('trend');
   const colors = getChartColors();
 
   const trendBucketLabels = useMemo(() => productTrends?.buckets.map((b) => b.label) ?? [], [productTrends]);
@@ -91,11 +89,10 @@ export function ProductTrendSection({
   const inProgressSegment = safeTrendSelection !== '' && safeTrendSelection === currentPeriodLabel(trendPeriod, new Date());
 
   const generateTrendInsight = useCallback(async () => {
-    await runInsightRequest(
+    await trendInsight.generate(
       { feature: 'trend', totalUnits: productTrendSummary.totalUnits, leadingProduct: productTrendSummary.leadingProduct?.label ?? '-', leadingUnits: productTrendSummary.leadingProduct?.units ?? 0, lowestProduct: productTrendSummary.lowestProduct?.label ?? '-' },
-      setTrendInsight,
     );
-  }, [productTrendSummary.totalUnits, productTrendSummary.leadingProduct?.label, productTrendSummary.leadingProduct?.units, productTrendSummary.lowestProduct?.label]);
+  }, [trendInsight.generate, productTrendSummary.totalUnits, productTrendSummary.leadingProduct?.label, productTrendSummary.leadingProduct?.units, productTrendSummary.lowestProduct?.label]);
 
   return (
     <SectionCard
@@ -105,7 +102,12 @@ export function ProductTrendSection({
     >
       {isLoading ? <AnalyticsSectionSkeleton chartHeight={380} /> : error ? <ErrorState message={error} /> : productTrendData.length === 0 ? <p className="text-xs text-ink-gray-6">No product sales data available for this period.</p> : (
         <>
-          <InsightPanel state={trendInsight} onGenerate={generateTrendInsight} />
+          <InsightPanel
+            state={trendInsight.state}
+            onGenerate={generateTrendInsight}
+            onClear={trendInsight.clear}
+            onViewEntry={trendInsight.view}
+          />
           <div className="my-4">
             <StatTileRow columns={4}>
               <StatTile label="Total Units" value={productTrendSummary.totalUnits.toLocaleString()} />

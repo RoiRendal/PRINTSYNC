@@ -17,16 +17,14 @@ import {
   chartTooltipItemStyle,
   chartTooltipStyle,
   comparisonFigures,
-  createEmptyInsightState,
   currentPeriodLabel,
   getChartColors,
   money,
   periodNoun,
-  runInsightRequest,
-  type InsightState,
   type Period,
 } from './analytics-types';
 import { InsightPanel } from './InsightPanel';
+import { useInsightState } from './insightHistory';
 import { PeriodSelector } from './PeriodSelector';
 import { SectionCard } from './SectionCard';
 
@@ -61,7 +59,7 @@ export function SalesComparisonSection({
 }: SalesComparisonSectionProps) {
   const [selectionA, setSelectionA] = useState('');
   const [selectionB, setSelectionB] = useState('');
-  const [salesInsight, setSalesInsight] = useState<InsightState>(createEmptyInsightState());
+  const salesInsight = useInsightState('sales');
   const colors = getChartColors();
 
   const salesBucketLabels = useMemo(() => salesTimeline?.buckets.map((b) => b.label) ?? [], [salesTimeline]);
@@ -98,7 +96,7 @@ export function SalesComparisonSection({
   );
 
   const generateSalesInsight = useCallback(async () => {
-    await runInsightRequest(
+    await salesInsight.generate(
       {
         feature: 'sales',
         totalA,
@@ -110,9 +108,8 @@ export function SalesComparisonSection({
         selectionA: safeSelectionA,
         selectionB: safeSelectionB,
       },
-      setSalesInsight,
     );
-  }, [totalA, totalB, growth, safeSelectionA, safeSelectionB]);
+  }, [salesInsight.generate, totalA, totalB, growth, safeSelectionA, safeSelectionB]);
 
   /** Two periods of sales are the minimum a comparison can be built from. */
   const hasComparablePeriods = salesBucketLabels.length >= 2;
@@ -152,7 +149,12 @@ export function SalesComparisonSection({
                 {safeSelectionB === inProgressLabel && <p className="text-2xs text-ink-gray-6">In progress — sales so far, not the full period.</p>}
               </div>
             </div>
-            <InsightPanel state={salesInsight} onGenerate={generateSalesInsight} />
+            <InsightPanel
+              state={salesInsight.state}
+              onGenerate={generateSalesInsight}
+              onClear={salesInsight.clear}
+              onViewEntry={salesInsight.view}
+            />
           </>
         )}
       </SectionCard>
