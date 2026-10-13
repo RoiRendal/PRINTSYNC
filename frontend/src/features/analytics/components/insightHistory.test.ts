@@ -1,28 +1,36 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
-import { analyticsApi } from '../api/analyticsApi';
-import {
-  loadInsightHistory,
-  saveInsightHistory,
-  useInsightState,
-} from './insightHistory';
-import {
-  INSIGHT_HISTORY_LIMIT,
-  type InsightHistoryEntry,
-  type InsightReport,
-} from './analytics-types';
+import type { InsightFeature, InsightHistoryRecord, InsightReport } from '@printsync/shared-types';
+import { useInsightState } from './insightHistory';
 
 /*
- * `useInsightState` ends at the HTTP client on the way out and at
- * `localStorage` on the way down. The client is mocked; the store is the real
- * jsdom one, because surviving a reload IS the behaviour under test — mocking
- * `localStorage` would test the mock.
+ * `useInsightState` is now a live view over three endpoints, so the API client
+ * is the seam and is mocked whole. What these tests protect is the CONTRACT
+ * between the hook and those endpoints, which is the whole upgrade:
+ *
+ *   - the panel's history is the server's, read on mount — the same rows the
+ *     "View History" page pages through, so a reload re-reads them and there
+ *     is no browser-local copy to disagree;
+ *   - a generation prepends the SAVED ROW the server returns (its id, its
+ *     timestamp), not a locally-constructed one;
+ *   - "Clear Insights" asks the server to delete and only then resets, so a
+ *     failed delete leaves the history on screen instead of lying;
+ *   - the localStorage history PR #141 shipped is removed on mount, so a
+ *     later build cannot resurrect rows the database never held.
  */
 vi.mock('../api/analyticsApi', () => ({
-  analyticsApi: { insight: vi.fn() },
+  analyticsApi: {
+    insight: vi.fn(),
+    insightHistory: vi.fn(),
+    clearInsights: vi.fn(),
+  },
 }));
 
+import { analyticsApi } from '../api/analyticsApi';
+
 const insightCall = vi.mocked(analyticsApi.insight);
+const listCall = vi.mocked(analyticsApi.insightHistory);
+const clearCall = vi.mocked(analyticsApi.clearInsights);
 
 const REPORT: InsightReport = {
   overview: 'Revenue rose week over week.',
@@ -32,189 +40,167 @@ const REPORT: InsightReport = {
   confidence: 82.5,
 };
 
-const ENTRY_A: InsightHistoryEntry = { report: REPORT, generatedAt: '2026-10-10T01:00:00.000Z' };
-const ENTRY_B: InsightHistoryEntry = {
-  report: { ...REPORT, overview: 'A later look, with different figures.' },
-  generatedAt: '2026-10-12T01:00:00.000Z',
-};
+const record = (
+  id: string,
+  overview: string,
+  createdAt: string,
+  feature: InsightFeature = 'sales',
+): InsightHistoryRecord => ({
+  id,
+  feature,
+  report: { ...REPORT, overview },
+  branchId: null,
+  createdBy: 'profile-1',
+  createdByName: 'Owner',
+  createdAt,
+});
 
-const KEY_SALES = 'printsync.analyticsInsights.sales';
-const KEY_TREND = 'printsync.analyticsInsights.trend';
+const RECORD_A = record('insight-1', 'First look.', '2026-10-10T01:00:00.000Z');
+const RECORD_B = record('insight-2', 'A later look.', '2026-10-12T01:00:00.000Z');
 
-describe('the saved insight history survives a reload', () => {
+/** One page of the history endpoint, as the server shapes it. */
+function page(items: InsightHistoryRecord[]) {
+  return { items, page: 1, pageSize: 50, total: items.length };
+}
+
+const SALES_CONTEXT = {
+  feature: 'sales',
+  totalA: 5818,
+  totalB: 6535,
+  growth: 12.3,
+  selectionA: '2026 W36',
+  selectionB: '2026 W37',
+} as const;
+
+describe('useInsightState — the history is the database\'s, not the browser\'s', () => {
   beforeEach(() => {
     window.localStorage.clear();
     insightCall.mockReset();
+    listCall.mockReset();
+    clearCall.mockReset();
+    listCall.mockResolvedValue(page([]));
   });
 
-  /**
-   * What this file protects, in one sentence: the report a manager generates
-   * is still there after a refresh or a full reload, and disappears only when
-   * "Clear Insights" is pressed.
-   *
-   * The pieces: the storage read/write must tolerate whatever is in
-   * localStorage (an older build's payload, a stray devtools edit), each
-   * feature's history is its own, and the hook must rehydrate the newest
-   * report rather than a blank panel.
-   */
+  it('reads the saved history on mount, newest first', async () => {
+    listCall.mockResolvedValue(page([RECORD_B, RECORD_A]));
 
-  it('starts empty when nothing is stored', () => {
     const { result } = renderHook(() => useInsightState('sales'));
+    await act(async () => {});
 
+    expect(listCall).toHaveBeenCalledWith('sales', 1, 50, undefined);
+    expect(result.current.state.history).toEqual([RECORD_B, RECORD_A]);
+    // The newest report is the one on screen, so a reload shows what the last
+    // generation produced.
+    expect(result.current.state.viewingId).toBeNull();
+    expect(result.current.isLoadingHistory).toBe(false);
+  });
+
+  it('passes the branch scope through, so the history matches the data beside it', async () => {
+    const { result } = renderHook(() => useInsightState('sales', 'branch-bal'));
+
+    expect(listCall).toHaveBeenCalledWith('sales', 1, 50, 'branch-bal');
+    await act(async () => {});
     expect(result.current.state.history).toEqual([]);
+  });
+
+  it('reports a failed read as one line and keeps the section usable', async () => {
+    listCall.mockRejectedValue(new Error('503'));
+    const { result } = renderHook(() => useInsightState('sales'));
+    await act(async () => {});
+
+    expect(result.current.historyError).not.toBeNull();
+    expect(result.current.state.history).toEqual([]);
+    // The chart behind the panel is unaffected; generate still works.
     expect(result.current.state.error).toBeNull();
   });
 
-  it('rehydrates the saved history, newest first, showing the newest report', () => {
-    window.localStorage.setItem(KEY_SALES, JSON.stringify([ENTRY_B, ENTRY_A]));
-
+  it('prepends the saved row a generation returns', async () => {
     const { result } = renderHook(() => useInsightState('sales'));
+    await act(async () => {});
 
-    expect(result.current.state.history).toEqual([ENTRY_B, ENTRY_A]);
-    expect(result.current.state.viewingGeneratedAt).toBe(ENTRY_B.generatedAt);
-  });
-
-  it('persists each generated report, so a reload finds every instance', async () => {
-    insightCall.mockResolvedValueOnce(REPORT);
-
-    const { result } = renderHook(() => useInsightState('sales'));
+    const saved = record('insight-3', 'Fresh.', '2026-10-13T01:00:00.000Z');
+    insightCall.mockResolvedValue(saved);
     await act(async () => {
-      await result.current.generate({
-        feature: 'sales',
-        totalA: 5818,
-        totalB: 6535,
-        growth: 12.3,
-        selectionA: '2026 W36',
-        selectionB: '2026 W37',
-      });
+      await result.current.generate(SALES_CONTEXT);
     });
 
-    expect(result.current.state.history).toHaveLength(1);
-    const stored = loadInsightHistory('sales');
-    expect(stored).toEqual(result.current.state.history);
-
-    // A remount is what a browser tab reloading is.
-    const reloaded = renderHook(() => useInsightState('sales'));
-    expect(reloaded.result.current.state.history).toEqual(stored);
-  });
-
-  it('keeps features separate: the sales history is not the trend history', async () => {
-    window.localStorage.setItem(KEY_TREND, JSON.stringify([ENTRY_A]));
-
-    const { result } = renderHook(() => useInsightState('sales'));
-
-    expect(result.current.state.history).toEqual([]);
-    expect(loadInsightHistory('trend')).toEqual([ENTRY_A]);
+    expect(result.current.state.history).toEqual([saved]);
+    expect(result.current.state.viewingId).toBe('insight-3');
     expect(result.current.state.isLoading).toBe(false);
   });
 
-  it('shows an older report when one is picked from the history', () => {
-    window.localStorage.setItem(KEY_SALES, JSON.stringify([ENTRY_B, ENTRY_A]));
-
+  it('shows a sentence and no history change when a generation fails', async () => {
+    listCall.mockResolvedValue(page([RECORD_B, RECORD_A]));
     const { result } = renderHook(() => useInsightState('sales'));
-    act(() => {
-      result.current.view(ENTRY_A.generatedAt);
+    await act(async () => {});
+
+    insightCall.mockRejectedValue(new Error('503'));
+    await act(async () => {
+      await result.current.generate(SALES_CONTEXT);
     });
 
-    expect(result.current.state.viewingGeneratedAt).toBe(ENTRY_A.generatedAt);
-    // The newest report stays the newest — viewing is a lens, not a reorder.
-    // `toEqual`, not `toBe`: the reloaded entries were parsed from the JSON
-    // copy, so they are equal to the fixtures but not the same objects.
-    expect(result.current.state.history[0]).toEqual(ENTRY_B);
+    expect(result.current.state.error).not.toBeNull();
+    // The reports already saved are still there — a failed call adds nothing.
+    expect(result.current.state.history).toEqual([RECORD_B, RECORD_A]);
   });
 
-  it('ignores a pick for an entry the history does not have', () => {
-    window.localStorage.setItem(KEY_SALES, JSON.stringify([ENTRY_B]));
-
+  it('clears through the server, and only then resets the panel', async () => {
+    listCall.mockResolvedValue(page([RECORD_B, RECORD_A]));
+    clearCall.mockResolvedValue({ deleted: 2 });
     const { result } = renderHook(() => useInsightState('sales'));
-    act(() => {
-      result.current.view('2026-01-01T01:00:00.000Z');
+    await act(async () => {});
+
+    await act(async () => {
+      await result.current.clear();
     });
 
-    expect(result.current.state.viewingGeneratedAt).toBe(ENTRY_B.generatedAt);
-  });
-
-  it('clears the history from memory AND storage when Clear Insights is pressed', () => {
-    window.localStorage.setItem(KEY_SALES, JSON.stringify([ENTRY_B, ENTRY_A]));
-
-    const { result } = renderHook(() => useInsightState('sales'));
-    act(() => {
-      result.current.clear();
-    });
-
+    expect(clearCall).toHaveBeenCalledWith('sales', undefined);
     expect(result.current.state.history).toEqual([]);
-    expect(result.current.state.viewingGeneratedAt).toBeNull();
-    expect(window.localStorage.getItem(KEY_SALES)).toBeNull();
-
-    // The reload after a clear must come back empty, not resurrect the reports.
-    const reloaded = renderHook(() => useInsightState('sales'));
-    expect(reloaded.result.current.state.history).toEqual([]);
-  });
-});
-
-describe('loadInsightHistory refuses what it cannot use', () => {
-  beforeEach(() => {
-    window.localStorage.clear();
+    expect(result.current.state.viewingId).toBeNull();
   });
 
-  it('returns an empty list when the key is absent', () => {
-    expect(loadInsightHistory('forecast')).toEqual([]);
-  });
+  it('keeps the history on screen when the clear fails', async () => {
+    // The delete did not happen, so the rows are still there. A panel that
+    // emptied itself anyway would be lying about what the database holds.
+    listCall.mockResolvedValue(page([RECORD_B, RECORD_A]));
+    clearCall.mockRejectedValue(new Error('503'));
+    const { result } = renderHook(() => useInsightState('sales'));
+    await act(async () => {});
 
-  it('returns an empty list for text that is not JSON', () => {
-    window.localStorage.setItem(KEY_SALES, '{not json');
-    expect(loadInsightHistory('sales')).toEqual([]);
-  });
-
-  it('returns an empty list for JSON that is not a list', () => {
-    window.localStorage.setItem(KEY_SALES, JSON.stringify({ history: [ENTRY_A] }));
-    expect(loadInsightHistory('sales')).toEqual([]);
-  });
-
-  it('drops entries whose report is the wrong shape', () => {
-    const broken = { report: { overview: 'Missing every other field.' }, generatedAt: '2026-10-12T01:00:00.000Z' };
-    window.localStorage.setItem(KEY_SALES, JSON.stringify([broken, ENTRY_A]));
-
-    expect(loadInsightHistory('sales')).toEqual([ENTRY_A]);
-  });
-
-  it('drops entries whose timestamp cannot be read', () => {
-    const broken = { report: REPORT, generatedAt: 'last tuesday' };
-    window.localStorage.setItem(KEY_SALES, JSON.stringify([broken, ENTRY_A]));
-
-    expect(loadInsightHistory('sales')).toEqual([ENTRY_A]);
-  });
-
-  it('caps what it loads at the history limit', () => {
-    const many = Array.from({ length: INSIGHT_HISTORY_LIMIT + 20 }, (_, index) => ({
-      report: REPORT,
-      generatedAt: new Date(Date.UTC(2026, 9, 1, 0, 0, index)).toISOString(),
-    }));
-    window.localStorage.setItem(KEY_SALES, JSON.stringify(many));
-
-    expect(loadInsightHistory('sales')).toHaveLength(INSIGHT_HISTORY_LIMIT);
-  });
-});
-
-describe('saveInsightHistory round-trips what it is given', () => {
-  beforeEach(() => {
-    window.localStorage.clear();
-  });
-
-  it('writes the entries back in the same order', () => {
-    saveInsightHistory('sales', [ENTRY_B, ENTRY_A]);
-
-    expect(loadInsightHistory('sales')).toEqual([ENTRY_B, ENTRY_A]);
-  });
-
-  it('survives storage being unavailable without throwing', () => {
-    // A full or blocked store (quota, private browsing) must not break the
-    // panel — the report is readable for this session regardless.
-    const setItem = vi.spyOn(window.localStorage, 'setItem').mockImplementation(() => {
-      throw new Error('QuotaExceededError');
+    await act(async () => {
+      await result.current.clear();
     });
 
-    expect(() => saveInsightHistory('sales', [ENTRY_A])).not.toThrow();
-    setItem.mockRestore();
+    expect(result.current.state.history).toEqual([RECORD_B, RECORD_A]);
+    expect(result.current.state.error).not.toBeNull();
+  });
+
+  it('views an older report by its row id, and ignores an id it does not have', async () => {
+    listCall.mockResolvedValue(page([RECORD_B, RECORD_A]));
+    const { result } = renderHook(() => useInsightState('sales'));
+    await act(async () => {});
+
+    act(() => {
+      result.current.view('insight-1');
+    });
+    expect(result.current.state.viewingId).toBe('insight-1');
+
+    act(() => {
+      result.current.view('insight-does-not-exist');
+    });
+    expect(result.current.state.viewingId).toBe('insight-1');
+  });
+
+  it('removes the browser-only history PR #141 left behind', async () => {
+    window.localStorage.setItem('printsync.analyticsInsights.sales', '[{"report":{"overview":"old"}}]');
+    window.localStorage.setItem('printsync.analyticsInsights.forecast', '[]');
+
+    renderHook(() => useInsightState('sales'));
+    await act(async () => {});
+
+    // Gone from every feature's key, not just this section's: a later build
+    // that still read them would resurrect a history the database never held.
+    expect(window.localStorage.getItem('printsync.analyticsInsights.sales')).toBeNull();
+    expect(window.localStorage.getItem('printsync.analyticsInsights.forecast')).toBeNull();
   });
 });

@@ -27,6 +27,7 @@ export default function ProductTrendPage() {
         isLoading={isLoading}
         trendPeriod={period}
         onTrendPeriodChange={setPeriod}
+        branchScope={branchScope}
       />
     </div>
   );

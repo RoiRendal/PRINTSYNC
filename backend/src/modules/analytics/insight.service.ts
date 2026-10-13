@@ -1,5 +1,18 @@
 import { AppError } from '../../shared/errors.js';
 import { generateGeminiContent, GeminiUnavailableError } from '../../integrations/gemini/client.js';
+// ⚠ Only TYPE imports from `@printsync/shared-types` — never a value import.
+// The package is a type-only dependency: the backend declares no runtime
+// dependency on it and does not resolve it, so importing a value compiles under
+// `tsx` (which honours tsconfig paths) and then fails from `dist` at runtime.
+//
+// `InsightFeature` and `InsightReport` moved here when the insight history got
+// a database table: the report is now stored by one side and rendered by two,
+// so the contract package owns the shape, exactly as it does for
+// `AuditLogRecord`. Re-exported below so this module's existing importers —
+// and the route's `satisfies` check against `InsightContext` — keep working.
+import type { InsightFeature, InsightReport } from '@printsync/shared-types';
+
+export type { InsightFeature, InsightReport };
 
 /**
  * Turns statistics the system has **already computed** into a short written
@@ -37,31 +50,6 @@ import { generateGeminiContent, GeminiUnavailableError } from '../../integration
  * purpose-built rather than a table dump, and the reason a caller must map
  * fields by hand rather than pass a row through.
  */
-
-/**
- * The analytics sections that offer an insight report.
- *
- * One per clause of Objective 3: historical sales, product demand trends, and
- * the inventory forecast. A `profit` category used to sit here; it was removed
- * with the Profit Margin panel, because the thesis names neither profit nor
- * margin and the panel was the only source of its figures.
- */
-export type InsightFeature = 'sales' | 'trend' | 'forecast';
-
-/**
- * The report shape the frontend already renders.
- *
- * Unchanged from the client-side template it replaces, so the UI needs no
- * contract change — `keyFindings` is a fixed three, because the panel renders it
- * as a three-item list and a variable length would silently reflow the card.
- */
-export interface InsightReport {
-  overview: string;
-  keyFindings: [string, string, string];
-  riskWatchout: string;
-  recommendedAction: string;
-  confidence: number;
-}
 
 /**
  * The numbers one section may send, per the B3 rule above.

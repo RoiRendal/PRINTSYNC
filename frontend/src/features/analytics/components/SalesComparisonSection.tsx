@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Bar,
   BarChart,
@@ -34,6 +35,12 @@ interface SalesComparisonSectionProps {
   isLoading: boolean;
   salesPeriod: Period;
   onSalesPeriodChange: (period: Period) => void;
+  /**
+   * The branch the figures are about, from the layout's selector. Handed to
+   * `useInsightState` so the saved history describes the data beside it — a
+   * head-office reader on Balayan's numbers gets Balayan's reports.
+   */
+  branchScope?: string;
 }
 
 /**
@@ -56,10 +63,12 @@ export function SalesComparisonSection({
   isLoading,
   salesPeriod,
   onSalesPeriodChange,
+  branchScope,
 }: SalesComparisonSectionProps) {
   const [selectionA, setSelectionA] = useState('');
   const [selectionB, setSelectionB] = useState('');
-  const salesInsight = useInsightState('sales');
+  const salesInsight = useInsightState('sales', branchScope);
+  const navigate = useNavigate();
   const colors = getChartColors();
 
   const salesBucketLabels = useMemo(() => salesTimeline?.buckets.map((b) => b.label) ?? [], [salesTimeline]);
@@ -154,6 +163,8 @@ export function SalesComparisonSection({
               onGenerate={generateSalesInsight}
               onClear={salesInsight.clear}
               onViewEntry={salesInsight.view}
+              onViewHistory={() => navigate('/analytics/sales/history')}
+              historyError={salesInsight.historyError}
             />
           </>
         )}

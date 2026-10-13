@@ -26,6 +26,7 @@ export default function ForecastPage() {
         isLoading={isLoading}
         forecastPeriod={period}
         onForecastPeriodChange={setPeriod}
+        branchScope={branchScope}
       />
     </div>
   );

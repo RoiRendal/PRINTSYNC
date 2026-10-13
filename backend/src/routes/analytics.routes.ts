@@ -14,6 +14,11 @@ import {
   generateInsightReport,
   type InsightContext,
 } from '../modules/analytics/insight.service.js';
+import {
+  clearInsightHistory,
+  listInsightHistory,
+  saveInsightReport,
+} from '../modules/analytics/insightHistory.service.js';
 import { AppError } from '../shared/errors.js';
 import {
   ALL_BRANCHES,
@@ -279,17 +284,40 @@ export { ALL_BRANCHES };
  * with a scope it may not have. (The figures themselves are the caller's to
  * send; the AI is not a data source and returns no rows from any branch.)
  *
+ * ### The one write
+ *
+ * The generated report is stored in `insight_reports` before it is returned —
+ * this endpoint is the only writer of that table, and the row is stamped with
+ * the branch the request is ABOUT (`null` for the combined view, stored as null
+ * rather than guessed) and the account that pressed the button. The history
+ * the panel shows and the history the "View History" page pages through are
+ * the same rows, so they cannot disagree; and a failed save fails the request,
+ * because a report that exists only in this one response would vanish from the
+ * history the moment the reader reloads — the localStorage bug this table
+ * replaced, one layer down.
+ *
  * ### Failure modes, and why they are distinct
  *
  *   - `400 INVALID_ANALYTICS_QUERY` — the body does not match a known feature.
  *   - `503 AI_NOT_CONFIGURED`     — no `GEMINI_API_KEY` in this environment.
  *   - `503 AI_SERVICE_UNAVAILABLE`— the whole model chain was out of quota.
  *   - `502 AI_RESPONSE_INVALID`   — the model answered, but not usably.
+ *   - `503 INSIGHT_HISTORY_WRITE_FAILED` — the report was generated but could
+ *     not be stored, so it is not returned either. Nothing is cached in the
+ *     browser to paper over it.
  *
  * The 5xx codes are deliberate: nothing was written, but the caller cannot fix
  * any of them by changing the request, and the frontend shows "temporarily
  * unavailable" rather than a validation message that would blame the user.
  */
+const insightFeatureSchema = z.enum(['sales', 'trend', 'forecast']);
+
+const insightHistoryQuerySchema = z.object({
+  feature: insightFeatureSchema,
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(20),
+});
+
 analyticsRouter.post('/insights', authenticate, requirePermission('analytics.read'), async (request, response) => {
   const parsed = insightBodySchema.safeParse(request.body);
   if (!parsed.success) {
@@ -298,7 +326,87 @@ analyticsRouter.post('/insights', authenticate, requirePermission('analytics.rea
 
   // Resolved on the server from the session. Reading a branch from the body
   // would be the exact defect `scripts/check-branch-source.mjs` exists to catch.
-  effectiveBranch(request);
+  const branch = effectiveBranch(request);
+  const report = await generateInsightReport(parsed.data);
 
-  sendSuccess(response, await generateInsightReport(parsed.data));
+  /*
+   * The actor. `authenticate` has already refused a request without one, so
+   * this guard names an unreachable state rather than covering a real path —
+   * but `request.auth` is optional in the Express type, and inserting an empty
+   * string into a uuid column would fail as an opaque database error instead
+   * of the sentence it deserves.
+   */
+  const createdBy = request.auth?.profile.id;
+  if (!createdBy) {
+    throw new AppError(403, 'PROFILE_NOT_PROVISIONED', 'The authenticated user has not been provisioned.');
+  }
+
+  sendSuccess(
+    response,
+    await saveInsightReport(getSupabase(), {
+      feature: parsed.data.feature,
+      report,
+      branchScope: branch.branchId,
+      createdBy,
+    }),
+  );
+});
+
+/**
+ * The insight history for one section — the table behind "View History".
+ *
+ * ### The same branch answer as every other analytics read
+ *
+ * `effectiveBranch` resolves the scope from the session and the head-office
+ * `?branch=` selector, exactly as the summary, timeline, trends and forecast
+ * endpoints do, and the service applies it as an equality predicate. There is
+ * deliberately no "every branch" mode here: the page sits under the same
+ * layout as the section it belongs to, with the same selector, and a reader
+ * who switched to Balayan's numbers sees Balayan's history. The combined
+ * (`?branch=all`) view shows the reports generated in the combined view —
+ * `branch_id is null` — which is the honest set, not a silent widening.
+ *
+ * ### Why GET and DELETE share a schema
+ *
+ * Both are scoped by feature and branch, so the "Clear Insights" button can
+ * only ever delete what the list beside it shows. A clear that removed more
+ * than the list returns would drop rows the reader can still see; one that
+ * removed less would leave the history looking unchanged after being cleared.
+ */
+analyticsRouter.get('/insights', authenticate, requirePermission('analytics.read'), async (request, response) => {
+  const parsed = insightHistoryQuerySchema.safeParse(request.query);
+  if (!parsed.success) {
+    throw new AppError(400, 'INVALID_ANALYTICS_QUERY', 'The insight history query is not valid.');
+  }
+
+  // Resolved on the server from the session — the same sanctioned read every
+  // analytics route uses, never a branch off the query string.
+  const branch = effectiveBranch(request);
+
+  sendSuccess(
+    response,
+    await listInsightHistory(getSupabase(), {
+      feature: parsed.data.feature,
+      page: parsed.data.page,
+      pageSize: parsed.data.pageSize,
+      branchScope: branch.branchId,
+    }),
+  );
+});
+
+analyticsRouter.delete('/insights', authenticate, requirePermission('analytics.read'), async (request, response) => {
+  const parsed = insightFeatureSchema.safeParse(request.query.feature);
+  if (!parsed.success) {
+    throw new AppError(400, 'INVALID_ANALYTICS_QUERY', 'The insight history query is not valid.');
+  }
+
+  const branch = effectiveBranch(request);
+
+  sendSuccess(
+    response,
+    await clearInsightHistory(getSupabase(), {
+      feature: parsed.data,
+      branchScope: branch.branchId,
+    }),
+  );
 });

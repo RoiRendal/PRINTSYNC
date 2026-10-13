@@ -16,6 +16,7 @@ const Analytics = lazy(() => import('../features/analytics/pages/AnalyticsPage')
 const SalesPerformance = lazy(() => import('../features/analytics/pages/SalesPerformancePage'));
 const ProductTrends = lazy(() => import('../features/analytics/pages/ProductTrendPage'));
 const AnalyticsForecast = lazy(() => import('../features/analytics/pages/ForecastPage'));
+const InsightHistory = lazy(() => import('../features/analytics/pages/InsightHistoryPage'));
 const UserManagement = lazy(() => import('../features/users/pages/UserManagementPage'));
 const Orders = lazy(() => import('../features/orders/pages/OrdersPage'));
 const Settings = lazy(() => import('../features/settings/pages/SettingsPage'));
@@ -105,13 +106,16 @@ export default function App() {
               <Route path="/inventory" element={<RequirePageAccess><Inventory /></RequirePageAccess>} />
               <Route path="/pos" element={<RequirePageAccess><POS /></RequirePageAccess>} />
               {/*
-                Analytics is a parent route with four screens under it: the index,
-                then one per objective. The guard sits on the PARENT so all four
-                are covered by one check — and `RequirePageAccess` reads the full
-                location, so a child resolves through `getPageAccessKey`'s parent
-                lookup to the same `analytics` key. Without that lookup a child
-                would resolve to `undefined`, which `canAccess` reads as "allowed",
-                and a staff account could have opened one by typing its address.
+                Analytics is a parent route with seven screens under it: the
+                index, one per objective, and one history page per objective —
+                where every generated insight for that section is listed. The
+                guard sits on the PARENT so all of them are covered by one
+                check — and `RequirePageAccess` reads the full location, so a
+                child resolves through `getPageAccessKey`'s parent lookup to
+                the same `analytics` key. Without that lookup a child would
+                resolve to `undefined`, which `canAccess` reads as "allowed",
+                and a staff account could have opened one by typing its
+                address.
 
                 None of these children is a `NAV_ITEMS` entry: that array is both
                 the sidebar's contents and the access vocabulary, and a sub-page
@@ -122,6 +126,45 @@ export default function App() {
                 <Route path="sales" element={<SalesPerformance />} />
                 <Route path="products" element={<ProductTrends />} />
                 <Route path="forecast" element={<AnalyticsForecast />} />
+                {/*
+                  The history pages. One shared component, three features — the
+                  table is identical and only the rows behind it differ. Each is
+                  addressed by the section it belongs to, matching the paths the
+                  panel's "View History" button navigates to.
+                */}
+                <Route
+                  path="sales/history"
+                  element={
+                    <InsightHistory
+                      feature="sales"
+                      title="Sales comparison — generated insights"
+                      backTo="/analytics/sales"
+                      backLabel="Back to Comparative Sales Performance"
+                    />
+                  }
+                />
+                <Route
+                  path="products/history"
+                  element={
+                    <InsightHistory
+                      feature="trend"
+                      title="Product trends — generated insights"
+                      backTo="/analytics/products"
+                      backLabel="Back to Product Trend Identification"
+                    />
+                  }
+                />
+                <Route
+                  path="forecast/history"
+                  element={
+                    <InsightHistory
+                      feature="forecast"
+                      title="Inventory forecast — generated insights"
+                      backTo="/analytics/forecast"
+                      backLabel="Back to Inventory Requirements Forecast"
+                    />
+                  }
+                />
               </Route>
               <Route path="/customers" element={<RequirePageAccess><Customers /></RequirePageAccess>} />
               <Route path="/users" element={<RequirePageAccess><UserManagement /></RequirePageAccess>} />

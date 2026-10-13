@@ -1,4 +1,14 @@
 import { apiClient, type ApiClient } from '../../../shared/api/client';
+// ⚠ Type-only. `@printsync/shared-types` is the published contract — the report
+// shape now lives there too, because the backend stores it and two screens
+// render it. Vite has no alias for the package on purpose, so a value import
+// would fail the build; types are erased and there is nothing to resolve.
+import type {
+  ClearInsightHistoryResult,
+  InsightFeature,
+  InsightHistoryRecord,
+  ListInsightHistoryResult,
+} from '@printsync/shared-types';
 
 export interface AnalyticsSummary {
   range: { from: string; to: string };
@@ -118,15 +128,6 @@ export type InsightRequest =
       leadingItem: string;
     };
 
-/** The report shape the panel renders — identical to the backend's. */
-export interface InsightReportResponse {
-  overview: string;
-  keyFindings: [string, string, string];
-  riskWatchout: string;
-  recommendedAction: string;
-  confidence: number;
-}
-
 /**
  * The branch a request is *about*. `undefined` means "the caller's own branch" —
  * the server decides, and for staff that is the only thing it will ever return.
@@ -167,12 +168,38 @@ export function createAnalyticsApi(client: ApiClient = apiClient) {
      * computed and is displaying; the server never re-derives them, so the report
      * can never describe numbers that disagree with the screen behind it.
      *
+     * The response is the SAVED ROW, not just the report: the server stores every
+     * generated report in the database before returning it, so what the panel
+     * shows and what the "View History" page lists are the same rows and cannot
+     * drift apart. A failed save fails the request rather than returning a
+     * report that would vanish on reload.
+     *
      * Note what the body does **not** contain: a branch. The server resolves that
      * from the caller's session, exactly as every other analytics route does, so
      * this request cannot widen what it is allowed to see.
      */
     insight: (context: InsightRequest) =>
-      client.post<InsightReportResponse, InsightRequest>('/analytics/insights', context),
+      client.post<InsightHistoryRecord, InsightRequest>('/analytics/insights', context),
+    /**
+     * One section's insight history — the table behind "View History", and the
+     * same rows the section panel's picker reads.
+     *
+     * Scoped by the server from the caller's session and the head-office
+     * `?branch=` selector, like every other analytics read: a manager who
+     * switched to Balayan's numbers gets Balayan's history, and the combined
+     * view gets only the reports generated in it.
+     */
+    insightHistory: (feature: InsightFeature, page: number, pageSize: number, branch: BranchScope = undefined) =>
+      client.get<ListInsightHistoryResult>(
+        `/analytics/insights?feature=${feature}&page=${page}&pageSize=${pageSize}${branchParam(branch)}`,
+      ),
+    /**
+     * "Clear Insights" — deletes this section's saved history in the resolved
+     * branch scope, which is exactly what the list beside the button shows.
+     * The response reports how many rows were removed.
+     */
+    clearInsights: (feature: InsightFeature, branch: BranchScope = undefined) =>
+      client.delete<ClearInsightHistoryResult>(`/analytics/insights?feature=${feature}${branchParam(branch)}`),
   };
 }
 

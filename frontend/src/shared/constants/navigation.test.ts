@@ -49,6 +49,15 @@ describe('getPageAccessKey — a nested path inherits its parent', () => {
     expect(getPageAccessKey('/analytics/forecast')).toBe('analytics');
   });
 
+  it('resolves an insight history page to the analytics key', () => {
+    // Two levels deep — the guard is about the parent, so the history pages are
+    // covered by the same check as the section they belong to, with no separate
+    // grant and no way to type the address past it.
+    expect(getPageAccessKey('/analytics/sales/history')).toBe('analytics');
+    expect(getPageAccessKey('/analytics/products/history')).toBe('analytics');
+    expect(getPageAccessKey('/analytics/forecast/history')).toBe('analytics');
+  });
+
   it('survives a trailing slash on the parent', () => {
     expect(getPageAccessKey('/analytics/')).toBe('analytics');
   });

@@ -29,6 +29,7 @@ export default function SalesPerformancePage() {
         isLoading={isLoading}
         salesPeriod={period}
         onSalesPeriodChange={setPeriod}
+        branchScope={branchScope}
       />
     </div>
   );
