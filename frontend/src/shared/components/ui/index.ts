@@ -34,6 +34,8 @@ export type { StatusLabelProps } from './StatusLabel';
 export { Stepper } from './Stepper';
 export type { StepperProps } from './Stepper';
 export { Modal } from './Modal';
+export { MultiSelectMenu } from './MultiSelectMenu';
+export type { MultiSelectMenuProps, MultiSelectOption } from './MultiSelectMenu';
 export { Pagination } from './Pagination';
 export {
   Table,
