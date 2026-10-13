@@ -108,7 +108,7 @@ export default function InsightHistoryPage({
         try {
           await analyticsApi.deleteInsight(record.id);
         } catch {
-          failed.push(formatInsightStamp(record.createdAt));
+          failed.push(recordLabel(record));
         }
       }
     } finally {
@@ -122,7 +122,7 @@ export default function InsightHistoryPage({
 
     if (failed.length > 0) {
       setDeleteError(
-        `${failed.length} of ${targets.length} generated insights could not be deleted: ${failed.join(', ')}.`,
+        `${failed.length} of ${targets.length} generated insights could not be deleted: ${failed.join('; ')}.`,
       );
     }
     await refresh();
@@ -139,7 +139,6 @@ export default function InsightHistoryPage({
       })),
     [items],
   );
-
   // Same guard shape as the audit log: only the FIRST paint is replaced by a
   // skeleton, so a refresh never unmounts the row the reader just clicked.
   if (isLoading && items.length === 0) {
@@ -321,13 +320,17 @@ export default function InsightHistoryPage({
       <InsightHistoryDetailModal record={selected} onClose={() => setSelected(null)} />
 
       {/*
-        The confirm names every row, by when it was generated — the one label a
-        reader can match a report by. A tick on a paged table is easy to
-        over-apply, and this list is the last chance to notice.
+        The confirm names every row, by when it was generated AND what it said.
+
+        The stamp alone is not enough, and the live harness proved it: a batch of
+        reports generated in the same minute shares one label, so a dialog
+        listing twenty of them reads as twenty identical lines — which defeats
+        the only reason the dialog exists (letting a person see exactly which
+        rows are about to go). The overview is the report's own name.
       */}
       <DeleteConfirmModal
         isOpen={isDeleteModalOpen}
-        itemLabels={recordsToDelete.map((record) => formatInsightStamp(record.createdAt))}
+        itemLabels={recordsToDelete.map(recordLabel)}
         isBusy={isDeleting}
         onClose={() => {
           setIsDeleteModalOpen(false);
@@ -337,6 +340,19 @@ export default function InsightHistoryPage({
       />
     </div>
   );
+}
+
+/**
+ * How one saved report is named to a person: when it was generated, then what
+ * it said.
+ *
+ * Both halves are load-bearing. The stamp says which generation it was; the
+ * overview is the only thing that tells two reports generated minutes apart
+ * apart. Used by the delete confirm and by the failure sentence, so a row is
+ * called the same thing wherever it is mentioned.
+ */
+function recordLabel(record: InsightHistoryRecord): string {
+  return `${formatInsightStamp(record.createdAt)} — ${record.report.overview}`;
 }
 
 /**

@@ -235,7 +235,7 @@ describe('InsightHistoryPage — the delete follows the shared table pattern', (
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('names the row it is about to delete, and deletes that id', async () => {
+  it('names the row it is about to delete, by when AND what it said', async () => {
     deleteCall.mockResolvedValue({ deleted: true });
     ready();
     renderPage();
@@ -246,11 +246,31 @@ describe('InsightHistoryPage — the delete follows the shared table pattern', (
     const dialog = screen.getByRole('dialog');
     expect(dialog).toHaveTextContent('Confirm Deletion');
     expect(dialog).toHaveTextContent(/Oct 10/);
+    // The overview as well as the stamp — found live: a batch generated in the
+    // same minute shares one stamp, and a dialog of identical lines names
+    // nothing.
+    expect(dialog).toHaveTextContent('Revenue rose week over week.');
 
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
 
     await vi.waitFor(() => expect(deleteCall).toHaveBeenCalledTimes(1));
     expect(deleteCall).toHaveBeenCalledWith('insight-1');
+  });
+
+  it('keeps two reports generated in the same minute apart in the confirm', () => {
+    // Both stamped at RECORD_A's minute, with different overviews: one stamp,
+    // two reports. The dialog has to name both, or the reader cannot tell
+    // which is which.
+    const sameMinute = { ...RECORD_B, id: 'insight-twin', createdAt: RECORD_A.createdAt };
+    ready({ items: [RECORD_A, sameMinute], total: 2 });
+    renderPage();
+
+    fireEvent.click(screen.getByLabelText(/select all generated insights/i));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete 2 selected generated insights' }));
+
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveTextContent('Revenue rose week over week.');
+    expect(dialog).toHaveTextContent('A later look, with different figures.');
   });
 
   it('deletes every row the header box ticks, and refreshes afterwards', async () => {
