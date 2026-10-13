@@ -12,6 +12,7 @@ import type {
   ListInsightHistoryResult,
 } from '@printsync/shared-types';
 import { AppError } from '../../shared/errors.js';
+import { containsPattern } from '../../shared/likePattern.js';
 
 /*
  * The insight history's storage layer: one table, three operations.
@@ -145,6 +146,39 @@ export async function listInsightHistory(
     input.branchScope === null
       ? query.is('branch_id', null)
       : query.eq('branch_id', input.branchScope);
+
+  /*
+   * The search, applied in the database so the pager and the count describe the
+   * matches rather than one page of them.
+   *
+   * It is an `or` across the report's own text — the overview, the findings,
+   * the watchout and the recommendation — because the point of searching the
+   * history is finding the report that mentioned something, and the specific
+   * word is usually in the findings or the recommendation rather than in the
+   * one-line overview. `keyFindings` is an array; `->>` yields its JSON text, so
+   * a substring search crosses all three findings.
+   *
+   * The term is escaped and quoted by `containsPattern`: escaping stops a `%` or
+   * `_` from behaving as a wildcard (proved against the live database — an
+   * unescaped `%` matched rows containing no percent sign), and quoting stops a
+   * comma from being read as the `or` expression's separator.
+   *
+   * The author and the timestamp are NOT searched. A name comes from another
+   * table and the stamp is rendered in the reader's timezone, so neither is text
+   * this table can match on honestly.
+   */
+  const search = input.search?.trim();
+  if (search) {
+    const pattern = containsPattern(search);
+    query = query.or(
+      [
+        `report->>overview.ilike.${pattern}`,
+        `report->>keyFindings.ilike.${pattern}`,
+        `report->>riskWatchout.ilike.${pattern}`,
+        `report->>recommendedAction.ilike.${pattern}`,
+      ].join(','),
+    );
+  }
 
   const { data, error, count } = await query;
   if (error) throw new AppError(503, 'INSIGHT_HISTORY_LOOKUP_FAILED', 'The insight history could not be loaded.');

@@ -214,55 +214,61 @@ describe('InsightHistoryPage — the toolbar', () => {
     expect(screen.getByRole('button', { name: /delete selected/i })).toBeInTheDocument();
   });
 
-  it('narrows the rows to what matches, and says so when nothing does', () => {
+  it('hands only the settled term to the hook, not every keystroke', async () => {
+    // The search is the SERVER's: typing must not filter the loaded rows, it
+    // must ask again — once, with what the reader finished typing. The hook is
+    // mocked, so what is observable here is which TERMS reached it.
     ready();
     renderPage();
 
     const search = screen.getByPlaceholderText('Search...');
-    fireEvent.change(search, { target: { value: 'later look' } });
+    fireEvent.change(search, { target: { value: 'res' } });
+    fireEvent.change(search, { target: { value: 'rest' } });
+    fireEvent.change(search, { target: { value: 'restock' } });
 
-    expect(screen.getByText('A later look, with different figures.')).toBeInTheDocument();
-    expect(screen.queryByText('Revenue rose week over week.')).not.toBeInTheDocument();
+    const termsSoFar = historyMock.mock.calls.map((call) => call[2]);
+    expect(termsSoFar).not.toContain('res');
+    expect(termsSoFar).not.toContain('rest');
 
-    fireEvent.change(search, { target: { value: 'zzz-no-such-report' } });
-    expect(screen.getByText('No generated insights match your search.')).toBeInTheDocument();
+    await vi.waitFor(() => {
+      expect(historyMock).toHaveBeenLastCalledWith('sales', undefined, 'restock');
+    });
+  });
+
+  it('says the search matched nothing when the server returns no rows', async () => {
+    ready({ items: [], total: 0 });
+    renderPage();
+
+    fireEvent.change(screen.getByPlaceholderText('Search...'), { target: { value: 'zzz-no-such-report' } });
+
+    await vi.waitFor(() => {
+      expect(screen.getByText('No generated insights match your search.')).toBeInTheDocument();
+    });
     // The other nothing — an empty history — says something different.
     expect(screen.queryByText(/have been generated for this section yet/i)).not.toBeInTheDocument();
   });
 
-  it('matches what the row shows, including its author', () => {
+  it('stops counting a tick the server no longer returns', () => {
+    // The safety property, on the server's result set: a row that a search has
+    // taken out of the response cannot be part of a delete, however it was
+    // ticked. `useRowSelection` intersects the ticks with what is on offer.
     ready();
-    renderPage();
-
-    fireEvent.change(screen.getByPlaceholderText('Search...'), { target: { value: 'grantly' } });
-
-    // "Grantly" is the By column — visible, so searchable.
-    expect(screen.getByText('Revenue rose week over week.')).toBeInTheDocument();
-    expect(screen.getByText('A later look, with different figures.')).toBeInTheDocument();
-  });
-
-  it('clearing the search brings every row back', () => {
-    ready();
-    renderPage();
-
-    const search = screen.getByPlaceholderText('Search...');
-    fireEvent.change(search, { target: { value: 'later look' } });
-    expect(screen.queryByText('Revenue rose week over week.')).not.toBeInTheDocument();
-
-    fireEvent.change(search, { target: { value: '' } });
-    expect(screen.getByText('Revenue rose week over week.')).toBeInTheDocument();
-  });
-
-  it('will not delete a row the search has hidden', () => {
-    // The safety property, on the new filter: ticks cannot outlive visibility,
-    // so a tick on a row the search hides stops counting toward the delete.
-    ready();
-    renderPage();
+    const { rerender } = renderPage();
 
     fireEvent.click(screen.getByLabelText(/^Select the insight generated .*Oct 10/));
     expect(screen.getByRole('button', { name: 'Delete 1 selected generated insight' })).toBeEnabled();
 
-    fireEvent.change(screen.getByPlaceholderText('Search...'), { target: { value: 'later look' } });
+    // The search narrowed the result set and the server returned nothing.
+    ready({ items: [], total: 0 });
+    rerender(
+      <MemoryRouter>
+        <InsightHistoryPage
+          feature="sales"
+          backTo="/analytics/sales"
+          backLabel="Back to Comparative Sales Performance"
+        />
+      </MemoryRouter>,
+    );
 
     expect(screen.getByRole('button', { name: /delete selected generated insights/i })).toBeDisabled();
   });

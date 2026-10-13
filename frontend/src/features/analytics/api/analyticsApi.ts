@@ -187,10 +187,23 @@ export function createAnalyticsApi(client: ApiClient = apiClient) {
      * `?branch=` selector, like every other analytics read: a manager who
      * switched to Balayan's numbers gets Balayan's history, and the combined
      * view gets only the reports generated in it.
+     *
+     * `search` narrows it server-side, so the page and the total describe the
+     * matches rather than one page of them — a report on page 7 is found from
+     * page 1. An empty or whitespace-only term is dropped by the caller rather
+     * than sent: `?search=` means "no search", never "match nothing".
      */
-    insightHistory: (feature: InsightFeature, page: number, pageSize: number, branch: BranchScope = undefined) =>
+    insightHistory: (
+      feature: InsightFeature,
+      page: number,
+      pageSize: number,
+      branch: BranchScope = undefined,
+      search = '',
+    ) =>
       client.get<ListInsightHistoryResult>(
-        `/analytics/insights?feature=${feature}&page=${page}&pageSize=${pageSize}${branchParam(branch)}`,
+        `/analytics/insights?feature=${feature}&page=${page}&pageSize=${pageSize}${branchParam(branch)}${
+          search.trim() ? `&search=${encodeURIComponent(search.trim())}` : ''
+        }`,
       ),
     /**
      * "Clear Insights" clears the report text on screen and keeps the records —

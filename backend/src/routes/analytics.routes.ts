@@ -315,6 +315,13 @@ const insightHistoryQuerySchema = z.object({
   feature: insightFeatureSchema,
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
+  /*
+   * Capped rather than unbounded: the term becomes part of a query expression,
+   * and a caller has no reason to send a book. An empty or whitespace-only term
+   * is dropped by the service, so `?search=` means "no search" rather than
+   * "match nothing".
+   */
+  search: z.string().trim().max(200).optional(),
 });
 
 analyticsRouter.post('/insights', authenticate, requirePermission('analytics.read'), async (request, response) => {
@@ -382,6 +389,7 @@ analyticsRouter.get('/insights', authenticate, requirePermission('analytics.read
       page: parsed.data.page,
       pageSize: parsed.data.pageSize,
       branchScope: branch.branchId,
+      search: parsed.data.search,
     }),
   );
 });

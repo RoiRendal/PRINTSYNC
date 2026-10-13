@@ -51,7 +51,7 @@ describe('useInsightHistory — one page of the saved reports at a time', () => 
     const { result } = renderHook(() => useInsightHistory('sales', 'branch-bal'));
     await act(async () => {});
 
-    expect(listCall).toHaveBeenCalledWith('sales', 1, 20, 'branch-bal');
+    expect(listCall).toHaveBeenCalledWith('sales', 1, 20, 'branch-bal', '');
     expect(result.current.items).toHaveLength(1);
     expect(result.current.total).toBe(1);
     expect(result.current.isLoading).toBe(false);
@@ -66,7 +66,7 @@ describe('useInsightHistory — one page of the saved reports at a time', () => 
     });
     await act(async () => {});
 
-    expect(listCall).toHaveBeenLastCalledWith('sales', 3, 20, undefined);
+    expect(listCall).toHaveBeenLastCalledWith('sales', 3, 20, undefined, '');
   });
 
   it('keeps only the newest response — a slow earlier page cannot overwrite a later one', async () => {
@@ -97,6 +97,29 @@ describe('useInsightHistory — one page of the saved reports at a time', () => 
     expect(result.current.items.map((item) => item.id)).toEqual(['insight-newer']);
   });
 
+  it('passes the search term to the server, and asks page one of the matches', async () => {
+    // The search is the server's: it must reach the API (so the total and the
+    // pager describe the matches, not one page of them), and it must put the
+    // reader back on page one — page 3 of the old result is meaningless in the
+    // new one.
+    const { result, rerender } = renderHook(
+      ({ search }: { search: string }) => useInsightHistory('sales', undefined, search),
+      { initialProps: { search: '' } },
+    );
+    await act(async () => {});
+
+    act(() => {
+      result.current.setPage(3);
+    });
+    await act(async () => {});
+    expect(listCall).toHaveBeenLastCalledWith('sales', 3, 20, undefined, '');
+
+    rerender({ search: 'restock' });
+    await act(async () => {});
+
+    expect(listCall).toHaveBeenLastCalledWith('sales', 1, 20, undefined, 'restock');
+  });
+
   it('reports a failed read as a sentence and keeps the pager honest', async () => {
     listCall.mockRejectedValue(new Error('503'));
     const { result } = renderHook(() => useInsightHistory('sales'));
@@ -116,6 +139,6 @@ describe('useInsightHistory — one page of the saved reports at a time', () => 
       await result.current.refresh();
     });
 
-    expect(listCall).toHaveBeenCalledWith('sales', 1, 20, undefined);
+    expect(listCall).toHaveBeenCalledWith('sales', 1, 20, undefined, '');
   });
 });
