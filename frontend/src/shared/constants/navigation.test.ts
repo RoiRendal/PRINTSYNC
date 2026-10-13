@@ -70,6 +70,45 @@ describe('getPageAccessKey — a nested path inherits its parent', () => {
   });
 });
 
+describe('getPageLabel — a nested page is named, never left to the default', () => {
+  /*
+   * The toolbar renders `getPageLabel(path) || 'Dashboard'`. A nested path that
+   * this lookup does not know therefore does not lose a word — it names the
+   * WRONG SCREEN, silently, and only on that one route. That is what happened
+   * to the three insight-history pages, and it was caught by looking at the
+   * deployed page rather than at the route.
+   */
+  it('names every analytics sub-page, at both depths', () => {
+    for (const path of [
+      '/analytics/sales',
+      '/analytics/products',
+      '/analytics/forecast',
+      '/analytics/sales/history',
+      '/analytics/products/history',
+      '/analytics/forecast/history',
+    ]) {
+      const label = getPageLabel(path);
+      expect(label, `${path} must have a label`).toBeTruthy();
+      expect(label, `${path} must not fall back to the toolbar default`).not.toBe('Dashboard');
+    }
+  });
+
+  it('keeps every labelled sub-page under the analytics key', () => {
+    // The two lookups must agree on the same route set: a page the toolbar
+    // names but the guard cannot place is a page outside the access vocabulary.
+    for (const path of [
+      '/analytics/sales',
+      '/analytics/products',
+      '/analytics/forecast',
+      '/analytics/sales/history',
+      '/analytics/products/history',
+      '/analytics/forecast/history',
+    ]) {
+      expect(getPageAccessKey(path), `${path} must resolve to a guarded page`).toBe('analytics');
+    }
+  });
+});
+
 describe('getPageAccessKey — the root must not swallow everything', () => {
   /*
    * `'/'` is a prefix of every path, so a naive `startsWith` parent search would
