@@ -6,6 +6,7 @@ import {
   createEmptyInsightState,
   currentPeriodLabel,
   displayedInsightEntry,
+  getChartColors,
   runInsightRequest,
   type InsightReport,
   type InsightState,
@@ -155,6 +156,35 @@ describe('currentPeriodLabel names the period still running', () => {
     expect(currentPeriodLabel('monthly', new Date(2026, 0, 1, 0, 1))).toBe('January 2026');
     expect(currentPeriodLabel('yearly', new Date(2025, 11, 31, 23, 59))).toBe('2025');
     expect(currentPeriodLabel('yearly', new Date(2026, 0, 1, 0, 1))).toBe('2026');
+  });
+});
+
+/**
+ * The chart palette, and the one property that matters here.
+ *
+ * The product-trend panel plots up to six products at once, so two series
+ * sharing a colour would draw two indistinguishable lines — the exact class
+ * of bug a legend cannot rescue. The exact hexes are settled by the
+ * both-themes paint census (legibility on the white and dark canvases), which
+ * a unit test cannot do; what a unit test CAN pin is that no two series
+ * collide, so a copy-paste edit to the palette fails here rather than on a
+ * manager's screen.
+ */
+describe('getChartColors keeps every series distinguishable', () => {
+  it('returns pairwise-distinct colours for the six series', () => {
+    const colors = getChartColors();
+    const series = [colors.neutral, colors.positive, colors.secondary, colors.tertiary, colors.quaternary, colors.quinary];
+
+    expect(new Set(series).size).toBe(series.length);
+  });
+
+  it('keeps the axis colour its own value, not a series colour', () => {
+    // The axis grey is also the neutral series grey's neighbour in spirit; it
+    // must not BE one of the series, or a tick label reads as a seventh line.
+    const colors = getChartColors();
+    const series = [colors.neutral, colors.positive, colors.secondary, colors.tertiary, colors.quaternary, colors.quinary];
+
+    expect(series).not.toContain(colors.axis);
   });
 });
 

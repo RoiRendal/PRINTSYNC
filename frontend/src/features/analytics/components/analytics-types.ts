@@ -164,6 +164,20 @@ export interface ChartColors {
   positive: string;
   /** Secondary series — violet, for a second comparison line. */
   secondary: string;
+  /**
+   * Third, fourth and fifth series — blue, amber, pink.
+   *
+   * The product-trend panel plots one line per selected product (up to six),
+   * so the palette grew past three. These three continue the system colours
+   * the first three were chosen from, at a lightness that reads on both the
+   * white and the dark canvas. They are CANDIDATES until the both-themes
+   * paint census (the `printsync-css-paint-census` approach) confirms each
+   * pair stays distinguishable and legible on both canvases — adjust there
+   * and record the final values, same as the first three were settled.
+   */
+  tertiary: string;
+  quaternary: string;
+  quinary: string;
   /** Axis tick labels. */
   axis: string;
 }
@@ -173,6 +187,9 @@ export function getChartColors(): ChartColors {
     neutral: '#555558', // --app-text-muted (light)
     positive: '#34c759', // --app-success
     secondary: '#af52de', // --app-violet
+    tertiary: '#0a84ff', // system blue
+    quaternary: '#ff9f0a', // system amber
+    quinary: '#ff375f', // system pink
     axis: '#86868B',
   };
 }
