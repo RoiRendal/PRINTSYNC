@@ -10,8 +10,9 @@ import { createEmptyInsightState, type InsightState } from './analytics-types';
  *   - the report on screen is always one of the saved rows (the newest, or the
  *     one picked from the history), so the panel is a pure view of the state;
  *   - the three actions the Boss asked for share one row — "Clear Insights"
- *     (offered only when there is something to clear), "Generate Insights",
- *     and "View History", which hands the section's route back for navigation;
+ *     (offered only when there is something to clear, and clearing only the
+ *     report text, not the records), "Generate Insights", and "View History",
+ *     which hands the section's route back for navigation;
  *   - the history picker appears once there is a second report, addresses
  *     entries by their database row id, and reports the pick upward — which
  *     report is on screen is the section's state, not this component's guess;
@@ -112,6 +113,16 @@ describe('InsightPanel — the report on screen comes from the history', () => {
 
     expect(screen.getByText('Revenue rose week over week.')).toBeInTheDocument();
     expect(screen.queryByText('A later look, with different figures.')).not.toBeInTheDocument();
+  });
+
+  it('shows the hint and still offers the history after Clear Insights', () => {
+    // "Clear Insights" clears the panel's TEXT; the records stay, so the
+    // picker stays too — the reader can bring one back without regenerating.
+    renderPanel({ ...stateWith([ENTRY_SECOND, ENTRY_FIRST]), isReportCleared: true });
+
+    expect(screen.getByText('Generate insights to view a fixed mini-report.')).toBeInTheDocument();
+    expect(screen.queryByText('Revenue rose week over week.')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Insight history' })).toBeInTheDocument();
   });
 
   it('shows a failed request as one line and keeps the last report', () => {

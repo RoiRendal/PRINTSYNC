@@ -15,11 +15,10 @@ import {
   type InsightContext,
 } from '../modules/analytics/insight.service.js';
 import {
-  clearInsightHistory,
+  deleteInsightReport,
   listInsightHistory,
   saveInsightReport,
-} from '../modules/analytics/insightHistory.service.js';
-import { AppError } from '../shared/errors.js';
+} from '../modules/analytics/insightHistory.service.js';import { AppError } from '../shared/errors.js';
 import {
   ALL_BRANCHES,
   resolveAnalyticsBranchFilter,
@@ -365,13 +364,6 @@ analyticsRouter.post('/insights', authenticate, requirePermission('analytics.rea
  * who switched to Balayan's numbers sees Balayan's history. The combined
  * (`?branch=all`) view shows the reports generated in the combined view —
  * `branch_id is null` — which is the honest set, not a silent widening.
- *
- * ### Why GET and DELETE share a schema
- *
- * Both are scoped by feature and branch, so the "Clear Insights" button can
- * only ever delete what the list beside it shows. A clear that removed more
- * than the list returns would drop rows the reader can still see; one that
- * removed less would leave the history looking unchanged after being cleared.
  */
 analyticsRouter.get('/insights', authenticate, requirePermission('analytics.read'), async (request, response) => {
   const parsed = insightHistoryQuerySchema.safeParse(request.query);
@@ -394,19 +386,30 @@ analyticsRouter.get('/insights', authenticate, requirePermission('analytics.read
   );
 });
 
-analyticsRouter.delete('/insights', authenticate, requirePermission('analytics.read'), async (request, response) => {
-  const parsed = insightFeatureSchema.safeParse(request.query.feature);
+/**
+ * Delete ONE saved report — the history table's delete button, per row.
+ *
+ * ### Why there is no bulk or "delete all" route
+ *
+ * The panel's "Clear Insights" clears the report text on screen and keeps the
+ * records; that is a local act, so it has no endpoint. Removing records is a
+ * deliberate act on named rows, done from the history table — and the house
+ * pattern for that (inventory, customers, designs, users) is one DELETE per
+ * row, with the page looping the ids it ticked. A bulk route would be a second
+ * way to do one thing; a "delete everything in scope" route, which this
+ * endpoint used to be, made one careless press erase the whole history.
+ *
+ * The branch rides inside the service's predicate, so another branch's id
+ * matches nothing and answers the 404 a missing id gets.
+ */
+analyticsRouter.delete('/insights/:id', authenticate, requirePermission('analytics.read'), async (request, response) => {
+  const parsed = z.object({ id: z.string().uuid() }).safeParse(request.params);
   if (!parsed.success) {
-    throw new AppError(400, 'INVALID_ANALYTICS_QUERY', 'The insight history query is not valid.');
+    throw new AppError(400, 'INVALID_ANALYTICS_QUERY', 'The insight report id is not valid.');
   }
 
   const branch = effectiveBranch(request);
 
-  sendSuccess(
-    response,
-    await clearInsightHistory(getSupabase(), {
-      feature: parsed.data,
-      branchScope: branch.branchId,
-    }),
-  );
+  await deleteInsightReport(getSupabase(), { id: parsed.data.id, branchScope: branch.branchId });
+  sendSuccess(response, { deleted: true });
 });

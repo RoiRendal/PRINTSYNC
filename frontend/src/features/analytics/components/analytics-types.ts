@@ -218,6 +218,18 @@ export type InsightState = {
    */
   viewingId: string | null;
   /**
+   * True once "Clear Insights" has been pressed and no report has been shown
+   * since.
+   *
+   * "Clear Insights" clears the report TEXT on the panel — the records stay in
+   * the database, listed in full on the section's history page. So the panel
+   * has three display states, not two: showing the newest, showing a picked
+   * one, and showing nothing while the history still exists. A deleted record
+   * (from the history table) needs no such flag: the list simply comes back
+   * without it.
+   */
+  isReportCleared: boolean;
+  /**
    * A sentence to show when the last attempt failed, or `null` when it did not.
    *
    * Held in state rather than thrown so the section keeps rendering: a manager
@@ -232,6 +244,7 @@ export const createEmptyInsightState = (): InsightState => ({
   isLoading: false,
   history: [],
   viewingId: null,
+  isReportCleared: false,
   error: null,
 });
 
@@ -244,15 +257,17 @@ export function appendInsightHistory(
 }
 
 /**
- * The entry the panel shows: the one picked out of the history, or the newest.
+ * The entry the panel shows: the one picked out of the history, or the newest
+ * — unless "Clear Insights" has been pressed, in which case nothing is shown
+ * even though the records still exist.
  *
- * Falls back to the newest when the viewed entry is gone (it was cleared, or a
- * newer generation replaced the view), so the panel can never point at nothing
- * while the history still has something to read.
+ * Falls back to the newest when the viewed entry is gone (it was deleted from
+ * the history table, or a newer generation replaced the view), so the panel
+ * can never point at nothing while the history still has something to read.
  */
 export function displayedInsightEntry(state: InsightState): InsightHistoryRecord | null {
   const [newest] = state.history;
-  if (!newest) return null;
+  if (!newest || state.isReportCleared) return null;
   if (state.viewingId === null) return newest;
   return state.history.find((entry) => entry.id === state.viewingId) ?? newest;
 }
@@ -331,6 +346,8 @@ export async function runInsightRequest(
       isLoading: false,
       history: appendInsightHistory(previous.history, record),
       viewingId: record.id,
+      // A fresh report is on screen, so a cleared panel fills again.
+      isReportCleared: false,
       error: null,
     }));
   } catch (error) {

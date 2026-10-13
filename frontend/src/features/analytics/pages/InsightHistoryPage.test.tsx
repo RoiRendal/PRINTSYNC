@@ -3,6 +3,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import type { InsightHistoryRecord } from '@printsync/shared-types';
 import InsightHistoryPage from './InsightHistoryPage';
+import { analyticsApi } from '../api/analyticsApi';
 
 /*
  * The table behind "View History".
@@ -13,9 +14,15 @@ import InsightHistoryPage from './InsightHistoryPage';
  * appears only when there is more than one page; and an empty history says so
  * in words rather than showing an empty grid that could be a failed load.
  *
- * The data hook and the branch scope are mocked — the hook's own contract
- * with the API is covered in `useInsightHistory`'s and the panels' tests, and
- * this file is about what the reader sees.
+ * The delete carries the shared table pattern: a tick column, ONE delete
+ * square in the toolbar (never a per-row trash), disabled until something is
+ * ticked, a confirm that names every row, and one delete per ticked id. Those
+ * are the properties `printsync-table-pattern-verification` measures live.
+ *
+ * The data hook and the branch scope are mocked — the hook's own contract with
+ * the API is covered in `useInsightHistory`'s tests, and this file is about
+ * what the reader sees and can do. `deleteInsight` is spied rather than
+ * mocked, so the real client path is what the page calls.
  */
 vi.mock('../hooks/useInsightHistory', () => ({
   useInsightHistory: vi.fn(),
@@ -30,6 +37,13 @@ import { useAnalyticsScope } from '../hooks/useAnalyticsScope';
 
 const historyMock = vi.mocked(useInsightHistory);
 const scopeMock = vi.mocked(useAnalyticsScope);
+/*
+ * Re-created in `beforeEach`, not once at module load: vitest runs with
+ * `restoreMocks: true` (vite.config.ts), which un-installs a spy after every
+ * test — a module-level spy would only be live for the first one, and every
+ * later delete would reach the real client instead.
+ */
+let deleteCall = vi.spyOn(analyticsApi, 'deleteInsight');
 
 const RECORD_A: InsightHistoryRecord = {
   id: 'insight-1',
@@ -86,6 +100,7 @@ describe('InsightHistoryPage — every generated insight, one line each', () => 
   beforeEach(() => {
     historyMock.mockReset();
     scopeMock.mockReset();
+    deleteCall = vi.spyOn(analyticsApi, 'deleteInsight').mockResolvedValue({ deleted: true });
     scopeMock.mockReturnValue({ branchScope: undefined, setBranchScope: vi.fn() });
   });
 
@@ -157,7 +172,7 @@ describe('InsightHistoryPage — every generated insight, one line each', () => 
     ready({ total: 40, setPage });
     renderPage();
 
-    fireEvent.click(screen.getByRole('button', { name: "Next page" }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
 
     expect(setPage).toHaveBeenCalledWith(2);
   });
@@ -170,5 +185,113 @@ describe('InsightHistoryPage — every generated insight, one line each', () => 
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
 
     expect(refresh).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('InsightHistoryPage — the delete follows the shared table pattern', () => {
+  beforeEach(() => {
+    historyMock.mockReset();
+    scopeMock.mockReset();
+    deleteCall = vi.spyOn(analyticsApi, 'deleteInsight').mockResolvedValue({ deleted: true });
+    scopeMock.mockReturnValue({ branchScope: undefined, setBranchScope: vi.fn() });
+  });
+
+  it('renders a tick box per row plus one in the header', () => {
+    ready();
+    const { container } = renderPage();
+
+    expect(screen.getAllByLabelText(/select all generated insights/i)).toHaveLength(1);
+    expect(container.querySelectorAll('tbody input[type="checkbox"]')).toHaveLength(2);
+  });
+
+  it('has exactly one delete control, in the toolbar and never inside a row', () => {
+    ready();
+    const { container } = renderPage();
+
+    const deleteControls = screen.getAllByRole('button', { name: /delete/i });
+    expect(deleteControls).toHaveLength(1);
+    expect(deleteControls[0]?.closest('tbody')).toBeNull();
+    expect(container.querySelectorAll('tbody button')).toHaveLength(0);
+  });
+
+  it('refuses to delete until a row is ticked', () => {
+    ready();
+    renderPage();
+
+    expect(screen.getByRole('button', { name: /delete selected generated insights/i })).toBeDisabled();
+
+    fireEvent.click(screen.getByLabelText(/^Select the insight generated .*Oct 10/));
+
+    expect(screen.getByRole('button', { name: 'Delete 1 selected generated insight' })).toBeEnabled();
+  });
+
+  it('ticking a row does not open its report', () => {
+    ready();
+    renderPage();
+
+    fireEvent.click(screen.getByLabelText(/^Select the insight generated .*Oct 10/));
+
+    // The row opens the dialog; the tick must swallow the click.
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('names the row it is about to delete, and deletes that id', async () => {
+    deleteCall.mockResolvedValue({ deleted: true });
+    ready();
+    renderPage();
+
+    fireEvent.click(screen.getByLabelText(/^Select the insight generated .*Oct 10/));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete 1 selected generated insight' }));
+
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveTextContent('Confirm Deletion');
+    expect(dialog).toHaveTextContent(/Oct 10/);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+
+    await vi.waitFor(() => expect(deleteCall).toHaveBeenCalledTimes(1));
+    expect(deleteCall).toHaveBeenCalledWith('insight-1');
+  });
+
+  it('deletes every row the header box ticks, and refreshes afterwards', async () => {
+    deleteCall.mockResolvedValue({ deleted: true });
+    const refresh = vi.fn();
+    ready({ refresh });
+    renderPage();
+
+    fireEvent.click(screen.getByLabelText(/select all generated insights/i));
+    expect(screen.getByRole('button', { name: 'Delete 2 selected generated insights' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete 2 selected generated insights' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+
+    await vi.waitFor(() => expect(deleteCall).toHaveBeenCalledTimes(2));
+    expect(deleteCall).toHaveBeenCalledWith('insight-2');
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it('names the row that survived when a delete fails', async () => {
+    deleteCall.mockRejectedValue(new Error('404'));
+    ready();
+    renderPage();
+
+    fireEvent.click(screen.getByLabelText(/^Select the insight generated .*Oct 10/));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete 1 selected generated insight' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+
+    await vi.waitFor(() => expect(screen.getByText(/could not be deleted/)).toBeInTheDocument());
+    // Reported by label, not by count — a count alone would not say which row.
+    expect(screen.getByText(/1 of 1 generated insights could not be deleted/)).toBeInTheDocument();
+  });
+
+  it('closes on Cancel without deleting anything', () => {
+    ready();
+    renderPage();
+
+    fireEvent.click(screen.getByLabelText(/^Select the insight generated .*Oct 10/));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete 1 selected generated insight' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(deleteCall).not.toHaveBeenCalled();
   });
 });

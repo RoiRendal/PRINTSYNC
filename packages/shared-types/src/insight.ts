@@ -103,15 +103,17 @@ export interface ListInsightHistoryResult {
 }
 
 /**
- * The "Clear Insights" query — same feature and branch scope as the list, so
- * it clears exactly what the screen beside it has been showing.
+ * The delete-by-id query — one row at a time, the way every other bulk delete
+ * in the app works (the page loops the ids it ticked).
+ *
+ * `branchScope` is the same resolved scope the list uses, and it goes into the
+ * DELETE's own predicate — so a row belonging to another branch matches
+ * nothing and gets the same refusal a missing id gets. There is deliberately
+ * no "delete everything" shape here: the panel's "Clear Insights" button
+ * clears the text on screen and keeps the records, and removing records is a
+ * deliberate act on named rows in the history table.
  */
-export interface ClearInsightHistoryParams {
-  feature: InsightFeature;
+export interface DeleteInsightReportParams {
+  id: string;
   branchScope: string | null;
-}
-
-export interface ClearInsightHistoryResult {
-  /** How many rows were deleted — 0 is a valid answer, not an error. */
-  deleted: number;
 }
