@@ -122,10 +122,20 @@ const insightBodySchema = z.discriminatedUnion('feature', [
   }),
   z.object({
     feature: z.literal('trend'),
-    totalUnits: z.number(),
+    // Trend figures — see the trend variant of `InsightContext` for why the
+    // percents and the mover names are nullable (a null is the honest "this
+    // figure does not exist"; a 0 would be read as a measured value).
+    period: z.enum(['weekly', 'monthly', 'yearly']),
+    latestSegment: z.string().min(1).max(200),
+    latestUnits: z.number(),
+    changeVsPrevious: z.number().nullable(),
+    productsTracked: z.number(),
     leadingProduct: z.string().min(1).max(200),
     leadingUnits: z.number(),
-    lowestProduct: z.string().min(1).max(200),
+    biggestRiser: z.string().min(1).max(200).nullable(),
+    biggestRiserPercent: z.number().nullable(),
+    biggestFaller: z.string().min(1).max(200).nullable(),
+    biggestFallerPercent: z.number().nullable(),
   }),
   z.object({
     feature: z.literal('forecast'),
@@ -140,11 +150,24 @@ const insightBodySchema = z.discriminatedUnion('feature', [
 /**
  * Compile-time proof that the accepted body and the service's input are the same
  * set of fields. If one changes without the other, this line is the error.
+ *
+ * ⚠ And the OTHER direction, because one direction alone has a hole: the check
+ * above asks "is the schema no WIDER than the contract", and a NARROWER schema
+ * passes it — `number` extends `number | null`. Proven live on 2026-10-13: the
+ * trend context's percents are nullable ("no baseline to divide by"), and a
+ * schema written without `.nullable()` satisfied the check above while the
+ * route would have REJECTED every null payload the frontend is entitled to
+ * send. The reverse line closes that: it asks "is the contract no wider than
+ * the schema", so neither side can drift stricter than the other.
  */
 const _insightBodyMatchesContext: z.infer<typeof insightBodySchema> extends InsightContext
   ? true
   : never = true;
+const _contextMatchesInsightBody: InsightContext extends z.infer<typeof insightBodySchema>
+  ? true
+  : never = true;
 void _insightBodyMatchesContext;
+void _contextMatchesInsightBody;
 
 function getSupabase() {
   const supabase = getSupabaseAdminClient();

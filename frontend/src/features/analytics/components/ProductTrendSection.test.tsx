@@ -1,5 +1,5 @@
 import { cloneElement, type ReactElement } from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { ProductTrendSection } from './ProductTrendSection';
@@ -142,6 +142,18 @@ const legendLabels = (container: HTMLElement) =>
 beforeEach(() => {
   insightCall.mockReset();
   insightCall.mockResolvedValue(SAVED_RECORD);
+  /*
+   * A fixed clock for the whole file. The running-segment note, the tiles'
+   * pair and the insight payload all key on "today", and a suite that passes
+   * only while the real calendar sits in October 2026 is a suite that rots
+   * on 1 November. Date only — timers and rAF stay real so recharts renders.
+   */
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(2026, 9, 12, 10, 0, 0)); // Monday 12 October 2026
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe('ProductTrendSection — the axis is time, not products', () => {
@@ -176,7 +188,7 @@ describe('ProductTrendSection — the tiles read the window', () => {
   it('reports the newest segment with its direction against the previous', () => {
     renderSection(THREE_MONTHS);
 
-    // October is the running month here (the clock is faked below), so the
+    // October is the running month under the file's fixed clock, so the
     // tile is 56 units against September's 40: +16, +40.0%.
     expect(screen.getByText('Units — October 2026 vs September 2026')).toBeInTheDocument();
     expect(screen.getByText('56 (+40.0%)')).toBeInTheDocument();
@@ -203,23 +215,16 @@ describe('ProductTrendSection — the tiles read the window', () => {
 
 describe('ProductTrendSection — the running segment is marked partial', () => {
   it('notes the running segment, and stays quiet on a complete one', () => {
-    // Only the clock is faked; timers and rAF stay real so recharts renders.
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date(2026, 9, 12, 10, 0, 0)); // Monday 12 October 2026
-    try {
-      const { unmount } = renderSection(THREE_MONTHS);
-      expect(screen.getByText('In progress — sales so far, not the full period.')).toBeInTheDocument();
-      unmount();
+    const { unmount } = renderSection(THREE_MONTHS);
+    expect(screen.getByText('In progress — sales so far, not the full period.')).toBeInTheDocument();
+    unmount();
 
-      // In November, October is complete — the note goes, the tiles keep the
-      // same pair (October vs September).
-      vi.setSystemTime(new Date(2026, 10, 3, 9, 0, 0));
-      renderSection(THREE_MONTHS);
-      expect(screen.queryByText('In progress — sales so far, not the full period.')).not.toBeInTheDocument();
-      expect(screen.getByText('Units — October 2026 vs September 2026')).toBeInTheDocument();
-    } finally {
-      vi.useRealTimers();
-    }
+    // In November, October is complete — the note goes, the tiles keep the
+    // same pair (October vs September).
+    vi.setSystemTime(new Date(2026, 10, 3, 9, 0, 0));
+    renderSection(THREE_MONTHS);
+    expect(screen.queryByText('In progress — sales so far, not the full period.')).not.toBeInTheDocument();
+    expect(screen.getByText('Units — October 2026 vs September 2026')).toBeInTheDocument();
   });
 });
 
@@ -255,20 +260,28 @@ describe('ProductTrendSection — the table ranks the window', () => {
 });
 
 describe('ProductTrendSection — the insight', () => {
-  it('sends the window figures while the contract still wants them', async () => {
+  it('sends the panel’s own trend figures', async () => {
     renderSection(THREE_MONTHS);
 
     fireEvent.click(screen.getByRole('button', { name: 'Generate Insights' }));
 
     await waitFor(() => expect(insightCall).toHaveBeenCalledTimes(1));
-    // Window leader is Tarpaulin (48); the tie at 44 breaks alphabetically,
-    // so the lowest is Sublimation Shirt; the window total is 136.
+    // The same numbers the tiles and the ranking show: the running October
+    // segment (56, +40.0% against September's 40), the fair movers (Mug
+    // 10 → 22 is +120%; Tarpaulin 30 → 18 is −40%), and the window leader.
     expect(insightCall).toHaveBeenCalledWith({
       feature: 'trend',
-      totalUnits: 136,
+      period: 'monthly',
+      latestSegment: 'October 2026',
+      latestUnits: 56,
+      changeVsPrevious: 40,
+      productsTracked: 3,
       leadingProduct: 'Tarpaulin 3x4',
       leadingUnits: 48,
-      lowestProduct: 'Sublimation Shirt',
+      biggestRiser: 'Mug Print',
+      biggestRiserPercent: 120,
+      biggestFaller: 'Tarpaulin 3x4',
+      biggestFallerPercent: -40,
     });
   });
 });

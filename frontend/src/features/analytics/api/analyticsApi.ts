@@ -113,10 +113,21 @@ export type InsightRequest =
     }
   | {
       feature: 'trend';
-      totalUnits: number;
+      // Trend figures — the trend panel's rebuild. The nullable percents and
+      // mover names mirror the backend's `InsightContext` trend variant: a
+      // null says "this figure does not exist" (no baseline, no fair pair),
+      // which is honest, where a 0 would read as a measured value.
+      period: 'weekly' | 'monthly' | 'yearly';
+      latestSegment: string;
+      latestUnits: number;
+      changeVsPrevious: number | null;
+      productsTracked: number;
       leadingProduct: string;
       leadingUnits: number;
-      lowestProduct: string;
+      biggestRiser: string | null;
+      biggestRiserPercent: number | null;
+      biggestFaller: string | null;
+      biggestFallerPercent: number | null;
     }
   | {
       feature: 'forecast';

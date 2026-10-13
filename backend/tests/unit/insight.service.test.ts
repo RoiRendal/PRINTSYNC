@@ -317,6 +317,65 @@ describe('modules/analytics/insight — the B3 prompt rule', () => {
     ]);
   });
 
+  /*
+   * The trend context was re-scoped when the panel was rebuilt from a
+   * single-segment ranking into a trend panel, so its field set is pinned
+   * the same way the sales one is: the old four (totalUnits, leadingProduct,
+   * leadingUnits, lowestProduct) are gone, and a future field added without
+   * thought shows up here in the diff.
+   */
+  const trendContext: InsightContext = {
+    feature: 'trend',
+    period: 'yearly',
+    latestSegment: '2026',
+    latestUnits: 7316,
+    changeVsPrevious: null,
+    productsTracked: 55,
+    leadingProduct: 'Tarpaulin Printing',
+    leadingUnits: 1088,
+    biggestRiser: 'Mug Print',
+    biggestRiserPercent: 45,
+    biggestFaller: null,
+    biggestFallerPercent: null,
+  };
+
+  it('sends exactly the declared trend fields', () => {
+    const prompt = buildInsightPrompt(trendContext);
+    const json = prompt.slice(prompt.indexOf('{'), prompt.lastIndexOf('}') + 1);
+
+    assert.deepEqual(Object.keys(JSON.parse(json)).sort(), [
+      'biggestFaller',
+      'biggestFallerPercent',
+      'biggestRiser',
+      'biggestRiserPercent',
+      'changeVsPrevious',
+      'latestSegment',
+      'latestUnits',
+      'leadingProduct',
+      'leadingUnits',
+      'period',
+      'productsTracked',
+    ]);
+  });
+
+  it('serialises a figure that does not exist as null, never as a measured zero', () => {
+    // The deliberate divergence from the sales variant's `growth ?? 0`: a
+    // zero change would be read as "measured and flat", a null as "not
+    // measurable" — only one of those is true when there is no baseline.
+    const prompt = buildInsightPrompt(trendContext);
+
+    assert.match(prompt, /"changeVsPrevious": null/);
+    assert.match(prompt, /"biggestFaller": null/);
+    assert.match(prompt, /"biggestFallerPercent": null/);
+    // A figure that exists still rides along as itself.
+    assert.match(prompt, /"biggestRiserPercent": 45/);
+  });
+
+  it('asks for a trend reading, not a breakdown', () => {
+    const prompt = buildInsightPrompt(trendContext);
+    assert.match(prompt, /product-demand trends over time/);
+  });
+
   it('carries no customer, identifier or free-text field in what it emits', () => {
     // Belt-and-braces on the free tier's terms: nothing that could identify a
     // person may leave the system. Checked across every feature, because the
@@ -325,10 +384,17 @@ describe('modules/analytics/insight — the B3 prompt rule', () => {
       salesContext,
       {
         feature: 'trend',
-        totalUnits: 1250,
+        period: 'monthly',
+        latestSegment: 'October 2026',
+        latestUnits: 1250,
+        changeVsPrevious: 12.5,
+        productsTracked: 55,
         leadingProduct: 'Tarpaulin 3x5',
         leadingUnits: 420,
-        lowestProduct: 'Sublimation Shirt',
+        biggestRiser: 'Mug Print',
+        biggestRiserPercent: 45,
+        biggestFaller: null,
+        biggestFallerPercent: null,
       },
       {
         feature: 'forecast',

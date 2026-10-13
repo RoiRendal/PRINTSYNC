@@ -70,10 +70,33 @@ export type InsightContext =
     }
   | {
       feature: 'trend';
-      totalUnits: number;
+      /*
+       * Trend figures, not a snapshot's. The panel that sends this draws one
+       * line per product across the window's whole periods, so the questions
+       * are "what is the newest segment doing" and "what changed fairly" —
+       * and the single-segment breakdown that used to sit here (totalUnits,
+       * leadingProduct, leadingUnits, lowestProduct) answered a question the
+       * panel no longer asks.
+       *
+       * The three percents are NULLABLE on purpose, and that is a deliberate
+       * divergence from the `sales` variant's `growth ?? 0`: a 0 sent for "no
+       * baseline to divide by" is a false statement the model would then
+       * interpret. `null` says the figure does not exist, which is true. The
+       * two mover NAMES are nullable for the same reason — with a single
+       * complete segment there is no fair pair, so naming anyone the riser
+       * would be an invention.
+       */
+      period: 'weekly' | 'monthly' | 'yearly';
+      latestSegment: string;
+      latestUnits: number;
+      changeVsPrevious: number | null;
+      productsTracked: number;
       leadingProduct: string;
       leadingUnits: number;
-      lowestProduct: string;
+      biggestRiser: string | null;
+      biggestRiserPercent: number | null;
+      biggestFaller: string | null;
+      biggestFallerPercent: number | null;
     }
   /**
    * Units and counts, not money.
@@ -116,7 +139,7 @@ const REPORT_SCHEMA: Record<string, unknown> = {
 /** One sentence per feature, naming the role the reader should adopt. */
 const FEATURE_BRIEF: Record<InsightFeature, string> = {
   sales: 'You are interpreting a comparison of two sales periods for a small print shop.',
-  trend: 'You are interpreting a product-demand breakdown for a small print shop.',
+  trend: 'You are interpreting product-demand trends over time for a small print shop.',
   forecast: 'You are interpreting an inventory requirements forecast for a small print shop.',
 };
 
