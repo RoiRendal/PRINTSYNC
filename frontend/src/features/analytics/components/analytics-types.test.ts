@@ -1,5 +1,55 @@
-import { describe, it, expect } from 'vitest';
-import { comparisonFigures, currentPeriodLabel } from './analytics-types';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
+import {
+  INSIGHT_HISTORY_LIMIT,
+  appendInsightHistory,
+  comparisonFigures,
+  createEmptyInsightState,
+  currentPeriodLabel,
+  displayedInsightEntry,
+  runInsightRequest,
+  type InsightHistoryEntry,
+  type InsightReport,
+  type InsightState,
+} from './analytics-types';
+
+/*
+ * `runInsightRequest` ends at the HTTP client, so the client is the seam. The
+ * mock resolves the report the backend would send, which keeps these tests
+ * about what the section does with a report — the API's own contract is the
+ * backend's business.
+ */
+vi.mock('../api/analyticsApi', () => ({
+  analyticsApi: { insight: vi.fn() },
+}));
+
+import { analyticsApi } from '../api/analyticsApi';
+
+const insightCall = vi.mocked(analyticsApi.insight);
+
+const REPORT: InsightReport = {
+  overview: 'Revenue rose week over week.',
+  keyFindings: ['The leader doubled its units.', 'Two items stalled.', 'The newest week is still running.'],
+  riskWatchout: 'The current week is a partial period.',
+  recommendedAction: 'Restock the leading product.',
+  confidence: 82.5,
+};
+
+/** A second, distinguishable report for the history's later entries. */
+const otherReport = (overview: string): InsightReport => ({ ...REPORT, overview });
+
+const entry = (report: InsightReport, generatedAt: string): InsightHistoryEntry => ({ report, generatedAt });
+
+/**
+ * Stand-in for the section's `useState` setter: apply each updater to a local
+ * copy so the assertions read the state the section would hold.
+ */
+function stateHolder(initial: InsightState = createEmptyInsightState()) {
+  const holder = { state: initial };
+  const setState = (updater: (previous: InsightState) => InsightState) => {
+    holder.state = updater(holder.state);
+  };
+  return { holder, setState };
+}
 
 /**
  * The two change figures the comparison tiles show, and the direction they
@@ -89,5 +139,150 @@ describe('currentPeriodLabel names the period still running', () => {
     expect(currentPeriodLabel('monthly', new Date(2026, 0, 1, 0, 1))).toBe('January 2026');
     expect(currentPeriodLabel('yearly', new Date(2025, 11, 31, 23, 59))).toBe('2025');
     expect(currentPeriodLabel('yearly', new Date(2026, 0, 1, 0, 1))).toBe('2026');
+  });
+});
+
+/**
+ * The history a section keeps of the reports it has generated.
+ *
+ * The old model held a single `report`, so pressing the button a second time
+ * silently replaced what the first one said — the manager had no way to check
+ * what the insight had claimed before. These tests pin the new model: every
+ * generated report is kept, newest first, the newest is what a fresh state
+ * shows, and the picker can address an older one by its timestamp.
+ */
+
+describe('appendInsightHistory keeps the newest report on top', () => {
+  it('prepends the new entry and keeps the older ones below it', () => {
+    const first = entry(REPORT, '2026-10-10T01:00:00.000Z');
+    const second = entry(otherReport('Second.'), '2026-10-12T01:00:00.000Z');
+
+    const history = appendInsightHistory([first], second);
+
+    expect(history).toEqual([second, first]);
+  });
+
+  it('drops the oldest entries past the limit, keeping the newest', () => {
+    const old = entry(REPORT, '2026-01-01T01:00:00.000Z');
+    const full = Array.from({ length: INSIGHT_HISTORY_LIMIT - 1 }, (_, index) =>
+      entry(REPORT, `2026-06-01T01:00:${String(index % 60).padStart(2, '0')}.000Z`),
+    );
+    const newest = entry(otherReport('Newest.'), '2026-10-12T01:00:00.000Z');
+
+    const history = appendInsightHistory(full, newest);
+
+    expect(history).toHaveLength(INSIGHT_HISTORY_LIMIT);
+    expect(history[0]).toBe(newest);
+    expect(history).not.toContain(old);
+  });
+});
+
+describe('displayedInsightEntry picks the entry on screen', () => {
+  it('is null for an empty history', () => {
+    expect(displayedInsightEntry(createEmptyInsightState())).toBeNull();
+  });
+
+  it('shows the newest entry when nothing else is being read', () => {
+    const first = entry(REPORT, '2026-10-10T01:00:00.000Z');
+    const second = entry(otherReport('Second.'), '2026-10-12T01:00:00.000Z');
+
+    const displayed = displayedInsightEntry({
+      ...createEmptyInsightState(),
+      history: [second, first],
+      viewingGeneratedAt: null,
+    });
+
+    expect(displayed).toBe(second);
+  });
+
+  it('shows the entry picked from the history', () => {
+    const first = entry(REPORT, '2026-10-10T01:00:00.000Z');
+    const second = entry(otherReport('Second.'), '2026-10-12T01:00:00.000Z');
+
+    const displayed = displayedInsightEntry({
+      ...createEmptyInsightState(),
+      history: [second, first],
+      viewingGeneratedAt: '2026-10-10T01:00:00.000Z',
+    });
+
+    expect(displayed).toBe(first);
+  });
+
+  it('falls back to the newest when the picked entry is gone', () => {
+    // Cleared, or aged past the limit: the panel must still show something
+    // rather than nothing.
+    const second = entry(otherReport('Second.'), '2026-10-12T01:00:00.000Z');
+
+    const displayed = displayedInsightEntry({
+      ...createEmptyInsightState(),
+      history: [second],
+      viewingGeneratedAt: '2026-10-10T01:00:00.000Z',
+    });
+
+    expect(displayed).toBe(second);
+  });
+});
+
+describe('runInsightRequest keeps every report it is given', () => {
+  beforeEach(() => {
+    insightCall.mockReset();
+  });
+
+  const salesContext = {
+    feature: 'sales',
+    totalA: 5818,
+    totalB: 6535,
+    growth: 12.3,
+    selectionA: '2026 W36',
+    selectionB: '2026 W37',
+  } as const;
+
+  it('puts a new report on top of the history and shows it', async () => {
+    insightCall.mockResolvedValue(REPORT);
+    const { holder, setState } = stateHolder();
+
+    await runInsightRequest(salesContext, setState);
+
+    expect(holder.state.history).toHaveLength(1);
+    expect(holder.state.history[0]?.report).toBe(REPORT);
+    expect(holder.state.viewingGeneratedAt).toBe(holder.state.history[0]?.generatedAt);
+    expect(displayedInsightEntry(holder.state)).toBe(holder.state.history[0]);
+  });
+
+  it('keeps the earlier report when a later one is generated', async () => {
+    const firstAt = '2026-10-10T01:00:00.000Z';
+    const { holder, setState } = stateHolder({
+      ...createEmptyInsightState(),
+      history: [entry(REPORT, firstAt)],
+      viewingGeneratedAt: firstAt,
+    });
+    const second = otherReport('Second.');
+    insightCall.mockResolvedValueOnce(second);
+
+    await runInsightRequest(salesContext, setState);
+
+    expect(holder.state.history).toHaveLength(2);
+    expect(holder.state.history[0]?.report).toBe(second);
+    expect(holder.state.history[1]?.report).toBe(REPORT);
+    // The report just made is the one on screen, not the one being read before.
+    expect(displayedInsightEntry(holder.state)).toBe(holder.state.history[0]);
+  });
+
+  it('leaves the history untouched when the request fails', async () => {
+    insightCall.mockRejectedValue(new Error('503'));
+    const firstAt = '2026-10-10T01:00:00.000Z';
+    const { holder, setState } = stateHolder({
+      ...createEmptyInsightState(),
+      history: [entry(REPORT, firstAt)],
+      viewingGeneratedAt: firstAt,
+    });
+
+    await runInsightRequest(salesContext, setState);
+
+    // A failed call produced no report to keep, and the sentence about it is
+    // state, not history.
+    expect(holder.state.history).toHaveLength(1);
+    expect(holder.state.error).not.toBeNull();
+    expect(holder.state.isLoading).toBe(false);
   });
 });
