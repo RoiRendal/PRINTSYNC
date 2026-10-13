@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { ErrorState } from '../../../shared/components/feedback/ErrorState';
 import { TableSkeleton } from '../../../shared/components/feedback/TableSkeleton';
 import { InlineAlert } from '../../../shared/components/feedback/InlineAlert';
-import { Button, DateField, DeleteConfirmModal, Pagination, SegmentedControl } from '../../../shared/components/ui';
+import { DeleteConfirmModal, Pagination, SegmentedControl } from '../../../shared/components/ui';
 import { ApiError } from '../../../shared/api/errors';
 import { useRowSelection } from '../../../shared/hooks/useRowSelection';
 import { OrderDetailModal } from '../components/orders/OrderDetailModal';
@@ -343,49 +343,12 @@ export default function Orders() {
           ) : (
             <>
               {/*
-                The status and unpaid filters are no longer a row of pills above
-                the table — they are the two dropdowns in the table's toolbar,
-                in the same region as the search box and Refresh (the Audit Log's
-                control). What is left up here is the date range, which is a pair
-                of fields rather than a choice from a list.
-              */}
-              <div className="flex flex-col gap-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  {/*
-                    Two single-date fields, not one range picker. The toolbar
-                    keeps the shape it already had, and the pair is cross-bound
-                    through min/max instead: "to" cannot be set before "from",
-                    which is the only thing a range picker would have bought.
-                  */}
-                  <DateField
-                    value={dateFrom}
-                    onChange={setDateFrom}
-                    max={dateTo || undefined}
-                    ariaLabel="Date from"
-                    placeholder="From"
-                    className="w-24 text-2xs"
-                  />
-                  <span className="text-2xs text-ink-gray-6">to</span>
-                  <DateField
-                    value={dateTo}
-                    onChange={setDateTo}
-                    min={dateFrom || undefined}
-                    ariaLabel="Date to"
-                    placeholder="To"
-                    className="w-24 text-2xs"
-                  />
-                  {(dateFrom || dateTo) && (
-                    <Button type="button" variant="ghost" onClick={() => { setDateFrom(''); setDateTo(''); }}>
-                      Clear dates
-                    </Button>
-                  )}
-                </div>
-              </div>
-
-              {/*
-                Handed over only when there is more than one page: the band belongs
-                to the pager, so passing an empty one would leave a stray strip
-                under the last row.
+                Every way of narrowing this list now lives in the table's
+                toolbar: the status and payment filters are its two dropdowns,
+                the date range its two date fields (page state rendered by the
+                table beside the search box), and the search box itself. None of
+                it sits up here any more — the page's only own controls are the
+                list switch at the top and the dialogs.
               */}
               <OrdersTable
                 orders={filteredOrders}
@@ -395,6 +358,14 @@ export default function Orders() {
                 onStatusFilterChange={setStatusParam}
                 unpaidOnly={isUnpaidFilter}
                 onUnpaidOnlyChange={(unpaidOnly) => setUnpaidParam(unpaidOnly ? 'true' : '')}
+                // The date range's values stay on the page — they feed
+                // `useOrderFilters` below alongside the search term — but the
+                // controls now live in the table's toolbar, beside the search
+                // box, with the status and payment dropdowns.
+                dateFrom={dateFrom}
+                onDateFromChange={setDateFrom}
+                dateTo={dateTo}
+                onDateToChange={setDateTo}
                 onSelectOrder={setSelectedOrder}
                 // The custom-orders "+" opens the till already switched to Custom,
                 // so a job ticket does not begin with a mode change.
@@ -404,6 +375,9 @@ export default function Orders() {
                 onDeleteSelected={openDeleteConfirm}
                 selection={selection}
                 pendingOrderIds={pendingOrderIds}
+                // Handed over only when there is more than one page: the band
+                // belongs to the pager, so passing an empty one would leave a
+                // stray strip under the last row.
                 footer={total > limit ? <Pagination page={page} limit={limit} total={total} onPageChange={goToPage} /> : undefined}
               />
 

@@ -6,6 +6,7 @@ import {
   CardContent,
   CardHeader,
   Checkbox,
+  DateField,
   SearchInput,
   Select,
   Skeleton,
@@ -83,6 +84,20 @@ interface OrdersTableProps {
   /** Whether the list is narrowed to orders with a balance still due. */
   unpaidOnly: boolean;
   onUnpaidOnlyChange: (unpaidOnly: boolean) => void;
+  /**
+   * The date range the page is applying, and the way to change it.
+   *
+   * Like the status and payment filters, the page owns the values (`dateFrom` /
+   * `dateTo` state in `OrdersPage`) and this table only renders the controls —
+   * the two fields used to sit in a row of their own above the card, and the
+   * Boss asked for them beside the search box with the other narrowing
+   * controls. They stay two single-date fields cross-bound through min/max,
+   * not a range picker (see `DateField`).
+   */
+  dateFrom: string;
+  onDateFromChange: (value: string) => void;
+  dateTo: string;
+  onDateToChange: (value: string) => void;
   onSelectOrder: (order: Order) => void;
   /** Opens the POS to ring up a new sale — the header's "+" control. */
   onNewOrder: () => void;
@@ -122,6 +137,10 @@ export function OrdersTable({
   onStatusFilterChange,
   unpaidOnly,
   onUnpaidOnlyChange,
+  dateFrom,
+  onDateFromChange,
+  dateTo,
+  onDateToChange,
   onSelectOrder,
   onNewOrder,
   onRefresh,
@@ -144,10 +163,10 @@ export function OrdersTable({
       <CardHeader className="mb-0 flex-col gap-3 border-b p-4 md:flex-row md:items-center md:justify-end">
         <div className={TOOLBAR_ROW_CLASS}>
           {/*
-            The two filters LEAD the toolbar row — left of the search box — so
-            the documented order (search → refresh → trash → +) is untouched and
-            the dark `+` stays rightmost. Below `sm` this row is a column, so
-            each dropdown takes its own line instead of squeezing the search box.
+            The narrowing controls LEAD the toolbar row — left of the search box
+            — so the documented order (search → refresh → trash → +) is untouched
+            and the dark `+` stays rightmost. Below `sm` this row is a column, so
+            each control takes its own line instead of squeezing the search box.
 
             The dropdowns are the Audit Log's control, moved here from the row of
             pills that used to sit above this card: one way of narrowing the
@@ -155,6 +174,12 @@ export function OrdersTable({
             unlabelled on screen — the selected option names the dimension
             ("All statuses") — and carry an `aria-label` for anyone who cannot
             see that.
+
+            The date range is the same move one step further: it was a pair of
+            fields in a row of its own above the card, and now it sits here with
+            the other ways of narrowing the list, before the search box. Wrapped
+            so the pair and its Clear control stay on one grouped line at every
+            breakpoint rather than splitting apart on narrow screens.
           */}
           <Select
             aria-label="Filter by status"
@@ -176,6 +201,35 @@ export function OrdersTable({
               <option key={option.value} value={option.value}>{option.label}</option>
             ))}
           </Select>
+          <div className="flex flex-wrap items-center gap-2">
+            {/*
+              Two single-date fields, not one range picker. The pair is
+              cross-bound through min/max instead: "to" cannot be set before
+              "from", which is the only thing a range picker would have bought.
+            */}
+            <DateField
+              value={dateFrom}
+              onChange={onDateFromChange}
+              max={dateTo || undefined}
+              ariaLabel="Date from"
+              placeholder="From"
+              className="w-24 text-2xs"
+            />
+            <span className="text-2xs text-ink-gray-6">to</span>
+            <DateField
+              value={dateTo}
+              onChange={onDateToChange}
+              min={dateFrom || undefined}
+              ariaLabel="Date to"
+              placeholder="To"
+              className="w-24 text-2xs"
+            />
+            {(dateFrom || dateTo) && (
+              <Button type="button" variant="ghost" onClick={() => { onDateFromChange(''); onDateToChange(''); }}>
+                Clear dates
+              </Button>
+            )}
+          </div>
           <SearchInput
             className={TOOLBAR_SEARCH_WIDTH_CLASS}
             value={searchTerm}
