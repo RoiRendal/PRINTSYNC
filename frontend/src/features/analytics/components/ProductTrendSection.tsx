@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Bar,
   CartesianGrid,
@@ -44,6 +45,12 @@ interface ProductTrendSectionProps {
   isLoading: boolean;
   trendPeriod: Period;
   onTrendPeriodChange: (period: Period) => void;
+  /**
+   * The branch the figures are about, from the layout's selector. Handed to
+   * `useInsightState` so the saved history describes the data beside it — a
+   * head-office reader on Balayan's numbers gets Balayan's reports.
+   */
+  branchScope?: string;
 }
 
 export function ProductTrendSection({
@@ -52,9 +59,11 @@ export function ProductTrendSection({
   isLoading,
   trendPeriod,
   onTrendPeriodChange,
+  branchScope,
 }: ProductTrendSectionProps) {
   const [trendSelection, setTrendSelection] = useState('');
-  const trendInsight = useInsightState('trend');
+  const trendInsight = useInsightState('trend', branchScope);
+  const navigate = useNavigate();
   const colors = getChartColors();
 
   const trendBucketLabels = useMemo(() => productTrends?.buckets.map((b) => b.label) ?? [], [productTrends]);
@@ -107,6 +116,8 @@ export function ProductTrendSection({
             onGenerate={generateTrendInsight}
             onClear={trendInsight.clear}
             onViewEntry={trendInsight.view}
+            onViewHistory={() => navigate('/analytics/products/history')}
+            historyError={trendInsight.historyError}
           />
           <div className="my-4">
             <StatTileRow columns={4}>

@@ -7,16 +7,19 @@ import {
   currentPeriodLabel,
   displayedInsightEntry,
   runInsightRequest,
-  type InsightHistoryEntry,
   type InsightReport,
   type InsightState,
 } from './analytics-types';
+// ⚠ Type-only. The record shape is the published contract — the server stores
+// it and both screens render it.
+import type { InsightHistoryRecord } from '@printsync/shared-types';
 
 /*
  * `runInsightRequest` ends at the HTTP client, so the client is the seam. The
- * mock resolves the report the backend would send, which keeps these tests
- * about what the section does with a report — the API's own contract is the
- * backend's business.
+ * mock resolves the SAVED ROW the backend would send back — the server stores
+ * every report before answering — which keeps these tests about what the
+ * section does with a record. The API's own contract is the backend's
+ * business.
  */
 vi.mock('../api/analyticsApi', () => ({
   analyticsApi: { insight: vi.fn() },
@@ -37,7 +40,20 @@ const REPORT: InsightReport = {
 /** A second, distinguishable report for the history's later entries. */
 const otherReport = (overview: string): InsightReport => ({ ...REPORT, overview });
 
-const entry = (report: InsightReport, generatedAt: string): InsightHistoryEntry => ({ report, generatedAt });
+/**
+ * A saved row as the server returns it: the report plus its database identity.
+ * The id is what the history picker addresses an entry by; the createdAt is
+ * the server's clock, not the browser's.
+ */
+const record = (report: InsightReport, id: string, createdAt: string): InsightHistoryRecord => ({
+  id,
+  feature: 'sales',
+  report,
+  branchId: null,
+  createdBy: 'profile-1',
+  createdByName: 'Owner',
+  createdAt,
+});
 
 /**
  * Stand-in for the section's `useState` setter: apply each updater to a local
@@ -149,13 +165,14 @@ describe('currentPeriodLabel names the period still running', () => {
  * silently replaced what the first one said — the manager had no way to check
  * what the insight had claimed before. These tests pin the new model: every
  * generated report is kept, newest first, the newest is what a fresh state
- * shows, and the picker can address an older one by its timestamp.
+ * shows, and the picker can address an older one by its database row id —
+ * the same id the "View History" page lists.
  */
 
 describe('appendInsightHistory keeps the newest report on top', () => {
   it('prepends the new entry and keeps the older ones below it', () => {
-    const first = entry(REPORT, '2026-10-10T01:00:00.000Z');
-    const second = entry(otherReport('Second.'), '2026-10-12T01:00:00.000Z');
+    const first = record(REPORT, 'insight-1', '2026-10-10T01:00:00.000Z');
+    const second = record(otherReport('Second.'), 'insight-2', '2026-10-12T01:00:00.000Z');
 
     const history = appendInsightHistory([first], second);
 
@@ -163,11 +180,11 @@ describe('appendInsightHistory keeps the newest report on top', () => {
   });
 
   it('drops the oldest entries past the limit, keeping the newest', () => {
-    const old = entry(REPORT, '2026-01-01T01:00:00.000Z');
+    const old = record(REPORT, 'insight-old', '2026-01-01T01:00:00.000Z');
     const full = Array.from({ length: INSIGHT_HISTORY_LIMIT - 1 }, (_, index) =>
-      entry(REPORT, `2026-06-01T01:00:${String(index % 60).padStart(2, '0')}.000Z`),
+      record(REPORT, `insight-${index}`, `2026-06-01T01:00:${String(index % 60).padStart(2, '0')}.000Z`),
     );
-    const newest = entry(otherReport('Newest.'), '2026-10-12T01:00:00.000Z');
+    const newest = record(otherReport('Newest.'), 'insight-new', '2026-10-12T01:00:00.000Z');
 
     const history = appendInsightHistory(full, newest);
 
@@ -183,40 +200,40 @@ describe('displayedInsightEntry picks the entry on screen', () => {
   });
 
   it('shows the newest entry when nothing else is being read', () => {
-    const first = entry(REPORT, '2026-10-10T01:00:00.000Z');
-    const second = entry(otherReport('Second.'), '2026-10-12T01:00:00.000Z');
+    const first = record(REPORT, 'insight-1', '2026-10-10T01:00:00.000Z');
+    const second = record(otherReport('Second.'), 'insight-2', '2026-10-12T01:00:00.000Z');
 
     const displayed = displayedInsightEntry({
       ...createEmptyInsightState(),
       history: [second, first],
-      viewingGeneratedAt: null,
+      viewingId: null,
     });
 
     expect(displayed).toBe(second);
   });
 
-  it('shows the entry picked from the history', () => {
-    const first = entry(REPORT, '2026-10-10T01:00:00.000Z');
-    const second = entry(otherReport('Second.'), '2026-10-12T01:00:00.000Z');
+  it('shows the entry picked from the history, by its row id', () => {
+    const first = record(REPORT, 'insight-1', '2026-10-10T01:00:00.000Z');
+    const second = record(otherReport('Second.'), 'insight-2', '2026-10-12T01:00:00.000Z');
 
     const displayed = displayedInsightEntry({
       ...createEmptyInsightState(),
       history: [second, first],
-      viewingGeneratedAt: '2026-10-10T01:00:00.000Z',
+      viewingId: 'insight-1',
     });
 
     expect(displayed).toBe(first);
   });
 
   it('falls back to the newest when the picked entry is gone', () => {
-    // Cleared, or aged past the limit: the panel must still show something
-    // rather than nothing.
-    const second = entry(otherReport('Second.'), '2026-10-12T01:00:00.000Z');
+    // Cleared, or replaced by a fresh generation: the panel must still show
+    // something rather than nothing.
+    const second = record(otherReport('Second.'), 'insight-2', '2026-10-12T01:00:00.000Z');
 
     const displayed = displayedInsightEntry({
       ...createEmptyInsightState(),
       history: [second],
-      viewingGeneratedAt: '2026-10-10T01:00:00.000Z',
+      viewingId: 'insight-1',
     });
 
     expect(displayed).toBe(second);
@@ -237,44 +254,46 @@ describe('runInsightRequest keeps every report it is given', () => {
     selectionB: '2026 W37',
   } as const;
 
-  it('puts a new report on top of the history and shows it', async () => {
-    insightCall.mockResolvedValue(REPORT);
+  it('puts the saved row on top of the history and shows it', async () => {
+    const saved = record(REPORT, 'insight-9', '2026-10-12T01:00:00.000Z');
+    insightCall.mockResolvedValue(saved);
     const { holder, setState } = stateHolder();
 
     await runInsightRequest(salesContext, setState);
 
     expect(holder.state.history).toHaveLength(1);
-    expect(holder.state.history[0]?.report).toBe(REPORT);
-    expect(holder.state.viewingGeneratedAt).toBe(holder.state.history[0]?.generatedAt);
-    expect(displayedInsightEntry(holder.state)).toBe(holder.state.history[0]);
+    expect(holder.state.history[0]).toBe(saved);
+    // The row's id is what the picker addresses it by.
+    expect(holder.state.viewingId).toBe('insight-9');
+    expect(displayedInsightEntry(holder.state)).toBe(saved);
   });
 
   it('keeps the earlier report when a later one is generated', async () => {
-    const firstAt = '2026-10-10T01:00:00.000Z';
+    const first = record(REPORT, 'insight-1', '2026-10-10T01:00:00.000Z');
     const { holder, setState } = stateHolder({
       ...createEmptyInsightState(),
-      history: [entry(REPORT, firstAt)],
-      viewingGeneratedAt: firstAt,
+      history: [first],
+      viewingId: 'insight-1',
     });
-    const second = otherReport('Second.');
+    const second = record(otherReport('Second.'), 'insight-2', '2026-10-12T01:00:00.000Z');
     insightCall.mockResolvedValueOnce(second);
 
     await runInsightRequest(salesContext, setState);
 
     expect(holder.state.history).toHaveLength(2);
-    expect(holder.state.history[0]?.report).toBe(second);
-    expect(holder.state.history[1]?.report).toBe(REPORT);
+    expect(holder.state.history[0]).toBe(second);
+    expect(holder.state.history[1]).toBe(first);
     // The report just made is the one on screen, not the one being read before.
-    expect(displayedInsightEntry(holder.state)).toBe(holder.state.history[0]);
+    expect(displayedInsightEntry(holder.state)).toBe(second);
   });
 
   it('leaves the history untouched when the request fails', async () => {
     insightCall.mockRejectedValue(new Error('503'));
-    const firstAt = '2026-10-10T01:00:00.000Z';
+    const first = record(REPORT, 'insight-1', '2026-10-10T01:00:00.000Z');
     const { holder, setState } = stateHolder({
       ...createEmptyInsightState(),
-      history: [entry(REPORT, firstAt)],
-      viewingGeneratedAt: firstAt,
+      history: [first],
+      viewingId: 'insight-1',
     });
 
     await runInsightRequest(salesContext, setState);

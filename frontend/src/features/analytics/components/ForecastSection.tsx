@@ -1,4 +1,5 @@
 import { useCallback, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Bar,
   BarChart,
@@ -40,6 +41,12 @@ interface ForecastSectionProps {
   isLoading: boolean;
   forecastPeriod: Period;
   onForecastPeriodChange: (period: Period) => void;
+  /**
+   * The branch the figures are about, from the layout's selector. Handed to
+   * `useInsightState` so the saved history describes the data beside it — a
+   * head-office reader on Balayan's numbers gets Balayan's reports.
+   */
+  branchScope?: string;
 }
 
 /**
@@ -81,8 +88,10 @@ export function ForecastSection({
   isLoading,
   forecastPeriod,
   onForecastPeriodChange,
+  branchScope,
 }: ForecastSectionProps) {
-  const forecastInsight = useInsightState('forecast');
+  const forecastInsight = useInsightState('forecast', branchScope);
+  const navigate = useNavigate();
   const colors = getChartColors();
 
   const forecastStats = useMemo(() => {
@@ -148,6 +157,8 @@ export function ForecastSection({
             onGenerate={generateForecastInsight}
             onClear={forecastInsight.clear}
             onViewEntry={forecastInsight.view}
+            onViewHistory={() => navigate('/analytics/forecast/history')}
+            historyError={forecastInsight.historyError}
           />
           <div className="my-4">
             <StatTileRow columns={4}>

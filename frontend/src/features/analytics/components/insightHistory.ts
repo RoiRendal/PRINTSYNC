@@ -1,187 +1,140 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { InsightRequest } from '../api/analyticsApi';
+import { analyticsApi } from '../api/analyticsApi';
+import { describeApiError } from '../../../shared/api/errors';
 import {
   INSIGHT_HISTORY_LIMIT,
   createEmptyInsightState,
   runInsightRequest,
-  type InsightHistoryEntry,
   type InsightState,
 } from './analytics-types';
+// ⚠ Type-only — the feature union is the published contract, shared with the
+// backend that resolves it.
+import type { InsightFeature } from '@printsync/shared-types';
 
 /**
- * One entry in a section's insight history: a report and the moment it was
- * generated.
+ * The browser-only history PR #141 shipped, and where it lived.
  *
- * The feature is what scopes the history — each analytics section keeps its
- * own, because "what did the forecast panel say last week" is a different
- * question from "what did the sales comparison say". The union here is exactly
- * the `InsightRequest` discriminant, so a caller cannot invent a section that
- * has no request shape behind it.
+ * Kept as a constant so the upgrade can find and remove it: those keys hold
+ * reports that were never in the database, and a later build that still read
+ * them would resurrect a history the "View History" page cannot see. They are
+ * removed on mount rather than left to rot — the database is the record now.
  */
-export type InsightHistoryFeature = InsightRequest['feature'];
+const LEGACY_STORAGE_KEYS = (['sales', 'trend', 'forecast'] as const).map(
+  (feature) => `printsync.analyticsInsights.${feature}`,
+);
 
-const STORAGE_KEY_PREFIX = 'printsync.analyticsInsights.';
-
-const storageKey = (feature: InsightHistoryFeature) => `${STORAGE_KEY_PREFIX}${feature}`;
-
-/**
- * Shape-check one parsed entry before it is trusted.
- *
- * localStorage is a plain string store: another version of this app, a
- * different account on the same machine, or a stray edit in devtools can put
- * anything in it. Rendering an unchecked entry as a report would crash on the
- * first missing field, so each entry is either wholly valid or discarded — the
- * same try/catch-and-fall-back contract the notification store uses.
- */
-function isInsightReport(value: unknown): value is InsightHistoryEntry['report'] {
-  if (typeof value !== 'object' || value === null) return false;
-  const candidate = value as Record<string, unknown>;
-  return (
-    typeof candidate.overview === 'string' &&
-    Array.isArray(candidate.keyFindings) &&
-    candidate.keyFindings.length === 3 &&
-    candidate.keyFindings.every((finding) => typeof finding === 'string') &&
-    typeof candidate.riskWatchout === 'string' &&
-    typeof candidate.recommendedAction === 'string' &&
-    typeof candidate.confidence === 'number'
-  );
-}
-
-function isHistoryEntry(value: unknown): value is InsightHistoryEntry {
-  if (typeof value !== 'object' || value === null) return false;
-  const candidate = value as Record<string, unknown>;
-  return (
-    isInsightReport(candidate.report) &&
-    typeof candidate.generatedAt === 'string' &&
-    !Number.isNaN(Date.parse(candidate.generatedAt))
-  );
-}
-
-/**
- * Read a section's saved history, newest first.
- *
- * Returns `[]` for everything it cannot use: no key, unparseable JSON, a
- * non-array, or entries that fail the shape check above. A section with a
- * corrupt store must open as an empty panel, not as a broken one.
- */
-export function loadInsightHistory(feature: InsightHistoryFeature): InsightHistoryEntry[] {
+function removeLegacyLocalHistory(): void {
   try {
-    const raw = window.localStorage.getItem(storageKey(feature));
-    if (!raw) return [];
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(isHistoryEntry).slice(0, INSIGHT_HISTORY_LIMIT);
+    for (const key of LEGACY_STORAGE_KEYS) window.localStorage.removeItem(key);
   } catch {
-    return [];
+    // Storage unavailable — there is nothing to remove either.
   }
-}
-
-/**
- * Write a section's history. Silent on failure by design: a full or blocked
- * store (private browsing, quota) must not break the panel. The report stays
- * readable for this session; only the reload is lost.
- */
-export function saveInsightHistory(feature: InsightHistoryFeature, history: InsightHistoryEntry[]): void {
-  try {
-    window.localStorage.setItem(storageKey(feature), JSON.stringify(history));
-  } catch {
-    // Storage unavailable — see the note above.
-  }
-}
-
-/** Forget a section's saved history entirely. */
-export function clearInsightHistory(feature: InsightHistoryFeature): void {
-  try {
-    window.localStorage.removeItem(storageKey(feature));
-  } catch {
-    // Storage unavailable — the in-memory reset still stands.
-  }
-}
-
-/**
- * Restore a section's state from storage.
- *
- * The newest saved report is the one on screen. A reload shows what the last
- * session's last generation produced — never whichever older report happened
- * to be being read when the tab closed, which would be a surprise.
- */
-function loadInsightState(feature: InsightHistoryFeature): InsightState {
-  const history = loadInsightHistory(feature);
-  return {
-    ...createEmptyInsightState(),
-    history,
-    viewingGeneratedAt: history[0]?.generatedAt ?? null,
-  };
 }
 
 export interface InsightStateControls {
   state: InsightState;
-  /** Ask for a new report; it lands on top of the history and on screen. */
+  /** True while the saved history is being read from the server. */
+  isLoadingHistory: boolean;
+  /** A sentence for a failed history read, or `null`. */
+  historyError: string | null;
+  /** Ask for a new report; the saved row lands on top of the history and on screen. */
   generate: (context: InsightRequest) => Promise<void>;
-  /** Drop the history — memory and storage alike. */
+  /** Delete this section's history in the server's resolved scope. */
   clear: () => void;
-  /** Show an older report, addressed by its `generatedAt`. */
-  view: (generatedAt: string) => void;
+  /** Show an older report from the history, by its row id. */
+  view: (id: string) => void;
 }
 
 /**
- * The insight state one analytics section owns, persisted across reloads.
+ * The insight state one analytics section owns, read from and written to the
+ * database.
  *
- * ### Why localStorage and not the database
+ * ### What changed, and why
  *
- * The report is an interpretation of figures the page has ALREADY fetched —
- * no money, no customer, no branch data of its own — and it is re-derivable at
- * any time by pressing the button again. Sending it to the server would put a
- * row behind a screen that is fully functional without one, and the B3 decision
- * is about what LEAVES the system, not what the browser keeps to itself. So the
- * history lives beside the theme and sidebar preferences in `localStorage`,
- * under one key per feature, and survives a refresh or a full reload until
- * "Clear Insights" removes it.
+ * PR #141 kept the history in `localStorage`, which made it a property of one
+ * browser: the shop PC and a phone saw different histories, a clear in one tab
+ * left the other's rows, and nothing about the record was visible to the
+ * application. The Boss asked for the database — one history per branch,
+ * readable through the app, with a real page behind "View History".
  *
- * ### What is NOT persisted
+ * So the hook is now a thin live view over three endpoints rather than a store
+ * of its own: it reads the newest page on mount, prepends the row the server
+ * returns from a generation, and asks the server to delete on a clear. There is
+ * no local copy to fall out of sync, and a reload re-reads the same rows the
+ * history page lists.
  *
- * `error` is deliberately absent from storage: it is a sentence about the last
- * attempt, it clears itself the moment another attempt runs, and a failure
- * surviving a reload would be a stale complaint about a moment that has passed.
+ * ### The branch scope
+ *
+ * Passed in from the section, which got it from the layout's selector. It is
+ * the same scope the section's figures were computed for, so the panel's
+ * history describes the data beside it — head office looking at Balayan's
+ * numbers gets Balayan's reports, not the combined view's. `undefined` means
+ * the caller's own branch, which is all a staff account may ever send; the
+ * server refuses the rest with a 403.
  */
-export function useInsightState(feature: InsightHistoryFeature): InsightStateControls {
-  const [state, setState] = useState<InsightState>(() => loadInsightState(feature));
+export function useInsightState(feature: InsightFeature, branchScope?: string): InsightStateControls {
+  const [state, setState] = useState<InsightState>(createEmptyInsightState);
+  const [isLoadingHistory, setIsLoadingHistory] = useState(true);
+  const [historyError, setHistoryError] = useState<string | null>(null);
 
-  /*
-   * Persist whenever the history changes — which includes the write-back of
-   * what was just read on mount. Saving what is already stored is harmless and
-   * keeps this effect from carrying a "first run" flag; the alternative is one
-   * more moving part guarding a write of identical bytes.
-   *
-   * An EMPTY history removes the key rather than saving an empty list. That is
-   * what "Clear Insights" means on disk — not a store holding `[]`, but a
-   * section that has nothing saved at all — and it lets a mount find and clear
-   * a stale key left by an older build without needing to know one exists.
-   */
-  useEffect(() => {
-    if (state.history.length === 0) {
-      clearInsightHistory(feature);
-      return;
+  const loadHistory = useCallback(async () => {
+    setIsLoadingHistory(true);
+    try {
+      const page = await analyticsApi.insightHistory(feature, 1, INSIGHT_HISTORY_LIMIT, branchScope);
+      setState((previous) => ({
+        ...previous,
+        history: page.items,
+        // A mount, a scope change or a clear all show the newest report — the
+        // view never carries over, so arriving on a section is never a
+        // surprise.
+        viewingId: null,
+        error: null,
+      }));
+      setHistoryError(null);
+    } catch (cause) {
+      // A failed read is not a failed section: the chart and tiles behind the
+      // panel are unaffected, and "Generate Insights" still works. One line
+      // says the history could not be loaded, and the next mount retries.
+      setHistoryError(describeApiError(cause, 'The insight history could not be loaded.'));
+    } finally {
+      setIsLoadingHistory(false);
     }
-    saveInsightHistory(feature, state.history);
-  }, [feature, state.history]);
+  }, [feature, branchScope]);
+
+  useEffect(() => {
+    void loadHistory();
+    removeLegacyLocalHistory();
+  }, [loadHistory]);
 
   const generate = useCallback(async (context: InsightRequest) => {
     await runInsightRequest(context, setState);
   }, []);
 
-  const clear = useCallback(() => {
-    clearInsightHistory(feature);
-    setState(createEmptyInsightState());
-  }, [feature]);
+  const clear = useCallback(async () => {
+    try {
+      await analyticsApi.clearInsights(feature, branchScope);
+      setState(createEmptyInsightState());
+    } catch (cause) {
+      /*
+       * A failed clear leaves the history alone — the rows are still there,
+       * because the delete did not happen. The sentence names the failed
+       * action rather than pretending the screen was cleared.
+       */
+      setState((previous) => ({
+        ...previous,
+        error: describeApiError(cause, 'The insight history could not be cleared.'),
+      }));
+    }
+  }, [feature, branchScope]);
 
-  const view = useCallback((generatedAt: string) => {
+  const view = useCallback((id: string) => {
     setState((previous) =>
-      previous.history.some((entry) => entry.generatedAt === generatedAt)
-        ? { ...previous, viewingGeneratedAt: generatedAt }
+      previous.history.some((entry) => entry.id === id)
+        ? { ...previous, viewingId: id }
         : previous,
     );
   }, []);
 
-  return { state, generate, clear, view };
+  return { state, isLoadingHistory, historyError, generate, clear, view };
 }

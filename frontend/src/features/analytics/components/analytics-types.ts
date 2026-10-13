@@ -177,60 +177,46 @@ export function getChartColors(): ChartColors {
   };
 }
 
-export type InsightReport = {
-  overview: string;
-  keyFindings: [string, string, string];
-  riskWatchout: string;
-  recommendedAction: string;
-  confidence: number;
-};
+// ⚠ Type-only. The report and the history record are the PUBLISHED CONTRACT —
+// the backend stores them and two screens render them, so the package owns the
+// shapes. This module re-exports rather than declaring: a local copy is exactly
+// the drift `scripts/check-shared-types.mjs` exists to catch, and the re-export
+// is the pattern it asks for.
+import type { InsightHistoryRecord, InsightReport } from '@printsync/shared-types';
+export type { InsightHistoryRecord, InsightReport };
 
 /**
- * One entry in a section's insight history: a report and the moment it was
- * generated.
+ * How many past reports the section panel keeps in its picker.
  *
- * The timestamp is the entry's identity as well as its label — it is what the
- * history picker addresses an entry by, and what the "previous insights" list
- * shows. `new Date().toISOString()` is millisecond-precise, and one report per
- * click over a network round trip makes two identical values practically
- * impossible.
- */
-export type InsightHistoryEntry = {
-  report: InsightReport;
-  generatedAt: string;
-};
-
-/**
- * How many past reports a section keeps, newest first.
- *
- * The history exists so a manager can re-read the report behind a decision —
- * not as an archive. A manager generating twice a day keeps a quarter of them
- * here; past the cap the oldest simply fall off the end rather than growing
- * the saved payload without bound.
+ * The database keeps every row; this is the newest page the panel loads, so
+ * the dropdown answers "what did it say recently" without an unbounded list.
+ * The full history — every report ever generated — is the "View History" page,
+ * which pages through the same rows.
  */
 export const INSIGHT_HISTORY_LIMIT = 50;
 
 export type InsightState = {
   isLoading: boolean;
   /**
-   * Every report this section has generated, NEWEST FIRST.
+   * The newest page of this section's saved reports, NEWEST FIRST.
    *
    * A single `report` field used to be the whole model: generate, and the last
    * report silently replaced the one before it. The manager could not check
    * what the insight had said an hour ago — the comparison a decision was made
    * from. This list is that record, and it is what the "Clear Insights" button
-   * clears.
+   * clears. It is the same data the database holds, fetched through
+   * `useInsightState` — a reload re-reads it, and a clear deletes it.
    */
-  history: InsightHistoryEntry[];
+  history: InsightHistoryRecord[];
   /**
-   * The entry currently on screen, by its `generatedAt`. `null` means the
-   * newest one, which is also what a reload and a fresh generation show.
+   * The entry currently on screen, by its row id. `null` means the newest one,
+   * which is also what a fresh mount and a fresh generation show.
    *
    * `null`-means-newest rather than "always set" so the empty state is one
-   * field, not a special case, and so a reload cannot resurrect whichever
-   * entry happened to be open when the tab was closed.
+   * field, not a special case, and so arriving on a section can never resurrect
+   * whichever entry happened to be open the last time.
    */
-  viewingGeneratedAt: string | null;
+  viewingId: string | null;
   /**
    * A sentence to show when the last attempt failed, or `null` when it did not.
    *
@@ -245,30 +231,30 @@ export type InsightState = {
 export const createEmptyInsightState = (): InsightState => ({
   isLoading: false,
   history: [],
-  viewingGeneratedAt: null,
+  viewingId: null,
   error: null,
 });
 
-/** Prepend a fresh report to a history, keeping it within the limit. */
+/** Prepend a freshly saved record to the panel's history, keeping it within the limit. */
 export function appendInsightHistory(
-  history: InsightHistoryEntry[],
-  entry: InsightHistoryEntry,
-): InsightHistoryEntry[] {
-  return [entry, ...history].slice(0, INSIGHT_HISTORY_LIMIT);
+  history: InsightHistoryRecord[],
+  record: InsightHistoryRecord,
+): InsightHistoryRecord[] {
+  return [record, ...history].slice(0, INSIGHT_HISTORY_LIMIT);
 }
 
 /**
  * The entry the panel shows: the one picked out of the history, or the newest.
  *
- * Falls back to the newest when the viewed entry is gone (it was cleared, or
- * aged past the limit), so the panel can never point at nothing while the
- * history still has something to read.
+ * Falls back to the newest when the viewed entry is gone (it was cleared, or a
+ * newer generation replaced the view), so the panel can never point at nothing
+ * while the history still has something to read.
  */
-export function displayedInsightEntry(state: InsightState): InsightHistoryEntry | null {
+export function displayedInsightEntry(state: InsightState): InsightHistoryRecord | null {
   const [newest] = state.history;
   if (!newest) return null;
-  if (state.viewingGeneratedAt === null) return newest;
-  return state.history.find((entry) => entry.generatedAt === state.viewingGeneratedAt) ?? newest;
+  if (state.viewingId === null) return newest;
+  return state.history.find((entry) => entry.id === state.viewingId) ?? newest;
 }
 
 export const formatInsightTime = (timestamp: string | null) => {
@@ -287,34 +273,19 @@ export const formatInsightStamp = (timestamp: string) =>
   new Date(timestamp).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 /**
- * Ask the backend for an insight report and return it.
+ * Ask the backend for an insight report, and get back the saved row.
  *
- * ### What changed, and why
- *
- * This function used to fabricate the report in the browser: it interpolated the
- * figures it was handed into fixed sentence templates, with a `sleep(240)` to
- * imitate latency, and never left the page. So "AI-assisted insights" was a
- * label rather than a capability, and the paper's §3.4 — which names Gemini and
- * describes the numbers being sent as "tailored prompts" — described something
- * that did not exist.
- *
- * It now posts those figures to `/analytics/insights`, which holds the API key
- * and calls Gemini. The key is deliberately **not** here: anything in this bundle
- * is readable by anyone who opens developer tools.
- *
- * ### Why this only sends aggregate figures
- *
- * The Gemini free tier may use submitted prompts to improve Google's products,
- * with human review. Under the project's decision **B3**, only figures the system
- * has already computed may leave it — never a customer name, a raw transaction
- * row, or an identifier. `InsightRequest` is a closed union for that reason, so
- * a caller cannot add a field to the payload without a type error.
+ * The server stores every report in `insight_reports` before answering, so the
+ * value that comes back IS the history entry: the same id, the same
+ * `createdAt`, the same bytes the "View History" page will list. The panel's
+ * picker and that page can therefore never disagree, and a reload re-reads the
+ * same rows rather than a browser-local copy that only one tab ever saw.
  *
  * A failure is left to propagate: the panel shows it inline rather than this
  * function inventing a fallback report, because a fabricated insight attributed
  * to the AI would be worse than an honest error.
  */
-export async function generateInsight(context: InsightRequest): Promise<InsightReport> {
+export async function generateInsight(context: InsightRequest): Promise<InsightHistoryRecord> {
   return analyticsApi.insight(context);
 }
 
@@ -336,11 +307,11 @@ export async function generateInsight(context: InsightRequest): Promise<InsightR
  *
  * ### What the success path writes
  *
- * The new report goes to the TOP of the section's history and becomes the one
- * on screen, even when an older report was being read — what you just asked for
- * is what you see. `lastGeneratedAt` was a separate field once; it is now the
- * top of `history`, so there is one source of truth for "when was this
- * generated" and the history can never disagree with the caption.
+ * The row the server returns goes to the TOP of the section's history and
+ * becomes the one on screen, even when an older one was being read — what you
+ * just asked for is what you see. The timestamp is the server's `createdAt`,
+ * not a client clock, so the panel's caption and the history page's rows are
+ * literally the same value.
  *
  * The message comes from the server where it has one: `describeApiError` prefers
  * the server's own words for a 4xx/5xx and only falls back to the generic
@@ -354,13 +325,12 @@ export async function runInsightRequest(
 ): Promise<void> {
   setState((previous) => ({ ...previous, isLoading: true, error: null }));
   try {
-    const report = await generateInsight(context);
-    const generatedAt = new Date().toISOString();
+    const record = await generateInsight(context);
     setState((previous) => ({
       ...previous,
       isLoading: false,
-      history: appendInsightHistory(previous.history, { report, generatedAt }),
-      viewingGeneratedAt: generatedAt,
+      history: appendInsightHistory(previous.history, record),
+      viewingId: record.id,
       error: null,
     }));
   } catch (error) {

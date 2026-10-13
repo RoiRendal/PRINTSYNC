@@ -9,10 +9,14 @@ import {
 interface InsightPanelProps {
   state: InsightState;
   onGenerate: () => Promise<void>;
-  /** Drop this section's history and start fresh. */
+  /** Delete this section's saved history. */
   onClear: () => void;
-  /** Show an older report from the history, by its `generatedAt`. */
-  onViewEntry: (generatedAt: string) => void;
+  /** Open the section's history page, where every past report is listed. */
+  onViewHistory: () => void;
+  /** Show an older report from the history, by its row id. */
+  onViewEntry: (id: string) => void;
+  /** A sentence for a failed history read, or `null`. */
+  historyError?: string | null;
 }
 
 /**
@@ -30,13 +34,19 @@ interface InsightPanelProps {
  * ### What is on screen
  *
  * The report currently being read (the newest, or one picked from the
- * history), and when there is more than one report, a picker over the section's
- * history of generated insights — so the manager can check what the insight
- * said each time it was used, not just the last time. "Clear Insights" drops
- * the lot. The history itself is persisted by `useInsightState`, so it survives
- * a refresh or a reload.
+ * history), and over the history a picker of past reports — so the manager can
+ * re-read what the insight said each time it was used, not just the last time.
+ * "Clear Insights" deletes the saved history; "View History" opens the page
+ * that lists every report the section has ever generated, from the database.
  */
-export function InsightPanel({ state, onGenerate, onClear, onViewEntry }: InsightPanelProps) {
+export function InsightPanel({
+  state,
+  onGenerate,
+  onClear,
+  onViewHistory,
+  onViewEntry,
+  historyError = null,
+}: InsightPanelProps) {
   const displayed = displayedInsightEntry(state);
   const [newest] = state.history;
 
@@ -44,10 +54,12 @@ export function InsightPanel({ state, onGenerate, onClear, onViewEntry }: Insigh
     <SurfaceCard className="mt-4 p-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
         {/*
-          Only offered when there is something to clear — an always-present
-          button that does nothing on a fresh panel is a control that lies
-          about the state of the screen. `ghost` because the dominant action
-          here is "Generate Insights"; this is the quiet one beside it.
+          The three actions, in the order the Boss listed them. Only the
+          middle one is filled: "Generate Insights" is the panel's dominant
+          action, and the two beside it — a destructive one and a navigation
+          one — are deliberately quiet. "Clear Insights" appears only when
+          there is something to clear, because a button that does nothing on
+          a fresh panel is a control that lies about the state of the screen.
         */}
         {state.history.length > 0 && (
           <Button type="button" variant="ghost" onClick={onClear}>
@@ -57,10 +69,19 @@ export function InsightPanel({ state, onGenerate, onClear, onViewEntry }: Insigh
         <Button type="button" onClick={onGenerate} isLoading={state.isLoading}>
           {state.isLoading ? 'Generating...' : 'Generate Insights'}
         </Button>
+        <Button type="button" variant="ghost" onClick={onViewHistory}>
+          View History
+        </Button>
       </div>
       <p className="mt-2 text-2xs font-regular text-ink-gray-6">
-        Last generated: {formatInsightTime(newest?.generatedAt ?? null)}
+        Last generated: {formatInsightTime(newest?.createdAt ?? null)}
       </p>
+
+      {historyError && (
+        <p role="status" className="mt-2 text-xs leading-relaxed text-ink-gray-6">
+          {historyError}
+        </p>
+      )}
 
       {/*
         The failure is a line of text, not a replacement for the card. The chart
@@ -105,16 +126,18 @@ export function InsightPanel({ state, onGenerate, onClear, onViewEntry }: Insigh
 
         A dropdown rather than a list of links, per the app's standing picker
         rule: the trigger shows the entry currently being read, and the list
-        stays out of the page's length however many reports accumulate.
+        stays out of the page's length however many reports accumulate. The
+        values are database row ids — the same ids the "View History" page
+        lists — so both surfaces address the same records.
       */}
       {state.history.length > 1 && (
         <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[var(--color-outline-gray-1)] pt-3">
           <span className="text-2xs font-regular text-ink-gray-6">Previous insights</span>
           <DropdownMenu
-            value={displayed?.generatedAt ?? ''}
+            value={displayed?.id ?? ''}
             options={state.history.map((entry) => ({
-              value: entry.generatedAt,
-              label: formatInsightStamp(entry.generatedAt),
+              value: entry.id,
+              label: formatInsightStamp(entry.createdAt),
             }))}
             onChange={onViewEntry}
             ariaLabel="Insight history"
