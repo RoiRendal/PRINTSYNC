@@ -12,6 +12,7 @@ import {
   Checkbox,
   DeleteConfirmModal,
   Pagination,
+  SearchInput,
   Table,
   TableBody,
   TableSelectCell,
@@ -25,6 +26,7 @@ import {
 } from '../../../shared/components/ui';
 import { useRowSelection } from '../../../shared/hooks/useRowSelection';
 import { formatSelectedCount } from '../../../shared/lib/selectionLabels';
+import { TOOLBAR_ROW_CLASS, TOOLBAR_SEARCH_WIDTH_CLASS } from '../../../shared/lib/toolbar';
 import type { InsightFeature, InsightHistoryRecord } from '@printsync/shared-types';
 import { analyticsApi } from '../api/analyticsApi';
 import { InsightHistoryDetailModal } from '../components/InsightHistoryDetailModal';
@@ -56,12 +58,10 @@ import { useAnalyticsScope } from '../hooks/useAnalyticsScope';
  */
 export default function InsightHistoryPage({
   feature,
-  title,
   backTo,
   backLabel,
 }: {
   feature: InsightFeature;
-  title: string;
   backTo: string;
   backLabel: string;
 }) {
@@ -71,21 +71,66 @@ export default function InsightHistoryPage({
     branchScope,
   );
   const [selected, setSelected] = useState<InsightHistoryRecord | null>(null);
+  const [search, setSearch] = useState('');
   const [recordsToDelete, setRecordsToDelete] = useState<InsightHistoryRecord[]>([]);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
+  const rows = useMemo(
+    () =>
+      items.map((record) => {
+        const when = formatInsightStamp(record.createdAt);
+        const overview = record.report.overview;
+        const confidence = `${Math.max(0, Math.min(100, record.report.confidence)).toFixed(1)}%`;
+        const by = record.createdByName ?? '—';
+        /*
+         * The haystack is built from the VALUES THIS TABLE RENDERS, not from the
+         * raw record — the same rule the audit log settled on, for the same
+         * reason: a search that matches something the row does not show reads as
+         * a bug ("why is this row here?"), and one that misses a value the row
+         * DOES show reads as a missing record. What is not here is the report's
+         * findings, watchout and recommendation: those are inside the report,
+         * one click away, and a row matched by invisible text would explain
+         * nothing.
+         */
+        return {
+          record,
+          when,
+          overview,
+          confidence,
+          by,
+          haystack: [when, overview, confidence, by].join(' ').toLowerCase(),
+        };
+      }),
+    [items],
+  );
+
+  /*
+   * The search narrows what is on screen, like every other table's — the loaded
+   * page, not the whole table. The pager beside it still reports the full
+   * total, so what the search covers is visible rather than implied.
+   */
+  const filteredRows = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    if (!query) return rows;
+    return rows.filter((row) => row.haystack.includes(query));
+  }, [rows, search]);
+
   /*
    * The selection is the intersection of the ticks with the rows on offer, so
    * a tick can never outlive the page or the filter — see `useRowSelection`.
-   * There is no filter on this table, but the pager still narrows it: a tick
-   * on page 1 stays out of a delete issued from page 2.
+   * The rows on offer are the FILTERED ones: type a search that hides a ticked
+   * row and the delete stops counting it, because a delete whose target set
+   * cannot be seen is exactly the accident the shared pattern prevents.
+   *
+   * Declared after `filteredRows` for that reason — the selection is a
+   * function of what is visible, not of what was loaded.
    */
-  const selection = useRowSelection(useMemo(() => items.map((record) => record.id), [items]));
+  const selection = useRowSelection(useMemo(() => filteredRows.map((row) => row.record.id), [filteredRows]));
 
   const handleDeleteSelected = () => {
-    const targets = items.filter((record) => selection.selectedIds.has(record.id));
+    const targets = filteredRows.filter((row) => selection.selectedIds.has(row.record.id)).map((row) => row.record);
     if (targets.length === 0) return;
     setRecordsToDelete(targets);
     setIsDeleteModalOpen(true);
@@ -128,17 +173,6 @@ export default function InsightHistoryPage({
     await refresh();
   };
 
-  const rows = useMemo(
-    () =>
-      items.map((record) => ({
-        record,
-        when: formatInsightStamp(record.createdAt),
-        overview: record.report.overview,
-        confidence: `${Math.max(0, Math.min(100, record.report.confidence)).toFixed(1)}%`,
-        by: record.createdByName ?? '—',
-      })),
-    [items],
-  );
   // Same guard shape as the audit log: only the FIRST paint is replaced by a
   // skeleton, so a refresh never unmounts the row the reader just clicked.
   if (isLoading && items.length === 0) {
@@ -168,9 +202,31 @@ export default function InsightHistoryPage({
       )}
 
       <Card padding="none" className="overflow-hidden">
-        <CardHeader className="mb-0 flex-col gap-3 border-b p-4 md:flex-row md:items-center md:justify-end">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <span className="text-sm font-semibold text-ink-gray-8">{title}</span>
+        {/*
+          The toolbar row, the same shape every list table uses: the search box
+          at the leading edge, the icon squares to its right, wrapping to a
+          column below `sm` so the search keeps its width instead of being
+          squeezed by the buttons.
+
+          The card used to carry its own title line ("Sales comparison —
+          generated insights"). It is gone at the Boss's request, and it is
+          safe to drop because the screen is already named once, by the app
+          toolbar above it — which is why the missing label there was worth
+          fixing first: a page whose card title was removed and whose toolbar
+          said "Dashboard" would have had no name at all.
+        */}
+        <CardHeader className="mb-0 border-b p-4">
+          <div className={TOOLBAR_ROW_CLASS}>
+            {/*
+              Narrows the rows on screen, matching the values the table renders
+              — the audit log's rule. No label of its own: `SearchInput`'s
+              placeholder is the same on every list table, deliberately.
+            */}
+            <SearchInput
+              className={TOOLBAR_SEARCH_WIDTH_CLASS}
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
             {/*
               The refresh square, in the position every other list table's
               toolbar gives it. Disabled while a load is in flight, because
@@ -261,7 +317,7 @@ export default function InsightHistoryPage({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {rows.map((row) => (
+                  {filteredRows.map((row) => (
                     <TableRow
                       key={row.record.id}
                       className="cursor-pointer"
@@ -297,10 +353,19 @@ export default function InsightHistoryPage({
                       </TableCell>
                     </TableRow>
                   ))}
-                  {rows.length === 0 && (
+                  {/*
+                    Two different nothings, said differently. "Nothing has been
+                    generated" and "your search matched nothing" are opposite
+                    facts — one means the history is empty, the other means it
+                    is not — and a single message would send the reader looking
+                    for a report that exists.
+                  */}
+                  {filteredRows.length === 0 && (
                     <TableRow className="hover:bg-transparent">
                       <TableCell colSpan={5} className="whitespace-normal py-10 text-center text-sm text-ink-gray-6">
-                        No insights have been generated for this section yet.
+                        {rows.length === 0
+                          ? 'No insights have been generated for this section yet.'
+                          : 'No generated insights match your search.'}
                       </TableCell>
                     </TableRow>
                   )}
