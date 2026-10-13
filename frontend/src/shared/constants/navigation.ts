@@ -120,6 +120,17 @@ const NESTED_PAGE_LABELS: Record<string, string> = {
   '/analytics/sales': 'Sales Performance',
   '/analytics/products': 'Product Trends',
   '/analytics/forecast': 'Forecast',
+  /*
+   * The history pages are one level deeper again. They are listed rather than
+   * derived because this map is exact-match: a path missing from it does not
+   * lose a word from the label, it falls through to the toolbar's 'Dashboard'
+   * default and names the wrong screen outright — which is exactly what
+   * happened when these three routes were added without their labels, and was
+   * caught by looking at the deployed page rather than at the route.
+   */
+  '/analytics/sales/history': 'Sales Performance History',
+  '/analytics/products/history': 'Product Trends History',
+  '/analytics/forecast/history': 'Forecast History',
 };
 
 export function getPageLabel(path: string): string | undefined {
