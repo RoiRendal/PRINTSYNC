@@ -137,7 +137,6 @@ export default function App() {
                   element={
                     <InsightHistory
                       feature="sales"
-                      title="Sales comparison — generated insights"
                       backTo="/analytics/sales"
                       backLabel="Back to Comparative Sales Performance"
                     />
@@ -148,7 +147,6 @@ export default function App() {
                   element={
                     <InsightHistory
                       feature="trend"
-                      title="Product trends — generated insights"
                       backTo="/analytics/products"
                       backLabel="Back to Product Trend Identification"
                     />
@@ -159,7 +157,6 @@ export default function App() {
                   element={
                     <InsightHistory
                       feature="forecast"
-                      title="Inventory forecast — generated insights"
                       backTo="/analytics/forecast"
                       backLabel="Back to Inventory Requirements Forecast"
                     />

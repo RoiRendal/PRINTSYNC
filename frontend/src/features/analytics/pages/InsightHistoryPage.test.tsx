@@ -73,7 +73,6 @@ function renderPage() {
     <MemoryRouter>
       <InsightHistoryPage
         feature="sales"
-        title="Sales comparison — generated insights"
         backTo="/analytics/sales"
         backLabel="Back to Comparative Sales Performance"
       />
@@ -185,6 +184,95 @@ describe('InsightHistoryPage — every generated insight, one line each', () => 
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
 
     expect(refresh).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('InsightHistoryPage — the toolbar', () => {
+  beforeEach(() => {
+    historyMock.mockReset();
+    scopeMock.mockReset();
+    deleteCall.mockReset();
+    scopeMock.mockReturnValue({ branchScope: undefined, setBranchScope: vi.fn() });
+  });
+
+  it('carries no title of its own — the app toolbar names the screen', () => {
+    ready();
+    renderPage();
+
+    // The card used to print "Sales comparison — generated insights" above the
+    // controls. Removed at the Boss's request; the page is named once, in the
+    // toolbar above it.
+    expect(screen.queryByText(/generated insights$/i)).not.toBeInTheDocument();
+  });
+
+  it('offers a search box alongside the refresh and delete squares', () => {
+    ready();
+    renderPage();
+
+    expect(screen.getByPlaceholderText('Search...')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Refresh' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /delete selected/i })).toBeInTheDocument();
+  });
+
+  it('narrows the rows to what matches, and says so when nothing does', () => {
+    ready();
+    renderPage();
+
+    const search = screen.getByPlaceholderText('Search...');
+    fireEvent.change(search, { target: { value: 'later look' } });
+
+    expect(screen.getByText('A later look, with different figures.')).toBeInTheDocument();
+    expect(screen.queryByText('Revenue rose week over week.')).not.toBeInTheDocument();
+
+    fireEvent.change(search, { target: { value: 'zzz-no-such-report' } });
+    expect(screen.getByText('No generated insights match your search.')).toBeInTheDocument();
+    // The other nothing — an empty history — says something different.
+    expect(screen.queryByText(/have been generated for this section yet/i)).not.toBeInTheDocument();
+  });
+
+  it('matches what the row shows, including its author', () => {
+    ready();
+    renderPage();
+
+    fireEvent.change(screen.getByPlaceholderText('Search...'), { target: { value: 'grantly' } });
+
+    // "Grantly" is the By column — visible, so searchable.
+    expect(screen.getByText('Revenue rose week over week.')).toBeInTheDocument();
+    expect(screen.getByText('A later look, with different figures.')).toBeInTheDocument();
+  });
+
+  it('clearing the search brings every row back', () => {
+    ready();
+    renderPage();
+
+    const search = screen.getByPlaceholderText('Search...');
+    fireEvent.change(search, { target: { value: 'later look' } });
+    expect(screen.queryByText('Revenue rose week over week.')).not.toBeInTheDocument();
+
+    fireEvent.change(search, { target: { value: '' } });
+    expect(screen.getByText('Revenue rose week over week.')).toBeInTheDocument();
+  });
+
+  it('will not delete a row the search has hidden', () => {
+    // The safety property, on the new filter: ticks cannot outlive visibility,
+    // so a tick on a row the search hides stops counting toward the delete.
+    ready();
+    renderPage();
+
+    fireEvent.click(screen.getByLabelText(/^Select the insight generated .*Oct 10/));
+    expect(screen.getByRole('button', { name: 'Delete 1 selected generated insight' })).toBeEnabled();
+
+    fireEvent.change(screen.getByPlaceholderText('Search...'), { target: { value: 'later look' } });
+
+    expect(screen.getByRole('button', { name: /delete selected generated insights/i })).toBeDisabled();
+  });
+
+  it('offers the search box on the empty history too', () => {
+    ready({ items: [], total: 0 });
+    renderPage();
+
+    expect(screen.getByPlaceholderText('Search...')).toBeInTheDocument();
+    expect(screen.getByText(/have been generated for this section yet/i)).toBeInTheDocument();
   });
 });
 
