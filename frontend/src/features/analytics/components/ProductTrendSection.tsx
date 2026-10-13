@@ -149,20 +149,27 @@ export function ProductTrendSection({
   const inProgressSegment = summary.baseLabel !== null && summary.baseLabel === runningLabel;
 
   const generateTrendInsight = useCallback(async () => {
-    // Phase 4 re-scopes this payload to the panel's trend figures. Until it
-    // lands the contract still wants these four, so they are computed over
-    // the WINDOW — the panel no longer has a selected segment to describe,
-    // and a stale per-segment figure would be the old snapshot in disguise.
+    // The trend figures the panel itself reads — the same numbers the tiles
+    // and the ranking show, sent as derived aggregates per the B3 rule (no
+    // ids, no customer data, no free text beyond catalogue names). The
+    // nullable fields carry null when the figure does not exist: no previous
+    // segment, or fewer than two complete segments for a fair riser/faller.
     const leader = ranked[0];
-    const lowest = ranked[ranked.length - 1];
     await trendInsight.generate({
       feature: 'trend',
-      totalUnits: ranked.reduce((sum, row) => sum + row.total, 0),
+      period: trendPeriod,
+      latestSegment: summary.baseLabel ?? '-',
+      latestUnits: summary.baseUnits,
+      changeVsPrevious: summary.change?.growth ?? null,
+      productsTracked: summary.productsTracked,
       leadingProduct: leader?.name ?? '-',
       leadingUnits: leader?.total ?? 0,
-      lowestProduct: lowest?.name ?? '-',
+      biggestRiser: summary.riser?.name ?? null,
+      biggestRiserPercent: summary.riser?.growth ?? null,
+      biggestFaller: summary.faller?.name ?? null,
+      biggestFallerPercent: summary.faller?.growth ?? null,
     });
-  }, [trendInsight.generate, ranked]);
+  }, [trendInsight.generate, ranked, summary, trendPeriod]);
 
   const latestTileLabel = summary.previousLabel
     ? `Units — ${summary.baseLabel} vs ${summary.previousLabel}`
