@@ -40,10 +40,18 @@ function Harness({
   orders,
   onStatusFilterChange = vi.fn(),
   onUnpaidOnlyChange = vi.fn(),
+  onDateFromChange = vi.fn(),
+  onDateToChange = vi.fn(),
+  dateFrom = '',
+  dateTo = '',
 }: {
   orders: Order[];
   onStatusFilterChange?: (value: OrderStatus | 'All') => void;
   onUnpaidOnlyChange?: (unpaidOnly: boolean) => void;
+  onDateFromChange?: (value: string) => void;
+  onDateToChange?: (value: string) => void;
+  dateFrom?: string;
+  dateTo?: string;
 }) {
   const selection = useRowSelection(orders.map((entry) => entry.id));
   return (
@@ -55,6 +63,10 @@ function Harness({
       onStatusFilterChange={onStatusFilterChange}
       unpaidOnly={false}
       onUnpaidOnlyChange={onUnpaidOnlyChange}
+      dateFrom={dateFrom}
+      onDateFromChange={onDateFromChange}
+      dateTo={dateTo}
+      onDateToChange={onDateToChange}
       onSelectOrder={vi.fn()}
       onNewOrder={vi.fn()}
       onRefresh={vi.fn()}
@@ -116,5 +128,51 @@ describe('OrdersTable — the filter dropdowns report the choice', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Filter by payment' }), { target: { value: 'all' } });
 
     expect(onUnpaidOnlyChange).toHaveBeenCalledWith(false);
+  });
+});
+
+/*
+ * The date range, pinned at the component level.
+ *
+ * The pair used to sit in a row of its own above the card; it now renders in
+ * the toolbar beside the search box, so what these guard is that the move kept
+ * the wiring: the fields report whole dates to the page, the clear control
+ * only appears once a date is set, and clearing empties BOTH ends rather than
+ * the one that happened to be focused.
+ */
+describe('OrdersTable — the date range reports its changes', () => {
+  it('hands a typed date in each field back to the page', () => {
+    const onDateFromChange = vi.fn();
+    const onDateToChange = vi.fn();
+    render(<Harness orders={[]} onDateFromChange={onDateFromChange} onDateToChange={onDateToChange} />);
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Date from' }), { target: { value: '2026-10-01' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Date to' }), { target: { value: '2026-10-31' } });
+
+    expect(onDateFromChange).toHaveBeenCalledWith('2026-10-01');
+    expect(onDateToChange).toHaveBeenCalledWith('2026-10-31');
+  });
+
+  it('clears both ends when "Clear dates" is chosen and offers it only when a date is set', () => {
+    const onDateFromChange = vi.fn();
+    const onDateToChange = vi.fn();
+    const { rerender } = render(<Harness orders={[]} />);
+
+    // Nothing set — nothing to clear, so the control stays off the toolbar.
+    expect(screen.queryByRole('button', { name: 'Clear dates' })).not.toBeInTheDocument();
+
+    rerender(
+      <Harness
+        orders={[]}
+        dateFrom="2026-10-01"
+        onDateFromChange={onDateFromChange}
+        onDateToChange={onDateToChange}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear dates' }));
+
+    expect(onDateFromChange).toHaveBeenCalledWith('');
+    expect(onDateToChange).toHaveBeenCalledWith('');
   });
 });
