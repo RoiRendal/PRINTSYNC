@@ -165,15 +165,14 @@ export interface ChartColors {
   /** Secondary series — violet, for a second comparison line. */
   secondary: string;
   /**
-   * Third, fourth and fifth series — blue, amber, pink.
+   * Third, fourth and fifth series — blue, amber, rose.
    *
    * The product-trend panel plots one line per selected product (up to six),
-   * so the palette grew past three. These three continue the system colours
-   * the first three were chosen from, at a lightness that reads on both the
-   * white and the dark canvas. They are CANDIDATES until the both-themes
-   * paint census (the `printsync-css-paint-census` approach) confirms each
-   * pair stays distinguishable and legible on both canvases — adjust there
-   * and record the final values, same as the first three were settled.
+   * so the palette grew past three. The final values were settled by the
+   * live census (see `getChartColors`): each is legible on both canvases and
+   * the six are distinguishable by hue family. They continue the system
+   * colours the first three were chosen from, at a lightness that reads on
+   * both the white and the dark canvas.
    */
   tertiary: string;
   quaternary: string;
@@ -184,12 +183,26 @@ export interface ChartColors {
 
 export function getChartColors(): ChartColors {
   return {
-    neutral: '#555558', // --app-text-muted (light)
-    positive: '#34c759', // --app-success
-    secondary: '#af52de', // --app-violet
-    tertiary: '#0a84ff', // system blue
-    quaternary: '#ff9f0a', // system amber
-    quinary: '#ff375f', // system pink
+    /*
+     * Final values, settled by the live census on 2026-10-13 (phase 5):
+     * every series stroke is >= 3:1 against the measured canvases — white
+     * (255,255,255) in light, #171717 (23,23,23) in dark — and the six stay
+     * distinguishable by hue family (grey / green / violet / blue / amber /
+     * rose, the closest hue pair 56-70 degrees apart) with neutral vs any
+     * saturated colour separated by saturation alone.
+     *
+     * The phase-1 candidates failed that census: the old green (2.22:1) and
+     * amber (2.06:1) washed out on white, the old grey (2.41:1) sank into
+     * the dark canvas, and blue-violet sat at 1.04:1. Green darkened, grey
+     * lightened, amber became bronze, rose replaced pink. The families are
+     * unchanged — only the legibility moved.
+     */
+    neutral: '#6e6e73',
+    positive: '#248a3d',
+    secondary: '#af52de',
+    tertiary: '#0a84ff',
+    quaternary: '#b8860b',
+    quinary: '#db2777',
     axis: '#86868B',
   };
 }
