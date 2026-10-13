@@ -4,17 +4,19 @@ import type { InsightFeature, InsightHistoryRecord, InsightReport } from '@print
 import { useInsightState } from './insightHistory';
 
 /*
- * `useInsightState` is now a live view over three endpoints, so the API client
- * is the seam and is mocked whole. What these tests protect is the CONTRACT
- * between the hook and those endpoints, which is the whole upgrade:
+ * `useInsightState` is now a live view over two endpoints (the history list
+ * and the generate), so the API client is the seam and is mocked whole. What
+ * these tests protect is the CONTRACT between the hook and those endpoints,
+ * which is the whole upgrade:
  *
  *   - the panel's history is the server's, read on mount — the same rows the
  *     "View History" page pages through, so a reload re-reads them and there
  *     is no browser-local copy to disagree;
  *   - a generation prepends the SAVED ROW the server returns (its id, its
  *     timestamp), not a locally-constructed one;
- *   - "Clear Insights" asks the server to delete and only then resets, so a
- *     failed delete leaves the history on screen instead of lying;
+ *   - "Clear Insights" clears the report TEXT and keeps the records — it is a
+ *     local act with no endpoint, which is the Boss's correction: the earlier
+ *     build deleted the saved history itself;
  *   - the localStorage history PR #141 shipped is removed on mount, so a
  *     later build cannot resurrect rows the database never held.
  */
@@ -22,7 +24,6 @@ vi.mock('../api/analyticsApi', () => ({
   analyticsApi: {
     insight: vi.fn(),
     insightHistory: vi.fn(),
-    clearInsights: vi.fn(),
   },
 }));
 
@@ -30,7 +31,6 @@ import { analyticsApi } from '../api/analyticsApi';
 
 const insightCall = vi.mocked(analyticsApi.insight);
 const listCall = vi.mocked(analyticsApi.insightHistory);
-const clearCall = vi.mocked(analyticsApi.clearInsights);
 
 const REPORT: InsightReport = {
   overview: 'Revenue rose week over week.',
@@ -77,7 +77,6 @@ describe('useInsightState — the history is the database\'s, not the browser\'s
     window.localStorage.clear();
     insightCall.mockReset();
     listCall.mockReset();
-    clearCall.mockReset();
     listCall.mockResolvedValue(page([]));
   });
 
@@ -144,35 +143,55 @@ describe('useInsightState — the history is the database\'s, not the browser\'s
     expect(result.current.state.history).toEqual([RECORD_B, RECORD_A]);
   });
 
-  it('clears through the server, and only then resets the panel', async () => {
+  it('clears the report text and keeps every record', async () => {
     listCall.mockResolvedValue(page([RECORD_B, RECORD_A]));
-    clearCall.mockResolvedValue({ deleted: 2 });
     const { result } = renderHook(() => useInsightState('sales'));
     await act(async () => {});
 
-    await act(async () => {
-      await result.current.clear();
+    act(() => {
+      result.current.clear();
     });
 
-    expect(clearCall).toHaveBeenCalledWith('sales', undefined);
-    expect(result.current.state.history).toEqual([]);
-    expect(result.current.state.viewingId).toBeNull();
+    // The panel's text goes; the records stay — the Boss's correction was
+    // exactly this: clear the text, not the history.
+    expect(result.current.state.isReportCleared).toBe(true);
+    expect(result.current.state.history).toEqual([RECORD_B, RECORD_A]);
+    // Nothing left the database, and nothing was asked of it: the error line
+    // goes too, because it is panel text like the report is.
+    expect(result.current.state.error).toBeNull();
   });
 
-  it('keeps the history on screen when the clear fails', async () => {
-    // The delete did not happen, so the rows are still there. A panel that
-    // emptied itself anyway would be lying about what the database holds.
+  it('fills the panel again when an older report is picked after a clear', async () => {
     listCall.mockResolvedValue(page([RECORD_B, RECORD_A]));
-    clearCall.mockRejectedValue(new Error('503'));
     const { result } = renderHook(() => useInsightState('sales'));
     await act(async () => {});
 
-    await act(async () => {
-      await result.current.clear();
+    act(() => {
+      result.current.clear();
+    });
+    act(() => {
+      result.current.view('insight-1');
     });
 
-    expect(result.current.state.history).toEqual([RECORD_B, RECORD_A]);
-    expect(result.current.state.error).not.toBeNull();
+    expect(result.current.state.isReportCleared).toBe(false);
+    expect(result.current.state.viewingId).toBe('insight-1');
+  });
+
+  it('fills the panel again when a new report is generated after a clear', async () => {
+    const { result } = renderHook(() => useInsightState('sales'));
+    await act(async () => {});
+    act(() => {
+      result.current.clear();
+    });
+
+    const saved = record('insight-3', 'Fresh.', '2026-10-13T01:00:00.000Z');
+    insightCall.mockResolvedValue(saved);
+    await act(async () => {
+      await result.current.generate(SALES_CONTEXT);
+    });
+
+    expect(result.current.state.isReportCleared).toBe(false);
+    expect(result.current.state.viewingId).toBe('insight-3');
   });
 
   it('views an older report by its row id, and ignores an id it does not have', async () => {

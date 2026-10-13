@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import {
-  clearInsightHistory,
+  deleteInsightReport,
   listInsightHistory,
   saveInsightReport,
 } from '../../src/modules/analytics/insightHistory.service.js';
@@ -23,8 +23,9 @@ import { createFakeSupabase } from './helpers/fakeSupabase.js';
  *     predicate". A null scope is a real answer ("the reports generated in the
  *     combined view"), and dropping the predicate would silently widen it to
  *     every branch's rows, which is a leak wearing the costume of a default;
- *   * "Clear Insights" deletes with the list's own predicate, so the button
- *     clears exactly what the screen beside it showed.
+ *   * a delete is scoped the same way — the branch rides inside the DELETE's
+ *     predicate, so another branch's id matches nothing and is answered with
+ *     the 404 a missing id gets.
  *
  * These assert the shape of the queries the service builds, recorded by the
  * fake — a wrong scope still returns rows, so only the recorded filters can
@@ -241,43 +242,53 @@ describe('modules/analytics/insightHistory.service — the list scope', () => {
   });
 });
 
-describe('modules/analytics/insightHistory.service — the clear', () => {
-  it('deletes with the list\'s own predicate, so it clears what the screen showed', async () => {
-    const db = createFakeSupabase();
-    db.queueTable('insight_reports', { data: [], count: 3 });
-
-    const result = await clearInsightHistory(db.client, {
-      feature: 'sales',
-      branchScope: BALAYAN,
-    });
-
-    const applied = branchFilter(db, 'delete');
-    assert.equal(applied.length, 1);
-    assert.deepEqual(applied[0]?.args, ['branch_id', BALAYAN]);
-    const feature = filtersOn(db, 'delete').filter((f) => f.args[0] === 'feature');
-    assert.deepEqual(feature[0]?.args, ['feature', 'sales']);
-    assert.equal(result.deleted, 3);
-  });
-
-  it('scopes a combined-view clear to the combined rows only', async () => {
+describe('modules/analytics/insightHistory.service — the delete', () => {
+  it('deletes one row by id, with the branch in the predicate', async () => {
     const db = createFakeSupabase();
     db.queueTable('insight_reports', { data: [], count: 1 });
 
-    await clearInsightHistory(db.client, { feature: 'forecast', branchScope: null });
+    await deleteInsightReport(db.client, { id: 'insight-1', branchScope: BALAYAN });
 
-    const applied = branchFilter(db, 'delete');
-    assert.equal(applied[0]?.method, 'is');
-    assert.deepEqual(applied[0]?.args, ['branch_id', null]);
+    const filters = filtersOn(db, 'delete');
+    const branch = filters.filter((f) => f.args[0] === 'branch_id');
+    assert.equal(branch.length, 1, 'the branch rides inside the DELETE');
+    assert.deepEqual(branch[0]?.args, ['branch_id', BALAYAN]);
+    const id = filters.filter((f) => f.args[0] === 'id');
+    assert.deepEqual(id[0]?.args, ['id', 'insight-1']);
   });
 
-  it('surfaces a failed delete as a 503 and reports nothing deleted', async () => {
+  it('scopes a combined-view delete to the combined rows only', async () => {
+    const db = createFakeSupabase();
+    db.queueTable('insight_reports', { data: [], count: 1 });
+
+    await deleteInsightReport(db.client, { id: 'insight-1', branchScope: null });
+
+    const branch = branchFilter(db, 'delete');
+    assert.equal(branch[0]?.method, 'is');
+    assert.deepEqual(branch[0]?.args, ['branch_id', null]);
+  });
+
+  it('refuses with a 404 when the id matches nothing in the scope', async () => {
+    // Another branch's row, or a deleted one: the predicate matches nothing,
+    // and that is answered like a missing id rather than with a success.
+    const db = createFakeSupabase();
+    db.queueTable('insight_reports', { data: [], count: 0 });
+
+    await assertAppError(
+      () => deleteInsightReport(db.client, { id: 'insight-1', branchScope: BALAYAN }),
+      404,
+      'INSIGHT_NOT_FOUND',
+    );
+  });
+
+  it('surfaces a failed delete as a 503', async () => {
     const db = createFakeSupabase();
     db.queueTable('insight_reports', { error: { message: 'delete refused' } });
 
     await assertAppError(
-      () => clearInsightHistory(db.client, { feature: 'sales', branchScope: BALAYAN }),
+      () => deleteInsightReport(db.client, { id: 'insight-1', branchScope: BALAYAN }),
       503,
-      'INSIGHT_HISTORY_CLEAR_FAILED',
+      'INSIGHT_HISTORY_DELETE_FAILED',
     );
   });
 });

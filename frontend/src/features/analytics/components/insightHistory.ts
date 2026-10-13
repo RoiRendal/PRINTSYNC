@@ -40,7 +40,11 @@ export interface InsightStateControls {
   historyError: string | null;
   /** Ask for a new report; the saved row lands on top of the history and on screen. */
   generate: (context: InsightRequest) => Promise<void>;
-  /** Delete this section's history in the server's resolved scope. */
+  /**
+   * "Clear Insights": clears the report text on the panel. The records stay —
+   * they are on the database and listed in full on the section's history page,
+   * and removing them is the history table's delete, not this button's.
+   */
   clear: () => void;
   /** Show an older report from the history, by its row id. */
   view: (id: string) => void;
@@ -87,8 +91,9 @@ export function useInsightState(feature: InsightFeature, branchScope?: string): 
         history: page.items,
         // A mount, a scope change or a clear all show the newest report — the
         // view never carries over, so arriving on a section is never a
-        // surprise.
+        // surprise. A cleared panel likewise fills again on the next read.
         viewingId: null,
+        isReportCleared: false,
         error: null,
       }));
       setHistoryError(null);
@@ -111,27 +116,27 @@ export function useInsightState(feature: InsightFeature, branchScope?: string): 
     await runInsightRequest(context, setState);
   }, []);
 
-  const clear = useCallback(async () => {
-    try {
-      await analyticsApi.clearInsights(feature, branchScope);
-      setState(createEmptyInsightState());
-    } catch (cause) {
-      /*
-       * A failed clear leaves the history alone — the rows are still there,
-       * because the delete did not happen. The sentence names the failed
-       * action rather than pretending the screen was cleared.
-       */
-      setState((previous) => ({
-        ...previous,
-        error: describeApiError(cause, 'The insight history could not be cleared.'),
-      }));
-    }
-  }, [feature, branchScope]);
+  const clear = useCallback(() => {
+    /*
+     * Text only, by design (the Boss's correction, 2026-10-13): the earlier
+     * build deleted the saved records themselves, which made one press erase
+     * the whole history — a "clear the screen" button with a database behind
+     * it. So this hides the report and leaves the rows alone; the history
+     * table's delete is how records actually go away.
+     *
+     * There is no server call and no failure mode: nothing was asked of the
+     * database, so there is nothing for it to refuse. The error line goes too
+     * — it is panel text like the report is.
+     */
+    setState((previous) => ({ ...previous, isReportCleared: true, error: null }));
+  }, []);
 
   const view = useCallback((id: string) => {
     setState((previous) =>
       previous.history.some((entry) => entry.id === id)
-        ? { ...previous, viewingId: id }
+        ? // Picking a report out of the history shows it again, so a cleared
+          // panel fills the moment the reader reaches for one.
+          { ...previous, viewingId: id, isReportCleared: false }
         : previous,
     );
   }, []);

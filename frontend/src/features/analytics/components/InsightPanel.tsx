@@ -9,7 +9,11 @@ import {
 interface InsightPanelProps {
   state: InsightState;
   onGenerate: () => Promise<void>;
-  /** Delete this section's saved history. */
+  /**
+   * "Clear Insights": clears the report text on the panel. The saved records
+   * stay — they belong to the database and to the section's history page, and
+   * removing them is a deliberate act on named rows there.
+   */
   onClear: () => void;
   /** Open the section's history page, where every past report is listed. */
   onViewHistory: () => void;
@@ -36,7 +40,8 @@ interface InsightPanelProps {
  * The report currently being read (the newest, or one picked from the
  * history), and over the history a picker of past reports — so the manager can
  * re-read what the insight said each time it was used, not just the last time.
- * "Clear Insights" deletes the saved history; "View History" opens the page
+ * "Clear Insights" clears the report text on the panel and keeps the records;
+ * "View History" opens the page
  * that lists every report the section has ever generated, from the database.
  */
 export function InsightPanel({
@@ -53,19 +58,24 @@ export function InsightPanel({
   return (
     <SurfaceCard className="mt-4 p-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
-        {/*
-          The three actions, in the order the Boss listed them. Only the
-          middle one is filled: "Generate Insights" is the panel's dominant
-          action, and the two beside it — a destructive one and a navigation
-          one — are deliberately quiet. "Clear Insights" appears only when
-          there is something to clear, because a button that does nothing on
-          a fresh panel is a control that lies about the state of the screen.
-        */}
-        {state.history.length > 0 && (
-          <Button type="button" variant="ghost" onClick={onClear}>
-            Clear Insights
-          </Button>
-        )}
+      {/*
+        The three actions, in the order the Boss listed them. Only the
+        middle one is filled: "Generate Insights" is the panel's dominant
+        action, and the two beside it — a clearing one and a navigation one —
+        are deliberately quiet. "Clear Insights" appears only when there is
+        something to clear, because a button that does nothing on a fresh
+        panel is a control that lies about the state of the screen.
+
+        What "Clear Insights" clears is the TEXT: the report on screen goes,
+        and the panel returns to its hint. The records stay in the database
+        and stay listed here in the picker — the Boss's correction
+        (2026-10-13) was exactly that: clear the text, not the history.
+      */}
+      {state.history.length > 0 && (
+        <Button type="button" variant="ghost" onClick={onClear}>
+          Clear Insights
+        </Button>
+      )}
         <Button type="button" onClick={onGenerate} isLoading={state.isLoading}>
           {state.isLoading ? 'Generating...' : 'Generate Insights'}
         </Button>

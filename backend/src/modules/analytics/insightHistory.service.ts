@@ -4,8 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 // dependency on it and does not resolve it, so importing a value compiles under
 // `tsx` (which honours tsconfig paths) and then fails from `dist` at runtime.
 import type {
-  ClearInsightHistoryParams,
-  ClearInsightHistoryResult,
+  DeleteInsightReportParams,
   InsightFeature,
   InsightHistoryRecord,
   InsightReport,
@@ -174,28 +173,33 @@ export async function listInsightHistory(
 }
 
 /**
- * Delete one section's history in the resolved scope — the database half of
- * "Clear Insights".
+ * Delete one saved report by id — the database half of the history table's
+ * delete button.
  *
- * The predicate is the list's predicate, purposefully: the button must clear
- * exactly what the screen beside it has been showing. A scope that cleared
- * more than the list shows would silently drop another branch's (or the
- * combined view's) records; a scope that cleared less would leave rows the
- * reader can still see.
+ * ### The scope is in the predicate, not in a pre-check
  *
- * The read-back of what was removed is a single `delete` with
- * `{ count: 'exact' }` — no row data is returned, because nothing needs it:
- * the response reports how many were deleted, and the panel resets to its
- * empty state either way.
+ * The same shape as `deleteInventoryItem`: the branch rides inside the DELETE
+ * (`and branch_id = <scope>`), so a row belonging to another branch matches
+ * nothing and is answered with the same 404 a missing id gets. A separate
+ * "is this row mine?" select first would be check-then-act across two round
+ * trips — the row could change (or go) between them — and every caller would
+ * have to remember to repeat it.
+ *
+ * `branchScope: null` (the combined view) matches the combined rows
+ * (`branch_id is null`), which are the only ones that view's reader can see
+ * and therefore the only ones they can delete.
+ *
+ * ### The count is the answer, not the rows
+ *
+ * Nothing needs the deleted row back — the page refreshes its list — so this
+ * returns how many rows went. Zero means the id was unknown or belonged to
+ * another scope, and the 404 says exactly that without revealing which.
  */
-export async function clearInsightHistory(
+export async function deleteInsightReport(
   supabase: SupabaseClient,
-  input: ClearInsightHistoryParams,
-): Promise<ClearInsightHistoryResult> {
-  let query = supabase
-    .from('insight_reports')
-    .delete({ count: 'exact' })
-    .eq('feature', input.feature);
+  input: DeleteInsightReportParams,
+): Promise<void> {
+  let query = supabase.from('insight_reports').delete({ count: 'exact' }).eq('id', input.id);
 
   query =
     input.branchScope === null
@@ -203,7 +207,9 @@ export async function clearInsightHistory(
       : query.eq('branch_id', input.branchScope);
 
   const { error, count } = await query;
-  if (error) throw new AppError(503, 'INSIGHT_HISTORY_CLEAR_FAILED', 'The insight history could not be cleared.');
+  if (error) throw new AppError(503, 'INSIGHT_HISTORY_DELETE_FAILED', 'The insight report could not be deleted.');
 
-  return { deleted: count ?? 0 };
+  if (!count || count === 0) {
+    throw new AppError(404, 'INSIGHT_NOT_FOUND', 'That insight report could not be found.');
+  }
 }

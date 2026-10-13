@@ -4,7 +4,6 @@ import { apiClient, type ApiClient } from '../../../shared/api/client';
 // render it. Vite has no alias for the package on purpose, so a value import
 // would fail the build; types are erased and there is nothing to resolve.
 import type {
-  ClearInsightHistoryResult,
   InsightFeature,
   InsightHistoryRecord,
   ListInsightHistoryResult,
@@ -194,12 +193,17 @@ export function createAnalyticsApi(client: ApiClient = apiClient) {
         `/analytics/insights?feature=${feature}&page=${page}&pageSize=${pageSize}${branchParam(branch)}`,
       ),
     /**
-     * "Clear Insights" — deletes this section's saved history in the resolved
-     * branch scope, which is exactly what the list beside the button shows.
-     * The response reports how many rows were removed.
+     * "Clear Insights" clears the report text on screen and keeps the records —
+     * it is a local act, so it has no endpoint. Removing records is a
+     * deliberate act on named rows in the history table, one row per call,
+     * exactly like every other bulk delete in the app (the page loops the ids
+     * it ticked).
+     *
+     * Scoped by the server from the caller's session, so another branch's id
+     * answers the 404 a missing id gets.
      */
-    clearInsights: (feature: InsightFeature, branch: BranchScope = undefined) =>
-      client.delete<ClearInsightHistoryResult>(`/analytics/insights?feature=${feature}${branchParam(branch)}`),
+    deleteInsight: (id: string) =>
+      client.delete<{ deleted: boolean }>(`/analytics/insights/${encodeURIComponent(id)}`),
   };
 }
 

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { RefreshCw } from '../../../shared/components/ui/icons';
+import { RefreshCw, Trash2 } from '../../../shared/components/ui/icons';
+import { InlineAlert } from '../../../shared/components/feedback/InlineAlert';
 import { ErrorState } from '../../../shared/components/feedback/ErrorState';
 import { TableSkeleton } from '../../../shared/components/feedback/TableSkeleton';
 import {
@@ -8,9 +9,13 @@ import {
   Card,
   CardContent,
   CardHeader,
+  Checkbox,
+  DeleteConfirmModal,
   Pagination,
   Table,
   TableBody,
+  TableSelectCell,
+  TableSelectHead,
   TableCell,
   TableContainer,
   TableHead,
@@ -18,7 +23,10 @@ import {
   TableRow,
   cellTitle,
 } from '../../../shared/components/ui';
+import { useRowSelection } from '../../../shared/hooks/useRowSelection';
+import { formatSelectedCount } from '../../../shared/lib/selectionLabels';
 import type { InsightFeature, InsightHistoryRecord } from '@printsync/shared-types';
+import { analyticsApi } from '../api/analyticsApi';
 import { InsightHistoryDetailModal } from '../components/InsightHistoryDetailModal';
 import { formatInsightStamp } from '../components/analytics-types';
 import { useInsightHistory } from '../hooks/useInsightHistory';
@@ -36,6 +44,15 @@ import { useAnalyticsScope } from '../hooks/useAnalyticsScope';
  *
  * The branch comes from the layout's selector, exactly as the section beside
  * it: head office looking at Balayan's numbers gets Balayan's reports.
+ *
+ * ### The delete follows the shared table pattern
+ *
+ * Tick column, one delete square in the toolbar, a confirm dialog that names
+ * every row — the same shape inventory, customers, designs and the archived
+ * records use. The page owns the selection (`useRowSelection`), the delete
+ * loops the api call one row at a time like `InventoryPage`, and what fails is
+ * reported by row label rather than by count, because the rows that did delete
+ * have already left the list.
  */
 export default function InsightHistoryPage({
   feature,
@@ -54,6 +71,62 @@ export default function InsightHistoryPage({
     branchScope,
   );
   const [selected, setSelected] = useState<InsightHistoryRecord | null>(null);
+  const [recordsToDelete, setRecordsToDelete] = useState<InsightHistoryRecord[]>([]);
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  /*
+   * The selection is the intersection of the ticks with the rows on offer, so
+   * a tick can never outlive the page or the filter — see `useRowSelection`.
+   * There is no filter on this table, but the pager still narrows it: a tick
+   * on page 1 stays out of a delete issued from page 2.
+   */
+  const selection = useRowSelection(useMemo(() => items.map((record) => record.id), [items]));
+
+  const handleDeleteSelected = () => {
+    const targets = items.filter((record) => selection.selectedIds.has(record.id));
+    if (targets.length === 0) return;
+    setRecordsToDelete(targets);
+    setIsDeleteModalOpen(true);
+  };
+
+  const confirmDelete = async () => {
+    if (recordsToDelete.length === 0 || isDeleting) return;
+    const targets = recordsToDelete;
+    setDeleteError(null);
+    setIsDeleting(true);
+    /*
+     * One row at a time: `deleteInsight` is a single-row endpoint, and a bulk
+     * route would be a second way to do one thing. Whatever fails is reported
+     * by its label — the rows that did delete have already left the list, so
+     * their ticks go with them and the rest can simply be retried.
+     */
+    const failed: string[] = [];
+    try {
+      for (const record of targets) {
+        try {
+          await analyticsApi.deleteInsight(record.id);
+        } catch {
+          failed.push(formatInsightStamp(record.createdAt));
+        }
+      }
+    } finally {
+      // A throw between here and the close below would otherwise leave Confirm
+      // spinning on a dialog that never goes away.
+      setIsDeleting(false);
+    }
+    setIsDeleteModalOpen(false);
+    setRecordsToDelete([]);
+    selection.clear();
+
+    if (failed.length > 0) {
+      setDeleteError(
+        `${failed.length} of ${targets.length} generated insights could not be deleted: ${failed.join(', ')}.`,
+      );
+    }
+    await refresh();
+  };
 
   const rows = useMemo(
     () =>
@@ -73,7 +146,8 @@ export default function InsightHistoryPage({
     return (
       <div className="space-y-3">
         <BackLink to={backTo} label={backLabel} />
-        <TableSkeleton columns={4} select={false} className="min-h-64" />
+        {/* Four data columns — the tick column is the skeleton's own. */}
+        <TableSkeleton columns={4} className="min-h-64" />
       </div>
     );
   }
@@ -89,6 +163,10 @@ export default function InsightHistoryPage({
   return (
     <div className="space-y-3">
       <BackLink to={backTo} label={backLabel} />
+
+      {deleteError && (
+        <InlineAlert message={deleteError} onDismiss={() => setDeleteError(null)} />
+      )}
 
       <Card padding="none" className="overflow-hidden">
         <CardHeader className="mb-0 flex-col gap-3 border-b p-4 md:flex-row md:items-center md:justify-end">
@@ -112,6 +190,32 @@ export default function InsightHistoryPage({
             >
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
+            {/*
+              The delete square — icon-only, grey, the same tone as Cancel, the
+              same geometry as the refresh square. Disabled with nothing ticked
+              and its hover title says why, so the affordance is discoverable
+              rather than appearing out of nowhere once a row is ticked.
+            */}
+            <Button
+              type="button"
+              variant="secondary"
+              size="icon"
+              disabled={selection.count === 0 || isDeleting}
+              onClick={handleDeleteSelected}
+              aria-label={
+                selection.count > 0
+                  ? `Delete ${selection.count} selected generated insight${selection.count === 1 ? '' : 's'}`
+                  : 'Delete selected generated insights'
+              }
+              title={
+                selection.count === 0
+                  ? 'Tick the rows you want to delete first.'
+                  : `Delete ${selection.count} generated insight${selection.count === 1 ? '' : 's'}`
+              }
+              className="shrink-0"
+            >
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+            </Button>
           </div>
         </CardHeader>
         <CardContent className="p-0">
@@ -120,6 +224,7 @@ export default function InsightHistoryPage({
             <TableContainer className="rounded-none border-0 bg-transparent">
               <Table>
                 <colgroup>
+                  <col style={{ width: '44px' }} />
                   <col style={{ width: '160px' }} />
                   <col style={{ width: '380px' }} />
                   <col style={{ width: '110px' }} />
@@ -127,10 +232,33 @@ export default function InsightHistoryPage({
                 </colgroup>
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
-                    <TableHead>Generated</TableHead>
-                    <TableHead>Overview</TableHead>
-                    <TableHead className="text-right">Confidence</TableHead>
-                    <TableHead>By</TableHead>
+                    <TableSelectHead>
+                      <Checkbox
+                        checked={selection.allSelected}
+                        indeterminate={selection.isIndeterminate}
+                        disabled={items.length === 0}
+                        onChange={selection.toggleAll}
+                        aria-label="Select all generated insights on this page"
+                      />
+                    </TableSelectHead>
+                    {/*
+                      When rows are ticked the header collapses to the
+                      "# items selected" message (ERPNext item-list behaviour);
+                      every column label disappears. colSpan 4 = the four data
+                      columns.
+                    */}
+                    {selection.count === 0 ? (
+                      <>
+                        <TableHead>Generated</TableHead>
+                        <TableHead>Overview</TableHead>
+                        <TableHead className="text-right">Confidence</TableHead>
+                        <TableHead>By</TableHead>
+                      </>
+                    ) : (
+                      <TableHead colSpan={4} className="!font-medium">
+                        {formatSelectedCount(selection.count)}
+                      </TableHead>
+                    )}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -140,6 +268,19 @@ export default function InsightHistoryPage({
                       className="cursor-pointer"
                       onClick={() => setSelected(row.record)}
                     >
+                      {/*
+                        The tick lives in its own cell and swallows the click:
+                        the row opens the report dialog, and a tick is not a
+                        request to open it. Same guard every other table's
+                        select column carries.
+                      */}
+                      <TableSelectCell onClick={(event) => event.stopPropagation()}>
+                        <Checkbox
+                          checked={selection.has(row.record.id)}
+                          onChange={() => selection.toggle(row.record.id)}
+                          aria-label={`Select the insight generated ${row.when}`}
+                        />
+                      </TableSelectCell>
                       <TableCell className="text-ink-gray-6" title={cellTitle('Generated', row.when)}>
                         {row.when}
                       </TableCell>
@@ -159,7 +300,7 @@ export default function InsightHistoryPage({
                   ))}
                   {rows.length === 0 && (
                     <TableRow className="hover:bg-transparent">
-                      <TableCell colSpan={4} className="whitespace-normal py-10 text-center text-sm text-ink-gray-6">
+                      <TableCell colSpan={5} className="whitespace-normal py-10 text-center text-sm text-ink-gray-6">
                         No insights have been generated for this section yet.
                       </TableCell>
                     </TableRow>
@@ -178,6 +319,22 @@ export default function InsightHistoryPage({
       </Card>
 
       <InsightHistoryDetailModal record={selected} onClose={() => setSelected(null)} />
+
+      {/*
+        The confirm names every row, by when it was generated — the one label a
+        reader can match a report by. A tick on a paged table is easy to
+        over-apply, and this list is the last chance to notice.
+      */}
+      <DeleteConfirmModal
+        isOpen={isDeleteModalOpen}
+        itemLabels={recordsToDelete.map((record) => formatInsightStamp(record.createdAt))}
+        isBusy={isDeleting}
+        onClose={() => {
+          setIsDeleteModalOpen(false);
+          setRecordsToDelete([]);
+        }}
+        onConfirm={() => void confirmDelete()}
+      />
     </div>
   );
 }

@@ -225,6 +225,20 @@ describe('displayedInsightEntry picks the entry on screen', () => {
     expect(displayed).toBe(first);
   });
 
+  it('shows nothing after Clear Insights, even though the records are still there', () => {
+    // The third display state: "Clear Insights" clears the panel's TEXT. The
+    // records stay — deleting them is the history table's delete.
+    const first = record(REPORT, 'insight-1', '2026-10-10T01:00:00.000Z');
+
+    const displayed = displayedInsightEntry({
+      ...createEmptyInsightState(),
+      history: [first],
+      isReportCleared: true,
+    });
+
+    expect(displayed).toBeNull();
+  });
+
   it('falls back to the newest when the picked entry is gone', () => {
     // Cleared, or replaced by a fresh generation: the panel must still show
     // something rather than nothing.
