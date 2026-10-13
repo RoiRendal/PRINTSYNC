@@ -28,7 +28,11 @@ export interface InsightHistoryState {
   refresh: () => Promise<void>;
 }
 
-export function useInsightHistory(feature: InsightFeature, branchScope?: string): InsightHistoryState {
+export function useInsightHistory(
+  feature: InsightFeature,
+  branchScope?: string,
+  search = '',
+): InsightHistoryState {
   const [items, setItems] = useState<InsightHistoryRecord[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -43,7 +47,7 @@ export function useInsightHistory(feature: InsightFeature, branchScope?: string)
     setIsLoading(true);
     setError(null);
     try {
-      const result = await analyticsApi.insightHistory(feature, page, PAGE_SIZE, branchScope);
+      const result = await analyticsApi.insightHistory(feature, page, PAGE_SIZE, branchScope, search);
       if (requestId !== requestIdRef.current) return;
       setItems(result.items);
       setTotal(result.total);
@@ -53,17 +57,18 @@ export function useInsightHistory(feature: InsightFeature, branchScope?: string)
     } finally {
       if (requestId === requestIdRef.current) setIsLoading(false);
     }
-  }, [feature, page, branchScope]);
+  }, [feature, page, branchScope, search]);
 
   useEffect(() => {
     void fetchHistory();
   }, [fetchHistory]);
 
-  // A scope change or a new page both reset to page one of the new result —
-  // a reader who switched branches is not "on page 3" of the other one.
+  // A scope change, a new search or a new page all reset to page one of the new
+  // result — a reader who narrowed the list is not "on page 3" of it, and one
+  // who switched branches is not on page 3 of the other one either.
   useEffect(() => {
     setPage(1);
-  }, [feature, branchScope]);
+  }, [feature, branchScope, search]);
 
   return {
     items,

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Customer, PaginationParams, PaginatedResponse } from '@printsync/shared-types';
 import { AppError } from '../../shared/errors.js';
+import { escapeLikePattern } from '../../shared/likePattern.js';
 import { logger } from '../../shared/logger.js';
 import { calculateRange, createPaginatedResponse } from '../../shared/pagination.js';
 
@@ -163,17 +164,6 @@ export async function deleteCustomer(supabase: SupabaseClient, id: string, branc
 }
 
 /**
- * Escapes the LIKE metacharacters in a name so it is matched literally.
- *
- * `ilike` is a pattern match, so a customer genuinely named `50% Off` would
- * otherwise match every name beginning "50". Postgres uses the backslash as the
- * default escape character, so each metacharacter is prefixed with one.
- */
-function escapeLikePattern(value: string): string {
-  return value.replace(/[\\%_]/g, (character) => `\\${character}`);
-}
-
-/**
  * The id of the branch customer whose name matches `name`, or `null`.
  *
  * Case- and whitespace-insensitive on purpose. A cashier who types
@@ -181,6 +171,10 @@ function escapeLikePattern(value: string): string {
  * week, and creating a second row for the same person is exactly the duplicate
  * this lookup exists to prevent. `created_at` orders the match so that, if a
  * branch already carries duplicates, the same one is always chosen.
+ *
+ * The pattern escaping lives in `shared/likePattern.ts` now — the insight
+ * history's search needs the same treatment, and a second private copy is how
+ * one of the two quietly loses it.
  */
 async function findCustomerIdByName(supabase: SupabaseClient, branchId: string, name: string): Promise<string | null> {
   const { data, error } = await supabase

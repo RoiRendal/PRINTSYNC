@@ -93,6 +93,25 @@ export interface ListInsightHistoryParams {
    * produced, which is what a reader beside that screen expects to see.
    */
   branchScope: string | null;
+  /**
+   * Free text to narrow the history by, matched against the REPORT'S OWN WORDS
+   * (the overview, the findings, the watchout, the recommendation).
+   *
+   * Filtered in the database, not in the browser, so the pager and the total
+   * describe the matches — a search that only looked at the loaded page would
+   * answer "nothing found" for a report sitting on page 7, which is the worst
+   * kind of search bug: a false negative that reads as "it does not exist".
+   *
+   * The author and the timestamp are deliberately NOT searched. A name is
+   * resolved from another table, and the stamp the table shows is rendered in
+   * the reader's own timezone — matching either in SQL would be matching text
+   * that is not what the row displays.
+   *
+   * `| undefined` explicitly, like the audit list's filters: the compiler runs
+   * with `exactOptionalPropertyTypes`, so an optional property that does not
+   * also admit `undefined` cannot be passed a value that might be absent.
+   */
+  search?: string | undefined;
 }
 
 export interface ListInsightHistoryResult {

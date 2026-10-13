@@ -242,6 +242,109 @@ describe('modules/analytics/insightHistory.service — the list scope', () => {
   });
 });
 
+describe('modules/analytics/insightHistory.service — the search', () => {
+  /** The `or` expression the service built, or null when it built none. */
+  function searchExpression(db: ReturnType<typeof createFakeSupabase>) {
+    const call = filtersOn(db, 'select').find((f) => f.method === 'or');
+    return call ? String(call.args[0]) : null;
+  }
+
+  it('searches the report\'s own words, across every text field', async () => {
+    const db = withLookups(createFakeSupabase());
+    db.queueTable('insight_reports', { data: [row()], count: 1 });
+
+    await listInsightHistory(db.client, {
+      feature: 'sales',
+      page: 1,
+      pageSize: 20,
+      branchScope: BALAYAN,
+      search: 'restock',
+    });
+
+    const expression = searchExpression(db);
+    // The findings and the recommendation are why this is an `or` at all: the
+    // specific word a manager remembers is rarely in the one-line overview.
+    for (const path of ['overview', 'keyFindings', 'riskWatchout', 'recommendedAction']) {
+      assert.ok(expression?.includes(`report->>${path}.ilike.`), `expected the ${path} path in: ${String(expression)}`);
+    }
+    assert.ok(expression?.includes('*restock*'), String(expression));
+  });
+
+  it('escapes LIKE metacharacters so a % cannot match everything', async () => {
+    // Proved against the live database: unescaped, `%` matched rows containing
+    // no percent sign at all. The expression is the only place a test can see
+    // the escaping — an unescaped pattern still matches something.
+    const db = withLookups(createFakeSupabase());
+    db.queueTable('insight_reports', { data: [], count: 0 });
+
+    await listInsightHistory(db.client, {
+      feature: 'sales',
+      page: 1,
+      pageSize: 20,
+      branchScope: BALAYAN,
+      search: '50% off_sale',
+    });
+
+    const expression = searchExpression(db);
+    assert.ok(expression?.includes('*50\\% off\\_sale*'), String(expression));
+  });
+
+  it('quotes the term so a comma cannot break the or expression', async () => {
+    const db = withLookups(createFakeSupabase());
+    db.queueTable('insight_reports', { data: [], count: 0 });
+
+    await listInsightHistory(db.client, {
+      feature: 'sales',
+      page: 1,
+      pageSize: 20,
+      branchScope: BALAYAN,
+      search: 'revenue, profit',
+    });
+
+    const expression = searchExpression(db);
+    // Quoted, and still four paths — an unquoted comma would have split the
+    // expression and silently dropped the later paths.
+    assert.ok(expression?.includes('"*revenue, profit*"'), String(expression));
+    assert.equal((expression?.match(/ilike/g) ?? []).length, 4, String(expression));
+  });
+
+  it('treats a blank search as no search at all', async () => {
+    const db = withLookups(createFakeSupabase());
+    db.queueTable('insight_reports', { data: [], count: 0 });
+
+    await listInsightHistory(db.client, {
+      feature: 'sales',
+      page: 1,
+      pageSize: 20,
+      branchScope: BALAYAN,
+      search: '   ',
+    });
+
+    // Not "match nothing": an empty box means the reader is not searching.
+    assert.equal(searchExpression(db), null);
+  });
+
+  it('keeps the branch predicate when a search is present', async () => {
+    // The two filters are independent, and the scope is the one that must never
+    // be dropped — a search narrows what a reader may see, never widens it.
+    const db = withLookups(createFakeSupabase());
+    db.queueTable('insight_reports', { data: [row()], count: 1 });
+
+    await listInsightHistory(db.client, {
+      feature: 'sales',
+      page: 1,
+      pageSize: 20,
+      branchScope: BALAYAN,
+      search: 'restock',
+    });
+
+    const branch = branchFilter(db, 'select');
+    assert.equal(branch.length, 1);
+    assert.deepEqual(branch[0]?.args, ['branch_id', BALAYAN]);
+    assert.ok(searchExpression(db) !== null);
+  });
+});
+
 describe('modules/analytics/insightHistory.service — the delete', () => {
   it('deletes one row by id, with the branch in the predicate', async () => {
     const db = createFakeSupabase();

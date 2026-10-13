@@ -192,6 +192,20 @@ class FakeQuery implements PromiseLike<FakeResult> {
   }
 
   /**
+   * `or(expression)`, recorded like every other filter.
+   *
+   * The insight history's search is the first `or` in the codebase, and what a
+   * test has to be able to see is the EXPRESSION — which jsonb paths it covers,
+   * and whether the term inside it was escaped and quoted. The returned rows
+   * cannot show any of that: a filter that silently lost its escaping still
+   * matches something, which is exactly the failure worth catching.
+   */
+  or(expression: string): this {
+    this.call.filters.push({ method: 'or', args: [expression] });
+    return this;
+  }
+
+  /**
    * Case-insensitive pattern match, recorded like every other filter.
    *
    * Added when a sale began resolving a typed customer name to a record: the

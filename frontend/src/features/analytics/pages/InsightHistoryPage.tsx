@@ -25,6 +25,7 @@ import {
   cellTitle,
 } from '../../../shared/components/ui';
 import { useRowSelection } from '../../../shared/hooks/useRowSelection';
+import { useDebouncedValue } from '../../../shared/hooks/useDebouncedValue';
 import { formatSelectedCount } from '../../../shared/lib/selectionLabels';
 import { TOOLBAR_ROW_CLASS, TOOLBAR_SEARCH_WIDTH_CLASS } from '../../../shared/lib/toolbar';
 import type { InsightFeature, InsightHistoryRecord } from '@printsync/shared-types';
@@ -56,6 +57,15 @@ import { useAnalyticsScope } from '../hooks/useAnalyticsScope';
  * reported by row label rather than by count, because the rows that did delete
  * have already left the list.
  */
+/**
+ * How long the search box waits before asking the server.
+ *
+ * Long enough that ordinary typing is one request, short enough that the list
+ * feels like it is following the keystrokes. Matches the audit log's reload
+ * debounce, so the app has one pause rather than several.
+ */
+const SEARCH_DEBOUNCE_MS = 400;
+
 export default function InsightHistoryPage({
   feature,
   backTo,
@@ -66,12 +76,20 @@ export default function InsightHistoryPage({
   backLabel: string;
 }) {
   const { branchScope } = useAnalyticsScope();
+  /*
+   * The term is debounced before it reaches the hook, so typing "restock" is
+   * one request rather than seven — and the message below uses the DEBOUNCED
+   * value too, so it always describes the rows that are actually on screen
+   * rather than the keystrokes that have not been asked about yet.
+   */
+  const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search, SEARCH_DEBOUNCE_MS);
   const { items, total, page, pageSize, isLoading, error, setPage, refresh } = useInsightHistory(
     feature,
     branchScope,
+    debouncedSearch,
   );
   const [selected, setSelected] = useState<InsightHistoryRecord | null>(null);
-  const [search, setSearch] = useState('');
   const [recordsToDelete, setRecordsToDelete] = useState<InsightHistoryRecord[]>([]);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -84,53 +102,28 @@ export default function InsightHistoryPage({
         const overview = record.report.overview;
         const confidence = `${Math.max(0, Math.min(100, record.report.confidence)).toFixed(1)}%`;
         const by = record.createdByName ?? '—';
-        /*
-         * The haystack is built from the VALUES THIS TABLE RENDERS, not from the
-         * raw record — the same rule the audit log settled on, for the same
-         * reason: a search that matches something the row does not show reads as
-         * a bug ("why is this row here?"), and one that misses a value the row
-         * DOES show reads as a missing record. What is not here is the report's
-         * findings, watchout and recommendation: those are inside the report,
-         * one click away, and a row matched by invisible text would explain
-         * nothing.
-         */
-        return {
-          record,
-          when,
-          overview,
-          confidence,
-          by,
-          haystack: [when, overview, confidence, by].join(' ').toLowerCase(),
-        };
+        return { record, when, overview, confidence, by };
       }),
     [items],
   );
 
   /*
-   * The search narrows what is on screen, like every other table's — the loaded
-   * page, not the whole table. The pager beside it still reports the full
-   * total, so what the search covers is visible rather than implied.
-   */
-  const filteredRows = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    if (!query) return rows;
-    return rows.filter((row) => row.haystack.includes(query));
-  }, [rows, search]);
-
-  /*
    * The selection is the intersection of the ticks with the rows on offer, so
-   * a tick can never outlive the page or the filter — see `useRowSelection`.
-   * The rows on offer are the FILTERED ones: type a search that hides a ticked
-   * row and the delete stops counting it, because a delete whose target set
-   * cannot be seen is exactly the accident the shared pattern prevents.
+   * a tick can never outlive the page or the search — see `useRowSelection`.
+   * The rows on offer are the ones the server returned for the current term:
+   * narrow the search until a ticked row is gone and the delete stops counting
+   * it, because a delete whose target set cannot be seen is exactly the
+   * accident the shared pattern prevents.
    *
-   * Declared after `filteredRows` for that reason — the selection is a
-   * function of what is visible, not of what was loaded.
+   * No client-side filtering happens here. The search is the SERVER's — the
+   * rows in hand are already the matches, so filtering them again would be a
+   * second implementation of one rule, and the two would disagree the moment
+   * either changed.
    */
-  const selection = useRowSelection(useMemo(() => filteredRows.map((row) => row.record.id), [filteredRows]));
+  const selection = useRowSelection(useMemo(() => rows.map((row) => row.record.id), [rows]));
 
   const handleDeleteSelected = () => {
-    const targets = filteredRows.filter((row) => selection.selectedIds.has(row.record.id)).map((row) => row.record);
+    const targets = rows.filter((row) => selection.selectedIds.has(row.record.id)).map((row) => row.record);
     if (targets.length === 0) return;
     setRecordsToDelete(targets);
     setIsDeleteModalOpen(true);
@@ -317,7 +310,7 @@ export default function InsightHistoryPage({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredRows.map((row) => (
+                  {rows.map((row) => (
                     <TableRow
                       key={row.record.id}
                       className="cursor-pointer"
@@ -360,12 +353,12 @@ export default function InsightHistoryPage({
                     is not — and a single message would send the reader looking
                     for a report that exists.
                   */}
-                  {filteredRows.length === 0 && (
+                  {rows.length === 0 && (
                     <TableRow className="hover:bg-transparent">
                       <TableCell colSpan={5} className="whitespace-normal py-10 text-center text-sm text-ink-gray-6">
-                        {rows.length === 0
-                          ? 'No insights have been generated for this section yet.'
-                          : 'No generated insights match your search.'}
+                        {debouncedSearch.trim()
+                          ? 'No generated insights match your search.'
+                          : 'No insights have been generated for this section yet.'}
                       </TableCell>
                     </TableRow>
                   )}
