@@ -328,7 +328,7 @@ describe('ForecastSection — the shelf gets a clock', () => {
     // 6.7 days from 14 October is 20 October — and the tooltip says what the
     // rate is averaged over, so the date is not read as a promise.
     expect(
-      screen.getByTitle('Days of Cover: 6.7 days at 1.5/day — runs out around Oct 20, 2026 (rate averaged over the year-to-date window)'),
+      screen.getByTitle('Days of Cover: 6.7 days at 1.5/day — runs out around Oct 20, 2026 (rate averaged over this year to date)'),
     ).toBeInTheDocument();
   });
 
@@ -367,5 +367,58 @@ describe('ForecastSection — the shelf gets a clock', () => {
     const coverCell = within(row).getAllByRole('cell')[5]!;
     expect(coverCell.textContent).toBe('—');
     expect(coverCell).toHaveAttribute('title', 'Days of Cover: no sales in the fitting window — cover and run-out cannot be projected');
+  });
+});
+
+/**
+ * C1: the windows are named.
+ *
+ * The panel answers two questions over two different clocks — every rate is a
+ * year-to-date average, the forecast column is the next N days — and neither
+ * window appeared anywhere on screen, so a reader had no way to tell the bases
+ * apart. The audit's sketch was parentheticals in the column headers
+ * ("Avg Daily (year to date)"), and measurement rejected it: `TableHead` is one
+ * line by rule, and at 12px a 90px column holds about 74px of text, so the
+ * label would have rendered as an ellipsis. The disclosure therefore lives
+ * where there is room — the description, the table's own header bar, and the
+ * cell tooltips that complete each visible figure — and these assertions hold
+ * all three to the same one phrasing.
+ */
+describe('ForecastSection — the windows are named', () => {
+  it('names the fitting window in the description', () => {
+    renderSection();
+
+    expect(
+      screen.getByText('Units expected over the next 30 days, projected from a trend line fitted to this year\'s sales to date, against what is on the shelf now.'),
+    ).toBeInTheDocument();
+  });
+
+  it('names each column\'s basis in the table\'s header bar, on the same horizon', () => {
+    renderSection();
+
+    expect(
+      screen.getByText('"Avg Daily" averages this year\'s sales to date; "Forecast" covers the next 30 days.'),
+    ).toBeInTheDocument();
+  });
+
+  it('completes each truncated figure with its basis in the tooltip', () => {
+    renderSection();
+
+    // The fixture's first row: 1.5/day over the year-to-date window, 45 units
+    // over the 30-day horizon. The visible cell shows only the number.
+    expect(screen.getByTitle('Avg Daily: 1.5 units a day, averaged over this year to date')).toBeInTheDocument();
+    expect(screen.getByTitle('Forecast: 45 units over the next 30 days')).toBeInTheDocument();
+  });
+
+  it('keeps the column headers short enough to render, disclosing in words instead', () => {
+    // The audit's sketch, pinned as deliberately NOT taken: a parenthetical in
+    // the header clips on a one-line TableHead. If this ever fails, the column
+    // width has to give (the colgroup comment records the measurements) — the
+    // header does not get to grow into an ellipsis.
+    renderSection();
+
+    expect(screen.getByText('Avg Daily')).toBeInTheDocument();
+    expect(screen.queryByText('Avg Daily (year to date)')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Forecast \(next/)).not.toBeInTheDocument();
   });
 });

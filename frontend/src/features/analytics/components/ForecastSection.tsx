@@ -117,6 +117,19 @@ interface ForecastSectionProps {
  * dash that says why — "no data" is not "no need" — rather than a
  * fabricated zero. The arithmetic is `forecastCover`'s; the horizon
  * projection beside it is a separate basis and the two are not blended.
+ *
+ * ### The windows, named
+ *
+ * Two clocks run on this panel, and the reader could not tell them apart: every
+ * rate on the table — `Avg Daily`, the trend line it is fitted next to, and
+ * `Days of Cover` — is measured over the year-to-date window the request asks
+ * for, while `Forecast` and `End of Horizon` look ahead the horizon's days. The
+ * description names the fitting window, the table's own header bar names each
+ * column's basis in words, and every cell's tooltip completes its visible
+ * figure with the same. The column headers themselves stay short on purpose:
+ * `TableHead` is one line by rule, and at 12px a 90px column holds about 74px
+ * of text, so a parenthetical would render as an ellipsis — measured in the
+ * browser, which is also what sizes the colgroup below.
  */
 export function ForecastSection({
   inventoryForecast,
@@ -210,7 +223,7 @@ export function ForecastSection({
   return (
     <SectionCard
       title="Inventory Requirements Forecast"
-      description={`Units expected over the next ${inventoryForecast?.horizonDays ?? 0} days, projected from the fitted trend line, against what is on the shelf now.`}
+      description={`Units expected over the next ${inventoryForecast?.horizonDays ?? 0} days, projected from a trend line fitted to this year's sales to date, against what is on the shelf now.`}
       controls={<PeriodSelector value={forecastPeriod} onChange={onForecastPeriodChange} prefix="forecast" labels={periodHorizonLabel} />}
     >
       {isLoading ? <AnalyticsSectionSkeleton chartHeight={390} /> : error ? <ErrorState message={error} /> : !inventoryForecast || inventoryForecast.items.length === 0 ? <p className="text-xs text-ink-gray-6">No inventory forecast data available for this period.</p> : (
@@ -255,18 +268,46 @@ export function ForecastSection({
             </p>
           )}
           <TableContainer className="mt-4">
-            <div className="border-b p-3"><p className="text-xs font-semibold text-ink-gray-8">Inventory Reorder Recommendations ({inventoryForecast.horizonDays}-day horizon)</p></div>
+            {/*
+              C1: the windows, named where the reader is looking at them. The
+              columns below work off two different clocks — the daily rate is a
+              year-to-date average, the forecast column is the next N days — and
+              neither said so on screen, which is how "Avg Daily" came to be read
+              as the same basis as the projection one column away. The header
+              cells cannot carry it: `TableHead` is one line by rule (Table.tsx:
+              a wrapped head row is the raggedness that pass removed), and at 12px
+              a 90px column fits ~74px of text, so "Avg Daily (year to date)"
+              would render as an ellipsis. Measured in the browser, not guessed —
+              the same measurement sets the colgroup below.
+            */}
+            <div className="border-b p-3">
+              <p className="text-xs font-semibold text-ink-gray-8">Inventory Reorder Recommendations ({inventoryForecast.horizonDays}-day horizon)</p>
+              <p className="mt-0.5 text-2xs text-ink-gray-6">{`"Avg Daily" averages this year's sales to date; "Forecast" covers the next ${inventoryForecast.horizonDays} days.`}</p>
+            </div>
             <Table>
+              {/*
+                Column widths, from measured text rather than feel. Geist at the
+                header's own 12px, measured in the browser (probe at a 1280
+                viewport): "Reorder Lvl" 65px, "Avg Daily" 53px, "Days of Cover"
+                80px, "Forecast" 50px, "End of Horizon" 84px, "Reorder Qty" 69px —
+                each plus the 16px of cell padding it needs. Two rules come out of
+                that: "Days of Cover" is the column that must not shrink (85px
+                clipped its own header), and the total must stay at or under the
+                card's ~978px content width at 1280 or the table scrolls inside its
+                own container. `Item` is deliberately untouched — it is the column
+                a manager reads, and its long names truncate by design with the
+                full value in the tooltip.
+              */}
               <colgroup>
-                <col style={{ width: '100px' }} />
+                <col style={{ width: '90px' }} />
                 <col style={{ width: '220px' }} />
+                <col style={{ width: '80px' }} />
+                <col style={{ width: '86px' }} />
                 <col style={{ width: '90px' }} />
-                <col style={{ width: '100px' }} />
+                <col style={{ width: '98px' }} />
                 <col style={{ width: '90px' }} />
-                <col style={{ width: '85px' }} />
-                <col style={{ width: '90px' }} />
-                <col style={{ width: '110px' }} />
-                <col style={{ width: '110px' }} />
+                <col style={{ width: '104px' }} />
+                <col style={{ width: '96px' }} />
               </colgroup>
               <TableHeader><TableRow className="hover:bg-transparent"><TableHead>Status</TableHead><TableHead>Item</TableHead><TableHead className="text-right">Stock</TableHead><TableHead className="text-right">Reorder Lvl</TableHead><TableHead className="text-right">Avg Daily</TableHead><TableHead className="text-right">Days of Cover</TableHead><TableHead className="text-right">Forecast</TableHead><TableHead className="text-right">End of Horizon</TableHead><TableHead className="text-right">Reorder Qty</TableHead></TableRow></TableHeader>
               {/*
@@ -283,19 +324,29 @@ export function ForecastSection({
                     <TableCell className="text-ink-gray-8" title={cellTitle('Item', item.name)}>{item.name}</TableCell>
                     <TableCell className="text-right tabular-nums" title={cellTitle('Stock', item.currentStock.toLocaleString())}>{item.currentStock.toLocaleString()}</TableCell>
                     <TableCell className="text-right tabular-nums" title={cellTitle('Reorder Lvl', item.reorderLevel.toLocaleString())}>{item.reorderLevel.toLocaleString()}</TableCell>
-                    <TableCell className="text-right tabular-nums" title={cellTitle('Avg Daily', item.avgDailyDemand.toFixed(1))}>{item.avgDailyDemand.toFixed(1)}</TableCell>
+                    <TableCell
+                      className="text-right tabular-nums"
+                      title={cellTitle('Avg Daily', `${item.avgDailyDemand.toFixed(1)} units a day, averaged over this year to date`)}
+                    >
+                      {item.avgDailyDemand.toFixed(1)}
+                    </TableCell>
                     <TableCell
                       className="text-right tabular-nums"
                       title={cellTitle(
                         'Days of Cover',
                         cover.daysOfCover === null
                           ? 'no sales in the fitting window — cover and run-out cannot be projected'
-                          : `${formatDaysOfCover(cover.daysOfCover)} days at ${item.avgDailyDemand.toFixed(1)}/day — runs out around ${formatRunOutDate(cover.runsOutOn!)} (rate averaged over the year-to-date window)`,
+                          : `${formatDaysOfCover(cover.daysOfCover)} days at ${item.avgDailyDemand.toFixed(1)}/day — runs out around ${formatRunOutDate(cover.runsOutOn!)} (rate averaged over this year to date)`,
                       )}
                     >
                       {formatDaysOfCover(cover.daysOfCover)}
                     </TableCell>
-                    <TableCell className="text-right tabular-nums" title={cellTitle('Forecast', item.forecastDemand.toLocaleString())}>{item.forecastDemand.toLocaleString()}</TableCell>
+                    <TableCell
+                      className="text-right tabular-nums"
+                      title={cellTitle('Forecast', `${item.forecastDemand.toLocaleString()} units over the next ${inventoryForecast.horizonDays} days`)}
+                    >
+                      {item.forecastDemand.toLocaleString()}
+                    </TableCell>
                     <TableCell
                       className="text-right tabular-nums text-ink-gray-8"
                       title={cellTitle('End of Horizon', item.projectedEndStock.toLocaleString())}
