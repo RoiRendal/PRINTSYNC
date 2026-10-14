@@ -7,6 +7,8 @@ import {
   currentPeriodLabel,
   displayedInsightEntry,
   getChartColors,
+  periodHorizonLabel,
+  periodToHorizonDays,
   runInsightRequest,
   type InsightReport,
   type InsightState,
@@ -156,6 +158,34 @@ describe('currentPeriodLabel names the period still running', () => {
     expect(currentPeriodLabel('monthly', new Date(2026, 0, 1, 0, 1))).toBe('January 2026');
     expect(currentPeriodLabel('yearly', new Date(2025, 11, 31, 23, 59))).toBe('2025');
     expect(currentPeriodLabel('yearly', new Date(2026, 0, 1, 0, 1))).toBe('2026');
+  });
+});
+
+/**
+ * The forecast switcher's labels, and the one property that matters: every
+ * label names the day count its option actually sets.
+ *
+ * The forecast's options used to be labelled "Weekly / Monthly / Yearly"
+ * while setting 7 / 30 / 90 DAY horizons — so "Yearly" promised a year the
+ * control could not deliver, and the panel's own subtitle ("the next 90
+ * days") sat an inch below it contradicting the switcher. That is a screen a
+ * manager makes reorder decisions from. Pinning the strings to
+ * `periodToHorizonDays` means a change to a horizon must change its label,
+ * or this suite says so.
+ */
+describe('periodHorizonLabel names the days each option sets', () => {
+  it('is the horizon day count for every option', () => {
+    for (const period of ['weekly', 'monthly', 'yearly'] as const) {
+      expect(periodHorizonLabel[period]).toBe(`${periodToHorizonDays[period]} days`);
+    }
+  });
+
+  it('never borrows a period name the horizon cannot deliver', () => {
+    // The whole point of the map: no option may claim a period. "Yearly"
+    // promising 90 days is exactly the bug, kept out of the copy.
+    for (const label of Object.values(periodHorizonLabel)) {
+      expect(label).not.toMatch(/week|month|year/i);
+    }
   });
 });
 

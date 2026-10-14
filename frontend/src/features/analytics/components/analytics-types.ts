@@ -33,6 +33,28 @@ export const periodLabel: Record<Period, string> = {
   yearly: 'Yearly',
 };
 
+/**
+ * What the forecast's switcher calls each option — the horizon it sets in
+ * days, not a period name.
+ *
+ * The forecast is not bucketed by period: it projects demand over the next
+ * 7 / 30 / 90 days (`periodToHorizonDays`), so the period names promised a
+ * period the setting never delivered. "Yearly" set a 90-day horizon, and the
+ * panel's own subtitle — "the next 90 days" — sat an inch below the switcher
+ * contradicting it, which is how the Boss read a lie on a screen he was
+ * asked to trust for reorder decisions. These strings say what the selection
+ * does, the same repair the period-bucketing panels got when their labels
+ * were made to match what they actually fetched.
+ *
+ * The two panels that really do bucket whole weeks, months and years keep
+ * `periodLabel`; only the forecast labels by days.
+ */
+export const periodHorizonLabel: Record<Period, string> = {
+  weekly: '7 days',
+  monthly: '30 days',
+  yearly: '90 days',
+};
+
 /** The noun the comparison's copy uses — "Compare two weeks by revenue…". */
 export const periodNoun: Record<Period, string> = {
   weekly: 'week',
