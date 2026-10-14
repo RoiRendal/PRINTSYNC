@@ -34,7 +34,6 @@ import { InsightPanel } from './InsightPanel';
 import { useInsightState } from './insightHistory';
 import { StatTile, StatTileRow } from '../../../shared/components/ui';
 import { PeriodSelector } from './PeriodSelector';
-import { coverReading, formatDaysOfCover, formatRunOutDate } from './forecastCover';
 import { SectionCard } from './SectionCard';
 
 /**
@@ -108,15 +107,6 @@ interface ForecastSectionProps {
  * `critical` = at or below the level today, `warning` = a reorder is
  * recommended, `healthy` = none. `End of Horizon` is the missing reading the
  * quantity used to hide — `stock − forecast`, negative where an order is owed.
- *
- * ### The clock, not only the horizon
- *
- * "By when" is the reading the panel never had: `Days of Cover` says how long
- * today's shelf lasts at the fitted rate, and the cell's tooltip names the
- * run-out date and the rate's basis. An item with no sales history gets a
- * dash that says why — "no data" is not "no need" — rather than a
- * fabricated zero. The arithmetic is `forecastCover`'s; the horizon
- * projection beside it is a separate basis and the two are not blended.
  */
 export function ForecastSection({
   inventoryForecast,
@@ -129,28 +119,6 @@ export function ForecastSection({
   const forecastInsight = useInsightState('forecast', branchScope);
   const navigate = useNavigate();
   const colors = getChartColors();
-
-  /*
-   * The panel's clock, taken once when it opens. "Runs out on" is a date
-   * against the shop's own calendar, and re-reading the clock every render
-   * would let one long session's rows age while it sits open.
-   */
-  const today = useMemo(() => new Date(), []);
-
-  /*
-   * One row per item, carrying the B1 reading beside it: how long today's
-   * stock lasts at the fitted rate, and the day it runs out. Folded in here
-   * so the table cell is a lookup — the arithmetic and its edges (no sales
-   * history, an empty shelf, a fraction of a day) live in `forecastCover`.
-   */
-  const coverRows = useMemo(
-    () =>
-      inventoryForecast?.items.map((item) => ({
-        item,
-        cover: coverReading(item.currentStock, item.avgDailyDemand, today),
-      })) ?? [],
-    [inventoryForecast, today],
-  );
 
   const forecastStats = useMemo(() => {
     const empty = {
@@ -263,19 +231,18 @@ export function ForecastSection({
                 <col style={{ width: '90px' }} />
                 <col style={{ width: '100px' }} />
                 <col style={{ width: '90px' }} />
-                <col style={{ width: '85px' }} />
                 <col style={{ width: '90px' }} />
                 <col style={{ width: '110px' }} />
                 <col style={{ width: '110px' }} />
               </colgroup>
-              <TableHeader><TableRow className="hover:bg-transparent"><TableHead>Status</TableHead><TableHead>Item</TableHead><TableHead className="text-right">Stock</TableHead><TableHead className="text-right">Reorder Lvl</TableHead><TableHead className="text-right">Avg Daily</TableHead><TableHead className="text-right">Days of Cover</TableHead><TableHead className="text-right">Forecast</TableHead><TableHead className="text-right">End of Horizon</TableHead><TableHead className="text-right">Reorder Qty</TableHead></TableRow></TableHeader>
+              <TableHeader><TableRow className="hover:bg-transparent"><TableHead>Status</TableHead><TableHead>Item</TableHead><TableHead className="text-right">Stock</TableHead><TableHead className="text-right">Reorder Lvl</TableHead><TableHead className="text-right">Avg Daily</TableHead><TableHead className="text-right">Forecast</TableHead><TableHead className="text-right">End of Horizon</TableHead><TableHead className="text-right">Reorder Qty</TableHead></TableRow></TableHeader>
               {/*
                 Written out one cell per line: with a tooltip on each, the row
                 was a single line of source long enough that a wrong column
                 label could sit in it unnoticed for months.
               */}
               <TableBody>
-                {coverRows.map(({ item, cover }) => (
+                {inventoryForecast.items.map((item) => (
                   <TableRow key={item.sku}>
                     <TableCell title={cellTitle('Status', item.status)}>
                       <StatusLabel tone={item.status === 'critical' ? 'red' : item.status === 'warning' ? 'orange' : 'green'}>{item.status}</StatusLabel>
@@ -284,17 +251,6 @@ export function ForecastSection({
                     <TableCell className="text-right tabular-nums" title={cellTitle('Stock', item.currentStock.toLocaleString())}>{item.currentStock.toLocaleString()}</TableCell>
                     <TableCell className="text-right tabular-nums" title={cellTitle('Reorder Lvl', item.reorderLevel.toLocaleString())}>{item.reorderLevel.toLocaleString()}</TableCell>
                     <TableCell className="text-right tabular-nums" title={cellTitle('Avg Daily', item.avgDailyDemand.toFixed(1))}>{item.avgDailyDemand.toFixed(1)}</TableCell>
-                    <TableCell
-                      className="text-right tabular-nums"
-                      title={cellTitle(
-                        'Days of Cover',
-                        cover.daysOfCover === null
-                          ? 'no sales in the fitting window — cover and run-out cannot be projected'
-                          : `${formatDaysOfCover(cover.daysOfCover)} days at ${item.avgDailyDemand.toFixed(1)}/day — runs out around ${formatRunOutDate(cover.runsOutOn!)} (rate averaged over the year-to-date window)`,
-                      )}
-                    >
-                      {formatDaysOfCover(cover.daysOfCover)}
-                    </TableCell>
                     <TableCell className="text-right tabular-nums" title={cellTitle('Forecast', item.forecastDemand.toLocaleString())}>{item.forecastDemand.toLocaleString()}</TableCell>
                     <TableCell
                       className="text-right tabular-nums text-ink-gray-8"
