@@ -1,5 +1,5 @@
 import { cloneElement, type ReactElement } from 'react';
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, within, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { ForecastSection } from './ForecastSection';
@@ -287,5 +287,85 @@ describe('ForecastSection — the switcher labels the horizon it sets', () => {
     expect(selected).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByText(/Units expected over the next 30 days/)).toBeInTheDocument();
     expect(screen.getByText('Inventory Reorder Recommendations (30-day horizon)')).toBeInTheDocument();
+  });
+});
+
+/**
+ * B1: the panel answers "by when".
+ *
+ * The forecast said how many units a horizon would need but never whether an
+ * item runs out in ten days or in eight weeks — no time dimension at all,
+ * which is the biggest gap the audit found. `Days of Cover` (stock ÷ the
+ * fitted daily rate) and the run-out date in its tooltip supply it, both
+ * against the shop's own calendar, and an item with no sales history gets a
+ * dash that says why instead of a fabricated zero.
+ */
+describe('ForecastSection — the shelf gets a clock', () => {
+  beforeEach(() => {
+    // Date only — timers and rAF stay real so recharts renders. A suite that
+    // depends on the real calendar rots the moment the month turns.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 9, 14, 10, 0, 0)); // Wednesday 14 October 2026
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('says how long each shelf lasts, one decimal like the rate beside it', () => {
+    renderSection();
+
+    // The fixture's payload order: Tarpaulin, Shirt, Mug.
+    const rows = screen.getAllByRole('row').slice(1);
+    expect(within(rows[0]!).getAllByRole('cell')[5]!.textContent).toBe('6.7'); // 10 ÷ 1.5
+    expect(within(rows[1]!).getAllByRole('cell')[5]!.textContent).toBe('200.0'); // 100 ÷ 0.5
+    expect(within(rows[2]!).getAllByRole('cell')[5]!.textContent).toBe('10.0'); // 3 ÷ 0.3
+  });
+
+  it('names the run-out date and the rate\'s basis in the tooltip', () => {
+    renderSection();
+
+    // 6.7 days from 14 October is 20 October — and the tooltip says what the
+    // rate is averaged over, so the date is not read as a promise.
+    expect(
+      screen.getByTitle('Days of Cover: 6.7 days at 1.5/day — runs out around Oct 20, 2026 (rate averaged over the year-to-date window)'),
+    ).toBeInTheDocument();
+  });
+
+  it('puts the cover column between the rate and the forecast it does not use', () => {
+    renderSection();
+
+    const headers = screen.getAllByRole('columnheader').map((head) => head.textContent);
+    expect(headers).toEqual([
+      'Status', 'Item', 'Stock', 'Reorder Lvl', 'Avg Daily', 'Days of Cover', 'Forecast', 'End of Horizon', 'Reorder Qty',
+    ]);
+  });
+
+  it('shows a dash and says why when an item has no sales history', () => {
+    // The "no data" boundary: a zero rate must not become Infinity cover or
+    // an invented run-out date. The dash and its reason are the whole of
+    // that case on screen.
+    renderSection({
+      range: FORECAST.range,
+      horizonDays: 30,
+      items: [
+        {
+          name: 'Never Sold Item',
+          sku: 'NS-1',
+          currentStock: 8,
+          reorderLevel: 2,
+          avgDailyDemand: 0,
+          forecastDemand: 0,
+          recommendedReorder: 0,
+          projectedEndStock: 8,
+          status: 'healthy',
+        },
+      ],
+    });
+
+    const row = screen.getAllByRole('row')[1]!;
+    const coverCell = within(row).getAllByRole('cell')[5]!;
+    expect(coverCell.textContent).toBe('—');
+    expect(coverCell).toHaveAttribute('title', 'Days of Cover: no sales in the fitting window — cover and run-out cannot be projected');
   });
 });
