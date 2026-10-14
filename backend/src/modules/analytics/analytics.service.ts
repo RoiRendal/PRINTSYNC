@@ -64,37 +64,8 @@ export interface InventoryForecastItem {
   avgDailyDemand: number;
   /** Units the fitted trend line predicts will be needed across the horizon. */
   forecastDemand: number;
-  /**
-   * The units to buy right now: the shortfall against the projected need, and
-   * nothing else.
-   *
-   * It used to be `reorderLevel + forecastDemand − currentStock`, which folded
-   * the reorder level back in as safety stock. That made a row able to carry a
-   * real reorder quantity while its `status` still read `healthy` — the level
-   * is not the trigger, the projection is — and the two columns contradicted
-   * each other on screen (a "healthy" item with "reorder 18"). The level is
-   * still the *critical* trigger below; here it is deliberately not part of the
-   * quantity.
-   */
   recommendedReorder: number;
-  /**
-   * Stock left at the end of the horizon if nothing is ordered:
-   * `currentStock − forecastDemand`. Negative is the projected shortfall.
-   *
-   * This is the figure the reorder quantity used to hide. A reader can now see
-   * *why* an order is recommended — the shelf would finish below zero — without
-   * subtracting two columns by eye.
-   */
-  projectedEndStock: number;
-  /**
-   * Derived from `recommendedReorder` and `reorderLevel`, in this order, so the
-   * label and the quantity can never disagree:
-   *   - `critical` — at or below the reorder level *now* (the shelf is short
-   *     today, whatever the projection says);
-   *   - `warning`  — above the level, but the projection outruns the stock, so
-   *     a reorder is recommended (`recommendedReorder > 0`);
-   *   - `healthy`  — no reorder recommended (`recommendedReorder === 0`).
-   */
+  unitPrice: number;
   status: 'healthy' | 'warning' | 'critical';
 }
 
@@ -770,19 +741,14 @@ export async function getInventoryForecast(
 
     const currentStock = Number(inv.stock);
     const reorderLevel = Number(inv.reorder_level);
+    const unitPrice = Number(inv.price);
 
-    // The order is the shortfall against the projected need — the projection is
-    // the trigger, the level is not part of the quantity (see the interface).
-    const recommendedReorder = Math.max(0, forecastDemand - currentStock);
-    const projectedEndStock = currentStock - forecastDemand;
+    const recommendedReorder = Math.max(0, reorderLevel + forecastDemand - currentStock);
 
-    // Status is derived from the recommendation, so a `healthy` row can never
-    // carry a reorder quantity. `critical` stays the "short today" read; the
-    // level is the trigger for it and only for it.
     let status: InventoryForecastItem['status'] = 'healthy';
     if (currentStock <= reorderLevel) {
       status = 'critical';
-    } else if (recommendedReorder > 0) {
+    } else if (currentStock <= forecastDemand) {
       status = 'warning';
     }
 
@@ -794,7 +760,7 @@ export async function getInventoryForecast(
       avgDailyDemand: Math.round(avgDailyDemand * 100) / 100,
       forecastDemand,
       recommendedReorder,
-      projectedEndStock,
+      unitPrice,
       status,
     };
   });

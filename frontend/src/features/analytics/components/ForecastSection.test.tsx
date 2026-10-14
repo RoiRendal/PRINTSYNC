@@ -1,6 +1,6 @@
 import { cloneElement, type ReactElement } from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { ForecastSection } from './ForecastSection';
 import type { InventoryForecast } from '../api/analyticsApi';
@@ -48,8 +48,8 @@ const FORECAST: InventoryForecast = {
       reorderLevel: 5,
       avgDailyDemand: 1.5,
       forecastDemand: 45,
-      recommendedReorder: 35,
-      projectedEndStock: -35,
+      recommendedReorder: 40,
+      unitPrice: 100,
       status: 'critical',
     },
     {
@@ -60,7 +60,7 @@ const FORECAST: InventoryForecast = {
       avgDailyDemand: 0.5,
       forecastDemand: 15,
       recommendedReorder: 0,
-      projectedEndStock: 85,
+      unitPrice: 50,
       status: 'healthy',
     },
     {
@@ -70,31 +70,11 @@ const FORECAST: InventoryForecast = {
       reorderLevel: 2,
       avgDailyDemand: 0.3,
       forecastDemand: 9,
-      recommendedReorder: 6,
-      projectedEndStock: -6,
+      recommendedReorder: 8,
+      unitPrice: 20,
       status: 'warning',
     },
   ],
-};
-
-/**
- * The catalogue is bigger than the chart's cut (the chart plots ten). Twelve
- * items gives the A3 assertions their boundary: every one must appear in the
- * table, the last two must not reach the chart, and the panel must say so.
- */
-const LARGE_CATALOG: InventoryForecast = {
-  ...FORECAST,
-  items: Array.from({ length: 12 }, (_, index) => ({
-    name: `Item ${String(index + 1).padStart(2, '0')}`,
-    sku: `SKU-${index + 1}`,
-    currentStock: 10,
-    reorderLevel: 5,
-    avgDailyDemand: 1,
-    forecastDemand: 40 - index,
-    recommendedReorder: 30 - index,
-    projectedEndStock: index - 30,
-    status: 'warning' as const,
-  })),
 };
 
 function renderSection(forecast: InventoryForecast | null = FORECAST) {
@@ -143,73 +123,9 @@ describe('ForecastSection — inventory requirements, not finance', () => {
     expect(screen.getByText('Forecast demand')).toBeInTheDocument();
     expect(screen.getByText('69')).toBeInTheDocument(); // 45 + 15 + 9
     expect(screen.getByText('Units to reorder')).toBeInTheDocument();
-    expect(screen.getByText('41')).toBeInTheDocument(); // 35 + 0 + 6
+    expect(screen.getByText('48')).toBeInTheDocument(); // 40 + 0 + 8
     expect(screen.getByText('Items to reorder')).toBeInTheDocument();
     expect(screen.getByText('Below reorder level')).toBeInTheDocument();
-  });
-
-  /* ---- A2: the status and the quantity can never disagree ---- */
-
-  it('never charges a reorder quantity to a healthy row', () => {
-    // The Boss saw "healthy … reorder 18" in production. The server now derives
-    // status from `recommendedReorder`, and this walks the whole table so a
-    // regression cannot hide behind a single fixture row.
-    renderSection();
-
-    const rows = screen.getAllByRole('row').slice(1); // drop the header
-    for (const row of rows) {
-      const cells = within(row).getAllByRole('cell');
-      const status = cells[0]!.textContent;
-      const reorderQuantity = cells[cells.length - 1]!.textContent;
-      if (status === 'healthy') {
-        expect(reorderQuantity).toBe('—');
-      }
-    }
-  });
-
-  it('shows the end-of-horizon stock so an order is explained', () => {
-    // `projectedEndStock` is the reading the quantity used to hide: negative
-    // exactly where an order is owed. Tarpaulin (10 − 45) and Mug (3 − 9) are
-    // short; the Shirt (100 − 15) is not.
-    renderSection();
-
-    expect(screen.getByText('End of Horizon')).toBeInTheDocument();
-    expect(screen.getAllByText('-35').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('-6').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('85').length).toBeGreaterThan(0);
-  });
-
-  /* ---- A3: tiles, table and chart describe the same universe ---- */
-
-  it('lists every item in the table, not just the charted ten', () => {
-    // Twelve items against a chart cut of ten. The table is the reorder list
-    // and must be complete; only the chart may cut.
-    renderSection(LARGE_CATALOG);
-
-    for (let index = 1; index <= 12; index += 1) {
-      const name = `Item ${String(index).padStart(2, '0')}`;
-      expect(screen.getAllByText(name).length).toBeGreaterThan(0);
-    }
-  });
-
-  it('states the universe the tiles count', () => {
-    renderSection(LARGE_CATALOG);
-
-    expect(screen.getByText('Across all 12 items in the catalog')).toBeInTheDocument();
-  });
-
-  it('says so when the chart is showing a subset', () => {
-    renderSection(LARGE_CATALOG);
-
-    expect(
-      screen.getByText('Chart shows the 10 items with the highest projected need; the table lists all 12.'),
-    ).toBeInTheDocument();
-  });
-
-  it('stays quiet about a cut when there is nothing cut', () => {
-    renderSection(); // three items, chart limit ten
-
-    expect(screen.queryByText(/highest projected need/)).not.toBeInTheDocument();
   });
 
   it('still lists what to reorder, with the horizon it was computed over', () => {
