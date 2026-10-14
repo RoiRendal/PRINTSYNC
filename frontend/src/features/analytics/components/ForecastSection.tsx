@@ -27,7 +27,6 @@ import {
 import {
   chartTooltipStyle,
   getChartColors,
-  periodHorizonLabel,
   type Period,
 } from './analytics-types';
 import { InsightPanel } from './InsightPanel';
@@ -179,7 +178,7 @@ export function ForecastSection({
     <SectionCard
       title="Inventory Requirements Forecast"
       description={`Units expected over the next ${inventoryForecast?.horizonDays ?? 0} days, projected from the fitted trend line, against what is on the shelf now.`}
-      controls={<PeriodSelector value={forecastPeriod} onChange={onForecastPeriodChange} prefix="forecast" labels={periodHorizonLabel} />}
+      controls={<PeriodSelector value={forecastPeriod} onChange={onForecastPeriodChange} prefix="forecast" />}
     >
       {isLoading ? <AnalyticsSectionSkeleton chartHeight={390} /> : error ? <ErrorState message={error} /> : !inventoryForecast || inventoryForecast.items.length === 0 ? <p className="text-xs text-ink-gray-6">No inventory forecast data available for this period.</p> : (
         <>

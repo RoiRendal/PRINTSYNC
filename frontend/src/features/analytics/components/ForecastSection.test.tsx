@@ -1,6 +1,6 @@
 import { cloneElement, type ReactElement } from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, within, fireEvent } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { ForecastSection } from './ForecastSection';
 import type { InventoryForecast } from '../api/analyticsApi';
@@ -228,64 +228,5 @@ describe('ForecastSection — inventory requirements, not finance', () => {
     renderSection({ range: FORECAST.range, horizonDays: 30, items: [] });
 
     expect(screen.getByText('No inventory forecast data available for this period.')).toBeInTheDocument();
-  });
-});
-
-/**
- * A1: the horizon switcher says what it sets.
- *
- * The control's options were "Weekly / Monthly / Yearly" — period names
- * borrowed from the bucketing panels — while the forecast it drives is a day
- * count: 7 / 30 / 90. "Yearly" set a 90-day horizon, and the panel's own
- * subtitle below it promised "the next 90 days", so one screen made two
- * promises. The switcher now labels the horizon, and these assertions hold
- * both halves of the fix: the days are offered, the period names are gone
- * from this control, and the selection still carries the period value the
- * server's horizon comes from.
- */
-describe('ForecastSection — the switcher labels the horizon it sets', () => {
-  it('offers the horizon in days, not period names', () => {
-    renderSection();
-
-    const control = screen.getByRole('radiogroup', { name: 'forecast period' });
-    for (const horizon of ['7 days', '30 days', '90 days']) {
-      expect(within(control).getByText(horizon)).toBeInTheDocument();
-    }
-    for (const period of ['Weekly', 'Monthly', 'Yearly']) {
-      expect(within(control).queryByText(period)).not.toBeInTheDocument();
-    }
-  });
-
-  it('still reports the period value when a horizon is picked', () => {
-    // The label is display-only. Pressing "90 days" must still hand the
-    // section `yearly`, because that is what `periodToHorizonDays` reads.
-    const onForecastPeriodChange = vi.fn();
-    render(
-      <MemoryRouter>
-        <ForecastSection
-          inventoryForecast={FORECAST}
-          error={null}
-          isLoading={false}
-          forecastPeriod="monthly"
-          onForecastPeriodChange={onForecastPeriodChange}
-        />
-      </MemoryRouter>,
-    );
-
-    fireEvent.click(screen.getByText('90 days'));
-
-    expect(onForecastPeriodChange).toHaveBeenCalledWith('yearly');
-  });
-
-  it('keeps the switcher, the subtitle and the table caption on one horizon', () => {
-    // The contradiction this fixes, pinned: a 30-day forecast on screen means
-    // "30 days" is the selected option, and the copy says the same thing.
-    renderSection();
-
-    const control = screen.getByRole('radiogroup', { name: 'forecast period' });
-    const selected = within(control).getByRole('radio', { name: '30 days' });
-    expect(selected).toHaveAttribute('aria-checked', 'true');
-    expect(screen.getByText(/Units expected over the next 30 days/)).toBeInTheDocument();
-    expect(screen.getByText('Inventory Reorder Recommendations (30-day horizon)')).toBeInTheDocument();
   });
 });
