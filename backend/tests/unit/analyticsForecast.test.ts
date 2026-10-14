@@ -46,19 +46,11 @@ const PERIOD_STAMPS = [
   '2026-09-25T16:00:00.000Z',
 ];
 
-/**
- * Inventory fixtures carry a real stock and level so the reorder formula can be
- * exercised: the pure shortfall `forecast − stock`, and the status derivation.
- *
- * The three selling items start at stock 0 with level 0 — the fit is what these
- * cases are about, and a non-zero floor would add a reorder quantity that has
- * nothing to do with the trend. The blocked item is separate.
- */
 const INVENTORY = [
-  { id: 'item-rising', name: 'Rising Tee', sku: 'RS-1', stock: 0, reorder_level: 0, price: 100 },
-  { id: 'item-flat', name: 'Flat Tee', sku: 'FL-1', stock: 0, reorder_level: 0, price: 100 },
-  { id: 'item-falling', name: 'Falling Tee', sku: 'FA-1', stock: 0, reorder_level: 0, price: 100 },
-  { id: 'item-idle', name: 'Idle Tee', sku: 'ID-1', stock: 0, reorder_level: 0, price: 100 },
+  { id: 'item-rising', name: 'Rising Tee', sku: 'RS-1', stock: 0, reorder_level: 0, price: 100, cost_price: 60 },
+  { id: 'item-flat', name: 'Flat Tee', sku: 'FL-1', stock: 0, reorder_level: 0, price: 100, cost_price: 60 },
+  { id: 'item-falling', name: 'Falling Tee', sku: 'FA-1', stock: 0, reorder_level: 0, price: 100, cost_price: 60 },
+  { id: 'item-idle', name: 'Idle Tee', sku: 'ID-1', stock: 0, reorder_level: 0, price: 100, cost_price: 60 },
 ];
 
 /** One sales row per period, in the quantity that period sold. */
@@ -165,98 +157,22 @@ describe('inventory forecast fits a trend line to past periods', () => {
     assert.equal(idle.avgDailyDemand, 0);
   });
 
-  /*
-   * ---- The reorder quantity is the shortfall, and the status follows it ----
-   *
-   * The formula used to be `reorderLevel + forecast − stock`, which put the
-   * level back in as safety stock and let a row read "healthy" beside a real
-   * quantity — the Boss saw exactly that in production. The level is a
-   * *trigger* now, not part of the order.
-   */
-  it('recommends the pure shortfall against the projection, not the level', async () => {
-    // Stock 30, a flat 5/period series forecasting 20 over the horizon: the
-    // projection is covered, so nothing is ordered — even though the level (10)
-    // is far below the stock. The old formula would have said
-    // 10 + 20 − 30 = 0 here too, so this case pins the floor, and the next pins
-    // the disagreement.
-    const { bySku } = await forecastWith(SALES, [
-      { id: 'item-flat', name: 'Flat Tee', sku: 'FL-1', stock: 30, reorder_level: 10, price: 100 },
-    ]);
-
-    const flat = bySku.get('FL-1');
-    assert.ok(flat);
-    assert.equal(flat.forecastDemand, 20);
-    assert.equal(flat.recommendedReorder, 0);
-    assert.equal(flat.projectedEndStock, 10);
-    assert.equal(flat.status, 'healthy');
-  });
-
-  it('orders only what the projection outruns, and never adds the level', async () => {
-    // Stock 8 against a forecast of 20: 12 short. `End of Horizon` is −12. A
-    // level of 50 does NOT enter the quantity (the old formula would have
-    // ordered 50 + 20 − 8 = 62); it makes the item critical because the shelf
-    // is already below it.
-    const { bySku } = await forecastWith(SALES, [
-      { id: 'item-flat', name: 'Flat Tee', sku: 'FL-1', stock: 8, reorder_level: 50, price: 100 },
-    ]);
-
-    const flat = bySku.get('FL-1');
-    assert.ok(flat);
-    assert.equal(flat.recommendedReorder, 12);
-    assert.equal(flat.projectedEndStock, -12);
-    assert.equal(flat.status, 'critical');
-  });
-
-  it('flags a warning when the projection outruns stock above the level', async () => {
-    // Stock 15, level 5, forecast 20 → 5 short, and the level is not reached.
-    const { bySku } = await forecastWith(SALES, [
-      { id: 'item-flat', name: 'Flat Tee', sku: 'FL-1', stock: 15, reorder_level: 5, price: 100 },
-    ]);
-
-    const flat = bySku.get('FL-1');
-    assert.ok(flat);
-    assert.equal(flat.recommendedReorder, 5);
-    assert.equal(flat.status, 'warning');
-  });
-
-  it('never reports a reorder quantity on a healthy row', async () => {
-    // The invariant the Boss asked for: the two columns cannot disagree. This
-    // runs over the whole fixture set, so any future status rule that stops
-    // deriving from `recommendedReorder` fails here rather than on the screen.
-    const { forecast } = await forecastWith(SALES);
-
-    for (const item of forecast.items) {
-      if (item.status === 'healthy') {
-        assert.equal(
-          item.recommendedReorder,
-          0,
-          `${item.name} is healthy but recommends reordering ${item.recommendedReorder}`,
-        );
-      }
-      // And the corollary: any non-zero order is a warning or worse.
-      if (item.recommendedReorder > 0) {
-        assert.notEqual(item.status, 'healthy', `${item.name} recommends a reorder but reads healthy`);
-      }
-    }
-  });
-
   it('reports units only — no financial projection rides along', async () => {
     /*
      * The panel this feeds used to draw an Income/Expenses chart. The "expenses"
      * series was `avgDailyDemand × unitPrice × 0.63 × 30`, where 0.63 was a
      * hardcoded cost ratio that nothing in the system produced, and it disagreed
      * with the forecast expenses beside it (which used the real `cost_price`).
+     * Both projections were removed with the panel.
      *
      * Asserted rather than left to the type checker, because a money figure
      * reappearing here is the first step of the same mistake, and it would
-     * type-check perfectly well. `unitPrice` was the last money field on the
-     * item — unused by the panel — and it too is gone.
+     * type-check perfectly well.
      */
     const { forecast } = await forecastWith(SALES);
 
     assert.equal('projectedRevenue' in forecast, false);
     assert.equal('projectedCogs' in forecast, false);
-    assert.equal('unitPrice' in forecast.items[0]!, false);
   });
 
   it('still scopes both reads to the caller branch', async () => {

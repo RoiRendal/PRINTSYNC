@@ -46,15 +46,6 @@ export interface ProductTrends {
   buckets: ProductTrendBucket[];
 }
 
-/**
- * The forecast item, mirrored from the service.
- *
- * The server is the source of truth for this shape; the mirror exists because
- * the frontend does not import from `backend/`. `recommendedReorder` is the
- * pure shortfall against `forecastDemand` (the reorder level is not folded in),
- * `projectedEndStock` is `currentStock − forecastDemand`, and `status` is
- * derived from the recommendation — so a `healthy` row never carries a quantity.
- */
 export interface InventoryForecastItem {
   name: string;
   sku: string;
@@ -63,7 +54,7 @@ export interface InventoryForecastItem {
   avgDailyDemand: number;
   forecastDemand: number;
   recommendedReorder: number;
-  projectedEndStock: number;
+  unitPrice: number;
   status: 'healthy' | 'warning' | 'critical';
 }
 

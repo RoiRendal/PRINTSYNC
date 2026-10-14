@@ -1,6 +1,6 @@
 import { cloneElement, type ReactElement } from 'react';
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, within, fireEvent } from '@testing-library/react';
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { ForecastSection } from './ForecastSection';
 import type { InventoryForecast } from '../api/analyticsApi';
@@ -48,8 +48,8 @@ const FORECAST: InventoryForecast = {
       reorderLevel: 5,
       avgDailyDemand: 1.5,
       forecastDemand: 45,
-      recommendedReorder: 35,
-      projectedEndStock: -35,
+      recommendedReorder: 40,
+      unitPrice: 100,
       status: 'critical',
     },
     {
@@ -60,7 +60,7 @@ const FORECAST: InventoryForecast = {
       avgDailyDemand: 0.5,
       forecastDemand: 15,
       recommendedReorder: 0,
-      projectedEndStock: 85,
+      unitPrice: 50,
       status: 'healthy',
     },
     {
@@ -70,31 +70,11 @@ const FORECAST: InventoryForecast = {
       reorderLevel: 2,
       avgDailyDemand: 0.3,
       forecastDemand: 9,
-      recommendedReorder: 6,
-      projectedEndStock: -6,
+      recommendedReorder: 8,
+      unitPrice: 20,
       status: 'warning',
     },
   ],
-};
-
-/**
- * The catalogue is bigger than the chart's cut (the chart plots ten). Twelve
- * items gives the A3 assertions their boundary: every one must appear in the
- * table, the last two must not reach the chart, and the panel must say so.
- */
-const LARGE_CATALOG: InventoryForecast = {
-  ...FORECAST,
-  items: Array.from({ length: 12 }, (_, index) => ({
-    name: `Item ${String(index + 1).padStart(2, '0')}`,
-    sku: `SKU-${index + 1}`,
-    currentStock: 10,
-    reorderLevel: 5,
-    avgDailyDemand: 1,
-    forecastDemand: 40 - index,
-    recommendedReorder: 30 - index,
-    projectedEndStock: index - 30,
-    status: 'warning' as const,
-  })),
 };
 
 function renderSection(forecast: InventoryForecast | null = FORECAST) {
@@ -143,73 +123,9 @@ describe('ForecastSection — inventory requirements, not finance', () => {
     expect(screen.getByText('Forecast demand')).toBeInTheDocument();
     expect(screen.getByText('69')).toBeInTheDocument(); // 45 + 15 + 9
     expect(screen.getByText('Units to reorder')).toBeInTheDocument();
-    expect(screen.getByText('41')).toBeInTheDocument(); // 35 + 0 + 6
+    expect(screen.getByText('48')).toBeInTheDocument(); // 40 + 0 + 8
     expect(screen.getByText('Items to reorder')).toBeInTheDocument();
     expect(screen.getByText('Below reorder level')).toBeInTheDocument();
-  });
-
-  /* ---- A2: the status and the quantity can never disagree ---- */
-
-  it('never charges a reorder quantity to a healthy row', () => {
-    // The Boss saw "healthy … reorder 18" in production. The server now derives
-    // status from `recommendedReorder`, and this walks the whole table so a
-    // regression cannot hide behind a single fixture row.
-    renderSection();
-
-    const rows = screen.getAllByRole('row').slice(1); // drop the header
-    for (const row of rows) {
-      const cells = within(row).getAllByRole('cell');
-      const status = cells[0]!.textContent;
-      const reorderQuantity = cells[cells.length - 1]!.textContent;
-      if (status === 'healthy') {
-        expect(reorderQuantity).toBe('—');
-      }
-    }
-  });
-
-  it('shows the end-of-horizon stock so an order is explained', () => {
-    // `projectedEndStock` is the reading the quantity used to hide: negative
-    // exactly where an order is owed. Tarpaulin (10 − 45) and Mug (3 − 9) are
-    // short; the Shirt (100 − 15) is not.
-    renderSection();
-
-    expect(screen.getByText('End of Horizon')).toBeInTheDocument();
-    expect(screen.getAllByText('-35').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('-6').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('85').length).toBeGreaterThan(0);
-  });
-
-  /* ---- A3: tiles, table and chart describe the same universe ---- */
-
-  it('lists every item in the table, not just the charted ten', () => {
-    // Twelve items against a chart cut of ten. The table is the reorder list
-    // and must be complete; only the chart may cut.
-    renderSection(LARGE_CATALOG);
-
-    for (let index = 1; index <= 12; index += 1) {
-      const name = `Item ${String(index).padStart(2, '0')}`;
-      expect(screen.getAllByText(name).length).toBeGreaterThan(0);
-    }
-  });
-
-  it('states the universe the tiles count', () => {
-    renderSection(LARGE_CATALOG);
-
-    expect(screen.getByText('Across all 12 items in the catalog')).toBeInTheDocument();
-  });
-
-  it('says so when the chart is showing a subset', () => {
-    renderSection(LARGE_CATALOG);
-
-    expect(
-      screen.getByText('Chart shows the 10 items with the highest projected need; the table lists all 12.'),
-    ).toBeInTheDocument();
-  });
-
-  it('stays quiet about a cut when there is nothing cut', () => {
-    renderSection(); // three items, chart limit ten
-
-    expect(screen.queryByText(/highest projected need/)).not.toBeInTheDocument();
   });
 
   it('still lists what to reorder, with the horizon it was computed over', () => {
@@ -228,144 +144,5 @@ describe('ForecastSection — inventory requirements, not finance', () => {
     renderSection({ range: FORECAST.range, horizonDays: 30, items: [] });
 
     expect(screen.getByText('No inventory forecast data available for this period.')).toBeInTheDocument();
-  });
-});
-
-/**
- * A1: the horizon switcher says what it sets.
- *
- * The control's options were "Weekly / Monthly / Yearly" — period names
- * borrowed from the bucketing panels — while the forecast it drives is a day
- * count: 7 / 30 / 90. "Yearly" set a 90-day horizon, and the panel's own
- * subtitle below it promised "the next 90 days", so one screen made two
- * promises. The switcher now labels the horizon, and these assertions hold
- * both halves of the fix: the days are offered, the period names are gone
- * from this control, and the selection still carries the period value the
- * server's horizon comes from.
- */
-describe('ForecastSection — the switcher labels the horizon it sets', () => {
-  it('offers the horizon in days, not period names', () => {
-    renderSection();
-
-    const control = screen.getByRole('radiogroup', { name: 'forecast period' });
-    for (const horizon of ['7 days', '30 days', '90 days']) {
-      expect(within(control).getByText(horizon)).toBeInTheDocument();
-    }
-    for (const period of ['Weekly', 'Monthly', 'Yearly']) {
-      expect(within(control).queryByText(period)).not.toBeInTheDocument();
-    }
-  });
-
-  it('still reports the period value when a horizon is picked', () => {
-    // The label is display-only. Pressing "90 days" must still hand the
-    // section `yearly`, because that is what `periodToHorizonDays` reads.
-    const onForecastPeriodChange = vi.fn();
-    render(
-      <MemoryRouter>
-        <ForecastSection
-          inventoryForecast={FORECAST}
-          error={null}
-          isLoading={false}
-          forecastPeriod="monthly"
-          onForecastPeriodChange={onForecastPeriodChange}
-        />
-      </MemoryRouter>,
-    );
-
-    fireEvent.click(screen.getByText('90 days'));
-
-    expect(onForecastPeriodChange).toHaveBeenCalledWith('yearly');
-  });
-
-  it('keeps the switcher, the subtitle and the table caption on one horizon', () => {
-    // The contradiction this fixes, pinned: a 30-day forecast on screen means
-    // "30 days" is the selected option, and the copy says the same thing.
-    renderSection();
-
-    const control = screen.getByRole('radiogroup', { name: 'forecast period' });
-    const selected = within(control).getByRole('radio', { name: '30 days' });
-    expect(selected).toHaveAttribute('aria-checked', 'true');
-    expect(screen.getByText(/Units expected over the next 30 days/)).toBeInTheDocument();
-    expect(screen.getByText('Inventory Reorder Recommendations (30-day horizon)')).toBeInTheDocument();
-  });
-});
-
-/**
- * B1: the panel answers "by when".
- *
- * The forecast said how many units a horizon would need but never whether an
- * item runs out in ten days or in eight weeks — no time dimension at all,
- * which is the biggest gap the audit found. `Days of Cover` (stock ÷ the
- * fitted daily rate) and the run-out date in its tooltip supply it, both
- * against the shop's own calendar, and an item with no sales history gets a
- * dash that says why instead of a fabricated zero.
- */
-describe('ForecastSection — the shelf gets a clock', () => {
-  beforeEach(() => {
-    // Date only — timers and rAF stay real so recharts renders. A suite that
-    // depends on the real calendar rots the moment the month turns.
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date(2026, 9, 14, 10, 0, 0)); // Wednesday 14 October 2026
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it('says how long each shelf lasts, one decimal like the rate beside it', () => {
-    renderSection();
-
-    // The fixture's payload order: Tarpaulin, Shirt, Mug.
-    const rows = screen.getAllByRole('row').slice(1);
-    expect(within(rows[0]!).getAllByRole('cell')[5]!.textContent).toBe('6.7'); // 10 ÷ 1.5
-    expect(within(rows[1]!).getAllByRole('cell')[5]!.textContent).toBe('200.0'); // 100 ÷ 0.5
-    expect(within(rows[2]!).getAllByRole('cell')[5]!.textContent).toBe('10.0'); // 3 ÷ 0.3
-  });
-
-  it('names the run-out date and the rate\'s basis in the tooltip', () => {
-    renderSection();
-
-    // 6.7 days from 14 October is 20 October — and the tooltip says what the
-    // rate is averaged over, so the date is not read as a promise.
-    expect(
-      screen.getByTitle('Days of Cover: 6.7 days at 1.5/day — runs out around Oct 20, 2026 (rate averaged over the year-to-date window)'),
-    ).toBeInTheDocument();
-  });
-
-  it('puts the cover column between the rate and the forecast it does not use', () => {
-    renderSection();
-
-    const headers = screen.getAllByRole('columnheader').map((head) => head.textContent);
-    expect(headers).toEqual([
-      'Status', 'Item', 'Stock', 'Reorder Lvl', 'Avg Daily', 'Days of Cover', 'Forecast', 'End of Horizon', 'Reorder Qty',
-    ]);
-  });
-
-  it('shows a dash and says why when an item has no sales history', () => {
-    // The "no data" boundary: a zero rate must not become Infinity cover or
-    // an invented run-out date. The dash and its reason are the whole of
-    // that case on screen.
-    renderSection({
-      range: FORECAST.range,
-      horizonDays: 30,
-      items: [
-        {
-          name: 'Never Sold Item',
-          sku: 'NS-1',
-          currentStock: 8,
-          reorderLevel: 2,
-          avgDailyDemand: 0,
-          forecastDemand: 0,
-          recommendedReorder: 0,
-          projectedEndStock: 8,
-          status: 'healthy',
-        },
-      ],
-    });
-
-    const row = screen.getAllByRole('row')[1]!;
-    const coverCell = within(row).getAllByRole('cell')[5]!;
-    expect(coverCell.textContent).toBe('—');
-    expect(coverCell).toHaveAttribute('title', 'Days of Cover: no sales in the fitting window — cover and run-out cannot be projected');
   });
 });
