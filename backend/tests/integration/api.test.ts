@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 
-const baseUrl = process.env.PRINTSYNC_TEST_BASE_URL ?? 'http://127.0.0.1:4000/api/v1';
+import { baseUrl, skipUnlessWritesAllowed } from './target.js';
 const email = process.env.PRINTSYNC_TEST_EMAIL;
 const password = process.env.PRINTSYNC_TEST_PASSWORD;
 const requireAuthenticatedTests = process.env.PRINTSYNC_REQUIRE_AUTH_TESTS === 'true';
@@ -333,6 +333,7 @@ describe('PRINTSYNC API integration', () => {
   });
 
   it('replays the original sale when the same idempotency key is submitted twice', async (context) => {
+    if (skipUnlessWritesAllowed(context, 'idempotency replay')) return;
     if (skipIfUnauthenticated(context, 'idempotency replay')) return;
 
     const idempotencyKey = crypto.randomUUID();
@@ -367,6 +368,7 @@ describe('PRINTSYNC API integration', () => {
   });
 
   it('creates and voids a payment transaction through the API', async (context) => {
+    if (skipUnlessWritesAllowed(context, 'transaction lifecycle')) return;
     if (skipIfUnauthenticated(context, 'transaction lifecycle')) return;
 
     const created = await request<{ id: string; status: string; paymentMethod: string }>('/payments/transactions', {
@@ -415,6 +417,7 @@ describe('PRINTSYNC API integration', () => {
   // ─── Orders ──────────────────────────────────────────────────────
 
   it('creates, updates, and deletes an order through the API', async (context) => {
+    if (skipUnlessWritesAllowed(context, 'order lifecycle')) return;
     if (skipIfUnauthenticated(context, 'order lifecycle')) return;
 
     const created = await request<{ id: string; status: string; updatedAt: string }>('/orders', {
@@ -450,6 +453,7 @@ describe('PRINTSYNC API integration', () => {
   });
 
   it('refuses an order save that was based on a stale version', async (context) => {
+    if (skipUnlessWritesAllowed(context, 'order conflict')) return;
     if (skipIfUnauthenticated(context, 'order conflict')) return;
 
     const created = await request<{ id: string; updatedAt: string }>('/orders', {
@@ -542,6 +546,7 @@ describe('PRINTSYNC API integration', () => {
   // ─── Inventory ──────────────────────────────────────────────────
 
   it('creates, adjusts, updates, and deletes an inventory item through the API', async (context) => {
+    if (skipUnlessWritesAllowed(context, 'inventory lifecycle')) return;
     if (skipIfUnauthenticated(context, 'inventory lifecycle')) return;
 
     const created = await request<{ id: string; sku: string; name: string; stock: number; price: number }>('/inventory', {
@@ -610,6 +615,7 @@ describe('PRINTSYNC API integration', () => {
   // ─── Designs ─────────────────────────────────────────────────────
 
   it('creates, updates, and deletes a design through the API', async (context) => {
+    if (skipUnlessWritesAllowed(context, 'design lifecycle')) return;
     if (skipIfUnauthenticated(context, 'design lifecycle')) return;
 
     const created = await request<{ id: string; name: string; category: string }>('/designs', {
@@ -665,6 +671,7 @@ describe('PRINTSYNC API integration', () => {
   });
 
   it('uploads a design asset and returns a public image URL', async (context) => {
+    if (skipUnlessWritesAllowed(context, 'design asset upload')) return;
     if (skipIfUnauthenticated(context, 'design asset upload')) return;
 
     // Minimal 1x1 PNG as base64 data URL
@@ -690,6 +697,7 @@ describe('PRINTSYNC API integration', () => {
   // ─── Settings ───────────────────────────────────────────────────
 
   it('updates business settings', async (context) => {
+    if (skipUnlessWritesAllowed(context, 'settings update')) return;
     if (skipIfUnauthenticated(context, 'settings update')) return;
 
     // Read current settings first
@@ -723,6 +731,7 @@ describe('PRINTSYNC API integration', () => {
   });
 
   it('uploads a business logo to Storage and reads it back', async (context) => {
+    if (skipUnlessWritesAllowed(context, 'business logo upload')) return;
     if (skipIfUnauthenticated(context, 'business logo upload')) return;
 
     const before = await request<{ logoUrl: string | null }>('/settings');
@@ -815,6 +824,7 @@ describe('PRINTSYNC API integration', () => {
   });
 
   it('ignores a logoUrl sent to the generic settings endpoint', async (context) => {
+    if (skipUnlessWritesAllowed(context, 'settings logo isolation')) return;
     if (skipIfUnauthenticated(context, 'settings logo isolation')) return;
 
     const before = await request<{ businessName: string; logoUrl: string | null }>('/settings');
@@ -840,6 +850,7 @@ describe('PRINTSYNC API integration', () => {
   });
 
   it('creates, updates, and deletes a user through the API', async (context) => {
+    if (skipUnlessWritesAllowed(context, 'user lifecycle')) return;
     if (skipIfUnauthenticated(context, 'user lifecycle')) return;
 
     /*
@@ -924,6 +935,7 @@ describe('PRINTSYNC API integration', () => {
   });
 
   it('prevents a user from deleting their own account', async (context) => {
+    if (skipUnlessWritesAllowed(context, 'self-delete guard')) return;
     if (skipIfUnauthenticated(context, 'self-delete guard')) return;
 
     // Get the current user's ID from the session

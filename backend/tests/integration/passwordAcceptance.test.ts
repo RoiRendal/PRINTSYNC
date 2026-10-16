@@ -3,6 +3,8 @@ import { after, afterEach, before, describe, it } from 'node:test';
 
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '../../src/modules/users/passwordPolicy.js';
 
+import { baseUrl, skipUnlessWritesAllowed } from './target.js';
+
 /**
  * The password rule's **accepting** path, against the live project.
  *
@@ -37,7 +39,6 @@ import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '../../src/modules/user
  * the DELETE would be 403.
  */
 
-const baseUrl = process.env.PRINTSYNC_TEST_BASE_URL ?? 'http://127.0.0.1:4000/api/v1';
 const adminEmail = process.env.PRINTSYNC_TEST_EMAIL;
 const adminPassword = process.env.PRINTSYNC_TEST_PASSWORD;
 
@@ -266,6 +267,7 @@ describe('password acceptance — a password the rule allows actually works', ()
    * sign in with it.
    */
   it('the password set at creation signs the new account in', async (context) => {
+    if (skipUnlessWritesAllowed(context, 'created password works')) return;
     if (skipIfUnauthenticated(context, 'created password works')) return;
 
     const password = uniquePassword();
@@ -299,6 +301,7 @@ describe('password acceptance — a password the rule allows actually works', ()
   });
 
   it('refuses the previous password once an admin resets it', async (context) => {
+    if (skipUnlessWritesAllowed(context, 'password reset')) return;
     if (skipIfUnauthenticated(context, 'password reset')) return;
 
     const before = uniquePassword();
@@ -340,6 +343,7 @@ describe('password acceptance — a password the rule allows actually works', ()
   });
 
   it('leaves the password alone when an edit omits it', async (context) => {
+    if (skipUnlessWritesAllowed(context, 'password preserved on edit')) return;
     if (skipIfUnauthenticated(context, 'password preserved on edit')) return;
 
     /*
@@ -414,6 +418,7 @@ describe('password acceptance — the boundaries the rule allows', () => {
   });
 
   it(`accepts a password of exactly ${PASSWORD_MIN_LENGTH} characters`, async (context) => {
+    if (skipUnlessWritesAllowed(context, 'minimum length is inclusive')) return;
     if (skipIfUnauthenticated(context, 'minimum length is inclusive')) return;
 
     assert.equal(AT_FLOOR.length, PASSWORD_MIN_LENGTH, 'the fixture drifted off the boundary');
@@ -427,6 +432,7 @@ describe('password acceptance — the boundaries the rule allows', () => {
   });
 
   it(`accepts a password of exactly ${PASSWORD_MAX_LENGTH} characters`, async (context) => {
+    if (skipUnlessWritesAllowed(context, 'maximum length is inclusive')) return;
     if (skipIfUnauthenticated(context, 'maximum length is inclusive')) return;
 
     const password = atCeiling();
