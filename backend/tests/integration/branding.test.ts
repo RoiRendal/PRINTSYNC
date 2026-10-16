@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { baseUrl } from './target.js';
+
 /**
  * `GET /api/v1/branding` is the only unauthenticated read of `business_settings`,
  * and the login screen depends on it. These checks therefore run without any
@@ -8,8 +10,6 @@ import { describe, it } from 'node:test';
  * `PRINTSYNC_TEST_EMAIL`/`PASSWORD` are absent, because requiring a session would
  * defeat the point of the endpoint.
  */
-
-const baseUrl = process.env.PRINTSYNC_TEST_BASE_URL ?? 'http://127.0.0.1:4000/api/v1';
 
 interface BrandingResponse {
   businessName: string;
