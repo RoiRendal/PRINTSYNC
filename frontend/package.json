@@ -9,6 +9,8 @@
     "preview": "vite preview",
     "clean": "rm -rf dist",
     "test": "vitest run",
+    "test:fast": "npm run lint && npm run check:visual-language && npm run check:shared-types && npm run test",
+    "test:full": "npm run test:fast && npm run build",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "test:e2e:list": "playwright test --list",

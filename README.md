@@ -320,9 +320,11 @@ field-level error report.
 | `npm start` | Run the compiled server (`node dist/server.js`) |
 | `npm run lint` | Type-check without emitting (`tsc --noEmit`) |
 | `npm run lint:tests` | Type-check the test suite separately |
-| `npm run test:unit` | Fast unit tests — no network, no credentials |
-| `npm run test:integration` | Integration tests against the running API |
-| `npm test` | Both suites, unit first |
+| `npm test` | Alias for `test:unit` |
+| `npm run test:fast` | Type-check the app and the tests, then the 716 unit tests — no network, no credentials |
+| `npm run test:full` | `test:fast`, plus the image-format and branch-source gates and a build |
+| `npm run test:unit` | Just the unit tests |
+| `npm run test:integration` | Integration tests against the running API — needs a server and credentials |
 | `npm run provision:user` | Create or repair an application user |
 
 ### Frontend
@@ -335,7 +337,10 @@ field-level error report.
 | `npm run clean` | Remove `dist/` |
 | `npm run lint` | Type-check without emitting |
 | `npm test` | Run the Vitest suite once |
+| `npm run test:fast` | Type-check, the two static gates, then the 1046 unit tests |
+| `npm run test:full` | `test:fast` plus a production build |
 | `npm run test:watch` | Run Vitest in watch mode |
+| `npm run test:e2e` | Playwright end-to-end — needs a running app and installed browsers |
 
 ### Shared types
 
@@ -343,6 +348,21 @@ field-level error report.
 | --- | --- |
 | `npm run build` | Compile contracts into `dist/` |
 | `npm run lint` | Type-check without emitting |
+
+### Repository root
+
+Runs the three workspaces in the order they depend on each other, so "everything"
+is one command rather than five.
+
+| Command | Description |
+| --- | --- |
+| `npm run test:fast` | Build shared types, then the fast tier of both workspaces |
+| `npm run test:full` | Lint and build shared types, then the full tier of both workspaces |
+| `npm run test:acceptance` | Backend integration and frontend e2e — needs a server and browsers |
+
+Shared types are built first on purpose: `packages/shared-types/dist` is not
+committed, and the backend type-checks against it through a `paths` mapping in
+`backend/tsconfig.json`, so a fresh clone fails the backend checks until it exists.
 
 ---
 
@@ -519,16 +539,25 @@ The schema is built by 27 ordered migrations in `supabase/migrations/`:
 ## Testing
 
 ```bash
-# Backend unit tests — fast, no network, no credentials required
-cd backend && npm run test:unit
+# Everything that needs no setup: types, unit tests, static gates
+npm run test:fast
 
-# Backend integration tests — drives the real API
-cd backend && cp .env.example .env   # point at a disposable Supabase project
-npm run test:integration
+# The same, plus every build and the two repository gates
+npm run test:full
 
-# Frontend
-cd frontend && npm test
+# The suites that drive a running app: backend integration and frontend e2e
+npm run test:acceptance
 ```
+
+Run those from the repository root; each workspace has its own `test:fast` and
+`test:full` when you are working inside one. `test:full` is a superset of what CI
+enforces — the branch-source gate runs there but not yet in CI.
+
+`test:fast` takes roughly three to four minutes, and most of it is type-checking
+rather than testing. Measured on a developer machine: the frontend type-check is
+55s, the backend's two are 41s together, shared types 17s, and the 1,762 unit tests
+about a minute between them. For the quickest loop, run one workspace's unit tests
+alone — `npm test` in either workspace does exactly that, with no type-check.
 
 The suites are aimed at the failures that are **silent** rather than loud — the ones
 where nothing visibly breaks and the damage is discovered later:
@@ -539,18 +568,17 @@ where nothing visibly breaks and the damage is discovered later:
 | `backend/tests/integration` | Auth, orders, inventory, payments and branding end to end against a real project. |
 | `frontend/src/**/*.test.{ts,tsx}` | The store freshness rules (`revalidate()` vs `forceRevalidate()`, and that an ordinary refetch cannot overwrite a pending optimistic write), the realtime client including a regression guard for the heartbeat defect, the idempotency-key lifetime that decides whether a retry double-charges, the structured-error reader, and the checkout dialog itself. |
 
-Type-checking both workspaces before committing is recommended:
-
-```bash
-cd backend  && npm run lint && npm run lint:tests
-cd frontend && npm run lint
-```
+`npm run test:fast` is the one command that type-checks both workspaces and runs
+their unit tests, and it is the recommended thing to run before committing.
 
 **CI** (`.github/workflows/ci.yml`) runs on every push and pull request and gates
 type-check, unit tests and build for all three workspaces. `test:integration` is
 deliberately excluded — it needs live credentials, which must not be handed to CI.
-The frontend type-check is the gate that matters most: Vite transpiles without
-checking types, so a build can succeed with type errors in it.
+The end-to-end suite has its own workflow (`.github/workflows/e2e.yml`), and the
+integration suite refuses to write to the production project at all — see
+`backend/tests/integration/target.ts`. The frontend type-check is the gate that
+matters most: Vite transpiles without checking types, so a build can succeed with
+type errors in it.
 
 ---
 
