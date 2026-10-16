@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, it } from 'node:test';
@@ -127,16 +128,35 @@ interface RunResult {
 }
 
 /**
+ * The gate's `image-size` import, resolved to an absolute `file:` URL.
+ *
+ * The sandbox lives outside the repository, so a bare `image-size` specifier has
+ * no `node_modules` to walk up to from there. Resolving it here — through the
+ * real resolver rather than a hard-coded path into the package — and rewriting
+ * the copied script's import is what lets the sandbox move out of the tree. An
+ * `image-size` upgrade that relocates its entry point keeps working.
+ */
+const IMAGE_SIZE_ENTRY = import.meta.resolve('image-size');
+
+/**
  * Runs the gate from `<sandbox>/backend/scripts/` so its `../..` repo-root
  * calculation lands on the sandbox and not on the real repository.
+ *
+ * The copied script is the repository's own, with exactly one edit: the bare
+ * `image-size` specifier becomes the absolute URL above. The assertion below is
+ * deliberate — if the import is ever renamed or requoted the rewrite stops
+ * matching, and a silently unpatched script would fail with a confusing
+ * module-resolution error instead of naming the cause.
  */
 function runGate(sandbox: string): RunResult {
   const scriptDir = join(sandbox, 'backend', 'scripts');
   mkdirSync(scriptDir, { recursive: true });
-  cpSync(SCRIPT_SOURCE, join(scriptDir, 'check-image-formats.mjs'));
-  // The gate imports `image-size`; the sandbox is inside the repo's temp dir, so
-  // resolving through the real `node_modules` keeps this test hermetic without a
-  // second install.
+
+  const source = readFileSync(SCRIPT_SOURCE, 'utf8');
+  const patched = source.replace(/(from\s+)(['"])image-size\2/, `$1'${IMAGE_SIZE_ENTRY}'`);
+  assert.notEqual(patched, source, "the gate's `image-size` import should have been found and rewritten");
+  writeFileSync(join(scriptDir, 'check-image-formats.mjs'), patched, 'utf8');
+
   try {
     const stdout = execFileSync(process.execPath, [join(scriptDir, 'check-image-formats.mjs')], {
       cwd: sandbox,
@@ -150,10 +170,19 @@ function runGate(sandbox: string): RunResult {
   }
 }
 
-function makeRepoLocalSandbox(): string {
-  const parent = resolve(dirname(fileURLToPath(import.meta.url)), '../..', '.tmp-image-gate');
-  mkdirSync(parent, { recursive: true });
-  return mkdtempSync(join(parent, 'case-'));
+/**
+ * A throwaway tree under the OS temp directory.
+ *
+ * It used to be created inside the repository (`backend/.tmp-image-gate/`), and
+ * that cost more than it looked. Scratch space does not belong in the working
+ * tree — a run that dies mid-test leaves it behind, and by the time this was
+ * fixed the two gate suites had left 1,803 files behind across their runs. Run
+ * concurrently, their deletions also crossed the fifty-file bulk-delete guard
+ * this environment enforces, which failed twenty-odd tests with a delete error
+ * that had nothing to do with what they assert.
+ */
+function makeSandbox(): string {
+  return mkdtempSync(join(tmpdir(), 'printsync-image-gate-'));
 }
 
 describe('check-image-formats gate', () => {
@@ -164,7 +193,7 @@ describe('check-image-formats gate', () => {
       assert.fail(`expected the repo logo fixture at ${REAL_JPEG}`);
     }
 
-    const sandbox = makeRepoLocalSandbox();
+    const sandbox = makeSandbox();
     try {
       const publicDir = join(sandbox, 'frontend', 'public');
       mkdirSync(publicDir, { recursive: true });
@@ -180,7 +209,7 @@ describe('check-image-formats gate', () => {
   });
 
   it('fails when an image is named for a format its bytes are not', () => {
-    const sandbox = makeRepoLocalSandbox();
+    const sandbox = makeSandbox();
     try {
       const publicDir = join(sandbox, 'frontend', 'public');
       mkdirSync(publicDir, { recursive: true });
@@ -199,7 +228,7 @@ describe('check-image-formats gate', () => {
   });
 
   it('treats .jpeg as an honest name for JPEG bytes', () => {
-    const sandbox = makeRepoLocalSandbox();
+    const sandbox = makeSandbox();
     try {
       const publicDir = join(sandbox, 'frontend', 'public');
       mkdirSync(publicDir, { recursive: true });
@@ -219,7 +248,7 @@ describe('check-image-formats gate', () => {
     // The regression guard. An empty scan is indistinguishable from a correct
     // repository unless the gate says so, and this is how the first draft
     // silently passed.
-    const sandbox = makeRepoLocalSandbox();
+    const sandbox = makeSandbox();
     try {
       mkdirSync(join(sandbox, 'frontend', 'public'), { recursive: true });
       // No images anywhere, but the roots exist.
@@ -234,7 +263,7 @@ describe('check-image-formats gate', () => {
   });
 
   it('refuses to pass when the scanned roots do not exist at all', () => {
-    const sandbox = makeRepoLocalSandbox();
+    const sandbox = makeSandbox();
     try {
       // Nothing created: this is the "wrong repo root" case.
       const result = runGate(sandbox);
@@ -247,7 +276,7 @@ describe('check-image-formats gate', () => {
   });
 
   it('reports a shipped image that cannot be decoded at all', () => {
-    const sandbox = makeRepoLocalSandbox();
+    const sandbox = makeSandbox();
     try {
       const publicDir = join(sandbox, 'frontend', 'public');
       mkdirSync(publicDir, { recursive: true });
@@ -265,7 +294,7 @@ describe('check-image-formats gate', () => {
   });
 
   it('does not scan generated build output', () => {
-    const sandbox = makeRepoLocalSandbox();
+    const sandbox = makeSandbox();
     try {
       const publicDir = join(sandbox, 'frontend', 'public');
       mkdirSync(publicDir, { recursive: true });
@@ -287,7 +316,7 @@ describe('check-image-formats gate', () => {
   });
 
   it('ignores shipped files that are not raster images', () => {
-    const sandbox = makeRepoLocalSandbox();
+    const sandbox = makeSandbox();
     try {
       const publicDir = join(sandbox, 'frontend', 'public');
       mkdirSync(join(publicDir, 'fonts'), { recursive: true });

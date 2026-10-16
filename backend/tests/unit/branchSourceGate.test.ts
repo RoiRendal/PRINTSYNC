@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, it } from 'node:test';
@@ -69,10 +70,24 @@ function runGate(sandbox: string, allowedSource = '[]'): RunResult {
   }
 }
 
+/**
+ * A throwaway tree under the OS temp directory.
+ *
+ * It used to be created inside the repository (`backend/.tmp-branch-gate/`), and
+ * that cost more than it looked. Scratch space does not belong in the working
+ * tree — a run that dies mid-test leaves it behind — and this suite builds fifteen
+ * of these trees and deletes every one, so its deletions added up with the image
+ * gate's. Run concurrently, the two suites together crossed the fifty-file
+ * bulk-delete guard this environment enforces, and twenty-odd tests failed with a
+ * delete error that had nothing to do with what they assert.
+ *
+ * `mkdtemp` already guarantees a unique path, and the gate script imports nothing
+ * but `node:` builtins, so it resolves and runs from anywhere. Nothing here needs
+ * to sit inside the repository — and keeping it out is what lets `test:unit` run
+ * at `--test-concurrency=6` (see `package.json`), which the default does not.
+ */
 function makeSandbox(): string {
-  const parent = resolve(dirname(fileURLToPath(import.meta.url)), '../..', '.tmp-branch-gate');
-  mkdirSync(parent, { recursive: true });
-  return mkdtempSync(join(parent, 'case-'));
+  return mkdtempSync(join(tmpdir(), 'printsync-branch-gate-'));
 }
 
 /** Writes a source file under `<sandbox>/backend/src/routes/`. */
