@@ -5,6 +5,103 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, it } from 'node:test';
 
+import { isAllowedStoredImageUrl } from '../../src/shared/imageUrlPolicy.js';
+
+/**
+ * What this system accepts as an image, in the two places it decides.
+ *
+ * ### Why one file rather than two
+ *
+ * `imageUrlPolicy` is the value-level rule — which stored strings may become an
+ * `<img src>` — and `imageFormatGate` verifies the tool that checks a shipped
+ * file's bytes against its extension. They were two files that each paid a full
+ * Node process start and module-graph load. They are one subject: nothing about
+ * an image in this repository is trusted on its name, whether that name is a URL
+ * in a database column or a `.png` on disk.
+ *
+ * Both original doc comments are preserved; the gate section is at the end.
+ */
+
+/* ─────────────────────────────────────────────────────────────────────────────
+ * From imageUrlPolicy.test.ts
+ * ──────────────────────────────────────────────────────────────────────────── */
+
+const SUPABASE_URL = 'https://ucpkqamnoizfpyhxywnv.supabase.co';
+
+describe('isAllowedStoredImageUrl', () => {
+  describe('accepts the only two shapes the app produces', () => {
+    it('a bundled preview written as a rooted path', () => {
+      assert.equal(isAllowedStoredImageUrl('/design-images/DSG-001.png', SUPABASE_URL), true);
+    });
+
+    it('a public URL on this project\'s own Storage origin', () => {
+      const url = `${SUPABASE_URL}/storage/v1/object/public/design-assets/actor-1/asset.png`;
+      assert.equal(isAllowedStoredImageUrl(url, SUPABASE_URL), true);
+    });
+
+    it('a value with surrounding whitespace', () => {
+      assert.equal(isAllowedStoredImageUrl('  /design-images/DSG-001.png  ', SUPABASE_URL), true);
+    });
+  });
+
+  describe('refuses the dangerous schemes', () => {
+    /*
+     * These all satisfy `z.string().url()` — `new URL()` accepts any scheme —
+     * which is exactly the hole this validator closes. The stored value is
+     * rendered as an `<img src>` and handed to `window.open` on the design grid,
+     * the design table and the view dialog.
+     */
+    for (const value of [
+      'javascript:alert(1)',
+      'JavaScript:alert(1)',
+      'data:text/html,<script>alert(1)</script>',
+      'vbscript:msgbox(1)',
+      'file:///etc/passwd',
+    ]) {
+      it(`refuses ${value.split(':')[0]}:`, () => {
+        assert.equal(isAllowedStoredImageUrl(value, SUPABASE_URL), false);
+      });
+    }
+  });
+
+  describe('refuses anything that resolves to another origin', () => {
+    it('a protocol-relative URL', () => {
+      assert.equal(isAllowedStoredImageUrl('//evil.example/a.png', SUPABASE_URL), false);
+    });
+
+    it('a third-party host', () => {
+      assert.equal(isAllowedStoredImageUrl('https://images.example.com/a.png', SUPABASE_URL), false);
+    });
+
+    it('another Supabase project', () => {
+      assert.equal(
+        isAllowedStoredImageUrl('https://otherproject.supabase.co/storage/v1/object/public/design-assets/a.png', SUPABASE_URL),
+        false,
+      );
+    });
+
+    it('this origin on a different scheme', () => {
+      assert.equal(isAllowedStoredImageUrl('http://ucpkqamnoizfpyhxywnv.supabase.co/a.png', SUPABASE_URL), false);
+    });
+  });
+
+  it('refuses an absolute URL when the project is not configured', () => {
+    // Nothing to vouch for the origin against, so nothing absolute is trusted.
+    assert.equal(isAllowedStoredImageUrl(`${SUPABASE_URL}/storage/v1/a.png`, undefined), false);
+    assert.equal(isAllowedStoredImageUrl('/design-images/DSG-001.png', undefined), true);
+  });
+
+  it('refuses blank and malformed values', () => {
+    for (const value of ['', '   ', 'not a url', '/']) {
+      assert.equal(isAllowedStoredImageUrl(value, SUPABASE_URL), false);
+    }
+  });
+});
+
+/* ─────────────────────────────────────────────────────────────────────────────
+ * From imageFormatGate.test.ts
+ * ──────────────────────────────────────────────────────────────────────────── */
+
 /**
  * The image-format gate is a verification tool, so this suite verifies the tool.
  *

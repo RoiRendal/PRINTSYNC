@@ -3,14 +3,46 @@ import { describe, it } from 'node:test';
 
 import type { Request, Response } from 'express';
 
+import { authenticate } from '../../src/middleware/authenticate.js';
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '../../src/modules/users/passwordPolicy.js';
 import { usersRouter } from '../../src/routes/users.routes.js';
 import { AppError } from '../../src/shared/errors.js';
-import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '../../src/modules/users/passwordPolicy.js';
+
+/**
+ * The user routes' two guards: the password rule and the photo permission.
+ *
+ * ### Why one file rather than two
+ *
+ * `usersRoutePassword` and `usersRouteProfilePhoto` were two files that each paid
+ * a full Node process start and module-graph load to drive the same router. They
+ * are one subject — what the `users` routes refuse, and to whom — and both are
+ * written as "drive the **real** router, because a service-level test cannot see
+ * what the route's schema and guards actually do".
+ *
+ * ### The tripwires, and why they must survive a merge
+ *
+ * Both suites are built so a failure cannot reach the live project. The password
+ * suite asserts every refusal is a 400 and fails loudly if anything else comes
+ * back, because `backend/.env` holds real credentials and a request that got past
+ * validation would call `createUser` against the real project. The photo suite
+ * ends the chain in its own `next` so an "allowed" case never runs the handler
+ * behind the guard. Merging the files keeps both tripwires — they are per-test,
+ * not per-file — but it does mean the two sections' helper names had to be
+ * distinguished (`photoHandlerFor`, `photoMakeResponse` below), which is called
+ * out here so a later reader does not "tidy" them back into a collision.
+ */
+
+/** A real UUID: Zod 4's `uuid()` checks the version and variant nibbles. */
+const TARGET_USER = '33333333-3333-4333-8333-333333333333';
+
+/* ─────────────────────────────────────────────────────────────────────────────
+ * From usersRoutePassword.test.ts
+ * ──────────────────────────────────────────────────────────────────────────── */
 
 /*
  * The password rule, enforced by the **real** user routes.
  *
- * `passwordPolicy.test.ts` proves the rule itself; this file proves the routes
+ * `passwordPolicy.test.ts` proves the rule itself; this section proves the routes
  * actually apply it. That is not the same claim, and the second one is the one
  * that matters: a POST handler that forgot the `assertPasswordAllowed` call
  * would pass the policy suite untouched, and would write `password123` straight
@@ -18,7 +50,7 @@ import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '../../src/modules/user
  *
  * So the handler is driven directly rather than re-described. It is read off the
  * router because it is an inline closure — the same reason, and the same
- * arity-2 selection, as `analyticsRouteBranch.test.ts`.
+ * arity-2 selection, as `analyticsRouteBranch` in `analytics.test.ts`.
  *
  * ### Why only refusals are exercised here
  *
@@ -40,7 +72,6 @@ import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '../../src/modules/user
  * looked at. These carry a real version `4` and variant `8`.
  */
 const BALAYAN = '11111111-1111-4111-8111-111111111111';
-const TARGET_USER = '33333333-3333-4333-8333-333333333333';
 
 /** A body that satisfies every field, so the only variable is the one under test. */
 function validUser(overrides: Record<string, unknown> = {}) {
@@ -254,4 +285,148 @@ describe('user routes — each rejected field says which field it is', () => {
     assert.equal(error?.message, 'Choose a role for this account.');
     assert.ok(!error?.message.includes('"admin"'), 'the schema vocabulary should not reach the screen');
   });
+});
+
+/* ─────────────────────────────────────────────────────────────────────────────
+ * From usersRouteProfilePhoto.test.ts
+ * ──────────────────────────────────────────────────────────────────────────── */
+
+/*
+ * Who may change a profile photo.
+ *
+ * The photo endpoints are the two writes on this router that are neither a
+ * create nor an update — and the ones a staff account could plausibly reach,
+ * since every signed-in account holds `users.read`. So the claim worth pinning
+ * is not that the upload works; it is that the **gate** stands in front of it,
+ * and that the gate is `users.manage` rather than `users.read`.
+ *
+ * ### What is exercised, and what deliberately is not
+ *
+ * Only the permission layer. It is driven on its own — the handler behind it is
+ * never reached — so this section touches no Supabase and no Storage and can run
+ * in CI. Asserting "an admin's upload succeeds" would need the live project; that
+ * belongs in the integration suite, run by hand. What is proved here is the part
+ * a missing line would silently remove: without the guard the route would be
+ * open to any authenticated account, and no other test would notice.
+ *
+ * ### Selecting the guard, and why arity is not enough
+ *
+ * Both `authenticate` and the permission guard take `(request, response, next)`,
+ * so "the arity-3 layer" is ambiguous — and the first one is `authenticate`. A
+ * earlier draft used arity alone and drove the wrong middleware: it answered
+ * `next()` for a staff account, the chain ran on into the real handler, and the
+ * handler tried to reach Storage. So the guard is identified by **exclusion**
+ * against the imported `authenticate`, which cannot go stale the way a hard-coded
+ * index would if a layer were ever added.
+ */
+
+/*
+ * The two permission keys this route cares about, written as the literals the
+ * router itself uses. There is no constants module for them anywhere in the
+ * backend — `requirePermission('users.manage')` is a string, inline, at every
+ * gate — so naming them here would be inventing a source of truth that does not
+ * exist and could drift from the one that does.
+ */
+const READ = 'users.read';
+const MANAGE = 'users.manage';
+
+/** The `IRoute` shape Express fills in but does not type. */
+type RouteShape = {
+  path?: string;
+  methods?: Record<string, boolean>;
+  stack?: { handle: (...args: never[]) => unknown }[];
+};
+
+function routeFor(method: string, path: string): RouteShape {
+  const layer = usersRouter.stack.find((entry) => {
+    const route = entry.route as RouteShape | undefined;
+    return route?.path === path && route?.methods?.[method] === true;
+  });
+  assert.ok(layer?.route, `expected a ${method.toUpperCase()} route for ${path}`);
+  return layer.route as RouteShape;
+}
+
+/** The middleware registered for `method path` that is NOT `authenticate`. */
+function guardFor(method: string, path: string) {
+  const stack = routeFor(method, path).stack ?? [];
+  const guard = stack.find((entry) => entry.handle !== authenticate && entry.handle.length === 3)?.handle;
+  assert.ok(guard, `expected a permission guard on ${method.toUpperCase()} ${path}`);
+  return guard as (request: unknown, response: unknown, next: (error?: unknown) => void) => void;
+}
+
+/**
+ * The async handler behind the guard, for the "it is actually there" check.
+ *
+ * Named distinctly from the password section's `handlerFor` above, which takes a
+ * method and a path; both read the same router, so the names have to differ.
+ */
+function photoHandlerFor(method: string, path: string) {
+  const handler = (routeFor(method, path).stack ?? []).find((entry) => entry.handle.length === 2)?.handle;
+  assert.ok(handler, `expected an async handler on ${method.toUpperCase()} ${path}`);
+  return handler;
+}
+
+/**
+ * A response the guard never writes to.
+ *
+ * Distinctly named from the password section's `makeResponse`, which is a
+ * function declaration serving the same purpose.
+ */
+const photoMakeResponse = () =>
+  ({
+    status() {
+      return this;
+    },
+    json() {
+      return this;
+    },
+  }) as unknown as Response;
+
+/**
+ * Runs **only** the guard, and never the handler behind it.
+ *
+ * `next` records whatever it is handed and then stops, so the chain cannot walk
+ * on into the route body. That is the tripwire: without it an "allowed" case
+ * would call `next()` for real, the async handler would run, and — because
+ * `backend/.env` holds live credentials — it would reach the real project. The
+ * suite only ever intends to ask the guard a question, so the chain ends here.
+ */
+function runGuard(method: string, path: string, permissions: string[]): unknown {
+  let passed: unknown = null;
+  const request = {
+    params: { id: TARGET_USER },
+    body: {},
+    auth: { user: { id: 'actor-1' }, permissions },
+  } as unknown as Request;
+
+  guardFor(method, path)(request, photoMakeResponse(), (error?: unknown) => {
+    passed = error ?? null;
+  });
+  return passed;
+}
+
+describe('user routes — the photo endpoints are gated on users.manage', () => {
+  for (const method of ['post', 'delete']) {
+    const label = method.toUpperCase();
+
+    it(`${label} /users/:id/photo refuses an account without users.manage`, () => {
+      // A staff account: it holds `users.read` — every signed-in user does — and
+      // not the manage grant. Read must not be enough to change a photo.
+      const error = runGuard(method, '/:id/photo', [READ]);
+
+      assert.ok(error instanceof AppError, `expected a refusal, got ${String(error)}`);
+      assert.equal(error.statusCode, 403);
+      assert.equal(error.code, 'FORBIDDEN');
+    });
+
+    it(`${label} /users/:id/photo admits an account holding users.manage`, () => {
+      assert.equal(runGuard(method, '/:id/photo', [READ, MANAGE]), null);
+    });
+
+    it(`${label} /users/:id/photo has a handler behind the guard`, () => {
+      // Not decoration: a route whose guard was registered but whose handler was
+      // dropped would pass every assertion above and 404 in the browser.
+      assert.equal(typeof photoHandlerFor(method, '/:id/photo'), 'function');
+    });
+  }
 });
