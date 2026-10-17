@@ -244,19 +244,6 @@ export function ProductTrendSection({
               </LineChart>
             </ResponsiveContainer>
           </div>
-          {/*
-            Beneath the chart, at the Boss's request (2026-10-17): the reading
-            order he asked for across the three analytics sections is the
-            switchers, the chart, then the AI-generated insights.
-          */}
-          <InsightPanel
-            state={trendInsight.state}
-            onGenerate={generateTrendInsight}
-            onClear={trendInsight.clear}
-            onViewEntry={trendInsight.view}
-            onViewHistory={() => navigate('/analytics/products/history')}
-            historyError={trendInsight.historyError}
-          />
           <TableContainer className="mt-4">
             <Table>
               <colgroup>
@@ -292,6 +279,21 @@ export function ProductTrendSection({
           {ranked.length > TREND_PAGE_SIZE && (
             <Pagination page={safePage} limit={TREND_PAGE_SIZE} total={ranked.length} onPageChange={setPage} className="mt-3" />
           )}
+          {/*
+            Beneath the table (and its pagination), per the Boss's follow-up
+            (2026-10-17): the reading order for the two sections that carry a
+            chart AND a table is the switchers, the chart, the table, then the
+            AI-generated insights. (Sales Comparison has no table; its panel
+            stays beneath the chart.)
+          */}
+          <InsightPanel
+            state={trendInsight.state}
+            onGenerate={generateTrendInsight}
+            onClear={trendInsight.clear}
+            onViewEntry={trendInsight.view}
+            onViewHistory={() => navigate('/analytics/products/history')}
+            historyError={trendInsight.historyError}
+          />
         </>
       )}
     </SectionCard>

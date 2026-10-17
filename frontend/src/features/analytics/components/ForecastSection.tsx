@@ -173,19 +173,6 @@ export function ForecastSection({
               </BarChart>
             </ResponsiveContainer>
           </div>
-          {/*
-            Beneath the chart, at the Boss's request (2026-10-17): the reading
-            order he asked for across the three analytics sections is the
-            switchers, the chart, then the AI-generated insights.
-          */}
-          <InsightPanel
-            state={forecastInsight.state}
-            onGenerate={generateForecastInsight}
-            onClear={forecastInsight.clear}
-            onViewEntry={forecastInsight.view}
-            onViewHistory={() => navigate('/analytics/forecast/history')}
-            historyError={forecastInsight.historyError}
-          />
           <TableContainer className="mt-4">
             <div className="border-b p-3"><p className="text-xs font-semibold text-ink-gray-8">Inventory Reorder Recommendations ({inventoryForecast.horizonDays}-day horizon)</p></div>
             <Table>
@@ -226,6 +213,21 @@ export function ForecastSection({
               </TableBody>
             </Table>
           </TableContainer>
+          {/*
+            Beneath the table, per the Boss's follow-up (2026-10-17): the
+            reading order for the two sections that carry a chart AND a table
+            is the switchers, the chart, the table, then the AI-generated
+            insights. (Sales Comparison has no table; its panel stays beneath
+            the chart.)
+          */}
+          <InsightPanel
+            state={forecastInsight.state}
+            onGenerate={generateForecastInsight}
+            onClear={forecastInsight.clear}
+            onViewEntry={forecastInsight.view}
+            onViewHistory={() => navigate('/analytics/forecast/history')}
+            historyError={forecastInsight.historyError}
+          />
         </>
       )}
     </SectionCard>
