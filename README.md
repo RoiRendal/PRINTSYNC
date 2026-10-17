@@ -569,7 +569,9 @@ where nothing visibly breaks and the damage is discovered later:
 | `frontend/src/**/*.test.{ts,tsx}` | The store freshness rules (`revalidate()` vs `forceRevalidate()`, and that an ordinary refetch cannot overwrite a pending optimistic write), the realtime client including a regression guard for the heartbeat defect, the idempotency-key lifetime that decides whether a retry double-charges, the structured-error reader, and the checkout dialog itself. |
 
 `npm run test:fast` is the one command that type-checks both workspaces and runs
-their unit tests, and it is the recommended thing to run before committing.
+their unit tests, and it is the recommended thing to run before committing. The
+acceptance tier needs a running API and a database nobody minds writing to — for a
+throwaway local stack, see `supabase/README.md`.
 
 **CI** (`.github/workflows/ci.yml`) runs on every push and pull request and gates
 type-check, unit tests and build for all three workspaces. `test:integration` is

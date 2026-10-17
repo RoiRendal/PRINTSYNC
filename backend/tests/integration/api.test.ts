@@ -991,15 +991,25 @@ describe('PRINTSYNC API integration', () => {
     assert.ok(otherBranch, 'a second branch must exist for this test to mean anything');
 
     const [plain, forged] = await Promise.all([
-      request<{ id: string }[]>('/orders'),
-      request<{ id: string }[]>(`/orders?branch_id=${otherBranch.id}`),
+      request<{ data: { id: string }[] }>('/orders'),
+      request<{ data: { id: string }[] }>(`/orders?branch_id=${otherBranch.id}`),
     ]);
 
     assert.equal(plain.status, 200);
     assert.equal(forged.status, 200, 'a foreign branch_id must be ignored, not rejected with a 500');
+    /*
+     * The list is paginated, so the rows sit one level down inside the envelope:
+     * `{ data: { data: [...], total, page, limit } }`.
+     *
+     * This used to read `dataOf(...)` and call `.map` on it, which was true while
+     * the endpoint returned a bare array. When the list was paginated the
+     * assertion started throwing `map is not a function` — a failing test against
+     * a perfectly correct endpoint, which is the kind of noise that gets a suite
+     * ignored. Unwrap the envelope instead.
+     */
     assert.deepEqual(
-      dataOf(forged).map((order) => order.id),
-      dataOf(plain).map((order) => order.id),
+      dataOf(forged).data.map((order) => order.id),
+      dataOf(plain).data.map((order) => order.id),
       'a forged ?branch_id must not change which branch’s orders are returned',
     );
   });
@@ -1119,8 +1129,8 @@ describe('PRINTSYNC API integration', () => {
      * test says so rather than pretending — see the branch below.
      */
     const session = await request('/auth/session');
-    const profile = dataOf(session) as { canViewAllBranches?: boolean } | null;
-    if (profile?.canViewAllBranches === true) {
+    const profile = dataOf(session) as { user?: { canViewAllBranches?: boolean } } | null;
+    if (profile?.user?.canViewAllBranches === true) {
       // Head office: the cross-branch read is *allowed*, and asserting a refusal
       // would be wrong. Assert the positive instead — it must succeed and carry a
       // number. This keeps the test honest under either seeded account shape.
@@ -1151,8 +1161,8 @@ describe('PRINTSYNC API integration', () => {
     if (skipIfUnauthenticated(context, 'combined analytics refusal')) return;
 
     const session = await request('/auth/session');
-    const profile = dataOf(session) as { canViewAllBranches?: boolean } | null;
-    if (profile?.canViewAllBranches === true) return; // head office may ask for it
+    const profile = dataOf(session) as { user?: { canViewAllBranches?: boolean } } | null;
+    if (profile?.user?.canViewAllBranches === true) return; // head office may ask for it
 
     const response = await request('/analytics/summary?from=2026-01-01&to=2026-12-31&branch=all');
 
@@ -1164,8 +1174,8 @@ describe('PRINTSYNC API integration', () => {
     if (skipIfUnauthenticated(context, 'branch comparison refusal')) return;
 
     const session = await request('/auth/session');
-    const profile = dataOf(session) as { canViewAllBranches?: boolean } | null;
-    if (profile?.canViewAllBranches === true) return; // head office may read it
+    const profile = dataOf(session) as { user?: { canViewAllBranches?: boolean } } | null;
+    if (profile?.user?.canViewAllBranches === true) return; // head office may read it
 
     const response = await request('/analytics/branch-comparison?from=2026-01-01&to=2026-12-31');
 

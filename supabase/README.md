@@ -2,6 +2,62 @@
 
 Migrations for the PRINTSYNC database live in `supabase/migrations`.
 
+## Local stack — for development and the integration suite
+
+`supabase start` runs the whole stack in Docker on this machine: Postgres, Auth,
+Storage, PostgREST and Studio. It is disposable, it cannot be confused with the
+project in production, and it is what the integration suite is meant to run
+against.
+
+```text
+supabase start            # first run pulls images; later runs are quick
+supabase db reset         # applies every migration, then supabase/seed.sql
+supabase status -o env    # the URL and keys, in a copy-pasteable form
+```
+
+The migrations create everything a working database needs — both branches, the
+business settings, roles and permissions, and both Storage buckets. What they do
+not create is an application user, so provision one:
+
+```text
+cd backend
+DOTENV_CONFIG_PATH=.env.test PROVISION_EMAIL=admin@printsync.local \
+  PROVISION_PASSWORD='<at least 8 characters>' PROVISION_NAME='Local Admin' \
+  PROVISION_PHONE='09171234567' PROVISION_POSITION='System Administrator' \
+  PROVISION_ROLE=admin PROVISION_BRANCH=BAL npm run provision:user
+```
+
+`backend/.env.test` holds the local URL and secret key; it is gitignored, and its
+values come from `supabase status -o env`. Note that `src/config/env.ts` reads
+`.env` with `override: true`, so a shell variable **cannot** override that file —
+`DOTENV_CONFIG_PATH` is the supported way to select a different one:
+
+```text
+cd backend && DOTENV_CONFIG_PATH=.env.test npm run dev
+```
+
+Then the acceptance suite, with writes enabled because the target is a throwaway:
+
+```text
+cd backend
+PRINTSYNC_TEST_BASE_URL=http://127.0.0.1:4000/api/v1 \
+PRINTSYNC_TEST_EMAIL=admin@printsync.local \
+PRINTSYNC_TEST_PASSWORD='<the password above>' \
+PRINTSYNC_TEST_ALLOW_WRITES=true \
+PRINTSYNC_TEST_REQUIRE_AUTH_TESTS=true \
+npm run test:integration
+```
+
+Two things to know before a repeat run:
+
+- **The login limiter allows 10 attempts per 15 minutes** and lives in the API's
+  memory, so a run that exhausts it keeps failing until the window expires — or
+  until the API restarts, which clears it.
+- **A clean run still leaves traces.** Voided transactions stay in the ledger (four,
+  after the current suite) and audit rows are append-only (105, after the current
+  suite). That is by design, and it is precisely why the suite must never run
+  against production — see `backend/tests/integration/target.ts`.
+
 ## Before you push — read this first
 
 `supabase db push` **applies migrations and does not roll them back.** There is no down-migration in
