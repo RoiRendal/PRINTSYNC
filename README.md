@@ -550,8 +550,8 @@ npm run test:acceptance
 ```
 
 Run those from the repository root; each workspace has its own `test:fast` and
-`test:full` when you are working inside one. `test:full` is a superset of what CI
-enforces — the branch-source gate runs there but not yet in CI.
+`test:full` when you are working inside one. `test:full` runs the same checks CI
+enforces, in the same order — if it passes here, it passes there.
 
 `test:fast` takes roughly three to four minutes, and most of it is type-checking
 rather than testing. Measured on a developer machine: the frontend type-check is
@@ -575,8 +575,9 @@ throwaway local stack, see `supabase/README.md`. For a per-guarantee map of what
 suites protect, and what they deliberately do not, see `TEST_INVENTORY.md`.
 
 **CI** (`.github/workflows/ci.yml`) runs on every push and pull request and gates
-type-check, unit tests and build for all three workspaces. `test:integration` is
-deliberately excluded — it needs live credentials, which must not be handed to CI.
+type-check, unit tests, build and all four static gates across the three
+workspaces. `test:integration` is deliberately excluded — it needs live credentials,
+which must not be handed to CI.
 The end-to-end suite has its own workflow (`.github/workflows/e2e.yml`), and the
 integration suite refuses to write to the production project at all — see
 `backend/tests/integration/target.ts`. The frontend type-check is the gate that
