@@ -1,0 +1,113 @@
+# Test inventory — what the suites actually guard
+
+"1,830 tests" is a number, not an argument. This document maps each guarantee the
+system makes to the check that would catch it breaking — and states plainly what is
+**not** covered, because a suite that claims everything is a suite nobody should
+believe.
+
+Written for the capstone defense: every row below can be pointed at in the
+repository, and every command can be run in front of the panel.
+
+---
+
+## The suites
+
+| Suite | Files | Tests | Runtime | Runs |
+| --- | --- | --- | --- | --- |
+| Backend unit | 33 | **716** | ~25–35s | every push (CI) |
+| Backend integration | 3 | **65** | ~70s | by hand, against a local Docker stack |
+| Frontend unit | 75 | **1,046** | ~36s | every push (CI) |
+| End-to-end (Playwright, chromium) | 2 | **3** | ~1 min | separate workflow (CI) |
+| **Total** | **113** | **1,830** | ~4 min for the two fast tiers | |
+
+```bash
+npm run test:fast          # types + unit + static gates, both workspaces
+npm run test:full          # the above + every build + both repository gates
+npm run test:acceptance    # backend integration + frontend e2e (needs a running app)
+```
+
+The integration suite is excluded from CI on purpose — it needs credentials, and CI
+must not hold them. It runs against a disposable local Supabase stack instead; see
+`supabase/README.md`.
+
+---
+
+## The guarantees, and the check that would catch a regression
+
+The right-hand column is the point. Each of these failures is **silent**: nothing
+visibly breaks, no error is raised, and the damage is discovered later.
+
+| Guarantee | If it broke, you would see | Guarded by |
+| --- | --- | --- |
+| A staff account cannot read or write the other shop's data | nothing — the request succeeds and returns the wrong shop's rows | `branchIsolation.test.ts` (an unassigned profile is refused rather than defaulted; a foreign row is refused as **404**, so an id cannot be probed for existence); `crossBranchRefusal.test.ts` ("lists only the caller's branch", "looks the supplier up by id **and** branch, so a foreign id misses entirely"); `api.test.ts` ("scopes every operational list to the caller's branch", "refuses a cross-branch order lookup with a 404, not an empty list") |
+| The branch comes from the session, never from the client | a `?branch_id=` parameter would silently widen access | `branchSourceGate.test.ts` — a source gate over `src/routes/**` and `src/modules/**` (37 files, 2 sanctioned exemptions). **This one is not in CI**; it runs in `test:full` |
+| A retried sale is not charged twice | duplicate revenue and duplicated stock | `api.test.ts` ("replays the original sale when the same idempotency key is submitted twice"); `usePOSCheckout.test.ts` ("records the committed transaction, retires the attempt, and shows success"); e2e "a retail sale completes, and replaying the attempt does not charge twice" |
+| A stale edit cannot overwrite a newer one | a lost update, silently | `api.test.ts` ("refuses an order save that was based on a stale version"); `orderPatchSchema.test.ts` (a version is required, not optional); e2e "a lost race is refused with both versions, not silently overwritten" |
+| Every destructive action leaves a trace | no record at all — the audit log is the only trace of a hard delete | `audit.test.ts` (the write fills request id, address and client string; a failed write **raises** rather than being dropped; the list is branch-scoped and head office still sees unknown-branch rows) |
+| Money arithmetic cannot drift between the screen and the server | totals that reconcile on one screen and not another | `orderTotals.test.ts` ("subtracts what was paid from what the order is worth", "never returns a negative balance", "is the same arithmetic the screen and the ceiling both use") |
+| A weak password cannot be set, and one that is set actually works | an account created but locked out; or `password123` accepted | `passwordPolicy.test.ts`; `usersRoutes.test.ts` (the real route applies the rule, before the service is reached); `passwordAcceptance.test.ts` (a password the rule allows signs the new account in) |
+| A failure is described, not leaked | a database error surfaced as a user error, or vice versa | `customers.service.test.ts` ("reports a database failure as an outage, not a rejection"); `users.service.test.ts`; `checkoutErrors.test.ts` |
+| The screen does not show stale data after a write | a list that quietly refetches and drops a pending edit | `createListStore.test.ts` ("does not refetch while the cached page is still fresh", "forceRevalidate bypasses the staleTime window entirely") |
+| Analytics are branch-scoped and not silently truncated | a revenue figure that is quietly wrong — PostgREST stops at 1,000 rows | `analytics.test.ts` (the RPC is branch-scoped, staff vs head office, "reads are paged past PostgREST's 1,000-row cap"); `pagination.test.ts` |
+| A live stream cannot deliver the wrong branch's change | a second shop's sale appearing on the first shop's screen | `eventsStreamBranch.test.ts` ("greets the client with its own branch, so a mis-scoped stream is visible", "does NOT deliver a change made in the other branch", "does not let a forged branch claim a foreign change") |
+| A shipped image's name matches its bytes | a mislabelled asset that only fails when something stops sniffing | `imagePolicy.test.ts` (the gate, and the URL allowlist that decides which stored strings may become an `<img src>`) |
+
+---
+
+## Static gates
+
+Not tests, but they fail the build the same way. They exist because the failure they
+catch is invisible in a diff.
+
+| Gate | Checks | Scope |
+| --- | --- | --- |
+| `check:branch-source` | no route or service reads a branch from query, body or headers | 37 files, 2 sanctioned exemptions |
+| `check:image-formats` | every shipped image's bytes match its extension | 1 image, 4 non-image files ignored |
+| `check:visual-language` | the flat-style design system's rules hold | 186 files |
+| `check:shared-types` | the frontend and backend agree on the contract | 59 package names, 184 files |
+
+---
+
+## What is deliberately not covered
+
+Stated here rather than left for the panel to find.
+
+- **Row-level security is not exercised.** The API uses the service-role key, which
+  bypasses RLS, so these suites test the application layer. The RLS policies exist
+  and are a second line of defence, but no test asserts the policy matrix itself.
+- **The integration suite is not in CI.** It needs credentials. It is runnable on
+  demand against a local stack, and it is the only thing that exercises the real
+  HTTP surface end to end.
+- **Only three end-to-end paths.** A sale, a lost edit race, and one idempotency
+  case across branches — chosen because each is a money path. The rest of the UI is
+  covered by unit tests over its logic, not by a browser.
+- **No visual assertions.** Appearance is protected by a static gate over class
+  usage, not by screenshots.
+- **The AI insight reports are not tested end to end** — without a key the endpoint
+  answers "not configured", which is what the suite asserts.
+- **The inventory forecast panel is not asserted.** Its audit findings are open and
+  its implementation was reverted; testing labels and statuses that are known to be
+  wrong would encode the wrong behaviour.
+
+---
+
+## Why these numbers can be trusted
+
+The suite was audited in the week before the defense, and the audit changed it:
+
+- The backend unit suite went from 44 files to 32 — 33 since the integration target
+  guard was added — and from 62s to 25s, without losing a test (verified by comparing
+  runtime test counts, not source counts).
+- The frontend suite went from 151s to 36s by fixing the test *environment*, not the
+  tests.
+- **Four integration tests were found broken and fixed.** One read a paginated
+  response as a bare array; three read the session's branch flag from the wrong
+  level, which made their head-office branches unreachable dead code. Both defects
+  would have failed against production too — they were invisible only because the
+  suite is excluded from CI.
+- The integration suite gained a target guard: reads may point anywhere, writes are
+  refused against production outright, and elsewhere require an explicit opt-in.
+
+A clean 65-test integration run leaves four voided transactions and 105 audit rows
+behind, because voiding and auditing are append-only by design. That is the concrete
+reason the guard exists.

@@ -571,7 +571,8 @@ where nothing visibly breaks and the damage is discovered later:
 `npm run test:fast` is the one command that type-checks both workspaces and runs
 their unit tests, and it is the recommended thing to run before committing. The
 acceptance tier needs a running API and a database nobody minds writing to — for a
-throwaway local stack, see `supabase/README.md`.
+throwaway local stack, see `supabase/README.md`. For a per-guarantee map of what the
+suites protect, and what they deliberately do not, see `TEST_INVENTORY.md`.
 
 **CI** (`.github/workflows/ci.yml`) runs on every push and pull request and gates
 type-check, unit tests and build for all three workspaces. `test:integration` is
