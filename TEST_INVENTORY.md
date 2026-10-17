@@ -40,7 +40,7 @@ visibly breaks, no error is raised, and the damage is discovered later.
 | Guarantee | If it broke, you would see | Guarded by |
 | --- | --- | --- |
 | A staff account cannot read or write the other shop's data | nothing — the request succeeds and returns the wrong shop's rows | `branchIsolation.test.ts` (an unassigned profile is refused rather than defaulted; a foreign row is refused as **404**, so an id cannot be probed for existence); `crossBranchRefusal.test.ts` ("lists only the caller's branch", "looks the supplier up by id **and** branch, so a foreign id misses entirely"); `api.test.ts` ("scopes every operational list to the caller's branch", "refuses a cross-branch order lookup with a 404, not an empty list") |
-| The branch comes from the session, never from the client | a `?branch_id=` parameter would silently widen access | `branchSourceGate.test.ts` — a source gate over `src/routes/**` and `src/modules/**` (37 files, 2 sanctioned exemptions). **This one is not in CI**; it runs in `test:full` |
+| The branch comes from the session, never from the client | a `?branch_id=` parameter would silently widen access | `branchSourceGate.test.ts` — a source gate over `src/routes/**` and `src/modules/**` (37 files, 2 sanctioned exemptions), run in CI on every push and in `test:full` |
 | A retried sale is not charged twice | duplicate revenue and duplicated stock | `api.test.ts` ("replays the original sale when the same idempotency key is submitted twice"); `usePOSCheckout.test.ts` ("records the committed transaction, retires the attempt, and shows success"); e2e "a retail sale completes, and replaying the attempt does not charge twice" |
 | A stale edit cannot overwrite a newer one | a lost update, silently | `api.test.ts` ("refuses an order save that was based on a stale version"); `orderPatchSchema.test.ts` (a version is required, not optional); e2e "a lost race is refused with both versions, not silently overwritten" |
 | Every destructive action leaves a trace | no record at all — the audit log is the only trace of a hard delete | `audit.test.ts` (the write fills request id, address and client string; a failed write **raises** rather than being dropped; the list is branch-scoped and head office still sees unknown-branch rows) |
@@ -65,6 +65,10 @@ catch is invisible in a diff.
 | `check:image-formats` | every shipped image's bytes match its extension | 1 image, 4 non-image files ignored |
 | `check:visual-language` | the flat-style design system's rules hold | 186 files |
 | `check:shared-types` | the frontend and backend agree on the contract | 59 package names, 184 files |
+
+All four run in CI on every push, and in `test:full`. The branch-source gate was the
+last one outside CI — a security gate that only ran when someone remembered — and it
+was added in the change that wrote this document.
 
 ---
 

@@ -95,6 +95,23 @@ jobs:
         run: npm run check:image-formats
         working-directory: backend
 
+      # Phase 3's central rule is that a request's branch comes from the session —
+      # `request.auth.profile.branchId`, written there by the authenticate middleware
+      # from the database row — and never from a query string, body or header. If a
+      # handler ever read one from those, any staff member could read or write the
+      # other shop's orders, stock and customers by adding a parameter, and nothing
+      # would fail: the request would succeed, and the only symptom would be data
+      # appearing where it should not.
+      #
+      # That is a source-level property, so it is checked as one. This scans
+      # `src/routes` and `src/modules` for a branch read from a client-controlled
+      # location, and needs no database. It cannot be a behavioural test: that would
+      # have to guess every parameter name on every endpoint and prove a negative
+      # each time, and would still miss the next endpoint someone adds.
+      - name: Branch-source gate
+        run: npm run check:branch-source
+        working-directory: backend
+
       # `test:integration` is deliberately excluded: it drives the real API and
       # needs live Supabase credentials, which must not be handed to CI.
       - name: Unit tests
