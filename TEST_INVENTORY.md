@@ -1,6 +1,6 @@
 # Test inventory — what the suites actually guard
 
-"1,830 tests" is a number, not an argument. This document maps each guarantee the
+"1,833 tests" is a number, not an argument. This document maps each guarantee the
 system makes to the check that would catch it breaking — and states plainly what is
 **not** covered, because a suite that claims everything is a suite nobody should
 believe.
@@ -16,9 +16,9 @@ repository, and every command can be run in front of the panel.
 | --- | --- | --- | --- | --- |
 | Backend unit | 33 | **716** | ~25–35s | every push (CI) |
 | Backend integration | 3 | **65** | ~70s | by hand, against a local Docker stack |
-| Frontend unit | 75 | **1,046** | ~36s | every push (CI) |
+| Frontend unit | 75 | **1,049** | ~36s | every push (CI) |
 | End-to-end (Playwright, chromium) | 2 | **3** | ~1 min | separate workflow (CI) |
-| **Total** | **113** | **1,830** | ~4 min for the two fast tiers | |
+| **Total** | **113** | **1,833** | ~4 min for the two fast tiers | |
 
 ```bash
 npm run test:fast          # types + unit + static gates, both workspaces
