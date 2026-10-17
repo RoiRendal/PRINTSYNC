@@ -223,3 +223,76 @@ describe('useInsightState — the history is the database\'s, not the browser\'s
     expect(window.localStorage.getItem('printsync.analyticsInsights.forecast')).toBeNull();
   });
 });
+
+/**
+ * The Boss's follow-up (2026-10-17): "Clear Insights" cleared the text, but a
+ * refresh brought it back — the flag lived in React state, and every mount
+ * re-showed the newest report, so the clear looked undone. The panel now
+ * remembers WHICH report was cleared (per feature and branch scope) and
+ * reopens on the hint while that report is still the newest.
+ */
+describe('useInsightState — a cleared panel stays cleared across a refresh', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    insightCall.mockReset();
+    listCall.mockReset();
+    listCall.mockResolvedValue(page([]));
+  });
+
+  it('reopens cleared after a remount, with every record still saved', async () => {
+    listCall.mockResolvedValue(page([RECORD_B, RECORD_A]));
+    const first = renderHook(() => useInsightState('sales'));
+    await act(async () => {});
+    act(() => {
+      first.result.current.clear();
+    });
+    first.unmount();
+
+    // The refresh: a fresh mount re-reads the same history from the server.
+    const second = renderHook(() => useInsightState('sales'));
+    await act(async () => {});
+
+    expect(second.result.current.state.isReportCleared).toBe(true);
+    expect(second.result.current.state.history).toEqual([RECORD_B, RECORD_A]);
+    // Still no endpoint call: the clear is text, and it stayed text — the
+    // records are untouched in the database and on the history page.
+    expect(insightCall).not.toHaveBeenCalled();
+  });
+
+  it('scopes the marker per feature, so clearing one section leaves the others alone', async () => {
+    listCall.mockResolvedValue(page([RECORD_B, RECORD_A]));
+    const first = renderHook(() => useInsightState('sales'));
+    await act(async () => {});
+    act(() => {
+      first.result.current.clear();
+    });
+    first.unmount();
+
+    const trend = renderHook(() => useInsightState('trend'));
+    await act(async () => {});
+
+    expect(trend.result.current.state.isReportCleared).toBe(false);
+  });
+
+  it('fills again once a report newer than the cleared one exists', async () => {
+    listCall.mockResolvedValue(page([RECORD_B, RECORD_A]));
+    const first = renderHook(() => useInsightState('sales'));
+    await act(async () => {});
+    act(() => {
+      first.result.current.clear();
+    });
+    first.unmount();
+
+    // Another visit, another generation: the newest row is now newer than the
+    // one that was cleared, so the panel opens on it.
+    const saved = record('insight-3', 'Fresh.', '2026-10-13T01:00:00.000Z');
+    listCall.mockResolvedValue(page([saved, RECORD_B, RECORD_A]));
+    const second = renderHook(() => useInsightState('sales'));
+    await act(async () => {});
+
+    expect(second.result.current.state.isReportCleared).toBe(false);
+    expect(second.result.current.state.viewingId).toBeNull();
+    // The stale marker is cleaned up rather than left to outlive its meaning.
+    expect(window.localStorage.getItem('printsync.insightCleared.sales.own')).toBeNull();
+  });
+});

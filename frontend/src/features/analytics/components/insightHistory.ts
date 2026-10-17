@@ -10,7 +10,7 @@ import {
 } from './analytics-types';
 // ⚠ Type-only — the feature union is the published contract, shared with the
 // backend that resolves it.
-import type { InsightFeature } from '@printsync/shared-types';
+import type { InsightFeature, InsightHistoryRecord } from '@printsync/shared-types';
 
 /**
  * The browser-only history PR #141 shipped, and where it lived.
@@ -32,6 +32,67 @@ function removeLegacyLocalHistory(): void {
   }
 }
 
+/**
+ * The "cleared" marker: which report "Clear Insights" cleared off the
+ * panel's screen, remembered per feature and branch scope (the Boss's
+ * follow-up, 2026-10-17).
+ *
+ * The button clears the report TEXT, not the records — the rows stay in the
+ * database and on the section's history page. What was missing was the
+ * persistence: `isReportCleared` lived in React state, so the next mount — a
+ * page refresh above all — re-showed the newest report and the clear looked
+ * undone. The marker stores the row id that was cleared, so a mount opens on
+ * the hint again while that row is still the newest, and a report newer than
+ * it fills the panel by itself, with nothing to un-set.
+ *
+ * `localStorage` rather than the database because the clear describes this
+ * browser's screen, not the record: it changes nothing the shop shares, and a
+ * second device on the same account simply opens on the newest report. Every
+ * access is guarded — storage refuses in private modes and under quota
+ * pressure — and a refusal degrades to the old in-memory behaviour rather
+ * than an error.
+ */
+function clearedMarkerKey(feature: InsightFeature, branchScope?: string): string {
+  return `printsync.insightCleared.${feature}.${branchScope ?? 'own'}`;
+}
+
+function readClearedMarker(feature: InsightFeature, branchScope?: string): string | null {
+  try {
+    return window.localStorage.getItem(clearedMarkerKey(feature, branchScope));
+  } catch {
+    return null;
+  }
+}
+
+function writeClearedMarker(feature: InsightFeature, branchScope: string | undefined, id: string | null): void {
+  try {
+    if (id === null) window.localStorage.removeItem(clearedMarkerKey(feature, branchScope));
+    else window.localStorage.setItem(clearedMarkerKey(feature, branchScope), id);
+  } catch {
+    // Storage unavailable — the clear holds for this session only, as before.
+  }
+}
+
+/**
+ * True when the panel must open cleared: the newest saved row is the one the
+ * reader cleared off the screen. A marker naming any other row is stale — the
+ * report it named is no longer the newest — and is removed so the key cannot
+ * outlive its meaning.
+ */
+function opensOnClearedPanel(
+  feature: InsightFeature,
+  branchScope: string | undefined,
+  history: InsightHistoryRecord[],
+): boolean {
+  const clearedId = readClearedMarker(feature, branchScope);
+  if (clearedId === null) return false;
+  if (history[0]?.id !== clearedId) {
+    writeClearedMarker(feature, branchScope, null);
+    return false;
+  }
+  return true;
+}
+
 export interface InsightStateControls {
   state: InsightState;
   /** True while the saved history is being read from the server. */
@@ -43,7 +104,9 @@ export interface InsightStateControls {
   /**
    * "Clear Insights": clears the report text on the panel. The records stay —
    * they are on the database and listed in full on the section's history page,
-   * and removing them is the history table's delete, not this button's.
+   * and removing them is the history table's delete, not this button's. The
+   * clear also survives a refresh: the panel reopens on the hint until a
+   * report newer than the cleared one exists.
    */
   clear: () => void;
   /** Show an older report from the history, by its row id. */
@@ -76,6 +139,15 @@ export interface InsightStateControls {
  * numbers gets Balayan's reports, not the combined view's. `undefined` means
  * the caller's own branch, which is all a staff account may ever send; the
  * server refuses the rest with a 403.
+ *
+ * ### The clear survives a refresh
+ *
+ * "Clear Insights" clears text only, by design (the Boss's correction,
+ * 2026-10-13) and is now durable as well (his follow-up, 2026-10-17): the row
+ * it cleared is remembered in `localStorage`, per feature and branch scope, so
+ * a mount — a refresh above all — opens on the hint while that row is still
+ * the newest, instead of quietly showing the report again. A report newer
+ * than it fills the panel with nothing to un-set. See `opensOnClearedPanel`.
  */
 export function useInsightState(feature: InsightFeature, branchScope?: string): InsightStateControls {
   const [state, setState] = useState<InsightState>(createEmptyInsightState);
@@ -89,11 +161,15 @@ export function useInsightState(feature: InsightFeature, branchScope?: string): 
       setState((previous) => ({
         ...previous,
         history: page.items,
-        // A mount, a scope change or a clear all show the newest report — the
-        // view never carries over, so arriving on a section is never a
-        // surprise. A cleared panel likewise fills again on the next read.
+        // A mount or a scope change shows the newest report — the view never
+        // carries over, so arriving on a section is never a surprise. A
+        // CLEARED panel, though, stays cleared (the Boss's follow-up,
+        // 2026-10-17): a refresh must not quietly bring back the report the
+        // button just hid. `opensOnClearedPanel` reads the marker the last
+        // clear wrote and keeps the panel on its hint while the newest row is
+        // still that report; a newer one fills the panel by itself.
         viewingId: null,
-        isReportCleared: false,
+        isReportCleared: opensOnClearedPanel(feature, branchScope, page.items),
         error: null,
       }));
       setHistoryError(null);
@@ -127,9 +203,18 @@ export function useInsightState(feature: InsightFeature, branchScope?: string): 
      * There is no server call and no failure mode: nothing was asked of the
      * database, so there is nothing for it to refuse. The error line goes too
      * — it is panel text like the report is.
+     *
+     * And it STAYS cleared (the Boss's follow-up, 2026-10-17): the press
+     * remembers which report was on screen, so the next mount — a refresh
+     * above all — opens on the same cleared panel instead of showing the
+     * report again. The marker names the row; it does not touch it, and a
+     * report newer than it clears the way on its own.
      */
-    setState((previous) => ({ ...previous, isReportCleared: true, error: null }));
-  }, []);
+    setState((previous) => {
+      writeClearedMarker(feature, branchScope, previous.history[0]?.id ?? null);
+      return { ...previous, isReportCleared: true, error: null };
+    });
+  }, [feature, branchScope]);
 
   const view = useCallback((id: string) => {
     setState((previous) =>
