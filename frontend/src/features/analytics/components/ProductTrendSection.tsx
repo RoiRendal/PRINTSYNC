@@ -208,14 +208,6 @@ export function ProductTrendSection({
         <p className="text-xs text-ink-gray-6">No product sales data available for this range.</p>
       ) : (
         <>
-          <InsightPanel
-            state={trendInsight.state}
-            onGenerate={generateTrendInsight}
-            onClear={trendInsight.clear}
-            onViewEntry={trendInsight.view}
-            onViewHistory={() => navigate('/analytics/products/history')}
-            historyError={trendInsight.historyError}
-          />
           <div className="my-4">
             <StatTileRow columns={4}>
               <StatTile label={latestTileLabel} value={`${summary.baseUnits.toLocaleString()}${latestGrowth ? ` (${latestGrowth})` : ''}`} />
@@ -252,6 +244,19 @@ export function ProductTrendSection({
               </LineChart>
             </ResponsiveContainer>
           </div>
+          {/*
+            Beneath the chart, at the Boss's request (2026-10-17): the reading
+            order he asked for across the three analytics sections is the
+            switchers, the chart, then the AI-generated insights.
+          */}
+          <InsightPanel
+            state={trendInsight.state}
+            onGenerate={generateTrendInsight}
+            onClear={trendInsight.clear}
+            onViewEntry={trendInsight.view}
+            onViewHistory={() => navigate('/analytics/products/history')}
+            historyError={trendInsight.historyError}
+          />
           <TableContainer className="mt-4">
             <Table>
               <colgroup>

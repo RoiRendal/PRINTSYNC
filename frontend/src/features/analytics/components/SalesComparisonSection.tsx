@@ -147,26 +147,16 @@ export function SalesComparisonSection({
             {`Only one ${noun} has sales so far — there is nothing to compare it against yet.`}
           </p>
         ) : (
-          <>
-            <div className="grid gap-3 md:grid-cols-2">
-              <div className="space-y-1.5">
-                <label className="block space-y-1.5"><Label as="span">Timeline A</Label><Select value={safeSelectionA} onChange={(event) => setSelectionA(event.target.value)}>{salesBucketLabels.map((option) => <option key={option} value={option}>{option}</option>)}</Select></label>
-                {safeSelectionA === inProgressLabel && <p className="text-2xs text-ink-gray-6">In progress — sales so far, not the full period.</p>}
-              </div>
-              <div className="space-y-1.5">
-                <label className="block space-y-1.5"><Label as="span">Timeline B</Label><Select value={safeSelectionB} onChange={(event) => setSelectionB(event.target.value)}>{salesBucketLabels.map((option) => <option key={option} value={option}>{option}</option>)}</Select></label>
-                {safeSelectionB === inProgressLabel && <p className="text-2xs text-ink-gray-6">In progress — sales so far, not the full period.</p>}
-              </div>
+          <div className="grid gap-3 md:grid-cols-2">
+            <div className="space-y-1.5">
+              <label className="block space-y-1.5"><Label as="span">Timeline A</Label><Select value={safeSelectionA} onChange={(event) => setSelectionA(event.target.value)}>{salesBucketLabels.map((option) => <option key={option} value={option}>{option}</option>)}</Select></label>
+              {safeSelectionA === inProgressLabel && <p className="text-2xs text-ink-gray-6">In progress — sales so far, not the full period.</p>}
             </div>
-            <InsightPanel
-              state={salesInsight.state}
-              onGenerate={generateSalesInsight}
-              onClear={salesInsight.clear}
-              onViewEntry={salesInsight.view}
-              onViewHistory={() => navigate('/analytics/sales/history')}
-              historyError={salesInsight.historyError}
-            />
-          </>
+            <div className="space-y-1.5">
+              <label className="block space-y-1.5"><Label as="span">Timeline B</Label><Select value={safeSelectionB} onChange={(event) => setSelectionB(event.target.value)}>{salesBucketLabels.map((option) => <option key={option} value={option}>{option}</option>)}</Select></label>
+              {safeSelectionB === inProgressLabel && <p className="text-2xs text-ink-gray-6">In progress — sales so far, not the full period.</p>}
+            </div>
+          </div>
         )}
       </SectionCard>
 
@@ -203,6 +193,19 @@ export function SalesComparisonSection({
               </BarChart>
             </ResponsiveContainer>
           </div>
+          {/*
+            Beneath the chart, at the Boss's request (2026-10-17): the reading
+            order he asked for across the three analytics sections is the
+            switchers, the chart, then the AI-generated insights.
+          */}
+          <InsightPanel
+            state={salesInsight.state}
+            onGenerate={generateSalesInsight}
+            onClear={salesInsight.clear}
+            onViewEntry={salesInsight.view}
+            onViewHistory={() => navigate('/analytics/sales/history')}
+            historyError={salesInsight.historyError}
+          />
         </SectionCard>
       )}
     </div>

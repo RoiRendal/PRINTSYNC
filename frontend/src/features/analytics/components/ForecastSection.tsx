@@ -152,14 +152,6 @@ export function ForecastSection({
     >
       {isLoading ? <AnalyticsSectionSkeleton chartHeight={390} /> : error ? <ErrorState message={error} /> : !inventoryForecast || inventoryForecast.items.length === 0 ? <p className="text-xs text-ink-gray-6">No inventory forecast data available for this period.</p> : (
         <>
-          <InsightPanel
-            state={forecastInsight.state}
-            onGenerate={generateForecastInsight}
-            onClear={forecastInsight.clear}
-            onViewEntry={forecastInsight.view}
-            onViewHistory={() => navigate('/analytics/forecast/history')}
-            historyError={forecastInsight.historyError}
-          />
           <div className="my-4">
             <StatTileRow columns={4}>
               <StatTile label="Forecast demand" value={forecastStats.totalDemand.toLocaleString()} />
@@ -181,6 +173,19 @@ export function ForecastSection({
               </BarChart>
             </ResponsiveContainer>
           </div>
+          {/*
+            Beneath the chart, at the Boss's request (2026-10-17): the reading
+            order he asked for across the three analytics sections is the
+            switchers, the chart, then the AI-generated insights.
+          */}
+          <InsightPanel
+            state={forecastInsight.state}
+            onGenerate={generateForecastInsight}
+            onClear={forecastInsight.clear}
+            onViewEntry={forecastInsight.view}
+            onViewHistory={() => navigate('/analytics/forecast/history')}
+            historyError={forecastInsight.historyError}
+          />
           <TableContainer className="mt-4">
             <div className="border-b p-3"><p className="text-xs font-semibold text-ink-gray-8">Inventory Reorder Recommendations ({inventoryForecast.horizonDays}-day horizon)</p></div>
             <Table>
