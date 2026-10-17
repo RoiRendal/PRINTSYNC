@@ -107,7 +107,9 @@ severities deliberately:
 The split matters: an earlier version of this gate reported 96 findings against a set that replays
 cleanly, 85 of them noise. A gate that cries wolf gets ignored.
 
-**Current baseline: 0 ERRORs, 90 NOTEs.** `--strict` exits 0, so this can go into CI.
+**Current baseline: 0 ERRORs, 93 NOTEs.** `--strict` exits 0, and it now runs in CI as
+the `migrations` job — so a set that cannot replay from empty fails a pull request
+rather than being discovered at push time.
 
 **Correction — 2026-10-11.** An earlier version of this gate reported 3 ERRORs and this file said
 "expect stale overloads to be present in the live database". That was wrong, and `preflight.sql`

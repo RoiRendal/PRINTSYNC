@@ -65,10 +65,18 @@ catch is invisible in a diff.
 | `check:image-formats` | every shipped image's bytes match its extension | 1 image, 4 non-image files ignored |
 | `check:visual-language` | the flat-style design system's rules hold | 186 files |
 | `check:shared-types` | the frontend and backend agree on the contract | 59 package names, 184 files |
+| `replay-migrations` | the migration set replays from empty and leaves no stale function arity | 66 migrations, 0 errors, 93 notes |
 
-All four run in CI on every push, and in `test:full`. The branch-source gate was the
-last one outside CI — a security gate that only ran when someone remembered — and it
-was added in the change that wrote this document.
+All five run in CI on every push. Four also run in `test:full`; the migration gate is
+CI-only and can be run by hand with `node supabase/scripts/replay-migrations.mjs --strict`.
+
+The schema gate matters more than its size suggests: `supabase db push` applies
+migrations and there is no down-migration, so a set that cannot replay from empty is
+discovered at the worst possible moment. It reports two severities on purpose —
+**ERROR** (a replay breaks, or a stale overload survives) fails the build, **NOTE**
+(unguarded DDL, harmless on one forward pass) does not. An earlier version reported
+96 findings against a set that replays cleanly, 85 of them noise; a gate that cries
+wolf gets ignored.
 
 ---
 
