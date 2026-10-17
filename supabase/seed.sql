@@ -1,0 +1,32 @@
+-- Seed for the local Supabase stack (`supabase db reset`).
+--
+-- Deliberately almost empty, and that is not an oversight.
+--
+-- Everything this application needs in order to run is created by the migrations
+-- themselves, so a from-empty reset already produces a working database:
+--
+--   * the two branches (BAL / Balayan, NAS / Nasugbu)
+--   * a `business_settings` row per branch
+--   * the roles and the role -> permission grants
+--   * the `design-assets` and `business-assets` Storage buckets
+--
+-- What the migrations deliberately do NOT create is an application user, because
+-- that means an auth user with a password. Provision one against the local stack
+-- the same way you would against any other project:
+--
+--   cd backend
+--   PROVISION_EMAIL=admin@printsync.local \
+--   PROVISION_PASSWORD='<at least 8 characters>' \
+--   PROVISION_NAME='Admin' \
+--   PROVISION_PHONE='09171234567' \
+--   PROVISION_POSITION='System Administrator' \
+--   PROVISION_ROLE='admin' \
+--   npm run provision:user
+--
+-- For realistic demo data (four months of sales across both branches), use
+-- `npm run seed:demo -- --all-branches` from the backend workspace. It writes
+-- through the same Postgres functions the API calls, so stock, payments and
+-- totals reconcile — which a hand-written INSERT block here could not promise.
+--
+-- Keep this file in place even while it holds no statements: `config.toml` lists
+-- it in `[db.seed] sql_paths`, and a missing file fails `supabase db reset`.

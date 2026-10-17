@@ -1,7 +1,18 @@
 import dotenv from 'dotenv';
 import { z } from 'zod';
 
-dotenv.config({ override: true });
+/*
+ * Which file supplies the environment, defaulting to `.env`.
+ *
+ * `DOTENV_CONFIG_PATH` is honoured so a second stack can be pointed at without
+ * touching `.env`. That matters because of `override: true` below: the file wins
+ * over the shell, so `SUPABASE_URL=... npm run dev` silently does nothing, and
+ * running the API against a test database would otherwise mean editing the file
+ * that holds the live credentials and remembering to put it back.
+ *
+ *     DOTENV_CONFIG_PATH=.env.test npm run dev
+ */
+dotenv.config({ path: process.env.DOTENV_CONFIG_PATH ?? '.env', override: true });
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
