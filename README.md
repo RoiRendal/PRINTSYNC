@@ -575,7 +575,7 @@ throwaway local stack, see `supabase/README.md`. For a per-guarantee map of what
 suites protect, and what they deliberately do not, see `TEST_INVENTORY.md`.
 
 **CI** (`.github/workflows/ci.yml`) runs on every push and pull request and gates
-type-check, unit tests, build and all four static gates across the three
+type-check, unit tests, build and all five static gates across the three
 workspaces. `test:integration` is deliberately excluded — it needs live credentials,
 which must not be handed to CI.
 The end-to-end suite has its own workflow (`.github/workflows/e2e.yml`), and the

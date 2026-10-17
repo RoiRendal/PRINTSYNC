@@ -180,3 +180,29 @@ jobs:
       - name: Build
         run: npm run build
         working-directory: frontend
+
+  # The schema is the one artefact whose mistakes a deploy cannot undo:
+  # `supabase db push` applies migrations and there is no down-migration, so a set
+  # that cannot replay from empty is discovered at the worst possible moment. This
+  # replays the whole set statically and reports two severities — ERROR (a replay
+  # breaks, or a stale function overload survives) and NOTE (unguarded DDL, harmless
+  # on a single forward pass, excluded from --strict) — so `--strict` fails only on
+  # the first kind. Splitting them matters: an earlier version reported 96 findings
+  # against a set that replays cleanly, and a gate that cries wolf gets ignored.
+  #
+  # It reads `supabase/migrations/*.sql` and imports nothing but `node:` builtins, so
+  # it needs no install and no database. Its own job rather than a step in `backend`
+  # because it is about the schema, not the API — and because a failing gate should
+  # be legible as `migrations` in the PR rather than buried in a workspace log.
+  migrations:
+    name: migrations
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Migration replay gate
+        run: node supabase/scripts/replay-migrations.mjs --strict
