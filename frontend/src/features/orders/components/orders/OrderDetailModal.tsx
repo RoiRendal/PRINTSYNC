@@ -19,6 +19,7 @@ import type { Design } from '../../../designs/types';
 import type { InventoryItem } from '../../../inventory/types';
 import type { Order, OrderLineItem } from '../../types';
 import { isCustomOrder } from '../../utils/orderType';
+import { printTypeLabel } from '../../utils/printType';
 import { documentFromOrder, type PrintableDocument } from '../../types/printableDocument';
 import { ReceiptModal } from '../pos/ReceiptModal';
 import { PhaseProgress, workPhases } from './PhaseProgress';
@@ -249,6 +250,33 @@ export function OrderDetailModal({ order, onClose, onEditOrder, onAdvancePhase, 
                           )}
                         >
                           {lineItem.name}
+                          {/*
+                            The line's printing process, under its name.
+
+                            The shop floor works from this console, and until
+                            now the only place the method a customer wanted
+                            was written was the job ticket — one print away,
+                            on the sheet travelling to the floor. It sits
+                            inside the item's own button so the pairing is
+                            the name's, not a column's: every line reports
+                            its own process, all of them at once, and no
+                            wrap can pull one away from its item.
+
+                            The words come from the same label table the
+                            till's picker and the printed ticket use
+                            (`utils/printType`) — "DTF" must not read as one
+                            process here and another there. A line with no
+                            process prints nothing rather than a dash: a
+                            legacy order is named as one string and carries
+                            no per-line fields at all, so absence is the
+                            honest rendering, and muted ink says it is a
+                            spec, not a title, without a hue doing it.
+                          */}
+                          {lineItem.printType && (
+                            <span className="block text-2xs font-regular text-ink-gray-6">
+                              {printTypeLabel(lineItem.printType)}
+                            </span>
+                          )}
                         </button>
                       ))}
                     </div>

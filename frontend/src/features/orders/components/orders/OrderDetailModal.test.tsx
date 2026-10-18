@@ -192,3 +192,70 @@ describe('OrderDetailModal — change on an over-tender', () => {
     expect(screen.getByText('This order is paid in full.')).toBeInTheDocument();
   });
 });
+
+/*
+ * The line's printing process, shown where the line is named.
+ *
+ * The Boss asked for the print method to be visible on this console: the
+ * shop floor works from this screen, and the only place the method a customer
+ * wanted was written was the job ticket — a sheet that travels separately, so
+ * a worker at the modal could not see how the item in their hands prints.
+ *
+ * What is pinned: the process rides INSIDE its own item button (the pairing
+ * is the name's, every line reports its own, all at once), the words match the
+ * picker's label table exactly, and a line with no process says nothing —
+ * neither an empty row nor a dash, because a legacy order named as one string
+ * has no per-line method to report.
+ */
+describe('OrderDetailModal — each line shows its printing process', () => {
+  async function renderWithLines(lines: Order['lineItems']) {
+    render(
+      <OrderDetailModal
+        order={makeOrder({ status: 'Pending', isCustom: true, lineItems: lines })}
+        onClose={vi.fn()}
+        onEditOrder={vi.fn()}
+        onAdvancePhase={vi.fn()}
+        onRefreshOrder={vi.fn()}
+      />,
+    );
+    await screen.findByText('No payments recorded yet.');
+  }
+
+  it('names the process under each item, in the picker\'s own words', async () => {
+    await renderWithLines([
+      { name: 'Jersey (Home)', quantity: 1, unitPrice: 500, printType: 'sublimation' },
+      { name: 'Jersey (Away)', quantity: 1, unitPrice: 500, printType: 'dtf' },
+    ]);
+
+    // Both processes are on screen together — a cashier at the till sees the
+    // whole job's methods without selecting lines one by one.
+    expect(screen.getByText('Sublimation')).toBeInTheDocument();
+    expect(screen.getByText('DTF')).toBeInTheDocument();
+  });
+
+  it('keeps each process with its own line, not just the selected one', async () => {
+    await renderWithLines([
+      { name: 'Jersey (Home)', quantity: 1, unitPrice: 500, printType: 'sublimation' },
+      { name: 'Jersey (Away)', quantity: 1, unitPrice: 500 },
+    ]);
+
+    // The printed line carries its process inside its own button; the
+    // unprinted one names itself and reports nothing — no empty row, no dash.
+    const home = screen.getByRole('button', { name: /Jersey \(Home\)/ });
+    expect(home).toHaveTextContent('Sublimation');
+
+    const away = screen.getByRole('button', { name: /Jersey \(Away\)/ });
+    expect(away).toHaveTextContent('Jersey (Away)');
+    expect(away).not.toHaveTextContent('Sublimation');
+    expect(away).not.toHaveTextContent('DTF');
+  });
+
+  it('reports no process on a legacy order named as one string', async () => {
+    // No lineItems at all: the modal falls back to splitting `order.item`,
+    // and those lines carry no per-line fields — so no method to show.
+    await renderWithLines([]);
+
+    expect(screen.queryByText('Sublimation')).not.toBeInTheDocument();
+    expect(screen.queryByText('DTF')).not.toBeInTheDocument();
+  });
+});
