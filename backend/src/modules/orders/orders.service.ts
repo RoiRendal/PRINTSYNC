@@ -57,6 +57,13 @@ export interface OrderLineItem {
    * none, and the read mapper emits it only when the row names one.
    */
   printType?: PrintType | undefined;
+  /**
+   * The apparel printing charge for this line, in currency. Optional to match the
+   * contract: the RPC defaults it to 0, and a caller that predates per-line
+   * charges is still correct. The read mapper always emits it, so on a response it
+   * is present — the optionality describes the wire, not the row.
+   */
+  printingCost?: number | undefined;
 }
 
 export interface OrderRecord {
@@ -87,6 +94,11 @@ export interface OrderRecord {
    * match the contract: the column defaults to 0, so an order written before
    * the field existed reads as "no printing charge". The read mapper emits it
    * whenever the row carries one.
+   *
+   * READ-ONLY from a caller's perspective as of 20261018000300: the figure is
+   * derived by the RPC as the sum of the lines' charges, so there is nothing here
+   * for a client to send and nothing for the service to forward. An edit that
+   * changes a line's charge therefore cannot leave the order's total behind it.
    */
   printingCost?: number | undefined;
 }
@@ -100,8 +112,6 @@ export interface OrderInput {
   isCustom?: boolean | undefined;
   customerId?: string | undefined;
   dueDate?: string | undefined;
-  /** Defaulted to 0 by the RPC when a caller sends none. */
-  printingCost?: number | undefined;
 }
 
 export interface OrderUpdateInput {
@@ -113,13 +123,6 @@ export interface OrderUpdateInput {
   isCustom?: boolean | undefined;
   customerId?: string | undefined;
   dueDate?: string | undefined;
-  /**
-   * When ABSENT the row keeps its current figure — the same semantic every
-   * other optional field here has. There is deliberately no schema default:
-   * see the note on `orderSchema` in `orders.routes.ts` about why a `.default()`
-   * inside `.partial()` would fabricate a 0 onto every status-only PATCH.
-   */
-  printingCost?: number | undefined;
 }
 
 const orderSelect = 'id, customer, customer_id, due_date, status, amount, printing_cost, notes, is_custom, created_at, updated_at';
@@ -166,7 +169,7 @@ async function loadItems(supabase: SupabaseClient, orderIds: string[]): Promise<
   const rows = await loadInChunks(orderIds, async (chunk) => {
     const { data, error } = await supabase
       .from('order_items')
-      .select('order_id, inventory_item_id, design_id, name, quantity, unit_price, line_discount, print_type')
+      .select('order_id, inventory_item_id, design_id, name, quantity, unit_price, line_discount, print_type, printing_cost')
       .in('order_id', chunk)
       .order('id');
     if (error) {
@@ -190,6 +193,9 @@ async function loadItems(supabase: SupabaseClient, orderIds: string[]): Promise<
       // Absent on a line that is not printed — the column is nullable with no
       // default, and a legacy line predates it entirely.
       printType: row.print_type ? (String(row.print_type) as PrintType) : undefined,
+      // The line's own printing charge. The column is `not null default 0`, so a
+      // row read back through this mapper always carries a figure.
+      printingCost: Number(row.printing_cost ?? 0),
     });
     result.set(String(row.order_id), items);
   }
@@ -443,10 +449,6 @@ export async function createOrder(supabase: SupabaseClient, input: OrderInput, a
     p_items: input.lineItems,
     p_customer_id: input.customerId ?? null,
     p_due_date: input.dueDate ?? null,
-    // The apparel printing charge, in currency. The RPC defaults it to 0, so a
-    // caller that predates the field writes a row carrying no printing charge
-    // rather than refusing the order.
-    p_printing_cost: input.printingCost ?? 0,
     // The RPC writes the `order.created` audit row itself, inside its own
     // transaction, so the row cannot be lost while the order survives. The branch
     // rides along in the helper's result: it is both the branch the order is filed
@@ -566,10 +568,8 @@ export async function updateOrder(
       p_actor_id: actorId,
       p_customer_id: input.customerId ?? existing.customerId ?? null,
       p_due_date: input.dueDate ?? existing.dueDate ?? null,
-      // Absent means "keep the figure the order already carries" — the RPC's
-      // `coalesce(p_printing_cost, printing_cost)` reads a null that way, and
-      // the service never fabricates a 0 onto an edit that did not mention it.
-      p_printing_cost: input.printingCost ?? existing.printingCost ?? null,
+      // The printing charge is no longer a parameter: the RPC derives it from
+      // the lines it is about to write, so there is nothing to merge or forward.
       p_expected_updated_at: expectedUpdatedAt,
       // `order.updated` is audited here, inside the transaction. The status-only
       // path below has no RPC, so it still audits from the route — see
@@ -589,7 +589,8 @@ export async function updateOrder(
   if (input.isCustom !== undefined) updates.is_custom = input.isCustom;
   if (input.customerId !== undefined) updates.customer_id = input.customerId ?? null;
   if (input.dueDate !== undefined) updates.due_date = input.dueDate ?? null;
-  if (input.printingCost !== undefined) updates.printing_cost = input.printingCost;
+  // No printing_cost here: the figure is derived from the order's lines by the
+  // RPC, so the only way to change it is the line-item path, which rewrites them.
 
   /*
    * Anything other than the status is a content edit, and content is frozen once

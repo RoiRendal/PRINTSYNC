@@ -33,7 +33,6 @@ function renderCart(
     posMode?: 'retail' | 'custom';
     dueDate?: string;
     cartDiscount?: number;
-    printingCost?: number;
     customerName?: string;
     cart?: CartItem[];
     designs?: Design[];
@@ -49,7 +48,8 @@ function renderCart(
     onCustomerIdChange: vi.fn(),
     onOrderNotesChange: vi.fn(),
     onOpenDesignSelector: vi.fn(),
-    onPrintingCostChange: vi.fn(),
+    onSetLinePrintingCost: vi.fn(),
+    onRemoveFromCart: vi.fn(),
   };
   render(
     <POSCart
@@ -64,7 +64,6 @@ function renderCart(
       dueDate={overrides.dueDate ?? ''}
       cartDiscount={overrides.cartDiscount ?? 0}
       vatRatePercent={0}
-      printingCost={overrides.printingCost ?? 0}
       totals={overrides.totals ?? emptyTotals}
       currencySymbol="₱"
       onCartDiscountChange={vi.fn()}
@@ -74,7 +73,6 @@ function renderCart(
       onSetLinePrice={vi.fn()}
       onSetLineDiscount={vi.fn()}
       onSetPrintType={vi.fn()}
-      onRemoveFromCart={vi.fn()}
       {...handlers}
     />,
   );
@@ -358,38 +356,29 @@ describe('POSCart — the discount field is always open', () => {
  * that ADDS to the sale. Two behaviours matter beyond "it renders" — it is a
  * custom-order field, and a live charge must never be hidden behind the fold.
  */
-describe('POSCart — the printing charge', () => {
-  it('offers the field on a custom order, with the value the page holds', () => {
-    renderCart(null, { printingCost: 350 });
-
-    // A live charge forces the breakdown open, so no "Details" click is needed.
-    expect(screen.getByRole('spinbutton', { name: 'Printing cost' })).toHaveValue(350);
-  });
-
-  it('reports what the cashier types', () => {
-    const { onPrintingCostChange } = renderCart(null);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Details' }));
-    fireEvent.change(screen.getByRole('spinbutton', { name: 'Printing cost' }), {
-      target: { value: '250' },
+describe('POSCart — the printing charge is a read-only sum', () => {
+  /*
+   * The charge is typed per line in Item Details; this footer's job is to SHOW
+   * the sum, the same way it shows Line discounts. An editable field here would
+   * be a second place to set the same money.
+   */
+  it('shows the summed charge as a read-only line, not a field', () => {
+    renderCart(null, {
+      totals: { ...emptyTotals, printingCost: 350, total: 392 },
     });
 
-    expect(onPrintingCostChange).toHaveBeenCalledWith(250);
+    // A live charge forces the breakdown open, so no "Details" click is needed.
+    expect(screen.getByText('Printing cost')).toBeInTheDocument();
+    expect(screen.getByText('+₱350.00')).toBeInTheDocument();
+    expect(screen.queryByRole('spinbutton', { name: 'Printing cost' })).not.toBeInTheDocument();
   });
 
-  it('floors a cleared or non-numeric entry at zero rather than sending NaN', () => {
-    const { onPrintingCostChange } = renderCart(null);
+  it('prints nothing when no line carries a charge', () => {
+    renderCart(null);
 
     fireEvent.click(screen.getByRole('button', { name: 'Details' }));
-    const field = screen.getByRole('spinbutton', { name: 'Printing cost' });
 
-    fireEvent.change(field, { target: { value: '' } });
-    fireEvent.change(field, { target: { value: 'abc' } });
-
-    // A charge the cashier cannot see a number for must not become NaN and take
-    // the total with it.
-    expect(onPrintingCostChange).toHaveBeenNthCalledWith(1, 0);
-    expect(onPrintingCostChange).toHaveBeenNthCalledWith(2, 0);
+    expect(screen.queryByText('Printing cost')).not.toBeInTheDocument();
   });
 
   /*
@@ -398,24 +387,10 @@ describe('POSCart — the printing charge', () => {
    */
   it('forces the breakdown open while a charge is on the sale', () => {
     renderCart(null, {
-      printingCost: 350,
       totals: { ...emptyTotals, printingCost: 350, total: 392 },
     });
 
     expect(screen.queryByRole('button', { name: 'Details' })).not.toBeInTheDocument();
-    expect(screen.getByRole('spinbutton', { name: 'Printing cost' })).toBeInTheDocument();
-  });
-
-  it('is not offered on a counter sale', () => {
-    renderCart(null, { posMode: 'retail' });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Details' }));
-
-    // A retail sale has no printing step, so the field would only invite a value
-    // the sale RPC has nowhere to store.
-    expect(screen.queryByRole('spinbutton', { name: 'Printing cost' })).not.toBeInTheDocument();
-    // The two fields that DO belong to a counter sale are still there.
-    expect(screen.getByRole('spinbutton', { name: 'Cart discount' })).toBeInTheDocument();
-    expect(screen.getByRole('spinbutton', { name: 'VAT rate' })).toBeInTheDocument();
+    expect(screen.getByText('Printing cost')).toBeInTheDocument();
   });
 });

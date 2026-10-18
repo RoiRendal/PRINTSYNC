@@ -16,11 +16,14 @@ export interface CartTotals {
   discount: number;
   afterDiscount: number;
   /**
-   * The apparel printing charge the cashier typed, in currency.
+   * The apparel printing charge this job carries, in currency — the SUM of the
+   * per-line charges.
    *
-   * A charge for the printing service on top of the items, not a deduction. It
-   * joins the taxable base before VAT is worked out, so a printing charge is
-   * taxed the same way the goods it applies to are.
+   * A charge for the printing service, added on top of the items rather than
+   * deducted from them. It joins the taxable base before VAT is worked out, so a
+   * printing charge is taxed the same way the goods it applies to are. Per line
+   * because one job can mix a sublimated jersey and a DTF-printed shirt; the
+   * order's own figure is this sum, computed here and re-derived by the RPC.
    */
   printingCost: number;
   tax: number;
@@ -58,34 +61,29 @@ export interface CartTotals {
  * A printing charge is part of what the customer pays, so it joins the taxable
  * base:
  *
- *     net   = subtotal − discount + printingCost
- *     tax   = net × (rate / 100)
- *     total = net + tax
+ *     printing = Σ(line printingCost)
+ *     net      = subtotal − discount + printing
+ *     tax      = net × (rate / 100)
+ *     total    = net + tax
  *
  * It is a CUSTOM-order field: a counter sale sells stock off the shelf and has
- * no printing step, so the page passes 0 in retail mode. That is also what keeps
- * this hook compatible with the retail sale RPC, whose equation above has no
- * printing term — a retail cart with a non-zero charge would be a cart the
- * server refuses, and the page never builds one.
+ * no printing step, and only Custom mode offers the field — so a retail cart's
+ * sum is always zero and this hook stays compatible with the retail sale RPC,
+ * whose equation above has no printing term.
  *
  * An order carries the total as `amount`, so the order RPC needs no arithmetic
  * of its own: whatever this hook says the order is worth is what the customer is
  * quoted, and the printing charge is inside it.
  */
-export function useCartTotals(
-  cart: CartItem[],
-  cartDiscount: number,
-  vatRatePercent: number,
-  printingCost: number,
-): CartTotals {
+export function useCartTotals(cart: CartItem[], cartDiscount: number, vatRatePercent: number): CartTotals {
   return useMemo(() => {
     const subtotal = cart.reduce((acc, item) => acc + item.price * item.qty, 0);
     const lineDiscounts = cart.reduce((acc, item) => acc + (item.lineDiscount ?? 0), 0);
+    const printingCost = cart.reduce((acc, item) => acc + (item.printingCost ?? 0), 0);
     const typed = Math.max(0, cartDiscount);
     const discount = Math.min(typed + lineDiscounts, subtotal);
     const afterDiscount = Math.max(0, subtotal - discount);
-    const printing = Math.max(0, Number.isFinite(printingCost) ? printingCost : 0);
-    const net = afterDiscount + printing;
+    const net = afterDiscount + printingCost;
     const rate = Math.max(0, vatRatePercent);
     const tax = net * (rate / 100);
     const total = net + tax;
@@ -95,10 +93,10 @@ export function useCartTotals(
       cartDiscount: typed,
       discount,
       afterDiscount,
-      printingCost: printing,
+      printingCost,
       tax,
       total,
       vatRatePercent: rate,
     };
-  }, [cart, cartDiscount, vatRatePercent, printingCost]);
+  }, [cart, cartDiscount, vatRatePercent]);
 }

@@ -313,44 +313,80 @@ describe('usePOSCart', () => {
     });
   });
 
-  describe('the printing charge', () => {
-    it('starts at zero, because a job only carries one when it is typed', () => {
+  describe('setLinePrintingCost', () => {
+    it('types a charge onto ONE line without touching the others', () => {
       const { result } = renderCart();
 
-      expect(result.current.printingCost).toBe(0);
+      act(() => result.current.addToCart(PAPER, 'custom'));
+      act(() => result.current.addToCart(STAPLER, 'custom'));
+      act(() => result.current.setLinePrintingCost(1, 150));
+
+      expect(result.current.cart.map((item) => item.printingCost)).toEqual([undefined, 150]);
     });
 
-    it('keeps the figure the cashier types', () => {
+    it('floors a non-finite entry at zero rather than inverting it', () => {
       const { result } = renderCart();
 
-      act(() => result.current.setPrintingCost(350));
+      act(() => result.current.addToCart(PAPER, 'custom'));
 
-      expect(result.current.printingCost).toBe(350);
+      /*
+       * On a line with no charge, a bogus entry is a NO-OP: 0 is already the
+       * floor, and writing a key whose value means nothing is the ghost the
+       * other per-line setters exist to avoid.
+       */
+      act(() => result.current.setLinePrintingCost(0, -350));
+      expect('printingCost' in (result.current.cart[0] ?? {})).toBe(false);
+
+      // On a line that CARRIES a charge, the floor takes it off rather than
+      // letting a negative figure invert the sale.
+      act(() => result.current.setLinePrintingCost(0, 350));
+      act(() => result.current.setLinePrintingCost(0, Number.NaN));
+      expect(result.current.cart[0]?.printingCost).toBe(0);
+    });
+
+    it('lets an explicit zero REPLACE a typed charge — `??`, never `||`', () => {
+      const { result } = renderCart();
+
+      act(() => result.current.addToCart(PAPER, 'custom'));
+      act(() => result.current.setLinePrintingCost(0, 350));
+      act(() => result.current.setLinePrintingCost(0, 0));
+
+      // Zeroing a charge must land as 0, not keep the old figure: a cashier who
+      // mistyped the cost has to be able to take it off again.
+      expect(result.current.cart[0]?.printingCost).toBe(0);
+    });
+
+    it('leaves the line object alone when the value does not change', () => {
+      const { result } = renderCart();
+
+      act(() => result.current.addToCart(PAPER, 'custom'));
+      act(() => result.current.setLinePrintingCost(0, 350));
+      const before = result.current.cart[0];
+
+      act(() => result.current.setLinePrintingCost(0, 350));
+
+      // Identity is what keeps a no-op from re-rendering the panel, the same
+      // rule the price and discount setters follow.
+      expect(result.current.cart[0]).toBe(before);
     });
 
     /*
-     * The charge is money, so it must not survive into the next customer's sale.
-     * Reset and a mode switch are the two paths that empty the basket, and both
-     * already clear the discount — this is the same rule, not a new one.
+     * The charge lives on the LINE, so it leaves with the line. Reset and a mode
+     * switch empty the basket, which is where a typed charge would otherwise
+     * leak onto the next customer's sale.
      */
-    it('is cleared by Reset', () => {
+    it('is cleared by Reset and by a mode switch, because the line is', () => {
       const { result } = renderCart();
 
       act(() => result.current.addToCart(PAPER, 'custom'));
-      act(() => result.current.setPrintingCost(350));
+      act(() => result.current.setLinePrintingCost(0, 350));
       act(() => result.current.resetCart());
-
-      expect(result.current.printingCost).toBe(0);
-    });
-
-    it('is cleared when the till switches mode', () => {
-      const { result } = renderCart();
+      expect(result.current.cart).toEqual([]);
 
       act(() => result.current.addToCart(PAPER, 'custom'));
-      act(() => result.current.setPrintingCost(350));
+      act(() => result.current.setLinePrintingCost(0, 350));
       act(() => result.current.resetForModeSwitch());
-
-      expect(result.current.printingCost).toBe(0);
+      expect(result.current.cart).toEqual([]);
     });
   });
 
@@ -459,13 +495,12 @@ describe('usePOSCart', () => {
       ]);
     });
 
-    it('restores the printing charge and each line’s process', () => {
+    it('restores each line’s printing charge and process', () => {
       const { result } = renderCart();
       const order = makeOrder({
         amount: 850,
-        printingCost: 350,
         lineItems: [
-          { itemId: 'item-1', name: 'Glossy Paper A4', quantity: 1, unitPrice: 500, lineDiscount: 0, printType: 'sublimation' },
+          { itemId: 'item-1', name: 'Glossy Paper A4', quantity: 1, unitPrice: 500, lineDiscount: 0, printType: 'sublimation', printingCost: 350 },
           { itemId: 'item-2', name: 'Stapler', quantity: 1, unitPrice: 0, lineDiscount: 0 },
         ],
       });
@@ -478,7 +513,7 @@ describe('usePOSCart', () => {
        * process has the same failure mode: the shop floor would read a ticket
        * that no longer names the machine.
        */
-      expect(result.current.printingCost).toBe(350);
+      expect(result.current.cart.map((item) => item.printingCost)).toEqual([350, 0]);
       expect(result.current.cart.map((item) => item.printType)).toEqual(['sublimation', undefined]);
     });
 

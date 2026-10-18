@@ -52,6 +52,15 @@ export interface CartItem extends InventoryItem {
    */
   lineDiscount?: number;
   /**
+   * The apparel printing charge for this line, in currency.
+   *
+   * Per line, alongside the print type: one job can mix a sublimated jersey and
+   * a DTF-printed shirt, and each line carries its own cost. The order's figure
+   * is the sum of these, computed by the RPC, so it can never disagree with the
+   * lines it came from.
+   */
+  printingCost?: number;
+  /**
    * Which apparel printing process this line runs on, or absent for a line that
    * is not printed.
    *

@@ -64,10 +64,10 @@ const ORDER_ROW = {
 };
 
 const ITEM_ROWS = [
-  // The Banner line names a process; the Sticker line does not, which is the
-  // shape of a line that is not printed.
-  { order_id: 'order-1', inventory_item_id: 'inv-1', design_id: null, name: 'Banner', quantity: 2, unit_price: 150, print_type: 'sublimation' },
-  { order_id: 'order-1', inventory_item_id: null, design_id: 'design-1', name: 'Sticker', quantity: 3, unit_price: 50, print_type: null },
+  // The Banner line names a process and carries a printing charge; the Sticker
+  // line does neither, which is the shape of a line that is not printed.
+  { order_id: 'order-1', inventory_item_id: 'inv-1', design_id: null, name: 'Banner', quantity: 2, unit_price: 150, print_type: 'sublimation', printing_cost: 350 },
+  { order_id: 'order-1', inventory_item_id: null, design_id: 'design-1', name: 'Sticker', quantity: 3, unit_price: 50, print_type: null, printing_cost: 0 },
 ];
 
 const PAYMENT_ROWS = [
@@ -155,9 +155,12 @@ describe('orders.service', () => {
       // `printType` is the opposite: it has no default, because a line that is
       // not printed has no process to name. The Banner row names one, the
       // Sticker row does not, and both spellings must survive the mapper.
+      // `printingCost` is per line since 20261018000300 — the column is
+      // `not null default 0`, so a line always reads a figure and an absent
+      // column (a legacy row) reads 0 rather than undefined.
       assert.deepEqual(order.lineItems, [
-        { itemId: 'inv-1', designId: undefined, name: 'Banner', quantity: 2, unitPrice: 150, lineDiscount: 0, printType: 'sublimation' },
-        { itemId: undefined, designId: 'design-1', name: 'Sticker', quantity: 3, unitPrice: 50, lineDiscount: 0, printType: undefined },
+        { itemId: 'inv-1', designId: undefined, name: 'Banner', quantity: 2, unitPrice: 150, lineDiscount: 0, printType: 'sublimation', printingCost: 350 },
+        { itemId: undefined, designId: 'design-1', name: 'Sticker', quantity: 3, unitPrice: 50, lineDiscount: 0, printType: undefined, printingCost: 0 },
       ] satisfies OrderLineItem[]);
     });
 
@@ -410,15 +413,19 @@ describe('orders.service', () => {
       assert.equal(rpcPayload.p_created_by, 'actor-1');
       assert.equal(rpcPayload.p_customer_id, null);
       assert.equal(rpcPayload.p_due_date, null);
-      // A caller that predates the printing charge writes 0, never null: the
-      // column is `not null`, and "no charge" is a figure.
-      assert.equal(rpcPayload.p_printing_cost, 0);
+      /*
+       * No order-level printing charge on the wire. Since 20261018000300 the RPC
+       * derives it from the lines, so a parameter would be a second source for
+       * the same number — and an order whose header disagreed with its lines is
+       * exactly the figure the receipt cannot explain.
+       */
+      assert.equal('p_printing_cost' in rpcPayload, false);
       // The branch the order is filed under, and the branch whose stock it
       // reserves. Required by the RPC as of 20261002000400.
       assert.equal(rpcPayload.p_branch_id, BRANCH);
     });
 
-    it('forwards the printing charge and the per-line process', async () => {
+    it('forwards the per-line printing charge and process', async () => {
       const db = createFakeSupabase();
       db.queueRpc('create_order_with_items', { data: { id: 'order-1' } });
       queueOrderSingle(db);
@@ -429,25 +436,23 @@ describe('orders.service', () => {
         {
           customer: 'Acme Print Co',
           lineItems: [
-            { name: 'Jersey', quantity: 1, unitPrice: 500, lineDiscount: 0, printType: 'dtf' },
+            { name: 'Jersey', quantity: 1, unitPrice: 500, lineDiscount: 0, printType: 'dtf', printingCost: 350 },
           ],
           amount: 850,
-          printingCost: 350,
         },
         'actor-1',
         BRANCH,
       );
 
       const rpcPayload = db.lastCall('create_order_with_items')?.payload as Record<string, unknown>;
-      assert.equal(rpcPayload.p_printing_cost, 350);
       /*
-       * The process rides inside the line item, not as a parameter of its own:
-       * one order can mix processes, so it is a property of the line. Asserting
-       * the whole array (rather than a property of element 0) also pins that
-       * nothing else was rewritten on the way through.
+       * Both ride inside the line item, not as parameters of their own: one order
+       * can mix processes and charge them differently, so both are properties of
+       * the line. Asserting the whole array (rather than a property of element 0)
+       * also pins that nothing else was rewritten on the way through.
        */
       assert.deepEqual(rpcPayload.p_items, [
-        { name: 'Jersey', quantity: 1, unitPrice: 500, lineDiscount: 0, printType: 'dtf' },
+        { name: 'Jersey', quantity: 1, unitPrice: 500, lineDiscount: 0, printType: 'dtf', printingCost: 350 },
       ]);
     });
 
@@ -545,16 +550,15 @@ describe('orders.service', () => {
       assert.equal(rpcPayload.p_is_custom, true);
       assert.equal(rpcPayload.p_customer_id, 'customer-1');
       assert.equal(rpcPayload.p_due_date, '2026-09-30');
-      // Absent from the edit, so the stored figure is carried through — the
-      // same rule every other optional field follows. It is the RPC's
-      // `coalesce` that reads a null as "keep", so the service must send the
-      // existing value rather than a fabricated 0.
-      assert.equal(rpcPayload.p_printing_cost, 0);
+      // No order-level printing charge on an edit either: the RPC re-derives it
+      // from the replacement lines, so the header follows the lines rather than
+      // being merged alongside them.
+      assert.equal('p_printing_cost' in rpcPayload, false);
       // The stock the replacement reserves is the caller's branch's.
       assert.equal(rpcPayload.p_branch_id, BRANCH);
     });
 
-    it('forwards a changed printing charge on an edit', async () => {
+    it('forwards a changed per-line printing charge on an edit', async () => {
       const db = createFakeSupabase();
       queueOrderSingle(db);
       queueShopTimeZone(db);
@@ -565,8 +569,7 @@ describe('orders.service', () => {
         db.client,
         'order-1',
         {
-          lineItems: [{ name: 'Jersey', quantity: 1, unitPrice: 500, lineDiscount: 0, printType: 'sublimation' }],
-          printingCost: 350,
+          lineItems: [{ name: 'Jersey', quantity: 1, unitPrice: 500, lineDiscount: 0, printType: 'sublimation', printingCost: 350 }],
         },
         'actor-1',
         version,
@@ -574,11 +577,8 @@ describe('orders.service', () => {
       );
 
       const rpcPayload = db.lastCall('replace_order_with_items')?.payload as Record<string, unknown>;
-      // The service merges with `??`, not `||`: an explicit 0 must reach the
-      // RPC as 0, or zeroing a charge would silently keep the old figure.
-      assert.equal(rpcPayload.p_printing_cost, 350);
       assert.deepEqual(rpcPayload.p_items, [
-        { name: 'Jersey', quantity: 1, unitPrice: 500, lineDiscount: 0, printType: 'sublimation' },
+        { name: 'Jersey', quantity: 1, unitPrice: 500, lineDiscount: 0, printType: 'sublimation', printingCost: 350 },
       ]);
     });
 
@@ -671,13 +671,12 @@ describe('orders.service', () => {
       queueOrderSingle(db);
       queueShopTimeZone(db);
 
-      await updateOrder(db.client, 'order-1', { customerId: 'customer-2', dueDate: '2026-10-01', isCustom: false, printingCost: 350 }, 'actor-1', version, BRANCH);
+      await updateOrder(db.client, 'order-1', { customerId: 'customer-2', dueDate: '2026-10-01', isCustom: false }, 'actor-1', version, BRANCH);
 
       assert.deepEqual(db.lastCall('orders', 'update')?.payload, {
         is_custom: false,
         customer_id: 'customer-2',
         due_date: '2026-10-01',
-        printing_cost: 350,
       });
     });
 

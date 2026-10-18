@@ -231,10 +231,10 @@ describe('a custom order', () => {
    * re-openable: the charge is inside `amount` and is also stored on its own, so
    * a reopen can explain the total, and each line names the machine it runs on.
    */
-  it('carries the printing charge and each line’s process onto the order', async () => {
+  it('carries the per-line printing charge and process onto the order', async () => {
     const { result, mocks } = renderCheckout({
       posMode: 'custom',
-      cart: [makeCartItem({ id: 'item-1', name: 'Jersey', price: 500, qty: 1, printType: 'dtf' })],
+      cart: [makeCartItem({ id: 'item-1', name: 'Jersey', price: 500, qty: 1, printType: 'dtf', printingCost: 350 })],
       totals: makeTotals({ subtotal: 500, afterDiscount: 500, printingCost: 350, tax: 102, total: 952 }),
     });
 
@@ -243,13 +243,19 @@ describe('a custom order', () => {
     });
 
     const payload = mocks.addOrder.mock.calls[0][0] as CreateOrder;
-    expect(payload.printingCost).toBe(350);
+    /*
+     * The charge rides on the LINE; the order's own figure is derived by the
+     * RPC as the sum of these, so there is deliberately no order-level field on
+     * the payload for a second source to disagree with.
+     */
+    expect('printingCost' in payload).toBe(false);
     // The charge is already inside the amount the order is filed with.
     expect(payload.amount).toBe(952);
     expect(payload.lineItems[0]?.printType).toBe('dtf');
+    expect(payload.lineItems[0]?.printingCost).toBe(350);
   });
 
-  it('sends a line with no process without the field, not with a placeholder', async () => {
+  it('sends a line with no process or charge without the fields, not with placeholders', async () => {
     const { result, mocks } = renderCheckout({ posMode: 'custom' });
 
     await act(async () => {
@@ -258,7 +264,9 @@ describe('a custom order', () => {
 
     const payload = mocks.addOrder.mock.calls[0][0] as CreateOrder;
     expect(payload.lineItems[0]?.printType).toBeUndefined();
-    expect(payload.printingCost).toBe(0);
+    // The charge defaults to 0 on the wire — a line costs nothing until typed,
+    // and 0 is a figure, not a missing one.
+    expect(payload.lineItems[0]?.printingCost).toBe(0);
   });
 });
 

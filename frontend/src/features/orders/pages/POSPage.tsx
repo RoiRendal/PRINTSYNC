@@ -48,7 +48,6 @@ export default function POS() {
     cart,
     cartDiscount,
     vatRatePercent,
-    printingCost,
     customerName,
     customerId,
     orderNotes,
@@ -89,13 +88,7 @@ export default function POS() {
   // follows, in the order the inventory reports it.
   const categories = [ALL_CATEGORIES, ...new Set(inventory.map(item => item.category))];
   const filteredProducts = useFilteredProducts(inventory, searchTerm, activeCategory);
-  /*
-   * The printing charge is a custom-order figure, so retail arithmetic gets a
-   * literal zero rather than the stored value. The two must not be able to
-   * disagree: the retail sale RPC's equation has no printing term, and a cart
-   * that carried one into retail mode would be a sale the server refuses.
-   */
-  const totals = useCartTotals(cart, cartDiscount, vatRatePercent, posMode === 'custom' ? printingCost : 0);
+  const totals = useCartTotals(cart, cartDiscount, vatRatePercent);
 
   /**
    * Identifies what is being sold, so a change in the cart can be told apart from
@@ -337,7 +330,6 @@ export default function POS() {
             dueDate={dueDate}
             cartDiscount={cartDiscount}
             vatRatePercent={vatRatePercent}
-            printingCost={printingCost}
             totals={totals}
             currencySymbol={currencySymbol}
             onCustomerNameChange={basket.setCustomerName}
@@ -346,11 +338,11 @@ export default function POS() {
             onDueDateChange={basket.setDueDate}
             onCartDiscountChange={basket.setCartDiscount}
             onVatRatePercentChange={basket.setVatRatePercent}
-            onPrintingCostChange={basket.setPrintingCost}
             onUpdateQty={basket.updateQty}
             onSetQty={basket.setQty}
             onSetLinePrice={basket.setLinePrice}
             onSetLineDiscount={basket.setLineDiscount}
+            onSetLinePrintingCost={basket.setLinePrintingCost}
             onSetPrintType={basket.setPrintType}
             onRemoveFromCart={basket.removeFromCart}
             onOpenDesignSelector={basket.openDesignSelector}

@@ -153,7 +153,10 @@ function assertMoneyAndIdentityPairing(body: string, label: string, table: strin
     ['customer', 'p_customer'],
     ['amount', 'p_amount'],
     ['branch_id', 'p_branch_id'],
-    ['printing_cost', 'p_printing_cost'],
+    // Derived, not accepted: the sum of the lines' charges, accumulated in the
+    // item loop. A value here that is not that accumulator is a client-supplied
+    // figure sneaking back in, or another column's expression slipping a slot.
+    ['printing_cost', 'calculated_print_cost'],
   ];
   for (const [column, fragment] of expects) {
     const value = insert.pairing.get(column);
@@ -184,16 +187,16 @@ describe('the order RPCs write their columns in the order they name them', () =>
 
   /*
    * A guard nobody has watched fail is a guard nobody trusts. This rebuilds the
-   * shipped defect — the printing charge written one slot early, into branch_id's
-   * position — and insists the assertion above refuses it. If this ever passes,
-   * the positive test above is vacuous.
+   * shipped defect of the same shape — the printing figure written one slot
+   * early, into branch_id's position — and insists the assertion above refuses
+   * it. If this ever passes, the positive test above is vacuous.
    */
   it('refuses the defect it was written for', () => {
     const fixed = latestDefinition('create_order_with_items');
     const FIXED_ORDER = `    p_branch_id,
     public.next_document_number(p_branch_id, 'order'),
-    coalesce(p_printing_cost, 0)`;
-    const BROKEN_ORDER = `    coalesce(p_printing_cost, 0),
+    calculated_print_cost`;
+    const BROKEN_ORDER = `    calculated_print_cost,
     p_branch_id,
     public.next_document_number(p_branch_id, 'order')`;
 
@@ -208,14 +211,17 @@ describe('the order RPCs write their columns in the order they name them', () =>
     );
   });
 
-  it('pairs the same columns in the update RPC, which rewrites them by name', () => {
+  it('derives the same figure in the update RPC, which rewrites it by name', () => {
     const body = latestDefinition('replace_order_with_items');
     // This RPC rewrites the header with a named-column UPDATE, so the guard is
-    // the clause itself: a null means "keep the stored figure", which is the
-    // contract the service relies on when an edit omits the charge.
+    // the clause itself. Since 20261018000300 the figure is DERIVED from the new
+    // lines rather than read off a parameter: an edit that changes a line's
+    // charge therefore cannot leave the order's total behind it. The old
+    // `coalesce(p_printing_cost, printing_cost)` rule — a null keeping the stored
+    // figure — no longer applies, because there is no client figure to keep.
     assert.ok(
-      /printing_cost\s*=\s*coalesce\(p_printing_cost,\s*printing_cost\)/.test(body),
-      'replace_order_with_items must write printing_cost = coalesce(p_printing_cost, printing_cost) — a null keeps the stored figure',
+      /printing_cost\s*=\s*calculated_print_cost/.test(body),
+      'replace_order_with_items must write printing_cost = calculated_print_cost — the sum of the lines it is about to write',
     );
   });
 
@@ -228,8 +234,14 @@ describe('the order RPCs write their columns in the order they name them', () =>
         insert.values.length,
         `${functionName}.order_items: ${insert.columns.length} columns but ${insert.values.length} values`,
       );
-      // print_type was appended last on purpose; the value must follow it there.
-      assert.equal(insert.columns[insert.columns.length - 1], 'print_type');
+      // print_type and printing_cost were appended last on purpose; each value
+      // must follow its column there.
+      assert.equal(insert.columns[insert.columns.length - 1], 'printing_cost');
+      assert.ok(
+        (insert.pairing.get('printing_cost') ?? '').includes('item_print_cost'),
+        `${functionName}.order_items: printing_cost is written from "${insert.pairing.get('printing_cost')}"`,
+      );
+      assert.equal(insert.columns[insert.columns.length - 2], 'print_type');
       assert.ok(
         (insert.pairing.get('print_type') ?? '').includes('item_print_type'),
         `${functionName}.order_items: print_type is written from "${insert.pairing.get('print_type')}"`,

@@ -5,7 +5,7 @@ import type { CartItem, PrintType } from '../../types';
 import type { CartTotals } from '../../hooks/useCartTotals';
 import { Button, NumberField, SurfaceCard, Stepper } from '../../../../shared/components/ui';
 import { EmptyState } from '../../../../shared/components/feedback/EmptyState';
-import { POSItemDetails } from './POSItemDetails';
+import { POSItemDetailsModal } from './POSItemDetailsModal';
 import { POSOrderDetailsModal } from './POSOrderDetailsModal';
 import type { Customer } from '../../../customers/types';
 
@@ -27,11 +27,6 @@ interface POSCartProps {
   dueDate: string;
   cartDiscount: number;
   vatRatePercent: number;
-  /**
-   * The apparel printing charge typed for this job, in currency. Custom mode
-   * only — a counter sale has no printing step.
-   */
-  printingCost: number;
   totals: CartTotals;
   currencySymbol: string;
   onCustomerNameChange: (value: string) => void;
@@ -40,12 +35,13 @@ interface POSCartProps {
   onDueDateChange: (value: string) => void;
   onCartDiscountChange: (value: number) => void;
   onVatRatePercentChange: (value: number) => void;
-  onPrintingCostChange: (value: number) => void;
   onUpdateQty: (index: number, delta: number) => void;
   /** Sets one line's quantity outright, for the typed path. */
   onSetQty: (index: number, qty: number) => void;
   onSetLinePrice: (index: number, price: number) => void;
   onSetLineDiscount: (index: number, amount: number) => void;
+  /** Sets one line's apparel printing charge, in currency. */
+  onSetLinePrintingCost: (index: number, amount: number) => void;
   /** Sets one line's printing process, or clears it (`null` = no printing). */
   onSetPrintType: (index: number, printType: PrintType | null) => void;
   onRemoveFromCart: (index: number) => void;
@@ -84,7 +80,6 @@ export function POSCart({
   dueDate,
   cartDiscount,
   vatRatePercent,
-  printingCost,
   totals,
   currencySymbol,
   onCustomerNameChange,
@@ -93,11 +88,11 @@ export function POSCart({
   onDueDateChange,
   onCartDiscountChange,
   onVatRatePercentChange,
-  onPrintingCostChange,
   onUpdateQty,
   onSetQty,
   onSetLinePrice,
   onSetLineDiscount,
+  onSetLinePrintingCost,
   onSetPrintType,
   onRemoveFromCart,
   onOpenDesignSelector,
@@ -110,11 +105,11 @@ export function POSCart({
    * Which line is open in Item Details, if any.
    *
    * Owned here rather than by the page: it is a property of this panel's layout,
-   * not of the sale. `cart[selectedLine]` is read defensively below, so a line
-   * removed from under the view falls back to the list instead of rendering an
-   * empty detail — the index is only ever a pointer into `cart`, and the cart
-   * can change while the detail is open (the design modal, a background refresh
-   * of the catalogue).
+   * not of the sale. `cart[selectedLine]` is read defensively when the dialog
+   * renders, so a line removed from under an open dialog closes it instead of
+   * showing an empty detail — the index is only ever a pointer into `cart`, and
+   * the cart can change while the dialog is open (the design modal, a background
+   * refresh of the catalogue).
    */
   const [selectedLine, setSelectedLine] = useState<number | null>(null);
   const detailItem = selectedLine !== null ? cart[selectedLine] : undefined;
@@ -151,7 +146,7 @@ export function POSCart({
    * because the printing charge is the other direction — but the rule is the
    * same one, and it is about money the cashier must be able to see.
    */
-  const hasMoneyAdjustment = cartDiscount > 0 || totals.lineDiscounts > 0 || printingCost > 0;
+  const hasMoneyAdjustment = cartDiscount > 0 || totals.lineDiscounts > 0 || totals.printingCost > 0;
   /*
    * A live discount or printing charge forces the breakdown open, and the toggle
    * is not rendered while it does. Money that is currently being taken off a
@@ -266,28 +261,13 @@ export function POSCart({
 
       <div className="scrollbar-thin max-h-[60vh] space-y-2.5 overflow-y-auto px-4 pb-4 xl:max-h-none xl:min-h-0 xl:flex-1">
         {/*
-          One occupant at a time inside a fixed span — the list and Item Details
-          swap, they never stack. That is the mechanism ERPNext uses for its
-          right column, and it is why the panel's geometry does not move when
-          the cashier opens a line.
+          The list is always on screen. Tapping a name opens the line's details
+          in a DIALOG — the same way "Add customer" opens the job details — so
+          the row's less-frequent edits (rate, discount, print type, printing
+          cost) no longer displace the list, and the other lines stay exactly
+          where the cashier left them.
         */}
-        {detailItem ? (
-          <POSItemDetails
-            item={detailItem}
-            index={selectedLine as number}
-            designs={designs}
-            posMode={posMode}
-            currencySymbol={currencySymbol}
-            onUpdateQty={onUpdateQty}
-            onSetQty={onSetQty}
-            onSetLinePrice={onSetLinePrice}
-            onSetLineDiscount={onSetLineDiscount}
-            onSetPrintType={onSetPrintType}
-            onRemove={(idx) => { onRemoveFromCart(idx); setSelectedLine(null); }}
-            onOpenDesignSelector={onOpenDesignSelector}
-            onBack={() => setSelectedLine(null)}
-          />
-        ) : cart.length === 0 ? (
+        {cart.length === 0 ? (
           /*
            * One sentence, no glyph. The old pair of lines told the cashier what
            * to do and what the two modes are; the toolbar above already carries
@@ -476,27 +456,20 @@ export function POSCart({
               </div>
               {appliedDiscount > 0 && <div className="flex justify-between text-2xs tabular-nums text-ink-gray-6"><span className="font-regular">After discount</span><span className="text-ink-gray-8">{currencySymbol}{totals.afterDiscount.toFixed(2)}</span></div>}
               {/*
-                The printing charge — a charge for the apparel printing service,
-                added on top of the items and taxed with them.
+                The printing charge — what the apparel printing service costs on
+                this job, added on top of the items and taxed with them.
 
-                Custom mode only: a counter sale sells stock off the shelf and
-                has no printing step, so the field is not offered there and the
-                page keeps the figure at zero. It is the same shape as the
-                discount and VAT fields on purpose — the three money controls in
-                this breakdown should not need three different idioms.
+                Read-only here, like Line discounts above it: since the charge
+                became a per-line figure it is typed on each line in Item
+                Details, and listing the sum is what stops this footer from
+                looking like a second place to set it. A custom job carries no
+                charge until a line has one, so the row is dropped entirely at
+                zero rather than printing a figure the cashier did not type.
               */}
-              {posMode === 'custom' && (
-                <div className="flex items-center justify-between gap-2 text-2xs tabular-nums text-ink-gray-6">
-                  <span className="shrink-0 font-regular">Printing cost ({currencySymbol})</span>
-                  <NumberField
-                    aria-label="Printing cost"
-                    min={0}
-                    className="w-28"
-                    inputClassName="pr-2 text-right tabular-nums text-2xs"
-                    value={String(printingCost)}
-                    onChange={(raw) => { const v = parseFloat(raw); onPrintingCostChange(Number.isFinite(v) ? Math.max(0, v) : 0); }}
-                    arrowSide="left"
-                  />
+              {totals.printingCost > 0 && (
+                <div className="flex justify-between text-2xs tabular-nums text-ink-gray-6">
+                  <span className="font-regular">Printing cost</span>
+                  <span className="text-ink-gray-8">+{currencySymbol}{totals.printingCost.toFixed(2)}</span>
                 </div>
               )}
               <div className="flex items-center justify-between gap-2 text-2xs tabular-nums text-ink-gray-6">
@@ -593,6 +566,30 @@ export function POSCart({
         onOrderNotesChange={onOrderNotesChange}
         onDueDateChange={onDueDateChange}
         onClose={() => setIsOrderDetailsOpen(false)}
+      />
+
+      {/*
+        The open line's details, in the same dialog pattern as the job details
+        above. `detailItem` is read defensively — a line removed from under an
+        open dialog makes it undefined, and the dialog closes itself rather than
+        showing a detail about nothing.
+      */}
+      <POSItemDetailsModal
+        isOpen={detailItem !== undefined}
+        item={detailItem}
+        index={selectedLine ?? 0}
+        designs={designs}
+        posMode={posMode}
+        currencySymbol={currencySymbol}
+        onUpdateQty={onUpdateQty}
+        onSetQty={onSetQty}
+        onSetLinePrice={onSetLinePrice}
+        onSetLineDiscount={onSetLineDiscount}
+        onSetLinePrintingCost={onSetLinePrintingCost}
+        onSetPrintType={onSetPrintType}
+        onOpenDesignSelector={onOpenDesignSelector}
+        onRemove={(idx) => { onRemoveFromCart(idx); setSelectedLine(null); }}
+        onClose={() => setSelectedLine(null)}
       />
     </SurfaceCard>
   );

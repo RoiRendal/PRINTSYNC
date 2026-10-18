@@ -17,14 +17,6 @@ export interface POSCartController {
   cartDiscount: number;
   /** Editable per sale, seeded from the shop's configured rate. */
   vatRatePercent: number;
-  /**
-   * The apparel printing charge typed for this job, in currency.
-   *
-   * Custom mode only — a counter sale has no printing step — and reset with the
-   * discount whenever the basket is emptied or the mode changes, so a charge
-   * cannot leak onto the next customer's sale.
-   */
-  printingCost: number;
   customerName: string;
   customerId: string | null;
   orderNotes: string;
@@ -56,7 +48,6 @@ export interface POSCartController {
   setDueDate: (date: string) => void;
   setCartDiscount: (discount: number) => void;
   setVatRatePercent: (rate: number) => void;
-  setPrintingCost: (cost: number) => void;
   addToCart: (product: InventoryItem, mode: PosMode) => void;
   removeFromCart: (cartIndex: number) => void;
   updateQty: (cartIndex: number, delta: number) => void;
@@ -93,6 +84,15 @@ export interface POSCartController {
    * discount, it is a negative line.
    */
   setLineDiscount: (cartIndex: number, amount: number) => void;
+  /**
+   * Sets one line's apparel printing charge, in currency.
+   *
+   * Per line like the print type: one job can mix a sublimated jersey and a
+   * DTF-printed shirt, and each carries its own cost. The job's charge is the
+   * sum of the lines', so there is no second figure to keep in step — the order
+   * RPC re-derives it from the same lines on the server.
+   */
+  setLinePrintingCost: (cartIndex: number, amount: number) => void;
   /**
    * Sets one line's printing process, or clears it.
    *
@@ -138,7 +138,6 @@ export function usePOSCart({ inventory, vatRate }: UsePOSCartOptions): POSCartCo
   const [cart, setCart] = useState<CartItem[]>([]);
   const [cartDiscount, setCartDiscount] = useState(0);
   const [vatRatePercent, setVatRatePercent] = useState(vatRate);
-  const [printingCost, setPrintingCost] = useState(0);
   const [customerName, setCustomerName] = useState('');
   const [customerId, setCustomerId] = useState<string | null>(null);
   const [orderNotes, setOrderNotes] = useState('');
@@ -308,6 +307,22 @@ export function usePOSCart({ inventory, vatRate }: UsePOSCartOptions): POSCartCo
     );
   }, []);
 
+  /**
+   * A printing charge is a money value, so it is clamped the way every other
+   * money input in the cart is: never negative, never NaN. Unlike a discount it
+   * has no upper clamp — a charge is money ADDED for a service, and capping it
+   * would be the till presuming to know the shop's price.
+   */
+  const setLinePrintingCost = useCallback((cartIndex: number, amount: number) => {
+    setCart((previous) =>
+      previous.map((item, idx) => {
+        if (idx !== cartIndex) return item;
+        const next = Number.isFinite(amount) ? Math.max(0, amount) : 0;
+        return (item.printingCost ?? 0) === next ? item : { ...item, printingCost: next };
+      }),
+    );
+  }, []);
+
   const openDesignSelector = useCallback((cartIndex: number) => {
     setCurrentItemToDesign(cartIndex.toString());
     setIsDesignModalOpen(true);
@@ -375,12 +390,16 @@ export function usePOSCart({ inventory, vatRate }: UsePOSCartOptions): POSCartCo
           // "no discount" the column defaults to.
           lineDiscount: lineItem.lineDiscount ?? 0,
           /*
-           * The process the order was saved with, so reopening a job shows what
-           * the shop floor is actually running. Absent on a line that was never
-           * printed — and on every line of an order written before the field
-           * existed, which is the same "no printing" the picker shows.
+           * The process and charge the order was saved with, so reopening a job
+           * shows what the shop floor is actually running and what it costs.
+           * Absent on a line that was never printed — and on every line of an
+           * order written before the fields existed, which is the same "no
+           * printing" the picker shows. Without them, reopening a job would
+           * show a total missing the charge — and saving it would then write
+           * the smaller total back over the order, silently under-charging it.
            */
           printType: lineItem.printType,
+          printingCost: lineItem.printingCost ?? 0,
           isCustom: true,
           designId: lineItem.designId,
           notes: order.notes,
@@ -397,12 +416,6 @@ export function usePOSCart({ inventory, vatRate }: UsePOSCartOptions): POSCartCo
      * it. An order with no due date hydrates to `''`, which is "none set".
      */
     setDueDate(order.dueDate ?? '');
-    /*
-     * The printing charge the order was rung up with. Without this, reopening a
-     * job would show a total missing the charge — and saving it would then write
-     * the smaller total back over the order, silently under-charging it.
-     */
-    setPrintingCost(order.printingCost ?? 0);
     setCart(hydratedCart);
     setEditingOrderId(order.id);
     setEditingOrderVersion(order.updatedAt);
@@ -414,7 +427,6 @@ export function usePOSCart({ inventory, vatRate }: UsePOSCartOptions): POSCartCo
     setEditingOrderVersion(null);
     setCartDiscount(0);
     setVatRatePercent(vatRate);
-    setPrintingCost(0);
     setCustomerId(null);
     setDueDate('');
   }, [vatRate]);
@@ -423,7 +435,6 @@ export function usePOSCart({ inventory, vatRate }: UsePOSCartOptions): POSCartCo
     setCart([]);
     setCartDiscount(0);
     setVatRatePercent(vatRate);
-    setPrintingCost(0);
     setCustomerId(null);
     setDueDate('');
   }, [vatRate]);
@@ -442,7 +453,6 @@ export function usePOSCart({ inventory, vatRate }: UsePOSCartOptions): POSCartCo
     cart,
     cartDiscount,
     vatRatePercent,
-    printingCost,
     customerName,
     customerId,
     orderNotes,
@@ -456,13 +466,13 @@ export function usePOSCart({ inventory, vatRate }: UsePOSCartOptions): POSCartCo
     setDueDate,
     setCartDiscount,
     setVatRatePercent,
-    setPrintingCost,
     addToCart,
     removeFromCart,
     updateQty,
     setQty,
     setLinePrice,
     setLineDiscount,
+    setLinePrintingCost,
     setPrintType,
     openDesignSelector,
     selectDesignForItem,

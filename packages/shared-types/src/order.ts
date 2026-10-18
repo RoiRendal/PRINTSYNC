@@ -36,6 +36,17 @@ export interface OrderLineItem {
    */
   lineDiscount?: number;
   /**
+   * The apparel printing charge for THIS line, in currency, or absent for a line
+   * that carries none.
+   *
+   * Per line like the print type, because the two answer the same question at the
+   * same level: one job can mix a sublimated jersey and a DTF-printed shirt, and
+   * each is its own line with its own cost. The order's `printingCost` is the sum
+   * of these — computed by the order RPC rather than sent by the caller, so the
+   * order's figure can never disagree with the lines it came from.
+   */
+  printingCost?: number;
+  /**
    * Which printing process this line runs on, or absent for a line that is not
    * printed (a plain stock line, or a legacy order from before the field
    * existed). Per line rather than per order because one job can mix processes:
@@ -87,13 +98,15 @@ export interface Order {
   notes: string;
   isCustom: boolean;
   /**
-   * The apparel printing charge carried by this order, in currency.
+   * The apparel printing charge this order carries, in currency.
    *
    * A charge to the customer for the printing service itself, on top of the
-   * items — the figure the cashier types beside the discount and the VAT rate
-   * in the till's money breakdown. It is part of the taxable base and of
-   * `amount`, which is why an order read back carries the same figure that was
-   * rung up.
+   * items — the figure the cashier types per line in the till, beside the line's
+   * print type. This field is the SUM of the lines' charges, and the order RPC
+   * computes it from them rather than accepting it from the caller, so an order's
+   * figure can never disagree with its own lines. It is part of the taxable base
+   * and of `amount`, which is why an order read back carries the same figure that
+   * was rung up.
    *
    * Optional because the column defaults to 0 and an order predating the field
    * reads as "no printing charge" rather than "unknown". The API always returns

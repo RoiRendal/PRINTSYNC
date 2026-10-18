@@ -1,4 +1,4 @@
-import { CheckCircle2, ChevronLeft, Edit, RotateCw, Trash2 } from '../../../../shared/components/ui/icons';
+import { RotateCw } from '../../../../shared/components/ui/icons';
 import type { Design } from '../../../designs/types';
 import type { CartItem, PrintType } from '../../types';
 import { Button, Label, NumberField, Select, Stepper } from '../../../../shared/components/ui';
@@ -17,32 +17,26 @@ export interface POSItemDetailsProps {
   onSetQty: (index: number, qty: number) => void;
   onSetLinePrice: (index: number, price: number) => void;
   onSetLineDiscount: (index: number, amount: number) => void;
+  /** Sets this line's apparel printing charge, in currency. */
+  onSetLinePrintingCost: (index: number, amount: number) => void;
   /** Sets this line's printing process, or clears it (`null` = no printing). */
   onSetPrintType: (index: number, printType: PrintType | null) => void;
   onRemove: (index: number) => void;
   onOpenDesignSelector: (index: number) => void;
-  onBack: () => void;
 }
 
 /**
- * One cart line, on its own.
+ * One cart line, on its own — reached through `POSItemDetailsModal`.
  *
  * ERPNext reaches this by tapping a row (`.item-details-container`), and the
  * point of the surface there is to give the row's less-frequent edits a place
- * with room: quantity, rate, and remove. This is the same idea with the same
- * three fields — quantity, **rate**, and remove.
- *
- * What is deliberately absent: a per-line **discount**. ERPNext has one, and the
- * plan called for it, but `order_items` has no discount column and the sale RPC
- * takes none, so a per-line discount could only ever live in the browser. It
- * would show on the receipt and vanish from the record the moment the order was
- * reopened — the cart would re-derive the total from lines that no longer carry
- * it. A control that silently loses money data is worse than no control, so it
- * is not here until the column exists.
+ * with room: quantity, rate, discount, and — for an apparel job — the printing
+ * process and its cost.
  *
  * The row itself keeps its inline −/+ stepper. That is the one edit a cashier
- * makes constantly, and this screen is one click further away on purpose — it is
- * for the edits you make deliberately, not the ones you make forty times an hour.
+ * makes constantly, and this surface is one click further away on purpose — it
+ * is for the edits you make deliberately, not the ones you make forty times an
+ * hour.
  */
 export function POSItemDetails({
   item,
@@ -54,10 +48,10 @@ export function POSItemDetails({
   onSetQty,
   onSetLinePrice,
   onSetLineDiscount,
+  onSetLinePrintingCost,
   onSetPrintType,
   onRemove,
   onOpenDesignSelector,
-  onBack,
 }: POSItemDetailsProps) {
   const design = item.designId ? designs.find((d) => d.id === item.designId) : undefined;
   const image = design?.imageUrl ?? item.imageUrl;
@@ -76,15 +70,6 @@ export function POSItemDetails({
      * till is a control that gets missed.
      */
     <div className="flex flex-col gap-3">
-      <button
-        type="button"
-        onClick={onBack}
-        className="flex cursor-pointer items-center gap-1.5 self-start text-2xs font-regular text-ink-gray-6 hover:text-ink-gray-8"
-      >
-        <ChevronLeft className="h-3 w-3" aria-hidden="true" />
-        Back to cart
-      </button>
-
       {/*
         Image and name share a row rather than stacking. Stacked, the picture
         alone took a third of the pane and pushed the rate and discount fields
@@ -201,36 +186,58 @@ export function POSItemDetails({
       </div>
 
       {/*
-        The printing process for THIS line.
+        The printing process and the printing charge, for THIS line.
 
-        Per line rather than per order because one job can carry a sublimated
-        jersey and a DTF-printed shirt; the process travels to the order RPC with
-        the line item, so the job ticket and the shop floor read it off the same
-        row it was rung up on. Custom mode only — a counter sale has no printing
-        step, and offering the picker there would invite a value the retail sale
-        has nowhere to store.
+        Both per line rather than per order because one job can carry a
+        sublimated jersey and a DTF-printed shirt, and each is its own line with
+        its own cost; both travel to the order RPC with the line item, so the job
+        ticket and the shop floor read them off the same row they were rung up
+        on. Custom mode only — a counter sale has no printing step, and offering
+        the fields there would invite values the retail sale has nowhere to
+        store.
 
-        A dropdown, per the house rule for pickers. "No printing" is the first
-        option and is a real answer, not a blank: a line that is not printed is
-        stated rather than left looking unset.
+        The picker is a dropdown, per the house rule for pickers. "No printing"
+        is the first option and is a real answer, not a blank: a line that is
+        not printed is stated rather than left looking unset. The charge has no
+        upper clamp — it is money ADDED for a service, and the till does not
+        presume to know the shop's price.
       */}
       {posMode === 'custom' && (
-        <div className="space-y-1.5">
-          <span className="block text-3xs font-regular text-ink-gray-6">Print type</span>
-          <Select
-            aria-label={`Print type for ${item.name}`}
-            className="text-xs"
-            value={item.printType ?? ''}
-            onChange={(event) => {
-              const value = event.target.value;
-              onSetPrintType(index, value === '' ? null : (value as PrintType));
-            }}
-          >
-            {PRINT_TYPE_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>{option.label}</option>
-            ))}
-          </Select>
-        </div>
+        <>
+          <div className="space-y-1.5">
+            <span className="block text-3xs font-regular text-ink-gray-6">Print type</span>
+            <Select
+              aria-label={`Print type for ${item.name}`}
+              className="text-xs"
+              value={item.printType ?? ''}
+              onChange={(event) => {
+                const value = event.target.value;
+                onSetPrintType(index, value === '' ? null : (value as PrintType));
+              }}
+            >
+              {PRINT_TYPE_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>{option.label}</option>
+              ))}
+            </Select>
+          </div>
+
+          <div className="space-y-1.5">
+            <span className="block text-3xs font-regular text-ink-gray-6">
+              Printing cost ({currencySymbol})
+            </span>
+            <NumberField
+              aria-label={`Printing cost for ${item.name}`}
+              min={0}
+              className="w-32"
+              inputClassName="text-right tabular-nums text-xs"
+              value={String(item.printingCost ?? 0)}
+              onChange={(raw) => {
+                const v = parseFloat(raw);
+                onSetLinePrintingCost(index, Number.isFinite(v) ? Math.max(0, v) : 0);
+              }}
+            />
+          </div>
+        </>
       )}
 
       <div className="flex items-center justify-between border-t pt-3">
@@ -247,7 +254,6 @@ export function POSItemDetails({
             variant="secondary"
             fullWidth
             onClick={() => onOpenDesignSelector(index)}
-            leftIcon={item.designId ? <CheckCircle2 className="h-3 w-3" aria-hidden="true" /> : <Edit className="h-3 w-3" aria-hidden="true" />}
           >
             {item.designId ? 'Change Design' : 'Select Design'}
           </Button>
@@ -257,7 +263,6 @@ export function POSItemDetails({
           variant="secondary"
           fullWidth
           onClick={() => onRemove(index)}
-          leftIcon={<Trash2 className="h-3 w-3" aria-hidden="true" />}
         >
           Remove from cart
         </Button>
