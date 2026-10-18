@@ -132,6 +132,42 @@ describe('usePOSHistory', () => {
 
       expect(result.current.orderToHistoryTransaction(order).items[0]?.qty).toBe(1);
     });
+
+    /*
+     * A reprint of a custom order reads its figures from this row. `amount` is
+     * the quoted total and already includes the printing charge, so the row's
+     * subtotal must be the items value — the same split the job ticket prints —
+     * or the receipt's totals block would show a subtotal equal to the total
+     * while also claiming a charge on top of it.
+     */
+    it('splits the printing charge out of the subtotal it reprints', () => {
+      const { result } = renderHistory([]);
+      const order = makeOrder({
+        amount: 850,
+        printingCost: 350,
+        lineItems: [{ itemId: 'item-1', name: 'Glossy Paper A4', quantity: 1, unitPrice: 500, lineDiscount: 0, printType: 'sublimation' }],
+      });
+
+      const transaction = result.current.orderToHistoryTransaction(order);
+
+      expect(transaction.printingCost).toBe(350);
+      expect(transaction.subtotal).toBe(500);
+      // The block has to add up to the order's own amount.
+      expect(transaction.subtotal + 350).toBe(transaction.total);
+      expect(transaction.total).toBe(850);
+      expect(transaction.items[0]?.printType).toBe('sublimation');
+    });
+
+    it('leaves an order with no printing charge printing exactly as it did', () => {
+      const { result } = renderHistory([]);
+      const order = makeOrder({ amount: 500, printingCost: undefined });
+
+      const transaction = result.current.orderToHistoryTransaction(order);
+
+      expect(transaction.printingCost).toBeUndefined();
+      expect(transaction.subtotal).toBe(500);
+      expect(transaction.total).toBe(500);
+    });
   });
 
   describe('the timeline', () => {

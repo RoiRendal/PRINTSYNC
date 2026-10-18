@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { InventoryItem } from '../../inventory/types';
-import type { CartItem, Order, OrderLineItem } from '../types';
+import type { CartItem, Order, OrderLineItem, PrintType } from '../types';
 
 /** What the till is being used for: a counter sale, or a job going into production. */
 export type PosMode = 'retail' | 'custom';
@@ -17,6 +17,14 @@ export interface POSCartController {
   cartDiscount: number;
   /** Editable per sale, seeded from the shop's configured rate. */
   vatRatePercent: number;
+  /**
+   * The apparel printing charge typed for this job, in currency.
+   *
+   * Custom mode only — a counter sale has no printing step — and reset with the
+   * discount whenever the basket is emptied or the mode changes, so a charge
+   * cannot leak onto the next customer's sale.
+   */
+  printingCost: number;
   customerName: string;
   customerId: string | null;
   orderNotes: string;
@@ -48,6 +56,7 @@ export interface POSCartController {
   setDueDate: (date: string) => void;
   setCartDiscount: (discount: number) => void;
   setVatRatePercent: (rate: number) => void;
+  setPrintingCost: (cost: number) => void;
   addToCart: (product: InventoryItem, mode: PosMode) => void;
   removeFromCart: (cartIndex: number) => void;
   updateQty: (cartIndex: number, delta: number) => void;
@@ -84,6 +93,15 @@ export interface POSCartController {
    * discount, it is a negative line.
    */
   setLineDiscount: (cartIndex: number, amount: number) => void;
+  /**
+   * Sets one line's printing process, or clears it.
+   *
+   * `null` means "no printing" — a real answer for a line that is not an apparel
+   * job — rather than an empty string, so the stored value is either one of the
+   * shop's two processes or absent. It travels with the line item to the order
+   * RPC, which validates it against the same two.
+   */
+  setPrintType: (cartIndex: number, printType: PrintType | null) => void;
   openDesignSelector: (cartIndex: number) => void;
   selectDesignForItem: (designId: string) => void;
   closeDesignSelector: () => void;
@@ -120,6 +138,7 @@ export function usePOSCart({ inventory, vatRate }: UsePOSCartOptions): POSCartCo
   const [cart, setCart] = useState<CartItem[]>([]);
   const [cartDiscount, setCartDiscount] = useState(0);
   const [vatRatePercent, setVatRatePercent] = useState(vatRate);
+  const [printingCost, setPrintingCost] = useState(0);
   const [customerName, setCustomerName] = useState('');
   const [customerId, setCustomerId] = useState<string | null>(null);
   const [orderNotes, setOrderNotes] = useState('');
@@ -265,6 +284,30 @@ export function usePOSCart({ inventory, vatRate }: UsePOSCartOptions): POSCartCo
     );
   }, []);
 
+  /**
+   * Setting a line's printing process.
+   *
+   * Identity is preserved when nothing moved, matching the other per-line
+   * setters. `null` REMOVES the key rather than storing a null: the wire shape
+   * is "absent means not printed", and a `printType: undefined` left on the
+   * object would still serialise away — but the cart row would keep a key whose
+   * value means nothing, which is the kind of ghost the details pane would then
+   * have to special-case.
+   */
+  const setPrintType = useCallback((cartIndex: number, printType: PrintType | null) => {
+    setCart((previous) =>
+      previous.map((item, idx) => {
+        if (idx !== cartIndex) return item;
+        if (printType === null) {
+          if (item.printType === undefined) return item;
+          const { printType: _cleared, ...rest } = item;
+          return rest;
+        }
+        return item.printType === printType ? item : { ...item, printType };
+      }),
+    );
+  }, []);
+
   const openDesignSelector = useCallback((cartIndex: number) => {
     setCurrentItemToDesign(cartIndex.toString());
     setIsDesignModalOpen(true);
@@ -331,6 +374,13 @@ export function usePOSCart({ inventory, vatRate }: UsePOSCartOptions): POSCartCo
           // A legacy order has no per-line discount to recover; 0 is the same
           // "no discount" the column defaults to.
           lineDiscount: lineItem.lineDiscount ?? 0,
+          /*
+           * The process the order was saved with, so reopening a job shows what
+           * the shop floor is actually running. Absent on a line that was never
+           * printed — and on every line of an order written before the field
+           * existed, which is the same "no printing" the picker shows.
+           */
+          printType: lineItem.printType,
           isCustom: true,
           designId: lineItem.designId,
           notes: order.notes,
@@ -347,6 +397,12 @@ export function usePOSCart({ inventory, vatRate }: UsePOSCartOptions): POSCartCo
      * it. An order with no due date hydrates to `''`, which is "none set".
      */
     setDueDate(order.dueDate ?? '');
+    /*
+     * The printing charge the order was rung up with. Without this, reopening a
+     * job would show a total missing the charge — and saving it would then write
+     * the smaller total back over the order, silently under-charging it.
+     */
+    setPrintingCost(order.printingCost ?? 0);
     setCart(hydratedCart);
     setEditingOrderId(order.id);
     setEditingOrderVersion(order.updatedAt);
@@ -358,6 +414,7 @@ export function usePOSCart({ inventory, vatRate }: UsePOSCartOptions): POSCartCo
     setEditingOrderVersion(null);
     setCartDiscount(0);
     setVatRatePercent(vatRate);
+    setPrintingCost(0);
     setCustomerId(null);
     setDueDate('');
   }, [vatRate]);
@@ -366,6 +423,7 @@ export function usePOSCart({ inventory, vatRate }: UsePOSCartOptions): POSCartCo
     setCart([]);
     setCartDiscount(0);
     setVatRatePercent(vatRate);
+    setPrintingCost(0);
     setCustomerId(null);
     setDueDate('');
   }, [vatRate]);
@@ -384,6 +442,7 @@ export function usePOSCart({ inventory, vatRate }: UsePOSCartOptions): POSCartCo
     cart,
     cartDiscount,
     vatRatePercent,
+    printingCost,
     customerName,
     customerId,
     orderNotes,
@@ -397,12 +456,14 @@ export function usePOSCart({ inventory, vatRate }: UsePOSCartOptions): POSCartCo
     setDueDate,
     setCartDiscount,
     setVatRatePercent,
+    setPrintingCost,
     addToCart,
     removeFromCart,
     updateQty,
     setQty,
     setLinePrice,
     setLineDiscount,
+    setPrintType,
     openDesignSelector,
     selectDesignForItem,
     closeDesignSelector,

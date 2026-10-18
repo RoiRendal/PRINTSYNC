@@ -116,7 +116,7 @@ export function usePOSHistory({
                   category: '—',
                   stock: 0,
                   reorderLevel: 0,
-                  price: order.amount / Math.max(1, order.quantity),
+                  price: Math.max(0, order.amount - (order.printingCost ?? 0)) / Math.max(1, order.quantity),
                   createdAt: order.date,
                   updatedAt: order.date,
                 } as InventoryItem);
@@ -126,6 +126,9 @@ export function usePOSHistory({
                 designId: li.designId,
                 isCustom: true,
                 notes: order.notes,
+                // The process the job was rung up with, so a reprint of a
+                // custom order shows the same line the original ticket did.
+                printType: li.printType,
               };
             })
           : order.item
@@ -143,7 +146,7 @@ export function usePOSHistory({
                     category: '—',
                     stock: 0,
                     reorderLevel: 0,
-                    price: order.amount / Math.max(1, order.quantity),
+                    price: Math.max(0, order.amount - (order.printingCost ?? 0)) / Math.max(1, order.quantity),
                     createdAt: order.date,
                     updatedAt: order.date,
                   } as InventoryItem);
@@ -162,10 +165,19 @@ export function usePOSHistory({
         id: order.id,
         date: order.date,
         items,
-        subtotal: order.amount,
+        /*
+         * The items' value, with the printing charge split out below it — the
+         * same split the order's own job ticket prints. `order.amount` is the
+         * quoted total and already includes the charge, so leaving it here as
+         * the subtotal would make the details panel and any reprint show a
+         * subtotal and a total that are equal while also claiming a charge on
+         * top of the first one.
+         */
+        subtotal: Math.max(0, order.amount - (order.printingCost ?? 0)),
         discount: undefined,
         vatRatePercent: 0,
         tax: 0,
+        printingCost: order.printingCost,
         total: order.amount,
         paymentMethod: 'Custom Order',
         // A job is always for someone, so the order's own customer is what the

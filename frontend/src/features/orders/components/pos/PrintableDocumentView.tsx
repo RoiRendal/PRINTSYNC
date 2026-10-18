@@ -1,5 +1,6 @@
 import { useBusinessBranding } from '../../../../app/providers/BusinessBrandingProvider';
 import type { PrintableDocument } from '../../types/printableDocument';
+import { printTypeLabel } from '../../utils/printType';
 
 interface PrintableDocumentViewProps {
   document: PrintableDocument;
@@ -144,6 +145,13 @@ export function PrintableDocumentView({ document, reprintNote }: PrintableDocume
                   <span className="min-w-0 flex-1 truncate">
                     {money(line.unitPrice)}
                     {line.uom && ` / ${line.uom}`}
+                    {/*
+                      The printing process, on the line it applies to. This is
+                      the production floor's copy: a ticket that said the job was
+                      "printed" without saying which process would leave the
+                      press guessing between two machines.
+                    */}
+                    {line.printType && ` · ${printTypeLabel(line.printType)}`}
                   </span>
                   {/* The discount sits under its own line, not only in the totals. */}
                   {discount > 0 && <span className="shrink-0 tabular-nums">−{money(discount)}</span>}
@@ -161,6 +169,18 @@ export function PrintableDocumentView({ document, reprintNote }: PrintableDocume
             <div className="flex justify-between">
               <span>Discount</span>
               <span className="tabular-nums">&minus;{money(totals.discount)}</span>
+            </div>
+          )}
+          {/*
+            The apparel printing charge, when the job carries one. Printed only
+            when there is one, so a receipt for a sale that never mentioned
+            printing looks exactly as it always did. The `+` is the mirror of the
+            discount's minus: it says which direction the figure moved.
+          */}
+          {(totals.printingCost ?? 0) > 0 && (
+            <div className="flex justify-between">
+              <span>Printing cost</span>
+              <span className="tabular-nums">+{money(totals.printingCost ?? 0)}</span>
             </div>
           )}
           {totals.taxLabel && (

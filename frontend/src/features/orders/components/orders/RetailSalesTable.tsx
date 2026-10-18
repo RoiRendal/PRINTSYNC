@@ -624,6 +624,15 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
             <div className="space-y-1 border-t pt-3 text-2xs text-ink-gray-6">
               <div className="flex justify-between"><span>Subtotal</span><span className="tabular-nums">₱{history.selectedTransaction.subtotal.toFixed(2)}</span></div>
               {(history.selectedTransaction.discount ?? 0) > 0 && <div className="flex justify-between"><span>Discount</span><span className="tabular-nums">−₱{(history.selectedTransaction.discount ?? 0).toFixed(2)}</span></div>}
+              {/*
+                A custom-order row carries the printing charge it was rung up
+                with. Shown here so the panel's figures add up — the row's
+                subtotal is the items value, and this is what sits between it
+                and the total.
+              */}
+              {(history.selectedTransaction.printingCost ?? 0) > 0 && (
+                <div className="flex justify-between"><span>Printing cost</span><span className="tabular-nums">+₱{(history.selectedTransaction.printingCost ?? 0).toFixed(2)}</span></div>
+              )}
               <div className="flex justify-between"><span>VAT ({history.selectedTransaction.vatRatePercent ?? 12}%)</span><span className="tabular-nums">₱{history.selectedTransaction.tax.toFixed(2)}</span></div>
               <div className="mt-2 flex items-center justify-between border-t pt-2">
                 <span className="text-2xs font-regular text-ink-gray-8">Total Amount</span>

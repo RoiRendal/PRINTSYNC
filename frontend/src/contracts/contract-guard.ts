@@ -74,6 +74,7 @@ import type {
   OrderStatusCount as SharedOrderStatusCount,
   OrdersSummary as SharedOrdersSummary,
   PaymentMethod as SharedPaymentMethod,
+  PrintType as SharedPrintType,
   SessionUser as SharedSessionUser,
   Transaction as SharedTransaction,
   TransactionItem as SharedTransactionItem,
@@ -229,6 +230,10 @@ export type FrontendDerivedTypesStayDerived = [
         isCustom?: boolean;
         designId?: string;
         notes?: string;
+        // The per-line printing process. Listed here so a change to the shared
+        // union's shape — or to its optionality — surfaces at this assertion
+        // rather than at the till's picker.
+        printType?: SharedPrintType;
       }
     >
   >,

@@ -225,6 +225,41 @@ describe('a custom order', () => {
     const payload = mocks.updateOrder.mock.calls[0][1] as CreateOrder;
     expect(payload.dueDate).toBeUndefined();
   });
+
+  /*
+   * The printing charge and the per-line process are what make an apparel job
+   * re-openable: the charge is inside `amount` and is also stored on its own, so
+   * a reopen can explain the total, and each line names the machine it runs on.
+   */
+  it('carries the printing charge and each line’s process onto the order', async () => {
+    const { result, mocks } = renderCheckout({
+      posMode: 'custom',
+      cart: [makeCartItem({ id: 'item-1', name: 'Jersey', price: 500, qty: 1, printType: 'dtf' })],
+      totals: makeTotals({ subtotal: 500, afterDiscount: 500, printingCost: 350, tax: 102, total: 952 }),
+    });
+
+    await act(async () => {
+      await result.current.finalize();
+    });
+
+    const payload = mocks.addOrder.mock.calls[0][0] as CreateOrder;
+    expect(payload.printingCost).toBe(350);
+    // The charge is already inside the amount the order is filed with.
+    expect(payload.amount).toBe(952);
+    expect(payload.lineItems[0]?.printType).toBe('dtf');
+  });
+
+  it('sends a line with no process without the field, not with a placeholder', async () => {
+    const { result, mocks } = renderCheckout({ posMode: 'custom' });
+
+    await act(async () => {
+      await result.current.finalize();
+    });
+
+    const payload = mocks.addOrder.mock.calls[0][0] as CreateOrder;
+    expect(payload.lineItems[0]?.printType).toBeUndefined();
+    expect(payload.printingCost).toBe(0);
+  });
 });
 
 describe('a failed checkout', () => {

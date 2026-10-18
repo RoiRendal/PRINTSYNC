@@ -1,5 +1,5 @@
 import type { CartTotals } from '../hooks/useCartTotals';
-import type { CartItem, Order, OrderLineItem, Transaction } from '../types';
+import type { CartItem, Order, OrderLineItem, PrintType, Transaction } from '../types';
 
 /**
  * Which paper a document is printed on.
@@ -43,11 +43,24 @@ export interface PrintableDocumentLine {
    * so a REPRINT cannot show it. That is a gap in the record, not in this view.
    */
   uom?: string;
+  /**
+   * The apparel printing process this line is run on, printed under the line.
+   *
+   * The production floor reads it off the ticket, which is why it is per line:
+   * one job can carry a sublimated jersey and a DTF-printed shirt. Absent on a
+   * line that is not printed, and prints nothing at all in that case.
+   */
+  printType?: PrintType;
 }
 
 export interface PrintableDocumentTotals {
   subtotal: number;
   discount: number;
+  /**
+   * The apparel printing charge, added on top of the items and already inside
+   * `total`. Absent (or zero) for a retail sale, which has no printing step.
+   */
+  printingCost?: number;
   tax: number;
   /** Label for the tax line, e.g. `VAT (12%)`. */
   taxLabel: string;
@@ -178,10 +191,14 @@ export function documentFromSale(input: {
       // per-line discount and a unit of measure are worth showing a customer.
       lineDiscount: item.lineDiscount,
       uom: item.uom,
+      // The process the shop floor will run — printed on the line it applies to.
+      printType: item.printType,
     })),
     totals: {
       subtotal: totals.subtotal,
       discount: totals.discount,
+      // Added to the items and taxed with them; zero prints nothing.
+      printingCost: totals.printingCost,
       tax: totals.tax,
       taxLabel: vatLabel(totals.vatRatePercent),
       total: totals.total,
@@ -235,10 +252,16 @@ export function documentFromTransaction(transaction: Transaction): PrintableDocu
       // column — so a reprint shows the same per-line figure the original did.
       // The unit does not: it lives on the inventory item, not the sale line.
       lineDiscount: item.lineDiscount,
+      // Carried on a custom-order row synthesised from an order; a retail sale
+      // has no process to print.
+      printType: item.printType,
     })),
     totals: {
       subtotal: transaction.subtotal,
       discount: transaction.discount ?? 0,
+      // Present only on a custom-order row. Its `subtotal` is the items value —
+      // the order's amount less this charge — so the block still adds up.
+      printingCost: transaction.printingCost,
       tax: transaction.tax,
       taxLabel: vatLabel(vatRatePercent),
       total: transaction.total,
@@ -294,7 +317,20 @@ export function documentFromOrder(
 
   const totalPaid = order.totalPaid ?? 0;
   const balanceDue = order.balanceDue ?? Math.max(0, order.amount - totalPaid);
-  const averageUnitPrice = order.amount / Math.max(1, order.quantity);
+  /*
+   * The printing charge the order carries, and the value of the items behind it.
+   *
+   * `amount` is what the customer was quoted and includes the charge, so the
+   * ticket splits it: items + printing charge = order total. Subtracting is the
+   * only way the printed block can add up — an order carries no stored
+   * pre-charge subtotal — and the items figure is exactly what the shop quoted
+   * for the goods, so nothing is invented. The average line price is computed
+   * from the items value for the same reason: a fallback line must not absorb a
+   * share of a printing charge it never carried.
+   */
+  const printingCost = order.printingCost ?? 0;
+  const itemsValue = Math.max(0, order.amount - printingCost);
+  const averageUnitPrice = itemsValue / Math.max(1, order.quantity);
   /*
    * Change is read off the order's own payments, summed, and is **not** derived
    * from `order.amount - totalPaid`: that difference is also non-zero for an
@@ -328,10 +364,15 @@ export function documentFromOrder(
       // A job ticket shows the line discount too: it is part of what the
       // customer was quoted, and the totals below have already had it taken off.
       lineDiscount: lineItem.lineDiscount,
+      // The process the shop floor runs for this line. The ticket is the paper
+      // that reaches the press, so this is the field it exists for.
+      printType: lineItem.printType,
     })),
     totals: {
-      subtotal: order.amount,
+      // The items' value — `amount` includes the printing charge printed below.
+      subtotal: itemsValue,
       discount: 0,
+      printingCost,
       tax: 0,
       taxLabel: '',
       total: order.amount,

@@ -313,6 +313,87 @@ describe('usePOSCart', () => {
     });
   });
 
+  describe('the printing charge', () => {
+    it('starts at zero, because a job only carries one when it is typed', () => {
+      const { result } = renderCart();
+
+      expect(result.current.printingCost).toBe(0);
+    });
+
+    it('keeps the figure the cashier types', () => {
+      const { result } = renderCart();
+
+      act(() => result.current.setPrintingCost(350));
+
+      expect(result.current.printingCost).toBe(350);
+    });
+
+    /*
+     * The charge is money, so it must not survive into the next customer's sale.
+     * Reset and a mode switch are the two paths that empty the basket, and both
+     * already clear the discount — this is the same rule, not a new one.
+     */
+    it('is cleared by Reset', () => {
+      const { result } = renderCart();
+
+      act(() => result.current.addToCart(PAPER, 'custom'));
+      act(() => result.current.setPrintingCost(350));
+      act(() => result.current.resetCart());
+
+      expect(result.current.printingCost).toBe(0);
+    });
+
+    it('is cleared when the till switches mode', () => {
+      const { result } = renderCart();
+
+      act(() => result.current.addToCart(PAPER, 'custom'));
+      act(() => result.current.setPrintingCost(350));
+      act(() => result.current.resetForModeSwitch());
+
+      expect(result.current.printingCost).toBe(0);
+    });
+  });
+
+  describe('setPrintType', () => {
+    it('sets one line’s process without touching the others', () => {
+      const { result } = renderCart();
+
+      act(() => result.current.addToCart(PAPER, 'custom'));
+      act(() => result.current.addToCart(STAPLER, 'custom'));
+      act(() => result.current.setPrintType(1, 'dtf'));
+
+      expect(result.current.cart.map((item) => item.printType)).toEqual([undefined, 'dtf']);
+    });
+
+    it('clears a process back to “no printing”', () => {
+      const { result } = renderCart();
+
+      act(() => result.current.addToCart(PAPER, 'custom'));
+      act(() => result.current.setPrintType(0, 'sublimation'));
+      act(() => result.current.setPrintType(0, null));
+
+      // Cleared, not set to a falsy placeholder: the wire shape is "absent means
+      // not printed", and a key holding `undefined` is a ghost the details pane
+      // would have to special-case.
+      expect(result.current.cart[0]?.printType).toBeUndefined();
+      expect('printType' in (result.current.cart[0] ?? {})).toBe(false);
+    });
+
+    it('leaves the line object alone when the value does not change', () => {
+      const { result } = renderCart();
+
+      act(() => result.current.addToCart(PAPER, 'custom'));
+      act(() => result.current.setPrintType(0, 'dtf'));
+      const before = result.current.cart[0];
+
+      act(() => result.current.setPrintType(0, 'dtf'));
+
+      // Identity is what keeps a no-op from re-rendering the panel, the same
+      // rule the price and discount setters follow.
+      expect(result.current.cart[0]).toBe(before);
+    });
+  });
+
   describe('the design selector', () => {
     it('attaches the chosen design to the line it was opened for', () => {
       const { result } = renderCart();
@@ -376,6 +457,29 @@ describe('usePOSCart', () => {
         { id: 'item-1', qty: 3, isCustom: true, designId: 'design-1', notes: 'Two colours' },
         { id: 'item-2', qty: 1, isCustom: true },
       ]);
+    });
+
+    it('restores the printing charge and each line’s process', () => {
+      const { result } = renderCart();
+      const order = makeOrder({
+        amount: 850,
+        printingCost: 350,
+        lineItems: [
+          { itemId: 'item-1', name: 'Glossy Paper A4', quantity: 1, unitPrice: 500, lineDiscount: 0, printType: 'sublimation' },
+          { itemId: 'item-2', name: 'Stapler', quantity: 1, unitPrice: 0, lineDiscount: 0 },
+        ],
+      });
+
+      act(() => result.current.hydrateFromOrder(order, CATALOGUE));
+
+      /*
+       * Without the charge, reopening a job would show a total missing it — and
+       * the next save would write that smaller total back over the order. The
+       * process has the same failure mode: the shop floor would read a ticket
+       * that no longer names the machine.
+       */
+      expect(result.current.printingCost).toBe(350);
+      expect(result.current.cart.map((item) => item.printType)).toEqual(['sublimation', undefined]);
     });
 
     it('falls back to the item list for an order with no line items', () => {

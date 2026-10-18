@@ -319,3 +319,96 @@ describe('the tax line only appears when there is tax to show', () => {
     expect(vatLabel(Number.NaN)).toBe('');
   });
 });
+
+describe('the printing charge and process', () => {
+  it('prints the charge from the till and the process on its line', () => {
+    const document = documentFromSale({
+      cart: [makeCartItem({ id: 'a', name: 'Jersey', price: 500, qty: 1, printType: 'dtf' })],
+      // 500 items + 350 printing, taxed at 12%: 850 + 102.
+      totals: makeTotals({ subtotal: 500, afterDiscount: 500, printingCost: 350, tax: 102, total: 952 }),
+      paymentMethod: 'Cash',
+      customerName: 'Acme Trading',
+      orderId: 'ORD-000123',
+      now: FIXED_DATE,
+    });
+
+    expect(document.totals.printingCost).toBe(350);
+    expect(document.lines[0]?.printType).toBe('dtf');
+    // The block has to add up: items + charge + tax = total.
+    expect(document.totals.subtotal + 350 + document.totals.tax).toBe(document.totals.total);
+  });
+
+  it('prints nothing extra when the sale carries no charge and no process', () => {
+    const document = documentFromSale({
+      cart: [makeCartItem({ price: 100, qty: 2 })],
+      totals: makeTotals(),
+      paymentMethod: 'Cash',
+      now: FIXED_DATE,
+    });
+
+    expect(document.totals.printingCost).toBe(0);
+    expect(document.lines[0]?.printType).toBeUndefined();
+  });
+
+  /*
+   * An order stores one figure — `amount` — and it includes the charge. The
+   * ticket splits it back out so the printed block adds up; an order that
+   * printed the whole amount as its subtotal AND a charge beneath it would be
+   * showing the customer two totals.
+   */
+  it('splits an order into items plus charge on the job ticket', () => {
+    const document = documentFromOrder(
+      makeOrder({
+        amount: 850,
+        printingCost: 350,
+        lineItems: [{ name: 'Jersey', quantity: 1, unitPrice: 500, printType: 'sublimation' }],
+      }),
+    );
+
+    expect(document.totals.printingCost).toBe(350);
+    expect(document.totals.subtotal).toBe(500);
+    expect(document.totals.total).toBe(850);
+    expect(document.totals.subtotal + 350).toBe(document.totals.total);
+    expect(document.lines[0]?.printType).toBe('sublimation');
+  });
+
+  it('leaves an order written before the charge printed exactly as it was', () => {
+    const document = documentFromOrder(makeOrder({ amount: 500, printingCost: undefined }));
+
+    expect(document.totals.printingCost).toBe(0);
+    expect(document.totals.subtotal).toBe(500);
+    expect(document.totals.total).toBe(500);
+  });
+
+  it('keeps a printing charge out of the fallback line price', () => {
+    // A legacy order: no line prices, so each line falls back to the order's
+    // average. That average is the ITEMS value — a line must not be priced as if
+    // it carried a share of the printing service.
+    const document = documentFromOrder(
+      makeOrder({
+        amount: 850,
+        printingCost: 350,
+        quantity: 2,
+        lineItems: [{ name: 'Jersey', quantity: 2, unitPrice: 0 }],
+      }),
+    );
+
+    expect(document.lines[0]?.unitPrice).toBe(250);
+  });
+
+  it('reprints a custom-order row with its charge', () => {
+    const document = documentFromTransaction(
+      makeTransaction({
+        subtotal: 500,
+        printingCost: 350,
+        total: 850,
+        paymentMethod: 'Custom Order',
+        items: [makeCartItem({ name: 'Jersey', price: 500, qty: 1, printType: 'dtf' })],
+      }),
+    );
+
+    expect(document.totals.printingCost).toBe(350);
+    expect(document.totals.subtotal + 350).toBe(document.totals.total);
+    expect(document.lines[0]?.printType).toBe('dtf');
+  });
+});
