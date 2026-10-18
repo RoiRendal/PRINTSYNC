@@ -11,7 +11,6 @@ import { POSCatalog } from '../components/pos/POSCatalog';
 import { POSCheckout, type ReconciliationOutcome } from '../components/pos/POSCheckout';
 import { ReceiptModal } from '../components/pos/ReceiptModal';
 import { POSDesignSelectorModal } from '../components/pos/POSDesignSelectorModal';
-import { POSToolbar } from '../components/pos/POSToolbar';
 import { useCartTotals } from '../hooks/useCartTotals';
 import { useCheckoutAttemptKey } from '../hooks/useCheckoutAttemptKey';
 import { ALL_CATEGORIES, useFilteredProducts } from '../hooks/useFilteredProducts';
@@ -245,8 +244,8 @@ export default function POS() {
     refreshInventory,
     recordCompletedSale: receipts.recordCompletedSale,
     // After a sale the panel gives the column back to the cart, ready for the
-    // next customer. The receipt stays reachable from the toolbar's Last receipt
-    // button, so nothing is lost by leaving.
+    // next customer. Nothing is lost by leaving: the sale is a record, and its
+    // receipt reprints from Orders → Retail Sales → the row.
     onAutoDismiss: () => setRightMode('cart'),
   });
 
@@ -259,12 +258,6 @@ export default function POS() {
    */
   return (
     <div className="flex h-full min-h-0 flex-col gap-5">
-      <POSToolbar
-        lastDocument={receipts.lastDocument}
-        onReopenLastDocument={receipts.reopenLastDocument}
-        className="shrink-0"
-      />
-
       {/*
        * Two columns at 3fr / 2fr — ERPNext's `span 6 / span 4` of ten, i.e.
        * 60/40. The cart used to be a fixed `xl:w-[23rem]` (~32% here); the
@@ -370,24 +363,18 @@ export default function POS() {
         instant a sale completes, and a historical record has no live state to
         read at all. `onPrint` renames the tab first so the saved PDF is called
         after the receipt rather than after the application.
+
+        `onNewOrder` is always offered here because every document this page can
+        put on screen is the sale that just happened: `openHistoricalReceipt` —
+        the only other way to stage one — is used by the Retail Sales list, not
+        by the till.
       */}
       <ReceiptModal
         isOpen={receipts.isReceiptModalOpen}
         onClose={receipts.closeReceiptModal}
         document={receipts.receipt}
         onPrint={() => receipts.receipt && printDocument(receipts.receipt)}
-        /*
-         * `New Order` only when the document on screen is the sale that just
-         * happened — the same object `recordCompletedSale` filed in both places,
-         * so identity is the honest test. A reprint pulled from History is a
-         * different document about a different sale, and offering "New Order"
-         * there would describe an action the cashier did not ask for.
-         */
-        onNewOrder={
-          receipts.receipt && receipts.receipt === receipts.lastDocument?.document
-            ? receipts.closeReceiptModal
-            : undefined
-        }
+        onNewOrder={receipts.closeReceiptModal}
       />
 
       {/*

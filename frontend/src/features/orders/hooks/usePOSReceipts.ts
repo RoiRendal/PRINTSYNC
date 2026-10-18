@@ -25,29 +25,23 @@ export function printDocument(document: PrintableDocument) {
 }
 
 /**
- * The sale just completed, so its paperwork can be reopened.
+ * What the till's paperwork looks like from the outside.
  *
- * The receipt used to exist only inside the checkout dialog, which closes itself
- * two seconds after a sale. A customer who wants their summary an hour later, or
- * a cashier whose printer jammed, had no way to get it back — the document was
- * gone. This is what makes it survive.
+ * There is no "last receipt" affordance any more. The till used to keep the
+ * completed sale's document so a toolbar button could reopen it after the
+ * receipt dialog had been dismissed; the Boss asked for that button to go, and
+ * the document with it. A receipt that has been closed is still reachable from
+ * the Orders page — Retail Sales → the sale's row → View Receipt — which is
+ * where records belong.
  */
-export interface LastDocument {
-  document: PrintableDocument;
-  /** Shown on the terminal button so the cashier knows which sale it reopens. */
-  label: string;
-}
-
 export interface POSReceipts {
   /** The document on screen in the receipt dialog, or `null` when it is closed. */
   receipt: PrintableDocument | null;
   isReceiptModalOpen: boolean;
-  lastDocument: LastDocument | null;
   /** Stages a completed sale's paperwork for printing. */
-  recordCompletedSale: (document: PrintableDocument, customerName?: string) => void;
+  recordCompletedSale: (document: PrintableDocument) => void;
   /** Reopens the paperwork for a row in the history table. */
   openHistoricalReceipt: (transaction: Transaction) => void;
-  reopenLastDocument: () => void;
   openReceiptModal: () => void;
   closeReceiptModal: () => void;
 }
@@ -63,28 +57,17 @@ export interface POSReceipts {
 export function usePOSReceipts(): POSReceipts {
   const [receipt, setReceipt] = useState<PrintableDocument | null>(null);
   const [isReceiptModalOpen, setIsReceiptModalOpen] = useState(false);
-  const [lastDocument, setLastDocument] = useState<LastDocument | null>(null);
 
   /**
    * Files a completed sale's paperwork.
    *
-   * One call does three things that must never drift apart: stage the document
-   * for the receipt dialog, keep a copy on the terminal so it can be reopened
-   * after the dialog closes, and derive the button's label from the same
-   * document. The label is the last eight characters of the reference, matching
-   * how the history table abbreviates a sale — so the button and the row a
-   * cashier finds later read as the same thing.
+   * The document is staged for the receipt dialog and nothing else: a document
+   * is frozen when it is created, because the live cart is cleared the instant
+   * the sale completes and anything rendered from live state would print an
+   * empty slip.
    */
-  const recordCompletedSale = useCallback((document: PrintableDocument, customerName?: string) => {
-    const shortRef = document.reference.replace('TRX-', '').slice(-8);
+  const recordCompletedSale = useCallback((document: PrintableDocument) => {
     setReceipt(document);
-    setLastDocument({
-      document,
-      label:
-        document.kind === 'receipt'
-          ? `#${shortRef}`
-          : `${customerName || 'Order'} · ${document.reference}`,
-    });
   }, []);
 
   /**
@@ -104,22 +87,14 @@ export function usePOSReceipts(): POSReceipts {
     setIsReceiptModalOpen(true);
   }, []);
 
-  const reopenLastDocument = useCallback(() => {
-    if (!lastDocument) return;
-    setReceipt(lastDocument.document);
-    setIsReceiptModalOpen(true);
-  }, [lastDocument]);
-
   const openReceiptModal = useCallback(() => setIsReceiptModalOpen(true), []);
   const closeReceiptModal = useCallback(() => setIsReceiptModalOpen(false), []);
 
   return {
     receipt,
     isReceiptModalOpen,
-    lastDocument,
     recordCompletedSale,
     openHistoricalReceipt,
-    reopenLastDocument,
     openReceiptModal,
     closeReceiptModal,
   };

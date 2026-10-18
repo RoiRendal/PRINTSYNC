@@ -16,7 +16,6 @@ import {
  *   - product tiles     — `POSCatalog.tsx`, a `<button>` per item, disabled at zero stock
  *   - `Quick Pay`       — `POSCart.tsx`, the retail-mode checkout button
  *   - `Confirm & Pay`   — `POSCheckoutModal.tsx`, the confirm button
- *   - `Last receipt`    — `POSPage.tsx`, the toolbar affordance that outlives the dialog
  *
  * NOT YET RUN. This file has never executed against a live target — it is
  * scaffolded, type-checked and discovered by the runner, and nothing more. Do not
@@ -64,11 +63,6 @@ test('a retail sale completes, and replaying the attempt does not charge twice',
   const sold = (await response.json()) as { id: string };
   const attempt = request.postDataJSON() as { idempotencyKey?: string };
   expect(attempt.idempotencyKey, 'a sale must carry an idempotency key').toBeTruthy();
-
-  // The toolbar keeps a receipt affordance after the sale. The checkout dialog
-  // dismisses itself two seconds after confirming, so without this the receipt
-  // would be reachable only by whoever happened to click in time.
-  await expect(page.getByRole('button', { name: /Last receipt/ })).toBeVisible({ timeout: 30_000 });
 
   /* ------------------------------------------------------------------------
    * The double-charge defence.

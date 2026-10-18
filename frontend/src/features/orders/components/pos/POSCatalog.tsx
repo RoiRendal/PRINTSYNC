@@ -19,10 +19,10 @@ interface POSCatalogProps {
   /**
    * Which mode the till is ringing up in, and the way to change it.
    *
-   * The switch used to sit in the page's top bar beside "Last receipt"; the
-   * Boss asked for it in the catalog's toolbar — the till's own list — in a
-   * row of its own above the category filter and search box. The page still
-   * owns the value (and resets the basket when it moves), exactly as before.
+   * The switch used to sit in the page's top bar; the Boss asked for it in the
+   * catalog's toolbar — the till's own list — in a row of its own above the
+   * category filter and search box. The page still owns the value (and resets
+   * the basket when it moves), exactly as before.
    */
   posMode: PosMode;
   onSelectMode: (mode: PosMode) => void;
@@ -61,11 +61,11 @@ export function POSCatalog({
       <CardHeader className="mb-0 shrink-0 flex-col gap-3 border-b border-[var(--color-outline-gray-1)] p-3">
         {/*
           The Retail/Custom switch, in a row of its own above the category
-          filter and search box. It used to sit in the page's top bar beside
-          "Last receipt"; the Boss asked for it in this toolbar, so the mode is
-          chosen beside the list it changes what gets rung up. Two stacked rows
-          here, so the header is a column at every breakpoint — `lg:flex-row`
-          on the header itself would put the switch beside the controls.
+          filter and search box. It used to sit in the page's top bar; the Boss
+          asked for it in this toolbar, so the mode is chosen beside the list it
+          changes what gets rung up. Two stacked rows here, so the header is a
+          column at every breakpoint — `lg:flex-row` on the header itself would
+          put the switch beside the controls.
         */}
         <SegmentedControl
           aria-label="Order mode"

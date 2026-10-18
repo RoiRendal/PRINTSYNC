@@ -77,7 +77,7 @@ export interface UsePOSCheckoutOptions {
   recordCommitted: (transaction: PaymentTransaction) => void;
   reconcileAttempt: (key: string) => Promise<ReconciliationOutcome>;
   refreshInventory: () => void;
-  recordCompletedSale: (document: PrintableDocument, customerName?: string) => void;
+  recordCompletedSale: (document: PrintableDocument) => void;
 
   /**
    * Closes the checkout dialog two seconds after a sale. The modal does not
@@ -284,13 +284,11 @@ export function usePOSCheckout(options: UsePOSCheckoutOptions): POSCheckoutContr
           );
           options.recordCompletedSale(
             documentFromSale({ cart: saleCart, totals: saleTotals, paymentMethod: paymentMethod, customerName: options.customerName, orderId: updated.id, soldBy: options.soldBy }),
-            options.customerName,
           );
         } else {
           const created = await options.addOrder(preparedOrder);
           options.recordCompletedSale(
             documentFromSale({ cart: saleCart, totals: saleTotals, paymentMethod: paymentMethod, customerName: options.customerName, orderId: created.id, soldBy: options.soldBy }),
-            options.customerName,
           );
         }
         saleCompleted = true;
