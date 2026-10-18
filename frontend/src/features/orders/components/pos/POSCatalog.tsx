@@ -1,10 +1,11 @@
 import { ShoppingBag } from '../../../../shared/components/ui/icons';
 import type { InventoryItem } from '../../../inventory/types';
 import { stockFigureClass } from '../../../inventory/utils/stockLevel';
-import { CardContent, CardHeader, SearchInput, Select, SurfaceCard } from '../../../../shared/components/ui';
+import { CardContent, CardHeader, SearchInput, SegmentedControl, Select, SurfaceCard } from '../../../../shared/components/ui';
 import { EmptyState } from '../../../../shared/components/feedback/EmptyState';
 import { cn } from '../../../../shared/lib/cn';
 import { ALL_CATEGORIES } from '../../hooks/useFilteredProducts';
+import type { PosMode } from '../../hooks/usePOSCart';
 
 import type { RefObject } from 'react';
 
@@ -15,6 +16,16 @@ interface POSCatalogProps {
   searchTerm: string;
   activeCategory: string;
   currencySymbol: string;
+  /**
+   * Which mode the till is ringing up in, and the way to change it.
+   *
+   * The switch used to sit in the page's top bar beside "Last receipt"; the
+   * Boss asked for it in the catalog's toolbar — the till's own list — in a
+   * row of its own above the category filter and search box. The page still
+   * owns the value (and resets the basket when it moves), exactly as before.
+   */
+  posMode: PosMode;
+  onSelectMode: (mode: PosMode) => void;
   searchRef?: RefObject<HTMLInputElement | null>;
   onSearchChange: (value: string) => void;
   onCategoryChange: (category: string) => void;
@@ -27,6 +38,8 @@ export function POSCatalog({
   searchTerm,
   activeCategory,
   currencySymbol,
+  posMode,
+  onSelectMode,
   searchRef,
   onSearchChange,
   onCategoryChange,
@@ -45,53 +58,77 @@ export function POSCatalog({
    */
   return (
     <SurfaceCard padding="none" className="flex min-h-0 min-w-0 shrink-0 flex-col overflow-hidden xl:shrink">
-      <CardHeader className="mb-0 shrink-0 flex-col gap-3 border-b border-[var(--color-outline-gray-1)] p-3 lg:flex-row lg:items-center">
+      <CardHeader className="mb-0 shrink-0 flex-col gap-3 border-b border-[var(--color-outline-gray-1)] p-3">
         {/*
-          The category filter LEADS the header row — left of the search box —
-          the position every other list filter now holds (the tables' toolbars,
-          the Audit Log). It is the Audit Log's dropdown control, replacing the
-          row of category pills that used to scroll horizontally here: one
-          control instead of a strip, and no category is unreachable because
-          the strip ran out of width. Unlabelled on screen (the selected option
-          names the dimension), with an `aria-label` for anyone who cannot see
-          that.
+          The Retail/Custom switch, in a row of its own above the category
+          filter and search box. It used to sit in the page's top bar beside
+          "Last receipt"; the Boss asked for it in this toolbar, so the mode is
+          chosen beside the list it changes what gets rung up. Two stacked rows
+          here, so the header is a column at every breakpoint — `lg:flex-row`
+          on the header itself would put the switch beside the controls.
         */}
-        <Select
-          aria-label="Filter by category"
-          className="w-full lg:w-44"
-          value={activeCategory}
-          onChange={(e) => onCategoryChange(e.target.value)}
-        >
-          {categories.map((cat) => (
-            /*
-              The sentinel is the first option but reads as words here —
-              "All categories", not a bare "All" — so the dropdown still names
-              what it is filtering, the idiom the Audit Log's "All Actions"
-              established. Its VALUE is unchanged: the page seeds the filter
-              with it and `useFilteredProducts` clears on it.
-            */
-            <option key={cat} value={cat}>{cat === ALL_CATEGORIES ? 'All categories' : cat}</option>
-          ))}
-        </Select>
-
-        {/*
-          Deliberately NOT the list toolbar's `TOOLBAR_SEARCH_WIDTH_CLASS`.
-
-          The list tables give their search box one fixed 20rem because a list
-          toolbar is a row of controls with room to spare. This is a till side
-          panel: the field shares its row with the category dropdown, and at
-          20rem the pair would be pushed to the edge on a normal till screen.
-          The width steps with the panel instead (`lg:w-56`, `xl:w-64`) because
-          the panel itself is the constraint here, not the toolbar convention.
-        */}
-        <SearchInput
-          ref={searchRef}
-          aria-label="Search catalog"
-          value={searchTerm}
-          onChange={(e) => onSearchChange(e.target.value)}
-          autoFocus
-          className="lg:w-56 xl:w-64"
+        <SegmentedControl
+          aria-label="Order mode"
+          size="sm"
+          value={posMode}
+          onChange={onSelectMode}
+          // The header is a column, so the track would otherwise stretch across
+          // the whole panel with the two pills bunched at one end.
+          className="self-start"
+          options={[
+            { value: 'retail', label: 'Retail' },
+            { value: 'custom', label: 'Custom' },
+          ]}
         />
+
+        {/*
+          The narrowing row: the category filter LEADS — left of the search box
+          — the position every other list filter now holds (the tables'
+          toolbars, the Audit Log). It is the Audit Log's dropdown control,
+          replacing the row of category pills that used to scroll horizontally
+          here: one control instead of a strip, and no category is unreachable
+          because the strip ran out of width. Unlabelled on screen (the
+          selected option names the dimension), with an `aria-label` for anyone
+          who cannot see that.
+        */}
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+          <Select
+            aria-label="Filter by category"
+            className="w-full lg:w-44"
+            value={activeCategory}
+            onChange={(e) => onCategoryChange(e.target.value)}
+          >
+            {categories.map((cat) => (
+              /*
+                The sentinel is the first option but reads as words here —
+                "All categories", not a bare "All" — so the dropdown still names
+                what it is filtering, the idiom the Audit Log's "All Actions"
+                established. Its VALUE is unchanged: the page seeds the filter
+                with it and `useFilteredProducts` clears on it.
+              */
+              <option key={cat} value={cat}>{cat === ALL_CATEGORIES ? 'All categories' : cat}</option>
+            ))}
+          </Select>
+
+          {/*
+            Deliberately NOT the list toolbar's `TOOLBAR_SEARCH_WIDTH_CLASS`.
+
+            The list tables give their search box one fixed 20rem because a list
+            toolbar is a row of controls with room to spare. This is a till side
+            panel: the field shares its row with the category dropdown, and at
+            20rem the pair would be pushed to the edge on a normal till screen.
+            The width steps with the panel instead (`lg:w-56`, `xl:w-64`) because
+            the panel itself is the constraint here, not the toolbar convention.
+          */}
+          <SearchInput
+            ref={searchRef}
+            aria-label="Search catalog"
+            value={searchTerm}
+            onChange={(e) => onSearchChange(e.target.value)}
+            autoFocus
+            className="lg:w-56 xl:w-64"
+          />
+        </div>
       </CardHeader>
 
       {/*

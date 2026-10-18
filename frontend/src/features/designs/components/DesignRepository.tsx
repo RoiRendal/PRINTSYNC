@@ -18,6 +18,7 @@ import { Button, Card, CardContent, CardHeader, Checkbox, DeleteConfirmModal, Im
 import type { ViewShape } from '../../../shared/components/ui';
 import { DesignTable } from './DesignTable';
 import { MONTH_NAMES, monthFromSelectValue, monthLabel } from '../../../shared/lib/months';
+import { InventorySurfaceSwitch, type InventorySurface } from '../../inventory/components/InventorySurfaceSwitch';
 
 const DESIGN_CATEGORIES = ['Logo', 'Abstract', 'Typography', 'Graphic', 'Pattern'];
 
@@ -139,7 +140,22 @@ function DesignGridSkeleton() {
   );
 }
 
-export function DesignRepository() {
+export function DesignRepository({
+  surface,
+  onSurfaceChange,
+}: {
+  /**
+   * Which of the Inventory page's two surfaces is on screen, and the way to
+   * change it.
+   *
+   * The page owns the value (it is a URL param — see `InventoryPage`); this
+   * component only renders the control, in a row of its own above its toolbar
+   * row, so the design repository is never a screen with no way back to the
+   * stock list. It used to sit on the page above both surfaces.
+   */
+  surface: InventorySurface;
+  onSurfaceChange: (surface: InventorySurface) => void;
+}) {
   const { designs, total, page, limit, isLoading, error, refresh, goToPage, addDesign, deleteDesign, updateDesign } = useDesigns();
   /*
    * The chosen view lives in the URL (D3), the same way the stock surface's
@@ -434,14 +450,22 @@ export function DesignRepository() {
 
       <Card padding="none" className="overflow-hidden">
         {/*
-          A single toolbar row, with no title block above it — the same shape the
-          stock table has. "Design Repository" and its one-line description were
-          chrome around a screen whose sidebar entry already says where you are,
-          and the count line went with them, so this header is the controls and
-          nothing else. The card still runs the width it did; only the words are
-          gone.
+          Two stacked rows and no title block — the same shape the stock table
+          has. "Design Repository" and its one-line description were chrome
+          around a screen whose sidebar entry already says where you are, and
+          the count line went with them, so this header is the switch and the
+          controls and nothing else. The card still runs the width it did; only
+          the words are gone.
         */}
-        <CardHeader className="mb-0 border-b p-4">
+        <CardHeader className="mb-0 flex-col gap-3 border-b p-4">
+          {/*
+            The Stocks/Designs switch, in a row of its own above the toolbar
+            row — the position the stock table gives it, so switching surfaces
+            does not move the control. It used to sit on the page above the
+            card; the Boss asked for it in the surface's own toolbar, and both
+            surfaces carry it so neither is a dead end.
+          */}
+          <InventorySurfaceSwitch value={surface} onChange={onSurfaceChange} />
           <div className={TOOLBAR_ROW_CLASS}>
             {/*
               The view picker leads the row, left of the search box — the position

@@ -21,9 +21,18 @@ import type { RowSelection } from '../../../shared/hooks/useRowSelection';
 import type { InventoryItem } from '../types';
 import { LOW_STOCK_FILTER_OPTIONS } from '../utils/lowStockFilter';
 import { stockFigureClass } from '../utils/stockLevel';
+import { InventorySurfaceSwitch, type InventorySurface } from './InventorySurfaceSwitch';
 
 interface InventoryImageGridProps {
   items: InventoryItem[];
+  /**
+   * Which of the Inventory page's two surfaces is on screen, and the way to
+   * change it — the same props, from the same page state, the table shape
+   * takes, so switching views cannot silently drop the surface or leave the
+   * gallery without the way to the design repository.
+   */
+  surface: InventorySurface;
+  onSurfaceChange: (surface: InventorySurface) => void;
   searchTerm: string;
   onSearchTermChange: (value: string) => void;
   /**
@@ -79,6 +88,8 @@ export function stockInitials(name: string): string {
  */
 export function InventoryImageGrid({
   items,
+  surface,
+  onSurfaceChange,
   searchTerm,
   onSearchTermChange,
   lowStockOnly,
@@ -95,18 +106,15 @@ export function InventoryImageGrid({
 }: InventoryImageGridProps) {
   return (
     <Card padding="none" className="overflow-hidden">
-      <CardHeader className="mb-0 border-b p-4">
+      <CardHeader className="mb-0 flex-col gap-3 border-b p-4">
         {/*
-          One row, no count line.
-
-          The gallery used to open with a count ("15 stock items", or "N items
-          selected" while rows were ticked). That number is the pager's job —
-          "Page 1 of 2 (15 total)" already reports it at the foot of the same
-          card — and the table view never had the line at all. Two shapes of the
-          same surface disagreeing about their own header is the kind of drift
-          that makes a view switch feel like a different screen, so the line is
-          gone and this header now matches the table's exactly.
+          Two stacked rows, matching the table shape exactly: the Stocks/Designs
+          switch in a row of its own above the toolbar row. The header the
+          gallery used to open with — a count line — is gone; the switch keeps
+          the two shapes of this surface reading as the same screen, and each
+          one still carries the way to the other surface.
         */}
+        <InventorySurfaceSwitch value={surface} onChange={onSurfaceChange} />
         {/*
           The same order the table's toolbar uses — search, refresh, delete,
           add — because it is the same row of controls and the delete square is

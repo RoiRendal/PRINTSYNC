@@ -38,6 +38,7 @@ function renderCatalog(props: Partial<React.ComponentProps<typeof POSCatalog>> =
     onSearchChange: vi.fn(),
     onCategoryChange: vi.fn(),
     onAddToCart: vi.fn(),
+    onSelectMode: vi.fn(),
   };
   render(
     <POSCatalog
@@ -47,6 +48,7 @@ function renderCatalog(props: Partial<React.ComponentProps<typeof POSCatalog>> =
       searchTerm=""
       activeCategory={ALL_CATEGORIES}
       currencySymbol="₱"
+      posMode="retail"
       {...handlers}
       {...props}
     />,
@@ -86,5 +88,44 @@ describe('POSCatalog — the category dropdown', () => {
     // read as a second, conflicting way to filter the same list.
     const header = categoryFilter().closest('div');
     expect(header?.querySelectorAll('button')).toHaveLength(0);
+  });
+});
+
+/*
+ * The Retail/Custom switch, and where it sits.
+ *
+ * It used to be in the page's top bar beside "Last receipt". The Boss asked for
+ * it in the catalog's toolbar — the till's own list — in a row of its own above
+ * the category filter and search box. Both halves are pinned here because
+ * either can be lost without anything failing: a switch that still works but
+ * sits beside the filter row, or one in the right place wired to nothing.
+ */
+describe('POSCatalog — the order mode switch', () => {
+  it('renders both modes, marking the page\u2019s current one', () => {
+    renderCatalog({ posMode: 'custom' });
+
+    const radios = screen.getAllByRole('radio');
+    expect(radios.map((radio) => radio.textContent)).toEqual(['Retail', 'Custom']);
+    expect(screen.getByRole('radio', { name: 'Custom' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('radio', { name: 'Retail' })).toHaveAttribute('aria-checked', 'false');
+  });
+
+  it('hands the chosen mode back to the page', () => {
+    const handlers = renderCatalog();
+    fireEvent.click(screen.getByRole('radio', { name: 'Custom' }));
+    expect(handlers.onSelectMode).toHaveBeenCalledWith('custom');
+  });
+
+  it('sits in a row of its own, above the filter row', () => {
+    renderCatalog();
+
+    const group = screen.getByRole('radiogroup', { name: 'Order mode' });
+    // The category dropdown's parent is the row it shares with the search box.
+    const filterRow = categoryFilter().parentElement;
+
+    // Both are children of the header, the switch first: stacked, not side by
+    // side. Asserted on DOM order because jsdom applies no stylesheet.
+    expect(group.parentElement).toBe(filterRow?.parentElement);
+    expect(group.nextElementSibling).toBe(filterRow);
   });
 });

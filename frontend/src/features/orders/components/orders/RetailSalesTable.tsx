@@ -18,6 +18,7 @@ import { usePaymentStore } from '../../../../app/stores/usePaymentStore';
 import { usePOSHistory } from '../../hooks/usePOSHistory';
 import { usePOSTransactions } from '../../hooks/usePOSTransactions';
 import { printDocument, usePOSReceipts } from '../../hooks/usePOSReceipts';
+import { OrderListSwitch, type OrderListView } from './OrderListSwitch';
 import { ReceiptModal } from '../pos/ReceiptModal';
 
 const HISTORY_PAGE_SIZE = DEFAULT_PAGE_SIZE;
@@ -60,6 +61,17 @@ interface ArchivableRecord {
 }
 
 interface RetailSalesTableProps {
+  /**
+   * Which of the page's three lists is on screen, and the way to change it.
+   *
+   * The URL is the source of truth (see `useUrlFilter` in `OrdersPage`); this
+   * table only renders the control. The switch used to sit on the page above
+   * the card — the Boss asked for it in the table's toolbar, in a row of its
+   * own above the search / refresh / void / archive / add row, because it
+   * decides which table is showing.
+   */
+  listView: OrderListView;
+  onListViewChange: (view: OrderListView) => void;
   /**
    * Opens the POS to ring up a new sale — the header's "+" control.
    *
@@ -130,7 +142,7 @@ interface RetailSalesTableProps {
  * returning that stock overstates the shelf, silently. A delete also dropped the
  * sale out of revenue, so tidying a list quietly changed the books.
  */
-export function RetailSalesTable({ onNewOrder, onRefresh, isRefreshing = false }: RetailSalesTableProps) {
+export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRefresh, isRefreshing = false }: RetailSalesTableProps) {
   const { items: inventory } = useInventory();
   const { orders, archiveOrder } = useOrders();
   const { transactions, error: transactionError, voidTransaction, archiveTransaction } = usePOSTransactions({ inventory });
@@ -313,7 +325,20 @@ export function RetailSalesTable({ onNewOrder, onRefresh, isRefreshing = false }
       {archiveError && <InlineAlert message={archiveError} onDismiss={() => setArchiveError(null)} className="text-2xs" />}
 
       <Card padding="none" className="overflow-hidden">
-        <CardHeader className="mb-0 flex-col gap-3 border-b p-4 md:flex-row md:items-center md:justify-end">
+        {/*
+          Two stacked rows — the list switch in a row of its own above the
+          toolbar row — so the header is a column at every breakpoint. The
+          `md:flex-row` it used to carry would sit the switch BESIDE the
+          toolbar row instead of above it.
+        */}
+        <CardHeader className="mb-0 flex-col gap-3 border-b p-4">
+          {/*
+            The switch used to sit on the page above this card. It moved into
+            the toolbar because it decides which of the three tables is
+            showing, and the other two tables carry the same control — so the
+            user is never on a screen with no way back to the others.
+          */}
+          <OrderListSwitch value={listView} onChange={onListViewChange} />
           <div className={TOOLBAR_ROW_CLASS}>
             <SearchInput className={TOOLBAR_SEARCH_WIDTH_CLASS} aria-label="Filter transaction history" value={history.historySearchTerm} onChange={(e) => history.setHistorySearchTerm(e.target.value)} />
             {/*

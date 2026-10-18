@@ -12,7 +12,7 @@ import { useInventory } from '../../../app/stores/useInventoryStore';
 import { useUrlFilter } from '../../../shared/hooks/useUrlFilter';
 import { useRefocusOnChange } from '../../../shared/hooks/useRefocusOnChange';
 import { useRowSelection } from '../../../shared/hooks/useRowSelection';
-import { DeleteConfirmModal, Pagination, SegmentedControl, parseViewShape } from '../../../shared/components/ui';
+import { DeleteConfirmModal, Pagination, parseViewShape } from '../../../shared/components/ui';
 import type { ViewShape } from '../../../shared/components/ui';
 import { ApiError } from '../../../shared/api/errors';
 import type { CreateInventoryItem, InventoryItem } from '../types';
@@ -197,20 +197,13 @@ export default function Inventory() {
       {mutationError && (
         <InlineAlert message={mutationError} onDismiss={() => setMutationError(null)} />
       )}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-        <SegmentedControl
-          aria-label="Inventory view"
-          value={viewMode}
-          // `useUrlFilter` deletes on its clear value, so passing the default
-          // back is what clears the param — passing '' would store `?surface=`.
-          onChange={setSurfaceParam}
-          options={[
-            { value: 'inventory', label: 'Stocks' },
-            { value: 'designs', label: 'Designs' },
-          ]}
-        />
-      </div>
-
+      {/*
+        The Stocks/Designs switch is no longer a row above both surfaces — it
+        is the top row of each surface's own toolbar, above the search /
+        refresh / delete / add row, because the switch decides which surface is
+        on screen. Both surfaces render the same control, so neither is a dead
+        end: the page's own controls are now only the dialogs and the alerts.
+      */}
       {viewMode === 'inventory' ? (
         <div className="space-y-4">
           {/*
@@ -235,6 +228,8 @@ export default function Inventory() {
           {stockView === 'image' ? (
             <InventoryImageGrid
               items={filteredItems}
+              surface={viewMode}
+              onSurfaceChange={setSurfaceParam}
               searchTerm={searchTerm}
               onSearchTermChange={setSearchTerm}
               lowStockOnly={lowStockOnly}
@@ -252,6 +247,8 @@ export default function Inventory() {
           ) : (
             <InventoryTable
               items={filteredItems}
+              surface={viewMode}
+              onSurfaceChange={setSurfaceParam}
               searchTerm={searchTerm}
               onSearchTermChange={setSearchTerm}
               lowStockOnly={lowStockOnly}
@@ -269,7 +266,7 @@ export default function Inventory() {
           )}
         </div>
       ) : (
-        <DesignRepository />
+        <DesignRepository surface={viewMode} onSurfaceChange={setSurfaceParam} />
       )}
 
       <InventoryFormModal
