@@ -8,11 +8,12 @@ import { makeCartItem } from '../../../test/fixtures';
 /**
  * Characterisation tests for the till's paperwork.
  *
- * These pin behaviour that `POSPage` already had before the move: the shape of
- * the "last receipt" label, the fact that a reopened document is the *frozen*
- * one rather than anything live, and the tab rename that decides what a printed
- * PDF is called. Nothing here is new behaviour — if one of these fails after the
- * extraction, the extraction moved something.
+ * These pin what `POSPage` relies on: a completed sale's document is staged as
+ * the *frozen* copy rather than anything live, a historical record reprints as
+ * the kind it actually was, and the tab rename decides what a printed PDF is
+ * called. The "last receipt" affordance the till used to carry is gone, so the
+ * label cases went with it — a receipt that has been closed reprints from the
+ * Orders page instead.
  */
 
 function makeTransaction(overrides: Partial<Transaction> = {}): Transaction {
@@ -48,51 +49,16 @@ describe('usePOSReceipts', () => {
 
     expect(result.current.receipt).toBeNull();
     expect(result.current.isReceiptModalOpen).toBe(false);
-    expect(result.current.lastDocument).toBeNull();
   });
 
   describe('recordCompletedSale', () => {
-    it('stages the document and remembers it as the last sale', () => {
+    it('stages the completed sale\u2019s document for the dialog', () => {
       const { result } = renderHook(() => usePOSReceipts());
       const document = makeDocument();
 
       act(() => result.current.recordCompletedSale(document));
 
       expect(result.current.receipt).toBe(document);
-      expect(result.current.lastDocument?.document).toBe(document);
-    });
-
-    it('labels a receipt with the last eight characters of the reference', () => {
-      const { result } = renderHook(() => usePOSReceipts());
-
-      act(() => result.current.recordCompletedSale(makeDocument({ reference: 'TRX-20260921-000123' })));
-
-      // `TRX-` is stripped first, then the last eight characters are taken — so
-      // the label matches how the history table abbreviates the same sale.
-      expect(result.current.lastDocument?.label).toBe('#1-000123');
-    });
-
-    it('labels an order with the customer and the full reference', () => {
-      const { result } = renderHook(() => usePOSReceipts());
-
-      act(() =>
-        result.current.recordCompletedSale(
-          makeDocument({ kind: 'order', reference: 'a1b2c3d4-order' }),
-          'Ada Lovelace',
-        ),
-      );
-
-      expect(result.current.lastDocument?.label).toBe('Ada Lovelace · a1b2c3d4-order');
-    });
-
-    it('falls back to "Order" when a custom job has no customer name', () => {
-      const { result } = renderHook(() => usePOSReceipts());
-
-      act(() =>
-        result.current.recordCompletedSale(makeDocument({ kind: 'order', reference: 'a1b2c3d4-order' })),
-      );
-
-      expect(result.current.lastDocument?.label).toBe('Order · a1b2c3d4-order');
     });
 
     it('does not open the dialog on its own — the sale panel drives that', () => {
@@ -105,26 +71,6 @@ describe('usePOSReceipts', () => {
   });
 
   describe('reopening', () => {
-    it('reopens the frozen document of the last sale', () => {
-      const { result } = renderHook(() => usePOSReceipts());
-      const document = makeDocument();
-
-      act(() => result.current.recordCompletedSale(document));
-      act(() => result.current.reopenLastDocument());
-
-      expect(result.current.receipt).toBe(document);
-      expect(result.current.isReceiptModalOpen).toBe(true);
-    });
-
-    it('does nothing when there is no last sale', () => {
-      const { result } = renderHook(() => usePOSReceipts());
-
-      act(() => result.current.reopenLastDocument());
-
-      expect(result.current.receipt).toBeNull();
-      expect(result.current.isReceiptModalOpen).toBe(false);
-    });
-
     it('derives a historical document from the record, not from the current mode', () => {
       const { result } = renderHook(() => usePOSReceipts());
       // A past custom order must reprint as an order summary even while the

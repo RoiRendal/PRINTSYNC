@@ -94,11 +94,11 @@ describe('POSCatalog — the category dropdown', () => {
 /*
  * The Retail/Custom switch, and where it sits.
  *
- * It used to be in the page's top bar beside "Last receipt". The Boss asked for
- * it in the catalog's toolbar — the till's own list — in a row of its own above
- * the category filter and search box. Both halves are pinned here because
- * either can be lost without anything failing: a switch that still works but
- * sits beside the filter row, or one in the right place wired to nothing.
+ * It used to be in the page's top bar. The Boss asked for it in the catalog's
+ * toolbar — the till's own list — in a row of its own above the category filter
+ * and search box. Both halves are pinned here because either can be lost without
+ * anything failing: a switch that still works but sits beside the filter row, or
+ * one in the right place wired to nothing.
  */
 describe('POSCatalog — the order mode switch', () => {
   it('renders both modes, marking the page\u2019s current one', () => {
