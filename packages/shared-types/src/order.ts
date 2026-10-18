@@ -6,6 +6,16 @@ export type OrderStatus =
   | 'Completed'
   | 'Delivered';
 
+/**
+ * The apparel printing process a job line is run on.
+ *
+ * IC Printing Services offers exactly these two. A line without one is either a
+ * non-apparel line or a legacy order written before the process was recorded —
+ * it never means "unknown process", because the shop has no third process to
+ * guess at.
+ */
+export type PrintType = 'sublimation' | 'dtf';
+
 export interface OrderLineItem {
   itemId?: string;
   name: string;
@@ -25,6 +35,14 @@ export interface OrderLineItem {
    * missing value on the wire means "no discount", never "unknown".
    */
   lineDiscount?: number;
+  /**
+   * Which printing process this line runs on, or absent for a line that is not
+   * printed (a plain stock line, or a legacy order from before the field
+   * existed). Per line rather than per order because one job can mix processes:
+   * a sublimated jersey and a DTF-printed shirt on the same order are rung up
+   * as two lines, and the production floor reads the process off the line.
+   */
+  printType?: PrintType;
 }
 
 export interface Order {
@@ -68,6 +86,20 @@ export interface Order {
   designId?: string;
   notes: string;
   isCustom: boolean;
+  /**
+   * The apparel printing charge carried by this order, in currency.
+   *
+   * A charge to the customer for the printing service itself, on top of the
+   * items — the figure the cashier types beside the discount and the VAT rate
+   * in the till's money breakdown. It is part of the taxable base and of
+   * `amount`, which is why an order read back carries the same figure that was
+   * rung up.
+   *
+   * Optional because the column defaults to 0 and an order predating the field
+   * reads as "no printing charge" rather than "unknown". The API always returns
+   * it on a read.
+   */
+  printingCost?: number;
 }
 
 /**

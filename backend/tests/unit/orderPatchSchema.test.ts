@@ -41,6 +41,13 @@ describe('orders PATCH schema', () => {
     // exactly how a phase move used to erase the production notes.
     assert.equal(parsed.data.notes, undefined);
     assert.equal(parsed.data.isCustom, undefined);
+    /*
+     * And the printing charge, for the same reason and with a worse consequence:
+     * a fabricated `0` would be a real figure, so every phase move would silently
+     * zero the charge the order was rung up with. `.optional()` is what keeps the
+     * key absent.
+     */
+    assert.equal(parsed.data.printingCost, undefined);
   });
 
   it('carries a content edit through unchanged', () => {
@@ -72,5 +79,38 @@ describe('orders PATCH schema', () => {
     assert.equal(parsed.data.status, undefined);
     assert.equal(parsed.data.notes, undefined);
     assert.equal(parsed.data.isCustom, undefined);
+    assert.equal(parsed.data.printingCost, undefined);
+  });
+
+  it('accepts the two printing processes and refuses a third', () => {
+    const withProcess = orderSchema.safeParse({
+      customer: 'Acme Print Co',
+      lineItems: [
+        { name: 'Jersey', quantity: 1, printType: 'sublimation' },
+        { name: 'Shirt', quantity: 1, printType: 'dtf' },
+      ],
+      amount: 500,
+    });
+    assert.equal(withProcess.success, true);
+
+    // The list is the one `printTypes.ts` owns, which is proven equal to the
+    // contract's `PrintType` union by the type-check. A process the shop does not
+    // offer is a 400 here rather than a constraint violation inside the RPC.
+    const unknown = orderSchema.safeParse({
+      customer: 'Acme Print Co',
+      lineItems: [{ name: 'Jersey', quantity: 1, printType: 'screen-print' }],
+      amount: 500,
+    });
+    assert.equal(unknown.success, false);
+  });
+
+  it('accepts an order with no printing charge and one with a figure', () => {
+    const base = { customer: 'Acme Print Co', lineItems: [{ name: 'Banner', quantity: 1 }], amount: 500 };
+
+    assert.equal(orderSchema.safeParse(base).success, true);
+    assert.equal(orderSchema.safeParse({ ...base, printingCost: 350 }).success, true);
+    // A charge is money, so a negative figure is refused before it can reach the
+    // column's own check.
+    assert.equal(orderSchema.safeParse({ ...base, printingCost: -1 }).success, false);
   });
 });

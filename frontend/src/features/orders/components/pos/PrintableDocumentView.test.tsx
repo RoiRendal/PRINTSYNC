@@ -429,3 +429,58 @@ describe('change on a printed order ticket', () => {
     expect(screen.queryByText('Change Given')).not.toBeInTheDocument();
   });
 });
+
+/*
+ * The printing charge and process on paper.
+ *
+ * Two readers depend on these: the customer, who must be able to explain every
+ * peso of the total, and the shop floor, which needs to know which machine to
+ * run a line on. Both disappear when the writer omits them — the paper then
+ * shows an amount with an unexplained jump, or a job with no process — so the
+ * positive and the negative are both asserted.
+ */
+describe('the printing charge and process on paper', () => {
+  it('prints the charge beside the discount and tax on a job ticket', () => {
+    render(
+      <PrintableDocumentView
+        document={makeOrderDocument({
+          lines: [{ id: 'line-1', name: 'Jersey', qty: 1, unitPrice: 500, printType: 'sublimation' }],
+          totals: { subtotal: 500, discount: 0, printingCost: 350, tax: 0, taxLabel: '', total: 850 },
+        })}
+      />,
+    );
+
+    expect(screen.getByText('Printing cost')).toBeInTheDocument();
+    // The charge's own figure, plus the total it is part of — so a slip that
+    // printed the label without the figure would fail here. The total appears
+    // twice on a ticket (the headline figure and the Totals block), which is
+    // what a reader expects and what makes the block add up to it.
+    expect(screen.getByText('+₱350.00')).toBeInTheDocument();
+    expect(screen.getAllByText('₱850.00')).toHaveLength(2);
+  });
+
+  it('prints the process on the line it applies to', () => {
+    render(
+      <PrintableDocumentView
+        document={makeOrderDocument({
+          lines: [
+            { id: 'line-1', name: 'Jersey', qty: 1, unitPrice: 500, printType: 'sublimation' },
+            { id: 'line-2', name: 'Shirt', qty: 1, unitPrice: 400, printType: 'dtf' },
+          ],
+        })}
+      />,
+    );
+
+    // Each line names its own process — a single job can run both.
+    expect(screen.getByText(/· Sublimation/)).toBeInTheDocument();
+    expect(screen.getByText(/· DTF/)).toBeInTheDocument();
+  });
+
+  it('prints neither on a sale that never mentioned printing', () => {
+    render(<PrintableDocumentView document={makeRetailDocument()} />);
+
+    expect(screen.queryByText('Printing cost')).not.toBeInTheDocument();
+    expect(screen.queryByText(/· Sublimation/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/· DTF/)).not.toBeInTheDocument();
+  });
+});

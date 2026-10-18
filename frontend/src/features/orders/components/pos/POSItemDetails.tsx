@@ -1,7 +1,8 @@
 import { CheckCircle2, ChevronLeft, Edit, RotateCw, Trash2 } from '../../../../shared/components/ui/icons';
 import type { Design } from '../../../designs/types';
-import type { CartItem } from '../../types';
-import { Button, Label, NumberField, Stepper } from '../../../../shared/components/ui';
+import type { CartItem, PrintType } from '../../types';
+import { Button, Label, NumberField, Select, Stepper } from '../../../../shared/components/ui';
+import { PRINT_TYPE_OPTIONS } from '../../utils/printType';
 
 export interface POSItemDetailsProps {
   /** The line being inspected. Owned by `POSCart`. */
@@ -16,6 +17,8 @@ export interface POSItemDetailsProps {
   onSetQty: (index: number, qty: number) => void;
   onSetLinePrice: (index: number, price: number) => void;
   onSetLineDiscount: (index: number, amount: number) => void;
+  /** Sets this line's printing process, or clears it (`null` = no printing). */
+  onSetPrintType: (index: number, printType: PrintType | null) => void;
   onRemove: (index: number) => void;
   onOpenDesignSelector: (index: number) => void;
   onBack: () => void;
@@ -51,6 +54,7 @@ export function POSItemDetails({
   onSetQty,
   onSetLinePrice,
   onSetLineDiscount,
+  onSetPrintType,
   onRemove,
   onOpenDesignSelector,
   onBack,
@@ -195,6 +199,39 @@ export function POSItemDetails({
           </span>
         )}
       </div>
+
+      {/*
+        The printing process for THIS line.
+
+        Per line rather than per order because one job can carry a sublimated
+        jersey and a DTF-printed shirt; the process travels to the order RPC with
+        the line item, so the job ticket and the shop floor read it off the same
+        row it was rung up on. Custom mode only — a counter sale has no printing
+        step, and offering the picker there would invite a value the retail sale
+        has nowhere to store.
+
+        A dropdown, per the house rule for pickers. "No printing" is the first
+        option and is a real answer, not a blank: a line that is not printed is
+        stated rather than left looking unset.
+      */}
+      {posMode === 'custom' && (
+        <div className="space-y-1.5">
+          <span className="block text-3xs font-regular text-ink-gray-6">Print type</span>
+          <Select
+            aria-label={`Print type for ${item.name}`}
+            className="text-xs"
+            value={item.printType ?? ''}
+            onChange={(event) => {
+              const value = event.target.value;
+              onSetPrintType(index, value === '' ? null : (value as PrintType));
+            }}
+          >
+            {PRINT_TYPE_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>{option.label}</option>
+            ))}
+          </Select>
+        </div>
+      )}
 
       <div className="flex items-center justify-between border-t pt-3">
         <Label as="span">Line total</Label>

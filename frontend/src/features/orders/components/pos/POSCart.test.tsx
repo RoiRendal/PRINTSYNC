@@ -21,6 +21,7 @@ const emptyTotals: CartTotals = {
   cartDiscount: 0,
   discount: 0,
   afterDiscount: 0,
+  printingCost: 0,
   tax: 0,
   total: 0,
   vatRatePercent: 0,
@@ -32,9 +33,11 @@ function renderCart(
     posMode?: 'retail' | 'custom';
     dueDate?: string;
     cartDiscount?: number;
+    printingCost?: number;
     customerName?: string;
     cart?: CartItem[];
     designs?: Design[];
+    totals?: CartTotals;
   } = {},
 ) {
   const handlers = {
@@ -46,6 +49,7 @@ function renderCart(
     onCustomerIdChange: vi.fn(),
     onOrderNotesChange: vi.fn(),
     onOpenDesignSelector: vi.fn(),
+    onPrintingCostChange: vi.fn(),
   };
   render(
     <POSCart
@@ -60,7 +64,8 @@ function renderCart(
       dueDate={overrides.dueDate ?? ''}
       cartDiscount={overrides.cartDiscount ?? 0}
       vatRatePercent={0}
-      totals={emptyTotals}
+      printingCost={overrides.printingCost ?? 0}
+      totals={overrides.totals ?? emptyTotals}
       currencySymbol="₱"
       onCartDiscountChange={vi.fn()}
       onVatRatePercentChange={vi.fn()}
@@ -68,6 +73,7 @@ function renderCart(
       onSetQty={vi.fn()}
       onSetLinePrice={vi.fn()}
       onSetLineDiscount={vi.fn()}
+      onSetPrintType={vi.fn()}
       onRemoveFromCart={vi.fn()}
       {...handlers}
     />,
@@ -343,6 +349,73 @@ describe('POSCart — the discount field is always open', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Details' }));
 
+    expect(screen.getByRole('spinbutton', { name: 'VAT rate' })).toBeInTheDocument();
+  });
+});
+
+/*
+ * The printing charge: the third money field in the breakdown, and the only one
+ * that ADDS to the sale. Two behaviours matter beyond "it renders" — it is a
+ * custom-order field, and a live charge must never be hidden behind the fold.
+ */
+describe('POSCart — the printing charge', () => {
+  it('offers the field on a custom order, with the value the page holds', () => {
+    renderCart(null, { printingCost: 350 });
+
+    // A live charge forces the breakdown open, so no "Details" click is needed.
+    expect(screen.getByRole('spinbutton', { name: 'Printing cost' })).toHaveValue(350);
+  });
+
+  it('reports what the cashier types', () => {
+    const { onPrintingCostChange } = renderCart(null);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Details' }));
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Printing cost' }), {
+      target: { value: '250' },
+    });
+
+    expect(onPrintingCostChange).toHaveBeenCalledWith(250);
+  });
+
+  it('floors a cleared or non-numeric entry at zero rather than sending NaN', () => {
+    const { onPrintingCostChange } = renderCart(null);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Details' }));
+    const field = screen.getByRole('spinbutton', { name: 'Printing cost' });
+
+    fireEvent.change(field, { target: { value: '' } });
+    fireEvent.change(field, { target: { value: 'abc' } });
+
+    // A charge the cashier cannot see a number for must not become NaN and take
+    // the total with it.
+    expect(onPrintingCostChange).toHaveBeenNthCalledWith(1, 0);
+    expect(onPrintingCostChange).toHaveBeenNthCalledWith(2, 0);
+  });
+
+  /*
+   * The fold exists to save height, and it must not save it on money. The same
+   * rule that keeps a live discount visible applies to a charge being added.
+   */
+  it('forces the breakdown open while a charge is on the sale', () => {
+    renderCart(null, {
+      printingCost: 350,
+      totals: { ...emptyTotals, printingCost: 350, total: 392 },
+    });
+
+    expect(screen.queryByRole('button', { name: 'Details' })).not.toBeInTheDocument();
+    expect(screen.getByRole('spinbutton', { name: 'Printing cost' })).toBeInTheDocument();
+  });
+
+  it('is not offered on a counter sale', () => {
+    renderCart(null, { posMode: 'retail' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Details' }));
+
+    // A retail sale has no printing step, so the field would only invite a value
+    // the sale RPC has nowhere to store.
+    expect(screen.queryByRole('spinbutton', { name: 'Printing cost' })).not.toBeInTheDocument();
+    // The two fields that DO belong to a counter sale are still there.
+    expect(screen.getByRole('spinbutton', { name: 'Cart discount' })).toBeInTheDocument();
     expect(screen.getByRole('spinbutton', { name: 'VAT rate' })).toBeInTheDocument();
   });
 });

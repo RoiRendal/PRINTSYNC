@@ -238,8 +238,22 @@ export function usePOSCheckout(options: UsePOSCheckoutOptions): POSCheckoutContr
             designId: i.designId,
             unitPrice: i.price,
             lineDiscount: i.lineDiscount ?? 0,
+            /*
+             * The process each line is printed on, or absent for a line that is
+             * not printed. Sent per line so the order record — and the job
+             * ticket printed from it later — names the process the shop floor is
+             * about to run, rather than a figure the till only ever knew.
+             */
+            printType: i.printType,
           })),
           amount: trxTotal,
+          /*
+           * The apparel printing charge. It is already inside `amount` (the
+           * till's arithmetic adds it to the taxable base), and the order RPC
+           * stores it so a reopen can put it back in the breakdown instead of
+           * showing a total that no longer explains itself.
+           */
+          printingCost: saleTotals.printingCost,
           status: 'Pending',
           isCustom: true,
           notes: options.orderNotes,

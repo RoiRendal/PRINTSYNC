@@ -1,4 +1,7 @@
 import type { InventoryItem } from '../inventory/types';
+// Bound locally as well as re-exported below: `CartItem` names the union, and a
+// re-export alone does not bring the name into this file's scope.
+import type { PrintType } from '@printsync/shared-types';
 
 // The order contract lives in `@printsync/shared-types` — `Order`, `OrderStatus`,
 // `OrderLineItem`, `CreateOrder` and `UpdateOrder` are re-exported from there so the
@@ -17,6 +20,7 @@ export type {
   CreateOrder,
   UpdateOrder,
   PaymentMethod,
+  PrintType,
 } from '@printsync/shared-types';
 
 export interface CartItem extends InventoryItem {
@@ -47,6 +51,16 @@ export interface CartItem extends InventoryItem {
    * can never be claimed without being taken off the total.
    */
   lineDiscount?: number;
+  /**
+   * Which apparel printing process this line runs on, or absent for a line that
+   * is not printed.
+   *
+   * Held per line, not per cart, because one job can carry a sublimated jersey
+   * and a DTF-printed shirt. It travels to the order RPC inside the line item,
+   * which is what makes the process survive a reopen — a value held only in the
+   * browser would vanish the moment the order was loaded again.
+   */
+  printType?: PrintType;
 }
 
 export interface Transaction {
@@ -58,6 +72,15 @@ export interface Transaction {
   vatRatePercent?: number;
   tax: number;
   total: number;
+  /**
+   * The apparel printing charge on a custom-order row, in currency.
+   *
+   * Present only on the rows this app synthesises from an order — a retail sale
+   * has no printing step, so the API's own transaction rows never carry it. The
+   * row's `subtotal` is the items value, so `subtotal + printingCost` is the
+   * order's amount, which is what a reprint has to add up to.
+   */
+  printingCost?: number;
   paymentMethod: 'Cash' | 'Card' | 'Custom Order';
   /**
    * Who the sale was for.

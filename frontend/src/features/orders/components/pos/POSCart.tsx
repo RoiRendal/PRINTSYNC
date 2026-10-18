@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Trash2 } from '../../../../shared/components/ui/icons';
 import type { Design } from '../../../designs/types';
-import type { CartItem } from '../../types';
+import type { CartItem, PrintType } from '../../types';
 import type { CartTotals } from '../../hooks/useCartTotals';
 import { Button, NumberField, SurfaceCard, Stepper } from '../../../../shared/components/ui';
 import { EmptyState } from '../../../../shared/components/feedback/EmptyState';
@@ -27,6 +27,11 @@ interface POSCartProps {
   dueDate: string;
   cartDiscount: number;
   vatRatePercent: number;
+  /**
+   * The apparel printing charge typed for this job, in currency. Custom mode
+   * only — a counter sale has no printing step.
+   */
+  printingCost: number;
   totals: CartTotals;
   currencySymbol: string;
   onCustomerNameChange: (value: string) => void;
@@ -35,11 +40,14 @@ interface POSCartProps {
   onDueDateChange: (value: string) => void;
   onCartDiscountChange: (value: number) => void;
   onVatRatePercentChange: (value: number) => void;
+  onPrintingCostChange: (value: number) => void;
   onUpdateQty: (index: number, delta: number) => void;
   /** Sets one line's quantity outright, for the typed path. */
   onSetQty: (index: number, qty: number) => void;
   onSetLinePrice: (index: number, price: number) => void;
   onSetLineDiscount: (index: number, amount: number) => void;
+  /** Sets one line's printing process, or clears it (`null` = no printing). */
+  onSetPrintType: (index: number, printType: PrintType | null) => void;
   onRemoveFromCart: (index: number) => void;
   onOpenDesignSelector: (index: number) => void;
   onReset: () => void;
@@ -76,6 +84,7 @@ export function POSCart({
   dueDate,
   cartDiscount,
   vatRatePercent,
+  printingCost,
   totals,
   currencySymbol,
   onCustomerNameChange,
@@ -84,10 +93,12 @@ export function POSCart({
   onDueDateChange,
   onCartDiscountChange,
   onVatRatePercentChange,
+  onPrintingCostChange,
   onUpdateQty,
   onSetQty,
   onSetLinePrice,
   onSetLineDiscount,
+  onSetPrintType,
   onRemoveFromCart,
   onOpenDesignSelector,
   onReset,
@@ -134,13 +145,20 @@ export function POSCart({
   const [isBreakdownOpen, setIsBreakdownOpen] = useState(false);
 
   const hasCustomer = customerName.trim().length > 0;
-  const hasDiscount = cartDiscount > 0 || totals.lineDiscounts > 0;
   /*
-   * A live discount forces the breakdown open, and the toggle is not rendered
-   * while it does. Money that is currently being taken off a sale must never be
-   * something the cashier has to go looking for.
+   * Money the breakdown is currently holding: anything taken off, and the
+   * printing charge added on. The name says "adjustment" rather than "discount"
+   * because the printing charge is the other direction — but the rule is the
+   * same one, and it is about money the cashier must be able to see.
    */
-  const showBreakdown = isBreakdownOpen || hasDiscount;
+  const hasMoneyAdjustment = cartDiscount > 0 || totals.lineDiscounts > 0 || printingCost > 0;
+  /*
+   * A live discount or printing charge forces the breakdown open, and the toggle
+   * is not rendered while it does. Money that is currently being taken off a
+   * sale — or added to it — must never be something the cashier has to go
+   * looking for.
+   */
+  const showBreakdown = isBreakdownOpen || hasMoneyAdjustment;
 
   /*
    * Header and footer are `shrink-0`; only the list between them takes the
@@ -264,6 +282,7 @@ export function POSCart({
             onSetQty={onSetQty}
             onSetLinePrice={onSetLinePrice}
             onSetLineDiscount={onSetLineDiscount}
+            onSetPrintType={onSetPrintType}
             onRemove={(idx) => { onRemoveFromCart(idx); setSelectedLine(null); }}
             onOpenDesignSelector={onOpenDesignSelector}
             onBack={() => setSelectedLine(null)}
@@ -398,7 +417,7 @@ export function POSCart({
             is forced open — money coming off a sale must never be something the
             cashier has to go looking for.
           */}
-          {!hasDiscount && (
+          {!hasMoneyAdjustment && (
             <button
               type="button"
               onClick={() => setIsBreakdownOpen((open) => !open)}
@@ -456,6 +475,30 @@ export function POSCart({
                 />
               </div>
               {appliedDiscount > 0 && <div className="flex justify-between text-2xs tabular-nums text-ink-gray-6"><span className="font-regular">After discount</span><span className="text-ink-gray-8">{currencySymbol}{totals.afterDiscount.toFixed(2)}</span></div>}
+              {/*
+                The printing charge — a charge for the apparel printing service,
+                added on top of the items and taxed with them.
+
+                Custom mode only: a counter sale sells stock off the shelf and
+                has no printing step, so the field is not offered there and the
+                page keeps the figure at zero. It is the same shape as the
+                discount and VAT fields on purpose — the three money controls in
+                this breakdown should not need three different idioms.
+              */}
+              {posMode === 'custom' && (
+                <div className="flex items-center justify-between gap-2 text-2xs tabular-nums text-ink-gray-6">
+                  <span className="shrink-0 font-regular">Printing cost ({currencySymbol})</span>
+                  <NumberField
+                    aria-label="Printing cost"
+                    min={0}
+                    className="w-28"
+                    inputClassName="pr-2 text-right tabular-nums text-2xs"
+                    value={String(printingCost)}
+                    onChange={(raw) => { const v = parseFloat(raw); onPrintingCostChange(Number.isFinite(v) ? Math.max(0, v) : 0); }}
+                    arrowSide="left"
+                  />
+                </div>
+              )}
               <div className="flex items-center justify-between gap-2 text-2xs tabular-nums text-ink-gray-6">
                 <span className="shrink-0 font-regular">VAT rate (%)</span>
                 <NumberField

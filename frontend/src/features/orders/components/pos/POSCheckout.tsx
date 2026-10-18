@@ -221,6 +221,15 @@ export function POSCheckout({
                 <div className="flex justify-between"><span>Line discounts</span><span>−{currencySymbol}{totals.lineDiscounts.toFixed(2)}</span></div>
               )}
               {appliedDiscount > 0 && <div className="flex justify-between"><span>Discount</span><span>−{currencySymbol}{appliedDiscount.toFixed(2)}</span></div>}
+              {/*
+                The printing charge, when the job carries one. Shown here as well
+                as in the cart's breakdown because this is the panel the cashier
+                confirms payment from: a figure that shaped the total must be
+                visible on the screen the total is agreed on.
+              */}
+              {totals.printingCost > 0 && (
+                <div className="flex justify-between"><span>Printing cost</span><span>+{currencySymbol}{totals.printingCost.toFixed(2)}</span></div>
+              )}
               <div className="flex justify-between"><span>VAT ({totals.vatRatePercent}%)</span><span>{currencySymbol}{tax.toFixed(2)}</span></div>
             </div>
 

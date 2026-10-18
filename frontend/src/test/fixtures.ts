@@ -85,6 +85,9 @@ export function makeTotals(overrides: Partial<CartTotals> = {}): CartTotals {
     cartDiscount: 0,
     discount: 0,
     afterDiscount: 200,
+    // No printing charge is the unremarkable default — a retail-style cart,
+    // and the shape every custom order without a printing service has.
+    printingCost: 0,
     tax: 24,
     total: 224,
     vatRatePercent: 12,

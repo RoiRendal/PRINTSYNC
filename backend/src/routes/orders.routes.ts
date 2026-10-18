@@ -5,6 +5,7 @@ import { authenticate } from '../middleware/authenticate.js';
 import { requirePermission } from '../middleware/authorize.js';
 import { archiveOrder, createOrder, deleteOrder, getOrder, getOrdersSummary, listOrders, restoreOrder, updateOrder } from '../modules/orders/orders.service.js';
 import { ORDER_STATUSES } from '../modules/orders/orderStatuses.js';
+import { PRINT_TYPES } from '../modules/orders/printTypes.js';
 import { resolveCustomerForSale } from '../modules/customers/customers.service.js';
 import { AppError } from '../shared/errors.js';
 import { sendSuccess } from '../shared/apiResponse.js';
@@ -24,6 +25,14 @@ const lineItemSchema = z.object({
   // Defaulted so the service type can require it and a caller that predates
   // per-line discounts keeps working unchanged.
   lineDiscount: z.number().min(0).default(0),
+  /*
+   * Which apparel printing process the line runs on. Optional and NOT defaulted:
+   * a line that is not printed has no process, and "none" is the absence of the
+   * field rather than a third value. Validated against the same list the order
+   * RPC checks, so an unknown process is a 400 here instead of a constraint
+   * violation inside the transaction.
+   */
+  printType: z.enum(PRINT_TYPES).optional(),
 });
 /*
  * ⚠ **NO `.default()` on any field here, and that is load-bearing.**
@@ -56,6 +65,17 @@ export const orderSchema = z.object({
   isCustom: z.boolean().optional(),
   customerId: z.string().uuid().optional(),
   dueDate: z.string().date().optional(),
+  /*
+   * The apparel printing charge, in currency, on top of the items.
+   *
+   * `.optional()` and NOT `.default(0)`: `updateSchema` below is
+   * `orderSchema.partial()`, and a `.default()` nested in `.partial()` still
+   * fires for an ABSENT key — a status-only PATCH would then arrive carrying
+   * `printingCost: 0` and silently zero the charge the order was rung up with.
+   * Absent means "leave the stored figure alone", which the service and the RPC
+   * both read off the key's absence.
+   */
+  printingCost: z.number().min(0).optional(),
 });
 /*
  * The list's query string: pagination, plus an optional status.
