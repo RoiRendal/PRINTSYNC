@@ -147,13 +147,42 @@ export function POSCart({
    * same one, and it is about money the cashier must be able to see.
    */
   const hasMoneyAdjustment = cartDiscount > 0 || totals.lineDiscounts > 0 || totals.printingCost > 0;
-  /*
-   * A live discount or printing charge forces the breakdown open, and the toggle
-   * is not rendered while it does. Money that is currently being taken off a
-   * sale — or added to it — must never be something the cashier has to go
-   * looking for.
+  /**
+   * Whether that money was live on the PREVIOUS render.
+   *
+   * The money used to force the breakdown open AND keep the toggle unrendered
+   * while it did — money coming off a sale, or added to it, was never to be
+   * something the cashier had to go looking for. But that dropped the
+   * "Hide details" toggle out from under the cashier the moment a line
+   * discount or a printing charge was on the sale (reported from the till,
+   * 2026-10-18), and a fold the cashier cannot fold is not their fold: the
+   * control's whole job is to let THEM decide what the panel shows, and
+   * nothing about money changes that.
+   *
+   * What survives of the old rule is the moment money APPEARS: the first live
+   * discount or charge still unfolds the breakdown by itself, so the money is
+   * never something to go looking for — it is simply there. After that the
+   * fold is the cashier's again, exactly as it is with no money on the sale.
+   * `moneyWasLive` is what tells the two renderings apart: money that was
+   * already live on the previous render is money the cashier has seen, and
+   * re-unfolding on every keystroke of it would take the fold back off them.
+   *
+   * It starts `false` on purpose: money live on the very first render — an
+   * order being reworked, opened with its discount already in place — counts
+   * as money APPEARING, and unfolds the breakdown the same way.
    */
-  const showBreakdown = isBreakdownOpen || hasMoneyAdjustment;
+  const [moneyWasLive, setMoneyWasLive] = useState(false);
+  if (hasMoneyAdjustment !== moneyWasLive) {
+    /*
+     * React's documented render-phase state update for "adjusting state when
+     * props change": the component re-renders immediately with the new value,
+     * no intermediate paint. Money appearing unfolds the breakdown; money
+     * disappearing leaves the fold wherever the cashier last put it — clearing
+     * a discount is not a reason to unfold anything.
+     */
+    setMoneyWasLive(hasMoneyAdjustment);
+    if (hasMoneyAdjustment) setIsBreakdownOpen(true);
+  }
 
   /*
    * Header and footer are `shrink-0`; only the list between them takes the
@@ -393,20 +422,23 @@ export function POSCart({
             sales never touch. The Total stays out here, always: it is the one
             figure the cashier reads, and the reason the block is pinned at all.
 
-            While a discount is live the toggle is not rendered and the breakdown
-            is forced open — money coming off a sale must never be something the
-            cashier has to go looking for.
+            The toggle is always rendered — including while money is on the
+            sale. It used to be dropped whenever a discount or printing charge
+            was live, on the grounds that the money must not be hidden behind
+            a fold; that was overruled (2026-10-18) because it took away the
+            one control that decides what the cashier sees, at the exact
+            moment a discount made the panel busiest. The same money is now
+            guaranteed by the breakdown unfolding ITSELF when it first appears
+            (`moneyWasLive` above) — a default, not a cage.
           */}
-          {!hasMoneyAdjustment && (
-            <button
-              type="button"
-              onClick={() => setIsBreakdownOpen((open) => !open)}
-              className="cursor-pointer text-2xs font-regular text-ink-gray-6 hover:text-ink-gray-8"
-            >
-              {isBreakdownOpen ? 'Hide details' : 'Details'}
-            </button>
-          )}
-          {showBreakdown && (
+          <button
+            type="button"
+            onClick={() => setIsBreakdownOpen((open) => !open)}
+            className="cursor-pointer text-2xs font-regular text-ink-gray-6 hover:text-ink-gray-8"
+          >
+            {isBreakdownOpen ? 'Hide details' : 'Details'}
+          </button>
+          {isBreakdownOpen && (
             <>
               <div className="flex justify-between text-2xs tabular-nums text-ink-gray-6"><span className="font-regular">Subtotal</span><span className="text-ink-gray-8">{currencySymbol}{subtotal.toFixed(2)}</span></div>
               {/*
