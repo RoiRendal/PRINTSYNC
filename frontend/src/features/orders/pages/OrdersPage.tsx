@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { ErrorState } from '../../../shared/components/feedback/ErrorState';
 import { TableSkeleton } from '../../../shared/components/feedback/TableSkeleton';
 import { InlineAlert } from '../../../shared/components/feedback/InlineAlert';
-import { DeleteConfirmModal, Pagination, SegmentedControl } from '../../../shared/components/ui';
+import { DeleteConfirmModal, Pagination } from '../../../shared/components/ui';
 import { ApiError } from '../../../shared/api/errors';
 import { useRowSelection } from '../../../shared/hooks/useRowSelection';
 import { OrderDetailModal } from '../components/orders/OrderDetailModal';
@@ -256,14 +256,16 @@ export default function Orders() {
   /*
    * Which list this page is showing.
    *
-   * The same mechanism the POS toolbar used for Terminal/History — a
-   * SegmentedControl — because that is the control the Boss asked for by name.
-   * What changed is where it lives: a sale is a RECORD, and records belong with
-   * the other records. The terminal is where the next sale is rung up.
+   * The same control the Boss asked for by name — a SegmentedControl — kept in
+   * the URL rather than in component state, matching the status filter directly
+   * below it: the browser's back button then walks back through the tabs, and a
+   * link to "the retail sales" is a link that works.
    *
-   * Kept in the URL rather than in component state, matching the status filter
-   * directly below it: the browser's back button then walks back through the
-   * tabs, and a link to "the retail sales" is a link that works.
+   * The control now lives in each table's toolbar, in a row of its own above
+   * the search / refresh / delete / add row. It used to sit on the page above
+   * the three tables; it moved because the switch decides which table is on
+   * screen, so it belongs to the table — and all three carry it, so there is
+   * never a screen with no way to the other two lists.
    */
   const [listView, setListView] = useUrlFilter('view', 'custom');
   const isRetail = listView === 'retail';
@@ -271,8 +273,9 @@ export default function Orders() {
    * The archive is a third list rather than a mode of either one, because it holds
    * BOTH kinds: a receipt and a job are archived for the same reason and restored
    * the same way, so splitting them across the two tabs would mean clearing out
-   * old records in two places. `value={listView}` below is what keeps this honest —
-   * the switch reports whichever of the three is actually on screen.
+   * old records in two places. Passing `activeView` to all three tables below is
+   * what keeps this honest — the switch reports whichever of the three is
+   * actually on screen, in every one of their toolbars.
    */
   const isArchived = listView === 'archived';
   /*
@@ -287,26 +290,13 @@ export default function Orders() {
   return (
     <div className="space-y-5">
       {/*
-        The wrapper outlives its second child on purpose: `lg:flex-row` is what
-        keeps the switch at its own width on desktop instead of letting it stretch
-        to the page edge. The Inventory page's view switch sits in the identical
-        wrapper, for the same reason. "New POS Order" is now the "+" inside the
-        orders-table header, beside that table's delete control.
+        Every way of narrowing and of choosing a list now lives in the table's
+        own toolbar: the list switch in a row of its own above the toolbar row,
+        the status and payment filters as its two dropdowns, the date range its
+        two date fields (page state rendered by the table beside the search
+        box), and the search box itself. None of it sits up here any more — the
+        page's only own controls are the dialogs.
       */}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-        <SegmentedControl
-          aria-label="Order list"
-          size="sm"
-          value={activeView}
-          onChange={setListView}
-          options={[
-            { value: 'custom', label: 'Custom Orders' },
-            { value: 'retail', label: 'Retail Sales' },
-            { value: 'archived', label: 'Archived' },
-          ]}
-        />
-      </div>
-
       {/*
         Retail sales need none of this page's own state — the status filter, the
         date range, the search box and the summary cards are all properties of
@@ -321,10 +311,21 @@ export default function Orders() {
          * puts a record back on one of the OTHER two lists, can tell this page to
          * re-read them.
          */
-        <ArchivedRecordsTable onRefresh={refresh} isRefreshing={isLoading} />
+        <ArchivedRecordsTable
+          listView={activeView}
+          onListViewChange={setListView}
+          onRefresh={refresh}
+          isRefreshing={isLoading}
+        />
       ) : isRetail ? (
         // No mode to ask for here: Retail is what the till opens as.
-        <RetailSalesTable onNewOrder={() => navigate('/pos')} onRefresh={refresh} isRefreshing={isLoading} />
+        <RetailSalesTable
+          listView={activeView}
+          onListViewChange={setListView}
+          onNewOrder={() => navigate('/pos')}
+          onRefresh={refresh}
+          isRefreshing={isLoading}
+        />
       ) : (
         <>
           {statusError && <InlineAlert message={statusError} onDismiss={() => setStatusError(null)} />}
@@ -348,10 +349,12 @@ export default function Orders() {
                 the date range its two date fields (page state rendered by the
                 table beside the search box), and the search box itself. None of
                 it sits up here any more — the page's only own controls are the
-                list switch at the top and the dialogs.
+                dialogs.
               */}
               <OrdersTable
                 orders={filteredOrders}
+                listView={activeView}
+                onListViewChange={setListView}
                 searchTerm={searchTerm}
                 onSearchTermChange={setSearchTerm}
                 statusFilter={statusFilter}

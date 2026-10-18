@@ -260,11 +260,6 @@ export default function POS() {
   return (
     <div className="flex h-full min-h-0 flex-col gap-5">
       <POSToolbar
-        posMode={posMode}
-        onSelectMode={(mode) => {
-          setPosMode(mode);
-          basket.resetForModeSwitch();
-        }}
         lastDocument={receipts.lastDocument}
         onReopenLastDocument={receipts.reopenLastDocument}
         className="shrink-0"
@@ -292,6 +287,17 @@ export default function POS() {
           searchTerm={searchTerm}
           activeCategory={activeCategory}
           currencySymbol={currencySymbol}
+          /*
+           * The mode switch moved here, into the catalog's own toolbar — a row
+           * of its own above the category filter and the search box. The page
+           * still owns the value and still resets the basket when it moves, so
+           * the cart never carries a mode's line items into the other one.
+           */
+          posMode={posMode}
+          onSelectMode={(mode) => {
+            setPosMode(mode);
+            basket.resetForModeSwitch();
+          }}
           searchRef={searchInputRef}
           onSearchChange={setSearchTerm}
           onCategoryChange={setActiveCategory}

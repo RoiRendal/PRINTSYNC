@@ -55,10 +55,12 @@ function renderGrid(props: Partial<React.ComponentProps<typeof InventoryImageGri
     onAddItem: vi.fn(),
     onEditItem: vi.fn(),
     onDeleteSelected: vi.fn(),
+    onSurfaceChange: vi.fn(),
   };
   const result = render(
     <InventoryImageGrid
       items={[item()]}
+      surface="inventory"
       searchTerm=""
       lowStockOnly={false}
       selection={selection()}
@@ -215,6 +217,7 @@ describe('InventoryImageGrid', () => {
     rerender(
       <InventoryImageGrid
         items={[item()]}
+        surface="inventory"
         searchTerm=""
         lowStockOnly={false}
         selection={selection()}
@@ -224,6 +227,7 @@ describe('InventoryImageGrid', () => {
         onAddItem={vi.fn()}
         onEditItem={vi.fn()}
         onDeleteSelected={vi.fn()}
+        onSurfaceChange={vi.fn()}
         view="image"
         onViewChange={vi.fn()}
         footer={<span>Pager</span>}

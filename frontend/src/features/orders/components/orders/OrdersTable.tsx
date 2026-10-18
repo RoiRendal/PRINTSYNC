@@ -31,6 +31,7 @@ import type { RowSelection } from '../../../../shared/hooks/useRowSelection';
 import { formatOrderRef } from '../../../../shared/lib/orderRef';
 import type { Order, OrderStatus } from '../../types';
 import { isCustomOrder } from '../../utils/orderType';
+import { OrderListSwitch, type OrderListView } from './OrderListSwitch';
 
 /**
  * The status filter's options, in the order the dropdown shows them.
@@ -68,6 +69,18 @@ const UNPAID_FILTER_OPTIONS: ReadonlyArray<{ label: string; value: 'all' | 'unpa
 
 interface OrdersTableProps {
   orders: Order[];
+  /**
+   * Which of the page's three lists is on screen, and the way to change it.
+   *
+   * The URL is the source of truth for the value (see `useUrlFilter` in
+   * `OrdersPage`); this table only renders the control for it, exactly as it
+   * already does for the status and payment filters. The switch used to sit in
+   * a row of its own above the card; the Boss asked for it in the table's
+   * toolbar, so it now sits in a row of its own ABOVE the toolbar row — the
+   * switch decides which table is showing, so it belongs to the table.
+   */
+  listView: OrderListView;
+  onListViewChange: (view: OrderListView) => void;
   searchTerm: string;
   onSearchTermChange: (value: string) => void;
   /**
@@ -131,6 +144,8 @@ interface OrdersTableProps {
 
 export function OrdersTable({
   orders,
+  listView,
+  onListViewChange,
   searchTerm,
   onSearchTermChange,
   statusFilter,
@@ -160,7 +175,20 @@ export function OrdersTable({
         header cell to its right swaps to "# items selected" while rows are
         ticked — see the increment-2 reference (ERPNext item list).
       */}
-      <CardHeader className="mb-0 flex-col gap-3 border-b p-4 md:flex-row md:items-center md:justify-end">
+      {/*
+        Two stacked rows, so the header is a column at every breakpoint — the
+        `md:flex-row` it used to carry would put the switch beside the toolbar
+        row instead of above it.
+      */}
+      <CardHeader className="mb-0 flex-col gap-3 border-b p-4">
+        {/*
+          The list switch, in a row of its own above the toolbar row. It used
+          to sit on the page above the card; the Boss asked for it in the
+          table's toolbar, and it moved because the switch decides which of the
+          three tables is showing — a control about the table belongs to the
+          table.
+        */}
+        <OrderListSwitch value={listView} onChange={onListViewChange} />
         <div className={TOOLBAR_ROW_CLASS}>
           {/*
             The narrowing controls LEAD the toolbar row — left of the search box

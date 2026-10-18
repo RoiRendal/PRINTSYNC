@@ -45,11 +45,15 @@ function Harness({
   onEditItem = vi.fn(),
   onLowStockOnlyChange = vi.fn(),
   onViewChange = vi.fn(),
+  onSurfaceChange = vi.fn(),
+  surface = 'inventory',
 }: {
   items?: InventoryItem[];
   onEditItem?: (item: InventoryItem) => void;
   onLowStockOnlyChange?: (lowStockOnly: boolean) => void;
   onViewChange?: (view: ViewShape) => void;
+  onSurfaceChange?: (surface: 'inventory' | 'designs') => void;
+  surface?: 'inventory' | 'designs';
 }) {
   const selection = useRowSelection(items.map((entry) => entry.id));
   const [requested, setRequested] = useState('');
@@ -58,6 +62,8 @@ function Harness({
     <>
       <InventoryTable
         items={items}
+        surface={surface}
+        onSurfaceChange={onSurfaceChange}
         searchTerm=""
         onRefresh={vi.fn()}
         onSearchTermChange={vi.fn()}
@@ -263,6 +269,49 @@ describe('InventoryTable — the toolbar row', () => {
   it('shows the current view on the trigger', () => {
     render(<Harness />);
     expect(screen.getByRole('button', { name: 'Stock view' })).toHaveTextContent('List View');
+  });
+});
+
+/*
+ * The Stocks/Designs switch, and where it sits.
+ *
+ * It used to be a row of its own on the page, above the card. The Boss asked
+ * for it in the table's toolbar — in its own row there, above the search /
+ * refresh / delete / add row. Both halves are pinned here because either one
+ * can be lost without anything failing: a switch that still works but sits
+ * beside the toolbar row, or one in the right place wired to nothing.
+ */
+describe('InventoryTable — the surface switch', () => {
+  it('renders both surfaces, marking the one on screen', () => {
+    render(<Harness surface="designs" />);
+
+    const radios = screen.getAllByRole('radio');
+    expect(radios.map((radio) => radio.textContent)).toEqual(['Stocks', 'Designs']);
+    expect(screen.getByRole('radio', { name: 'Designs' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('radio', { name: 'Stocks' })).toHaveAttribute('aria-checked', 'false');
+  });
+
+  it('hands the chosen surface back to the page', () => {
+    const onSurfaceChange = vi.fn();
+    render(<Harness onSurfaceChange={onSurfaceChange} />);
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Designs' }));
+
+    expect(onSurfaceChange).toHaveBeenCalledWith('designs');
+  });
+
+  it('sits in a row of its own, above the toolbar row', () => {
+    render(<Harness />);
+
+    const group = screen.getByRole('radiogroup', { name: 'Inventory view' });
+    // The search box's parent is the toolbar row — the same row the refresh,
+    // delete and add squares share.
+    const toolbarRow = screen.getByPlaceholderText('Search...').parentElement;
+
+    // Both are children of the header, the switch first: stacked, not side by
+    // side. Asserted on DOM order because jsdom applies no stylesheet.
+    expect(group.parentElement).toBe(toolbarRow?.parentElement);
+    expect(group.nextElementSibling).toBe(toolbarRow);
   });
 });
 

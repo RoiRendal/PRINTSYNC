@@ -42,6 +42,8 @@ function Harness({
   onUnpaidOnlyChange = vi.fn(),
   onDateFromChange = vi.fn(),
   onDateToChange = vi.fn(),
+  onListViewChange = vi.fn(),
+  listView = 'custom',
   dateFrom = '',
   dateTo = '',
 }: {
@@ -50,6 +52,8 @@ function Harness({
   onUnpaidOnlyChange?: (unpaidOnly: boolean) => void;
   onDateFromChange?: (value: string) => void;
   onDateToChange?: (value: string) => void;
+  onListViewChange?: (view: 'custom' | 'retail' | 'archived') => void;
+  listView?: 'custom' | 'retail' | 'archived';
   dateFrom?: string;
   dateTo?: string;
 }) {
@@ -57,6 +61,8 @@ function Harness({
   return (
     <OrdersTable
       orders={orders}
+      listView={listView}
+      onListViewChange={onListViewChange}
       searchTerm=""
       onSearchTermChange={vi.fn()}
       statusFilter="All"
@@ -174,5 +180,48 @@ describe('OrdersTable — the date range reports its changes', () => {
 
     expect(onDateFromChange).toHaveBeenCalledWith('');
     expect(onDateToChange).toHaveBeenCalledWith('');
+  });
+});
+
+/*
+ * The list switch, and where it sits.
+ *
+ * It used to be a row of its own on the page, above the card. The Boss asked
+ * for it in the table's toolbar — and in its own row there, above the search /
+ * refresh / delete / add row. Both halves are pinned here because either one
+ * can be lost without anything failing: a switch that still works but sits
+ * beside the toolbar row, or one in the right place wired to nothing.
+ */
+describe('OrdersTable — the list switch', () => {
+  it('renders the three lists, marking the one on screen', () => {
+    render(<Harness orders={[]} listView="retail" />);
+
+    const radios = screen.getAllByRole('radio');
+    expect(radios.map((radio) => radio.textContent)).toEqual(['Custom Orders', 'Retail Sales', 'Archived']);
+    expect(screen.getByRole('radio', { name: 'Retail Sales' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('radio', { name: 'Custom Orders' })).toHaveAttribute('aria-checked', 'false');
+  });
+
+  it('hands the chosen list back to the page', () => {
+    const onListViewChange = vi.fn();
+    render(<Harness orders={[]} onListViewChange={onListViewChange} />);
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Archived' }));
+
+    expect(onListViewChange).toHaveBeenCalledWith('archived');
+  });
+
+  it('sits in a row of its own, above the toolbar row', () => {
+    render(<Harness orders={[]} />);
+
+    const group = screen.getByRole('radiogroup', { name: 'Order list' });
+    // The search box's parent is the toolbar row — the same row the refresh,
+    // delete and add squares share.
+    const toolbarRow = screen.getByPlaceholderText('Search...').parentElement;
+
+    // Both are children of the header, the switch first: stacked, not side by
+    // side. Asserted on DOM order because jsdom applies no stylesheet.
+    expect(group.parentElement).toBe(toolbarRow?.parentElement);
+    expect(group.nextElementSibling).toBe(toolbarRow);
   });
 });

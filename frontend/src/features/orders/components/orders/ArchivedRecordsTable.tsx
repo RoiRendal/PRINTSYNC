@@ -14,6 +14,7 @@ import { useRowSelection } from '../../../../shared/hooks/useRowSelection';
 import { DEFAULT_PAGE_SIZE } from '../../../../shared/store/createListStore';
 import { useInventory } from '../../../../app/stores/useInventoryStore';
 import { usePOSHistory } from '../../hooks/usePOSHistory';
+import { OrderListSwitch, type OrderListView } from './OrderListSwitch';
 import { useArchivedRecords } from '../../hooks/useArchivedRecords';
 
 const ARCHIVE_PAGE_SIZE = DEFAULT_PAGE_SIZE;
@@ -46,6 +47,16 @@ interface ArchivedRecord {
 }
 
 interface ArchivedRecordsTableProps {
+  /**
+   * Which of the page's three lists is on screen, and the way to change it.
+   *
+   * The URL is the source of truth (see `useUrlFilter` in `OrdersPage`); this
+   * table only renders the control. It sits in a row of its own above the
+   * toolbar row — the same position the other two tables give it — because a
+   * screen holding archived records still needs the way out to the live ones.
+   */
+  listView: OrderListView;
+  onListViewChange: (view: OrderListView) => void;
   /** Re-reads whatever the Orders page owns, after a restore lands. */
   onRefresh: () => void;
   isRefreshing?: boolean;
@@ -72,7 +83,7 @@ interface ArchivedRecordsTableProps {
  * live whenever there is anything on screen, and the restore square acts on
  * whatever is ticked.
  */
-export function ArchivedRecordsTable({ onRefresh, isRefreshing = false }: ArchivedRecordsTableProps) {
+export function ArchivedRecordsTable({ listView, onListViewChange, onRefresh, isRefreshing = false }: ArchivedRecordsTableProps) {
   const { items: inventory } = useInventory();
   const archive = useArchivedRecords();
   const [page, setPage] = useState(1);
@@ -154,19 +165,23 @@ export function ArchivedRecordsTable({ onRefresh, isRefreshing = false }: Archiv
 
       <Card padding="none" className="overflow-hidden">
         {/*
-          The header is the toolbar alone — the same class list the retail card
-          uses, verified identical in the browser rather than assumed.
+          The header is the switch plus the toolbar, in two stacked rows — the
+          same class list the retail card uses, verified identical in the
+          browser rather than assumed.
 
-          Note the toolbar is a full-width row inside it, so `justify-end` has
-          nothing to push and the controls read from the left; that is how the
-          retail card behaves too, and matching it is the point.
+          The toolbar row is full-width inside it, so `justify-end` has nothing
+          to push and the controls read from the left; that is how the retail
+          card behaves too, and matching it is the point. The switch sits in a
+          row of its own above that row: it used to be on the page, and the Boss
+          asked for it here.
 
           The header briefly carried a sentence explaining the archive and what
           restoring does. Removed on request: the tabs beside this one say what
           they hold, the Restore square says what it does, and the confirmation
           says what changes.
         */}
-        <CardHeader className="mb-0 flex-col gap-3 border-b p-4 md:flex-row md:items-center md:justify-end">
+        <CardHeader className="mb-0 flex-col gap-3 border-b p-4">
+          <OrderListSwitch value={listView} onChange={onListViewChange} />
           <div className={TOOLBAR_ROW_CLASS}>
             <SearchInput className={TOOLBAR_SEARCH_WIDTH_CLASS} aria-label="Filter the archive" value={history.historySearchTerm} onChange={(e) => history.setHistorySearchTerm(e.target.value)} />
             <Button

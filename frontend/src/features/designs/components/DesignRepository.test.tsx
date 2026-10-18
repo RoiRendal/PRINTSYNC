@@ -34,10 +34,10 @@ vi.mock('../../../app/stores/useDesignStore', () => ({
   }),
 }));
 
-function renderAt(path: string) {
+function renderAt(path: string, onSurfaceChange: (surface: 'inventory' | 'designs') => void = vi.fn()) {
   return render(
     <MemoryRouter initialEntries={[path]}>
-      <DesignRepository />
+      <DesignRepository surface="designs" onSurfaceChange={onSurfaceChange} />
     </MemoryRouter>,
   );
 }
@@ -184,6 +184,46 @@ describe('DesignRepository — the toolbar row', () => {
     expect(screen.queryByText('Design Repository')).toBeNull();
     expect(screen.queryByText(/Search, upload, and manage reusable artwork assets/)).toBeNull();
     expect(screen.queryByText('1 design')).toBeNull();
+  });
+});
+
+/*
+ * The Stocks/Designs switch, and where it sits.
+ *
+ * The page used to draw it in a row above both surfaces. The Boss asked for it
+ * in the surface's own toolbar — in its own row there, above the search /
+ * refresh / delete / add row. This screen carries it too, so the repository is
+ * never a dead end with no way back to the stock list.
+ */
+describe('DesignRepository — the surface switch', () => {
+  it('renders both surfaces, marking the design repository as current', () => {
+    renderAt('/inventory');
+
+    const radios = screen.getAllByRole('radio');
+    expect(radios.map((radio) => radio.textContent)).toEqual(['Stocks', 'Designs']);
+    expect(screen.getByRole('radio', { name: 'Designs' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('radio', { name: 'Stocks' })).toHaveAttribute('aria-checked', 'false');
+  });
+
+  it('hands the chosen surface back to the page', () => {
+    const onSurfaceChange = vi.fn();
+    renderAt('/inventory', onSurfaceChange);
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Stocks' }));
+
+    expect(onSurfaceChange).toHaveBeenCalledWith('inventory');
+  });
+
+  it('sits in a row of its own, above the toolbar row', () => {
+    renderAt('/inventory');
+
+    const group = screen.getByRole('radiogroup', { name: 'Inventory view' });
+    // The search box's parent is the toolbar row — the same row the refresh,
+    // delete and add squares share.
+    const toolbarRow = screen.getByPlaceholderText('Search...').parentElement;
+
+    expect(group.parentElement).toBe(toolbarRow?.parentElement);
+    expect(group.nextElementSibling).toBe(toolbarRow);
   });
 });
 

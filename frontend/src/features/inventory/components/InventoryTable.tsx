@@ -29,9 +29,23 @@ import type { RowSelection } from '../../../shared/hooks/useRowSelection';
 import type { InventoryItem } from '../types';
 import { stockPillClass } from '../utils/stockLevel';
 import { LOW_STOCK_FILTER_OPTIONS } from '../utils/lowStockFilter';
+import { InventorySurfaceSwitch, type InventorySurface } from './InventorySurfaceSwitch';
 
 interface InventoryTableProps {
   items: InventoryItem[];
+  /**
+   * Which of the Inventory page's two surfaces is on screen, and the way to
+   * change it.
+   *
+   * The URL is the source of truth for the value (see `useUrlFilter` in
+   * `InventoryPage`); this table only renders the control for it, exactly as it
+   * already does for the low-stock filter. The switch used to sit in a row of
+   * its own above the card; the Boss asked for it in the table's toolbar, so it
+   * now sits in a row of its own ABOVE the toolbar row — the switch decides
+   * which surface is showing, so it belongs to the surface.
+   */
+  surface: InventorySurface;
+  onSurfaceChange: (surface: InventorySurface) => void;
   searchTerm: string;
   onSearchTermChange: (value: string) => void;
   /**
@@ -74,6 +88,8 @@ interface InventoryTableProps {
 
 export function InventoryTable({
   items,
+  surface,
+  onSurfaceChange,
   searchTerm,
   onSearchTermChange,
   lowStockOnly,
@@ -90,7 +106,15 @@ export function InventoryTable({
 }: InventoryTableProps) {
   return (
     <Card padding="none" className="overflow-hidden">
-      <CardHeader className="mb-0 border-b p-4">
+      <CardHeader className="mb-0 flex-col gap-3 border-b p-4">
+        {/*
+          The Stocks/Designs switch, in a row of its own above the toolbar row.
+          It used to sit on the page above the card; it moved here because the
+          switch decides which of the page's two surfaces is showing, and the
+          design repository's toolbar carries the same control — so neither
+          surface is ever a screen with no way to the other.
+        */}
+        <InventorySurfaceSwitch value={surface} onChange={onSurfaceChange} />
         <div className={TOOLBAR_ROW_CLASS}>
           {/*
             The view picker leads the toolbar row — left of the search box — so
