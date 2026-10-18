@@ -230,10 +230,11 @@ export type FrontendDerivedTypesStayDerived = [
         isCustom?: boolean;
         designId?: string;
         notes?: string;
-        // The per-line printing process. Listed here so a change to the shared
-        // union's shape — or to its optionality — surfaces at this assertion
-        // rather than at the till's picker.
+        // The per-line printing process and charge. Listed here so a change to
+        // the shared union's shape — or to their optionality — surfaces at this
+        // assertion rather than at the till's picker.
         printType?: SharedPrintType;
+        printingCost?: number;
       }
     >
   >,

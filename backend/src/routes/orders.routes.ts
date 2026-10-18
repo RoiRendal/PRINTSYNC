@@ -33,6 +33,15 @@ const lineItemSchema = z.object({
    * violation inside the transaction.
    */
   printType: z.enum(PRINT_TYPES).optional(),
+  /*
+   * The apparel printing charge for THIS line, in currency.
+   *
+   * Per line, like the print type above: one job can mix a sublimated jersey and
+   * a DTF-printed shirt, and each line carries its own cost. The order's own
+   * figure is NOT accepted here — 20261018000300 has the RPC derive it as the sum
+   * of these, so the header can never disagree with the lines.
+   */
+  printingCost: z.number().min(0).optional(),
 });
 /*
  * ⚠ **NO `.default()` on any field here, and that is load-bearing.**
@@ -66,16 +75,12 @@ export const orderSchema = z.object({
   customerId: z.string().uuid().optional(),
   dueDate: z.string().date().optional(),
   /*
-   * The apparel printing charge, in currency, on top of the items.
-   *
-   * `.optional()` and NOT `.default(0)`: `updateSchema` below is
-   * `orderSchema.partial()`, and a `.default()` nested in `.partial()` still
-   * fires for an ABSENT key — a status-only PATCH would then arrive carrying
-   * `printingCost: 0` and silently zero the charge the order was rung up with.
-   * Absent means "leave the stored figure alone", which the service and the RPC
-   * both read off the key's absence.
+   * No order-level printing charge: since 20261018000300 the figure is DERIVED
+   * by the RPC as the sum of the lines' `printingCost`, so accepting one here
+   * would be a second source for the same number. A caller that still sends the
+   * old field has it stripped rather than honoured — Zod's default object
+   * behaviour — which is the right outcome: the lines are the authority.
    */
-  printingCost: z.number().min(0).optional(),
 });
 /*
  * The list's query string: pagination, plus an optional status.

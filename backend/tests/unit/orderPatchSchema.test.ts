@@ -42,12 +42,37 @@ describe('orders PATCH schema', () => {
     assert.equal(parsed.data.notes, undefined);
     assert.equal(parsed.data.isCustom, undefined);
     /*
-     * And the printing charge, for the same reason and with a worse consequence:
-     * a fabricated `0` would be a real figure, so every phase move would silently
-     * zero the charge the order was rung up with. `.optional()` is what keeps the
-     * key absent.
+     * Nor a line-level printing charge. The same `.partial()` rule applies one
+     * level down: a `.default(0)` on the line schema would put `printingCost: 0`
+     * on every line of a status-only move, and the RPC would derive the order's
+     * figure from lines that all claim to be free.
      */
-    assert.equal(parsed.data.printingCost, undefined);
+    assert.equal(parsed.data.lineItems, undefined);
+  });
+
+  it('keeps a line-level printing charge absent until it is sent', () => {
+    const parsed = updateSchema.safeParse({
+      lineItems: [{ name: 'Jersey', quantity: 1, printType: 'dtf' }],
+      expectedUpdatedAt: VERSION,
+    });
+    assert.equal(parsed.success, true);
+    if (!parsed.success) return;
+
+    assert.deepEqual(parsed.data.lineItems, [
+      // `lineDiscount: 0` and `unitPrice: 0` are the line schema's own documented
+      // defaults — the service's fields are required, so a caller that predates
+      // them still type-checks. `printingCost` is deliberately NOT in that family:
+      // a fabricated charge would be money the order never agreed to.
+      { name: 'Jersey', quantity: 1, printType: 'dtf', lineDiscount: 0, unitPrice: 0 },
+    ]);
+
+    const charged = updateSchema.safeParse({
+      lineItems: [{ name: 'Jersey', quantity: 1, printingCost: 350 }],
+      expectedUpdatedAt: VERSION,
+    });
+    assert.equal(charged.success, true);
+    if (!charged.success) return;
+    assert.equal(charged.data.lineItems?.[0]?.printingCost, 350);
   });
 
   it('carries a content edit through unchanged', () => {
@@ -79,7 +104,6 @@ describe('orders PATCH schema', () => {
     assert.equal(parsed.data.status, undefined);
     assert.equal(parsed.data.notes, undefined);
     assert.equal(parsed.data.isCustom, undefined);
-    assert.equal(parsed.data.printingCost, undefined);
   });
 
   it('accepts the two printing processes and refuses a third', () => {
@@ -104,13 +128,24 @@ describe('orders PATCH schema', () => {
     assert.equal(unknown.success, false);
   });
 
-  it('accepts an order with no printing charge and one with a figure', () => {
+  it('takes the printing charge on the LINE and ignores one on the order', () => {
     const base = { customer: 'Acme Print Co', lineItems: [{ name: 'Banner', quantity: 1 }], amount: 500 };
 
-    assert.equal(orderSchema.safeParse(base).success, true);
-    assert.equal(orderSchema.safeParse({ ...base, printingCost: 350 }).success, true);
+    // Per line, and the column the RPC reads it from.
+    assert.equal(orderSchema.safeParse({ ...base, lineItems: [{ name: 'Banner', quantity: 1, printingCost: 350 }] }).success, true);
     // A charge is money, so a negative figure is refused before it can reach the
     // column's own check.
-    assert.equal(orderSchema.safeParse({ ...base, printingCost: -1 }).success, false);
+    assert.equal(orderSchema.safeParse({ ...base, lineItems: [{ name: 'Banner', quantity: 1, printingCost: -1 }] }).success, false);
+
+    /*
+     * The order-level field no longer exists — 20261018000300 derives it from
+     * the lines. A caller still sending the old field is not refused: Zod strips
+     * the unknown key and the lines remain the authority, which is the outcome
+     * we want from a till running a build one deploy behind.
+     */
+    const legacy = orderSchema.safeParse({ ...base, printingCost: 350 });
+    assert.equal(legacy.success, true);
+    if (!legacy.success) return;
+    assert.equal('printingCost' in legacy.data, false);
   });
 });
