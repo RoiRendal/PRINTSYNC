@@ -6,6 +6,7 @@ import { useTheme } from '../providers/ThemeProvider';
 import { useNotifications } from '../providers/NotificationProvider';
 import { NotificationPanel } from '../components/NotificationPanel';
 import { ConnectionStatus } from '../components/ConnectionStatus';
+import { HeaderClock } from '../components/HeaderClock';
 import { cn } from '../../shared/lib/cn';
 import { getNavItem, getPageLabel } from '../../shared/constants/navigation';
 import { useAuth } from '../../app/stores/useAuthStore';
@@ -176,6 +177,11 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
             </span>
           </div>
           <div className="flex shrink-0 items-center gap-2">
+            {/* The clock leads the cluster so it sits beside the page's own
+                name, not lost among the buttons to its right. It is the one
+                item here that is information rather than a control, so it
+                takes the ordinary text colour and no hover treatment. */}
+            <HeaderClock />
             {/*
               The native `title` is the only hover text here, deliberately.
               This button used to carry both it and a `Tooltip` wrapper, so
