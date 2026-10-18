@@ -27,19 +27,20 @@ const emptyTotals: CartTotals = {
   vatRatePercent: 0,
 };
 
-function renderCart(
-  editingOrderId: string | null,
-  overrides: {
-    posMode?: 'retail' | 'custom';
-    dueDate?: string;
-    cartDiscount?: number;
-    customerName?: string;
-    cart?: CartItem[];
-    designs?: Design[];
-    totals?: CartTotals;
-  } = {},
-) {
-  const handlers = {
+/** Everything `renderCart` lets a test steer on the panel. */
+interface CartOverrides {
+  posMode?: 'retail' | 'custom';
+  dueDate?: string;
+  cartDiscount?: number;
+  customerName?: string;
+  cart?: CartItem[];
+  designs?: Design[];
+  totals?: CartTotals;
+}
+
+/** The page's callbacks, as spies. */
+function cartHandlers() {
+  return {
     onCancelEdit: vi.fn(),
     onReset: vi.fn(),
     onCheckout: vi.fn(),
@@ -51,7 +52,21 @@ function renderCart(
     onSetLinePrintingCost: vi.fn(),
     onRemoveFromCart: vi.fn(),
   };
-  render(
+}
+
+/**
+ * The panel's element, built the same way for a `render` and a `rerender`.
+ *
+ * The same handler object is handed back on the second build so a rerender can
+ * change one prop — a discount typed mid-sale, say — against the identical set
+ * of spies, which is what makes a "money appears after mount" test honest.
+ */
+function cartElement(
+  editingOrderId: string | null,
+  overrides: CartOverrides = {},
+  handlers = cartHandlers(),
+) {
+  return (
     <POSCart
       cart={overrides.cart ?? []}
       designs={overrides.designs ?? []}
@@ -74,9 +89,17 @@ function renderCart(
       onSetLineDiscount={vi.fn()}
       onSetPrintType={vi.fn()}
       {...handlers}
-    />,
+    />
   );
-  return handlers;
+}
+
+function renderCart(
+  editingOrderId: string | null,
+  overrides: CartOverrides = {},
+) {
+  const handlers = cartHandlers();
+  const { rerender } = render(cartElement(editingOrderId, overrides, handlers));
+  return { ...handlers, handlers, rerender };
 }
 
 /** The panel's one line of job facts, and the only way into the dialog. */
@@ -180,12 +203,91 @@ describe('POSCart — the money breakdown folds away', () => {
     expect(screen.getByRole('button', { name: 'Hide details' })).toBeInTheDocument();
   });
 
-  it('forces itself open while a discount is live, and drops the toggle', () => {
+  it('opens itself while a discount is live, and keeps the toggle', () => {
     renderCart(null, { cartDiscount: 50 });
 
-    // Money currently coming off the sale must not be something to go looking for.
+    // Money currently coming off the sale is never something to go looking
+    // for — the first live discount unfolds the breakdown by itself.
     expect(screen.getByText('Subtotal')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Details' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Hide details' })).toBeInTheDocument();
+  });
+
+  /*
+   * The defect this round was reported for: a discount typed on ONE item made
+   * the "Hide details" toggle vanish (the cart drawer in the report held a
+   * single discounted line and the control was simply gone). A line discount
+   * is money too, so it unfolds the breakdown exactly like a cart-level one —
+   * and the toggle stays. The figures are the ones in the report.
+   */
+  it('keeps the toggle when a LINE discount is on the sale', () => {
+    renderCart(null, {
+      totals: {
+        ...emptyTotals,
+        subtotal: 1540,
+        lineDiscounts: 1,
+        discount: 1,
+        afterDiscount: 1539,
+        tax: 184.68,
+        total: 1723.68,
+      },
+    });
+
+    expect(screen.getByText('Line discounts')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Hide details' })).toBeInTheDocument();
+  });
+
+  /*
+   * The other half of the fix: the toggle being THERE is only half a control.
+   * Pressing it must actually fold the breakdown even while the money that
+   * unfolded it is still on the sale — a "Hide details" that refuses to hide
+   * anything is worse than no button at all. The fold is the cashier's.
+   */
+  it('folds a live discount away, and unfolds it again', () => {
+    renderCart(null, { cartDiscount: 50 });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hide details' }));
+    expect(screen.queryByText('Subtotal')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Details' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Details' }));
+    expect(screen.getByText('Subtotal')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Hide details' })).toBeInTheDocument();
+  });
+
+  /*
+   * The live path, not just the already-live-at-mount one: a cashier working
+   * with the breakdown folded types a discount or a line charge, and the money
+   * must surface then rather than wait to be discovered. `moneyWasLive` is
+   * what carries this, and without the re-render this test would pass with the
+   * toggle merely present and the money hidden.
+   */
+  it('unfolds itself when money appears mid-sale, and the toggle survives it', () => {
+    const { rerender, handlers } = renderCart(null);
+
+    expect(screen.queryByText('Subtotal')).not.toBeInTheDocument();
+
+    rerender(cartElement(null, { cartDiscount: 50 }, handlers));
+
+    expect(screen.getByText('Subtotal')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Hide details' })).toBeInTheDocument();
+  });
+
+  /*
+   * The mirror of the above, and the reason the auto-unfold is a transition
+   * rather than a permanent rule: once the cashier has folded the breakdown,
+   * removing the money they were looking at is not an excuse to unfold it
+   * again. Clearing a discount leaves the fold wherever they put it.
+   */
+  it('leaves the fold where the cashier put it when the money goes away', () => {
+    const { rerender, handlers } = renderCart(null, { cartDiscount: 50 });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hide details' }));
+    expect(screen.queryByText('Subtotal')).not.toBeInTheDocument();
+
+    rerender(cartElement(null, { cartDiscount: 0 }, handlers));
+
+    expect(screen.queryByText('Subtotal')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Details' })).toBeInTheDocument();
   });
 });
 
@@ -354,7 +456,8 @@ describe('POSCart — the discount field is always open', () => {
 /*
  * The printing charge: the third money field in the breakdown, and the only one
  * that ADDS to the sale. Two behaviours matter beyond "it renders" — it is a
- * custom-order field, and a live charge must never be hidden behind the fold.
+ * custom-order field, and a live charge opens the fold by itself rather than
+ * being discovered in it.
  */
 describe('POSCart — the printing charge is a read-only sum', () => {
   /*
@@ -367,7 +470,7 @@ describe('POSCart — the printing charge is a read-only sum', () => {
       totals: { ...emptyTotals, printingCost: 350, total: 392 },
     });
 
-    // A live charge forces the breakdown open, so no "Details" click is needed.
+    // A live charge opens the breakdown by itself, so no click is needed.
     expect(screen.getByText('Printing cost')).toBeInTheDocument();
     expect(screen.getByText('+₱350.00')).toBeInTheDocument();
     expect(screen.queryByRole('spinbutton', { name: 'Printing cost' })).not.toBeInTheDocument();
@@ -382,15 +485,18 @@ describe('POSCart — the printing charge is a read-only sum', () => {
   });
 
   /*
-   * The fold exists to save height, and it must not save it on money. The same
-   * rule that keeps a live discount visible applies to a charge being added.
+   * The fold exists to save height, and it must not save it on money — the same
+   * rule that unfolds a live charge unfolds a discount. What changed on
+   * 2026-10-18 is that the toggle is no longer collateral: money opens the
+   * fold, it does not weld it shut, and "Hide details" works with a charge on
+   * the sale exactly as it works without one.
    */
-  it('forces the breakdown open while a charge is on the sale', () => {
+  it('opens the breakdown while a charge is on the sale, and keeps the toggle', () => {
     renderCart(null, {
       totals: { ...emptyTotals, printingCost: 350, total: 392 },
     });
 
-    expect(screen.queryByRole('button', { name: 'Details' })).not.toBeInTheDocument();
     expect(screen.getByText('Printing cost')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Hide details' })).toBeInTheDocument();
   });
 });
