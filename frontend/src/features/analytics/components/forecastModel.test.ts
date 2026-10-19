@@ -9,7 +9,7 @@ import {
   forecastTiles,
   formatRunOutDate,
   hasSalesHistory,
-  leadingForecastItem,
+  topReorderItems,
   runOutDate,
 } from './forecastModel';
 
@@ -262,17 +262,32 @@ describe('forecastTiles', () => {
   });
 });
 
-describe('leadingForecastItem', () => {
-  it('is the window’s largest projected demand', () => {
-    const leader = leadingForecastItem([
-      item('Small', { forecastDemand: 9 }),
-      item('Leader', { forecastDemand: 45 }),
-    ]);
+describe('topReorderItems names what to buy first', () => {
+  it('is the table\'s order, owed orders only, capped at five', () => {
+    const many = [
+      item('Alpha', { currentStock: 4, reorderLevel: 5, forecastDemand: 40, recommendedReorder: 41 }),
+      item('Bravo', { currentStock: 6, reorderLevel: 3, forecastDemand: 10, recommendedReorder: 7 }),
+      item('Calm', { currentStock: 100, reorderLevel: 20, forecastDemand: 15, recommendedReorder: 0 }),
+      item('Delta', { currentStock: 2, reorderLevel: 2, forecastDemand: 30, recommendedReorder: 30 }),
+      item('Echo', { currentStock: 8, reorderLevel: 5, forecastDemand: 9, recommendedReorder: 6 }),
+      item('Foxtrot', { currentStock: 7, reorderLevel: 5, forecastDemand: 8, recommendedReorder: 6 }),
+      item('Golf', { currentStock: 3, reorderLevel: 1, forecastDemand: 5, recommendedReorder: 3 }),
+    ];
 
-    expect(leader?.name).toBe('Leader');
+    const top = topReorderItems(many);
+
+    // Alpha is critical (stock 4 under level 5) and owes the most, so it
+    // leads; Delta is the other critical; then warnings by quantity:
+    // Bravo 7, Echo/Foxtrot 6 (name ascending on the tie). Golf's 3 falls
+    // past the cap of five.
+    expect(top.map((entry) => entry.name)).toEqual(['Alpha', 'Delta', 'Bravo', 'Echo', 'Foxtrot']);
+    expect(top[0]).toEqual({ name: 'Alpha', status: 'critical', qty: 41 });
+    // Every entry owes something — the cap is taken from the owed list, so
+    // no slot is spent on a healthy row.
+    expect(top.every((entry) => entry.qty > 0)).toBe(true);
   });
 
-  it('is null for an empty forecast', () => {
-    expect(leadingForecastItem([])).toBeNull();
+  it('is empty when nothing is owed', () => {
+    expect(topReorderItems([item('Calm', { currentStock: 100, reorderLevel: 20, recommendedReorder: 0 })])).toEqual([]);
   });
 });
