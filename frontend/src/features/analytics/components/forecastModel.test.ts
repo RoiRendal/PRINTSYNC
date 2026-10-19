@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { InventoryForecastItem } from '../api/analyticsApi';
 import {
+  chartOptions,
   chartRows,
   daysOfCover,
   derivedStatus,
@@ -186,35 +187,69 @@ describe('forecastTableRows', () => {
 });
 
 /**
- * The chart draws the table's own order, its most urgent ten, so the
- * two views show one list — and no y-axis label can run into the next.
+ * The chart draws five items the reader can choose, in the table's order.
+ *
+ * The default is the top of the table (the same list the table opens on);
+ * a pick replaces it, pruned to what this payload has and capped at five.
+ * Five, not ten: the browser pass (2026-10-19) found ten rows of three bars
+ * cramped, and the fix is fewer rows plus the selector.
  */
-describe('chartRows', () => {
-  it('keeps the table’s order and takes its top ten', () => {
-    // The two orders deliberately OPPOSE each other: the order quantity
-    // falls as the index rises, the projected demand rises. A chart that
-    // sorted by demand (the old chart did) would reverse this list — the
-    // assertion below fails for that reason, not by luck.
-    const many = Array.from({ length: 12 }, (_, index) =>
-      item(`Item ${String(index).padStart(2, '0')}`, {
-        currentStock: 100 - index * 5,
-        reorderLevel: 10,
-        forecastDemand: 10 + index * 5,
-        recommendedReorder: 40 - index,
-      }),
-    );
+describe('chartOptions and chartRows', () => {
+  const many = Array.from({ length: 12 }, (_, index) =>
+    item(`Item ${String(index).padStart(2, '0')}`, {
+      sku: `SKU-${index}`,
+      currentStock: 100 - index * 5,
+      reorderLevel: 10,
+      forecastDemand: 10 + index * 5,
+      recommendedReorder: 40 - index,
+    }),
+  );
 
-    const rows = chartRows(many);
+  it('lists every item, in the table’s order, addressed by SKU', () => {
+    const options = chartOptions(many);
 
-    expect(rows).toHaveLength(10);
-    expect(rows.map((row) => row.fullName)).toEqual(forecastTableRows(many).slice(0, 10).map((row) => row.name));
-    expect(rows[0].fullName).toBe('Item 00'); // highest order quantity, not highest demand
+    expect(options).toHaveLength(12);
+    expect(options[0]).toEqual({ value: 'SKU-0', label: 'Item 00' });
+    expect(options.map((option) => option.value)).toEqual(forecastTableRows(many).map((row) => row.sku));
+  });
+
+  it('draws the table’s top five when nothing has been picked', () => {
+    const rows = chartRows(many, null);
+
+    expect(rows.map((row) => row.fullName)).toEqual(forecastTableRows(many).slice(0, 5).map((row) => row.name));
+    expect(rows[0].fullName).toBe('Item 00'); // highest order quantity
+  });
+
+  it('draws exactly the picked items, in the table’s order — not the pick order', () => {
+    // Picked last-first on purpose: the chart must not follow the order the
+    // reader ticked them in, or the two views disagree about the list.
+    const rows = chartRows(many, ['SKU-3', 'SKU-1', 'SKU-7']);
+
+    expect(rows.map((row) => row.fullName)).toEqual(['Item 01', 'Item 03', 'Item 07']);
+  });
+
+  it('caps a pick at five', () => {
+    const rows = chartRows(many, ['SKU-11', 'SKU-10', 'SKU-9', 'SKU-8', 'SKU-7', 'SKU-6']);
+
+    expect(rows.map((row) => row.fullName)).toEqual(['Item 06', 'Item 07', 'Item 08', 'Item 09', 'Item 10']);
+  });
+
+  it('drops a pick naming an item this payload does not have', () => {
+    // A period or branch switch re-fetches the payload; a stale SKU must
+    // vanish rather than plot an empty row.
+    const rows = chartRows(many, ['SKU-1', 'SKU-GONE']);
+
+    expect(rows.map((row) => row.fullName)).toEqual(['Item 01']);
+  });
+
+  it('draws nothing when every pick is stale — the section turns that back into the default', () => {
+    expect(chartRows(many, ['SKU-GONE'])).toEqual([]);
   });
 
   it('shortens a long label and keeps the full name for the tooltip', () => {
     const long = item('Lint-Free Microfiber Shop Towels (100 sheets)', { currentStock: 1 });
 
-    const [row] = chartRows([long]);
+    const [row] = chartRows([long], null);
 
     expect(row.label).toBe('Lint-Free Microfiber Shop T…');
     expect(row.label.length).toBeLessThanOrEqual(28);
@@ -222,7 +257,7 @@ describe('chartRows', () => {
   });
 
   it('leaves a short label alone', () => {
-    const [row] = chartRows([item('Mug Print')]);
+    const [row] = chartRows([item('Mug Print')], null);
 
     expect(row.label).toBe('Mug Print');
   });
