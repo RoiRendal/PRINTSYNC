@@ -11,7 +11,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import type { InventoryForecast } from '../api/analyticsApi';
+import type { InventoryForecast, InventoryForecastItem } from '../api/analyticsApi';
 import { ErrorState } from '../../../shared/components/feedback/ErrorState';
 import { AnalyticsSectionSkeleton } from './AnalyticsSectionSkeleton';
 import {
@@ -50,6 +50,8 @@ import {
   endOfHorizon,
   forecastTableRows,
   forecastTiles,
+  formatCover,
+  formatDailyRate,
   formatRunOutDate,
   runOutDate,
   topReorderItems,
@@ -119,6 +121,35 @@ const STATUS_TONES: Record<ForecastStatus, 'red' | 'orange' | 'green'> = {
  * to fake. All arithmetic lives in `forecastModel.ts` and is unit-tested
  * there; this component only renders.
  */
+/**
+ * The Fit cell's two readings, together (the Boss's choice, 2026-10-19).
+ *
+ * The warning alone hid the percentage on 19 of 22 rows — the score was there
+ * but almost never on screen — while the score alone would hide that it rests
+ * on almost no history. So a scored thin line reads "42% · thin": the number
+ * and the caveat in one cell. A thin line with no variance to score keeps the
+ * word alone, and a scored line with enough history keeps the number alone.
+ */
+function fitLabel(item: InventoryForecastItem): string {
+  if (item.r2 === null) return item.thinHistory ? 'thin' : '—';
+  const percent = `${Math.round(item.r2 * 100)}%`;
+  return item.thinHistory ? `${percent} · thin` : percent;
+}
+
+function fitTitle(item: InventoryForecastItem): string {
+  const percent = item.r2 === null ? null : Math.round(item.r2 * 100);
+  if (item.thinHistory && percent !== null) {
+    return `${percent}% of the movement explained by the trend line, but fitted on fewer than three selling periods — treat the projection with care.`;
+  }
+  if (item.thinHistory) {
+    return 'Thin history — sold in fewer periods than the fit needs for a reliable line, so treat the projection with care.';
+  }
+  if (percent === null) {
+    return 'No variance in the history — every period sold the same amount, so there is no fit to score.';
+  }
+  return `${percent}% — how much of the period-to-period movement the trend line explains over the fitting window.`;
+}
+
 export function ForecastSection({
   inventoryForecast,
   error,
@@ -258,7 +289,15 @@ export function ForecastSection({
               <BarChart data={chartData} layout="vertical" margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
                 <CartesianGrid stroke="rgba(142,142,147,0.24)" strokeDasharray="4 4" horizontal={false} />
                 <XAxis type="number" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: colors.axis }} />
-                <YAxis type="category" dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: colors.axis }} width={200} interval={0} />
+                {/*
+                  A wider label column (the Boss's choice, 2026-10-19): the
+                  axis at 200px truncated our own 28-character labels a second
+                  time, so "Jacket (Black)" became "Jacket(…". At 260 the
+                  label the model produced fits, and the chart's own cut no
+                  longer fires on top of it. The bars give up the room; five
+                  rows of three bars still read at this width.
+                */}
+                <YAxis type="category" dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: colors.axis }} width={260} interval={0} />
                 <RechartsTooltip
                   formatter={(value) => Number(value ?? 0).toLocaleString()}
                   labelFormatter={(label) => chartData.find((row) => row.label === label)?.fullName ?? String(label)}
@@ -267,8 +306,16 @@ export function ForecastSection({
                   contentStyle={chartTooltipStyle}
                   cursor={false}
                 />
-                <Legend />
-                <Bar dataKey="inStock" name="In stock" radius={[0, 8, 8, 0]} maxBarSize={14} isAnimationActive={false}>
+                {/*
+                  The key in the order the bars are drawn. Recharts 3.8 sorts
+                  legend entries by `itemSorter: 'value'` (alphabetically) and
+                  ignores a supplied `payload`, so the sort is switched off
+                  rather than the entries re-listed. The In stock swatch is the
+                  neutral grey because that bar is coloured per row by status —
+                  the caption under the chart says so.
+                */}
+                <Legend itemSorter={null} />
+                <Bar dataKey="inStock" name="In stock" fill={statusChartColors.healthy} radius={[0, 8, 8, 0]} maxBarSize={14} isAnimationActive={false}>
                   {chartData.map((row) => (
                     <Cell key={row.fullName} fill={statusChartColors[row.status]} />
                   ))}
@@ -319,15 +366,15 @@ export function ForecastSection({
               */}
               <colgroup>
                 <col style={{ width: '90px' }} />
-                <col style={{ width: '190px' }} />
-                <col style={{ width: '78px' }} />
+                <col style={{ width: '180px' }} />
+                <col style={{ width: '74px' }} />
                 <col style={{ width: '82px' }} />
                 <col style={{ width: '98px' }} />
                 <col style={{ width: '86px' }} />
                 <col style={{ width: '86px' }} />
                 <col style={{ width: '104px' }} />
                 <col style={{ width: '96px' }} />
-                <col style={{ width: '60px' }} />
+                <col style={{ width: '80px' }} />
               </colgroup>
               <TableHeader><TableRow className="hover:bg-transparent"><TableHead>Status</TableHead><TableHead>Item</TableHead><TableHead className="text-right">Stock</TableHead><TableHead className="text-right">Reorder Lvl</TableHead><TableHead className="text-right">Days of Cover</TableHead><TableHead className="text-right">Avg Daily</TableHead><TableHead className="text-right">Forecast</TableHead><TableHead className="text-right">End of Horizon</TableHead><TableHead className="text-right">Reorder Qty</TableHead><TableHead className="text-right">Fit</TableHead></TableRow></TableHeader>
               {/*
@@ -362,9 +409,16 @@ export function ForecastSection({
                           ? 'No sales in the fitting window — nothing to compute cover from.'
                           : `${cover.toFixed(1)} days — current stock divided by the observed daily rate, averaged over this year to date; runs out ${formatRunOutDate(runOut!)}.`)}
                       >
-                        {cover === null ? '—' : cover.toFixed(1)}
+                        {formatCover(cover)}
                       </TableCell>
-                      <TableCell className="text-right tabular-nums" title={cellTitle('Avg Daily', `${item.avgDailyDemand.toFixed(1)} units a day, averaged over this year's sales to date`)}>{item.avgDailyDemand.toFixed(1)}</TableCell>
+                      <TableCell
+                        className="text-right tabular-nums"
+                        title={cellTitle('Avg Daily', item.avgDailyDemand > 0 && item.avgDailyDemand < 0.1
+                          ? `${item.avgDailyDemand.toFixed(3)} units a day — under a tenth, so the column reads "<0.1"; averaged over this year's sales to date.`
+                          : `${item.avgDailyDemand.toFixed(1)} units a day, averaged over this year's sales to date`)}
+                      >
+                        {formatDailyRate(item.avgDailyDemand)}
+                      </TableCell>
                       <TableCell
                         className="text-right tabular-nums"
                         title={cellTitle('Forecast', item.forecastDemand === 0
@@ -401,13 +455,9 @@ export function ForecastSection({
                       */}
                       <TableCell
                         className="text-right tabular-nums"
-                        title={cellTitle('Fit', item.thinHistory
-                          ? 'Thin history — sold in fewer periods than the fit needs for a reliable line, so treat the projection with care.'
-                          : item.r2 === null
-                            ? 'No variance in the history — every period sold the same amount, so there is no fit to score.'
-                            : `${Math.round(item.r2 * 100)}% — how much of the period-to-period movement the trend line explains over the fitting window.`)}
+                        title={cellTitle('Fit', fitTitle(item))}
                       >
-                        {item.thinHistory ? 'thin' : item.r2 === null ? '—' : `${Math.round(item.r2 * 100)}%`}
+                        {fitLabel(item)}
                       </TableCell>
                     </TableRow>
                   );

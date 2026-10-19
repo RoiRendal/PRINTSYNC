@@ -296,6 +296,10 @@ describe('ForecastSection — inventory requirements, not finance', () => {
     for (const series of ['In stock', 'Reorder level', 'Projected need']) {
       expect(screen.getByText(series)).toBeInTheDocument();
     }
+    // The legend follows the bars' drawing order, not Recharts' alphabetical
+    // sort (the Boss's fix, 2026-10-19).
+    const legendTexts = Array.from(document.querySelectorAll('.recharts-legend-item-text')).map((node) => node.textContent);
+    expect(legendTexts).toEqual(['In stock', 'Reorder level', 'Projected need']);
     expect(screen.getByText(/The 3 most urgent of 3 items/)).toBeInTheDocument();
   });
 
@@ -377,20 +381,39 @@ describe('ForecastSection — inventory requirements, not finance', () => {
     expect(screen.getByTitle('Forecast: 45 units expected over the next 30 days')).toBeInTheDocument();
   });
 
-  it('discloses how well each line fits its history', () => {
+  it('discloses how well each line fits its history — the score and the caveat', () => {
     renderSection();
 
-    // Three display states, one per fixture item (audit C2): a scored fit, a
-    // thin history, and a history with no variance to score. This is the
-    // honest replacement for the "confidence" score the panel used to fake.
+    // Three display states, one per fixture item (audit C2; the Boss's choice
+    // 2026-10-19): a scored fit with enough history, a scored fit that is ALSO
+    // thin — "42% · thin", so the warning no longer hides the number — and a
+    // history with no variance to score.
     expect(screen.getByText('86%')).toBeInTheDocument();
-    expect(screen.getByText('thin')).toBeInTheDocument();
+    expect(screen.getByText('42% · thin')).toBeInTheDocument();
     expect(screen.getByTitle('Fit: 86% — how much of the period-to-period movement the trend line explains over the fitting window.')).toBeInTheDocument();
-    expect(screen.getByTitle('Fit: Thin history — sold in fewer periods than the fit needs for a reliable line, so treat the projection with care.')).toBeInTheDocument();
+    expect(screen.getByTitle('Fit: 42% of the movement explained by the trend line, but fitted on fewer than three selling periods — treat the projection with care.')).toBeInTheDocument();
     expect(screen.getByTitle('Fit: No variance in the history — every period sold the same amount, so there is no fit to score.')).toBeInTheDocument();
+
+    // A scored thin line never shows the bare word — the score rides with it.
+    expect(screen.queryByText('thin')).not.toBeInTheDocument();
 
     // The column's vocabulary, stated once above the table.
     expect(screen.getByText(/Fit = how well each item's trend line follows its history/)).toBeInTheDocument();
+  });
+
+  it('prints a rate too small for the column, and caps an absurd cover', () => {
+    renderSection({
+      ...FORECAST,
+      items: [row('Slow Mover', { currentStock: 500, reorderLevel: 5, avgDailyDemand: 0.004, forecastDemand: 2, recommendedReorder: 3 })],
+    });
+
+    // 0.004 a day is true but unreadable beside a forecast of 2, and 125,000
+    // days of cover is true but drowns the rows that need attention. Both
+    // exact figures stay in the tooltips, so the caps cost nothing.
+    expect(screen.getByText('<0.1')).toBeInTheDocument();
+    expect(screen.getByText('999+')).toBeInTheDocument();
+    expect(screen.getByTitle(/125000\.0 days/)).toBeInTheDocument();
+    expect(screen.getByTitle(/0\.004 units a day/)).toBeInTheDocument();
   });
 
   it('sends the re-scoped forecast figures the report needs', async () => {
