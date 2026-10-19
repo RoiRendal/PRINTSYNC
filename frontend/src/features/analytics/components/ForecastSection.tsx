@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Bar,
@@ -16,6 +16,7 @@ import { ErrorState } from '../../../shared/components/feedback/ErrorState';
 import { AnalyticsSectionSkeleton } from './AnalyticsSectionSkeleton';
 import {
   StatusLabel,
+  MultiSelectMenu,
   Table,
   TableBody,
   TableCell,
@@ -38,7 +39,9 @@ import { StatTile, StatTileRow } from '../../../shared/components/ui';
 import { PeriodSelector } from './PeriodSelector';
 import { SectionCard } from './SectionCard';
 import {
+  FORECAST_MAX_SERIES,
   FORECAST_WINDOW_LABEL,
+  chartOptions,
   chartRows,
   daysOfCover,
   derivedStatus,
@@ -106,12 +109,12 @@ const STATUS_TONES: Record<ForecastStatus, 'red' | 'orange' | 'green'> = {
  *
  * The status word is derived from the recommendation it sits beside (one rule,
  * one legend, in `forecastModel.ts`); the table shows every row; the chart
- * draws the table's own order, most urgent first, with the reorder level as
- * the reference the old chart lacked. Each row also discloses its fit — R², or
- * "thin" when the line rests on too few periods — which is the honest
- * replacement for the "confidence" score this panel used to fake. All
- * arithmetic lives in `forecastModel.ts` and is unit-tested there; this
- * component only renders.
+ * draws five items — the most urgent, or any five the reader picks from the
+ * selector — in the table's own order, with the reorder level as the reference
+ * the old chart lacked. Each row also discloses its fit — R², or "thin" when
+ * the line rests on too few periods — which is the honest replacement for the
+ * "confidence" score this panel used to fake. All arithmetic lives in
+ * `forecastModel.ts` and is unit-tested there; this component only renders.
  */
 export function ForecastSection({
   inventoryForecast,
@@ -123,6 +126,7 @@ export function ForecastSection({
 }: ForecastSectionProps) {
   const forecastInsight = useInsightState('forecast', branchScope);
   const navigate = useNavigate();
+  const [picked, setPicked] = useState<string[] | null>(null);
   const colors = getChartColors();
   // One clock per mount: the run-out dates and the soonest-stock-out tile must
   // agree about what "today" is, or one of them reads a day off.
@@ -131,13 +135,28 @@ export function ForecastSection({
   const items = inventoryForecast?.items ?? [];
 
   /*
-   * Every row in table order, the chart's rows in that same order's top ten,
+   * The chart's selection, the Product Trends panel's pattern: untouched
+   * (`picked === null`) draws the top of the table; a pick is pruned to what
+   * this payload actually has — a period or branch switch must not leave a
+   * stale SKU on the chart — and clearing everything re-fills the top, so the
+   * panel always has an answer.
+   */
+  const selection = useMemo(() => {
+    if (picked === null) return null;
+    const known = new Set(items.map((item) => item.sku));
+    const valid = picked.filter((sku) => known.has(sku)).slice(0, FORECAST_MAX_SERIES);
+    return valid.length > 0 ? valid : null;
+  }, [picked, items]);
+
+  /*
+   * Every row in table order, the chart's rows in the chosen order's top five,
    * and the tiles over the whole catalogue — the three views now count ONE
    * universe (audit A3: the tiles counted all items, the table showed ten,
    * the chart a different ten).
    */
   const rows = useMemo(() => forecastTableRows(items), [items]);
-  const chartData = useMemo(() => chartRows(items), [items]);
+  const chartOptionsMemo = useMemo(() => chartOptions(items), [items]);
+  const chartData = useMemo(() => chartRows(items, selection), [items, selection]);
   const tiles = useMemo(() => forecastTiles(items, now), [items, now]);
 
   const generateForecastInsight = useCallback(async () => {
@@ -166,7 +185,28 @@ export function ForecastSection({
     <SectionCard
       title="Inventory Requirements Forecast"
       description={`Units expected over the next ${inventoryForecast?.horizonDays ?? 0} days, projected from a trend line fitted to this year's sales to date, against what is on the shelf now.`}
-      controls={<PeriodSelector value={forecastPeriod} onChange={onForecastPeriodChange} prefix="forecast" />}
+      controls={
+        <div className="space-y-2">
+          <PeriodSelector value={forecastPeriod} onChange={onForecastPeriodChange} prefix="forecast" />
+          {/*
+            The chart's item selector — the Boss's follow-up to the browser
+            pass (2026-10-19): ten rows were cramped at ~8px per bar, so the
+            chart draws five by default and the reader can chart any five
+            items, the same shape as the Product Trends panel's selector.
+            Addressed by SKU because the catalogue has repeated names.
+          */}
+          {inventoryForecast && inventoryForecast.items.length > 0 && (
+            <MultiSelectMenu
+              values={selection ?? forecastTableRows(items).slice(0, FORECAST_MAX_SERIES).map((item) => item.sku)}
+              options={chartOptionsMemo}
+              onChange={setPicked}
+              max={FORECAST_MAX_SERIES}
+              ariaLabel="Items to chart"
+              countLabel={(count) => `${count} ${count === 1 ? 'item' : 'items'}`}
+            />
+          )}
+        </div>
+      }
     >
       {isLoading ? <AnalyticsSectionSkeleton chartHeight={390} /> : error ? <ErrorState message={error} /> : !inventoryForecast || inventoryForecast.items.length === 0 ? <p className="text-xs text-ink-gray-6">No inventory forecast data available for this period.</p> : (
         <>
@@ -195,11 +235,11 @@ export function ForecastSection({
               {/*
                 Horizontal bars: the axis carries the item names (one long name
                 per row, no dropped ticks — audit D1), the rows are the table's
-                own order (D2), and each row draws three quantities: stock on
-                hand, the reorder level as the reference the old chart lacked
-                (D4), and the projected need. The stock bar is coloured by
-                status so criticality is visible on the chart (D3); a healthy
-                item draws grey, so colour means "flagged".
+                own order for the SELECTED items (D2), and each row draws three
+                quantities: stock on hand, the reorder level as the reference the
+                old chart lacked (D4), and the projected need. The stock bar is
+                coloured by status so criticality is visible on the chart (D3);
+                a healthy item draws grey, so colour means "flagged".
               */}
               <BarChart data={chartData} layout="vertical" margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
                 <CartesianGrid stroke="rgba(142,142,147,0.24)" strokeDasharray="4 4" horizontal={false} />
@@ -225,7 +265,10 @@ export function ForecastSection({
             </ResponsiveContainer>
           </div>
           <p className="mt-2 text-2xs text-ink-gray-6">
-            The {chartData.length} most urgent of {inventoryForecast.items.length} items, in the table's order below. Colour marks the status: red critical, orange warning, grey healthy.
+            {selection === null
+              ? `The ${chartData.length} most urgent of ${inventoryForecast.items.length} items, in the table's order below.`
+              : `The ${selection.length === 1 ? 'item' : `${selection.length} items`} you picked, in the table's order below.`}{' '}
+            Colour marks the status: red critical, orange warning, grey healthy.
           </p>
           <TableContainer className="mt-4">
             <div className="border-b p-3">

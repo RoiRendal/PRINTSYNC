@@ -36,8 +36,16 @@ import type { InventoryForecastItem } from '../api/analyticsApi';
  *   the projected need.
  */
 
-/** How many rows the chart draws; the table shows every row. */
-export const FORECAST_CHART_ROWS = 10;
+/**
+ * How many items the chart draws, and the cap the selector enforces.
+ *
+ * Five, not ten: the authenticated browser pass (2026-10-19) found ten
+ * rows of three bars each cramped in 390px — the bars around 8px and the
+ * axis labels wrapping. The Boss's follow-up: fewer rows by default AND
+ * a selector, the same shape the Product Trends panel uses, so the
+ * reader can chart any five items rather than only the most urgent five.
+ */
+export const FORECAST_MAX_SERIES = 5;
 
 /** Longest chart label before it is shortened; the full name is in the tooltip. */
 export const FORECAST_CHART_LABEL_MAX = 28;
@@ -158,14 +166,36 @@ export interface ForecastChartRow {
 }
 
 /**
- * The chart's rows: the table's most urgent `FORECAST_CHART_ROWS`, same
- * order, so the two views show one list. Three quantities per row —
- * stock on hand, the reorder level (the reference the old chart lacked),
- * and the projected need — because the comparison the chart exists for
- * is "stock against what it will take, against the level".
+ * The selector's options: every item, in the table's order, addressed by
+ * SKU — names are not unique in this catalogue (two rows can share one),
+ * and the chart must plot the item the reader ticked, not the first row
+ * carrying that name.
  */
-export function chartRows(items: readonly InventoryForecastItem[]): ForecastChartRow[] {
-  return forecastTableRows(items).slice(0, FORECAST_CHART_ROWS).map((item) => ({
+export function chartOptions(items: readonly InventoryForecastItem[]): Array<{ value: string; label: string }> {
+  return forecastTableRows(items).map((item) => ({ value: item.sku, label: item.name }));
+}
+
+/**
+ * The chart's rows: the SELECTED items, at most `FORECAST_MAX_SERIES`,
+ * in the table's order — the chart shows one list in the same order the
+ * table shows, whichever order the reader picked them in.
+ *
+ * `selection === null` means untouched: the top of the table. A pick
+ * naming an item this payload doesn't have is dropped here, so a period
+ * or branch switch can never leave the chart holding a stale SKU. An
+ * entirely stale selection yields no rows; the section turns that back
+ * into the default (see its `selection` memo), because the panel's job
+ * is to always have something on screen.
+ */
+export function chartRows(
+  items: readonly InventoryForecastItem[],
+  selection: readonly string[] | null,
+): ForecastChartRow[] {
+  const rows = forecastTableRows(items);
+  const picked = selection === null
+    ? rows.slice(0, FORECAST_MAX_SERIES)
+    : rows.filter((item) => selection.includes(item.sku)).slice(0, FORECAST_MAX_SERIES);
+  return picked.map((item) => ({
     label: item.name.length > FORECAST_CHART_LABEL_MAX ? `${item.name.slice(0, FORECAST_CHART_LABEL_MAX - 1)}…` : item.name,
     fullName: item.name,
     inStock: item.currentStock,

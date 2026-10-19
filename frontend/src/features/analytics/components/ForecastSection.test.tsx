@@ -1,6 +1,7 @@
 import { cloneElement, type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { ForecastSection } from './ForecastSection';
 import { analyticsApi } from '../api/analyticsApi';
@@ -268,10 +269,10 @@ describe('ForecastSection — inventory requirements, not finance', () => {
 
     // Thirteen items: the tiles count all thirteen, the table shows all
     // thirteen (audit A3 — the old table silently dropped the rows past
-    // ten), and the chart says where its own ten are drawn from.
+    // ten), and the chart says where its own five come from.
     expect(screen.getByText('All 13 items, most urgent first.')).toBeInTheDocument();
     expect(screen.getByText('Twelfth Item With A Deliberately Long Name')).toBeInTheDocument();
-    expect(screen.getByText(/The 10 most urgent of 13 items/)).toBeInTheDocument();
+    expect(screen.getByText(/The 5 most urgent of 13 items/)).toBeInTheDocument();
   });
 
   it('still lists what to reorder, with the horizon it was computed over', () => {
@@ -296,6 +297,67 @@ describe('ForecastSection — inventory requirements, not finance', () => {
       expect(screen.getByText(series)).toBeInTheDocument();
     }
     expect(screen.getByText(/The 3 most urgent of 3 items/)).toBeInTheDocument();
+  });
+
+  it('offers a selector for any five items to chart, capped at five', async () => {
+    // The menu is a set-builder that stays open, and it needs the real
+    // timers this file otherwise freezes for the run-out dates.
+    vi.useRealTimers();
+
+    renderSection();
+
+    // The Boss's follow-up to the browser pass: ten rows were cramped at
+    // ~8px per bar, so the chart draws five and the reader can choose
+    // which five — the Product Trends panel's pattern. Untouched, the
+    // trigger names the table's most urgent rows.
+    const trigger = screen.getByRole('button', { name: 'Items to chart' });
+    expect(trigger).toHaveTextContent('3 items');
+
+    // The panel stays open over a toggle (a set is being built), so each
+    // tick lands without reopening it.
+    await userEvent.click(trigger);
+    await userEvent.click(screen.getByRole('menuitemcheckbox', { name: /Sublimation Shirt/ }));
+    expect(trigger).toHaveTextContent('2 items');
+    expect(screen.getByText(/The 2 items you picked, in the table's order below/)).toBeInTheDocument();
+
+    // Close the panel before counting: while it is open its own option rows
+    // carry the names. Closed, a charted name appears twice (axis + table)
+    // and an uncharted one once — the file's own convention.
+    await userEvent.keyboard('{Escape}');
+    expect(screen.getAllByText('Sublimation Shirt')).toHaveLength(1);
+
+    // Down to one, the trigger names the item itself and the caption reads
+    // the same way the tiles do. Tarpaulin is what remains after the two
+    // un-ticks, so it is the one the trigger names.
+    await userEvent.click(trigger);
+    await userEvent.click(screen.getByRole('menuitemcheckbox', { name: /Mug Print/ }));
+    expect(trigger).toHaveTextContent('Tarpaulin 3x5');
+    expect(screen.getByText(/The item you picked, in the table's order below/)).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.getAllByText('Mug Print')).toHaveLength(1);
+  });
+
+  it('caps the selector at five when the catalogue is bigger', async () => {
+    vi.useRealTimers();
+
+    const items = Array.from({ length: 8 }, (_, index) =>
+      row(`Stock ${index}`, { currentStock: 40 - index, reorderLevel: 4, recommendedReorder: 20 - index }),
+    );
+    renderSection({ ...FORECAST, items });
+
+    // The default already holds the table's most urgent five, so the
+    // unticked rows are disabled — the control enforces the cap, not the
+    // caller — and un-ticking one makes room for another.
+    const trigger = screen.getByRole('button', { name: 'Items to chart' });
+    expect(trigger).toHaveTextContent('5 items');
+    await userEvent.click(trigger);
+    expect(screen.getByRole('menuitemcheckbox', { name: /Stock 5/ })).toBeDisabled();
+
+    await userEvent.click(screen.getByRole('menuitemcheckbox', { name: /Stock 0/ }));
+    expect(trigger).toHaveTextContent('4 items');
+    await userEvent.click(screen.getByRole('menuitemcheckbox', { name: /Stock 5/ }));
+    expect(trigger).toHaveTextContent('5 items');
+    expect(screen.getByText(/The 5 items you picked, in the table's order below/)).toBeInTheDocument();
   });
 
   it('names the window the trend line is fitted to, and each figure’s basis', () => {
