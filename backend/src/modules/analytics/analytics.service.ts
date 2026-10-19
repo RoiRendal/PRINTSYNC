@@ -67,6 +67,24 @@ export interface InventoryForecastItem {
   recommendedReorder: number;
   unitPrice: number;
   status: 'healthy' | 'warning' | 'critical';
+  /**
+   * How much of the per-period movement the fitted line explains, 0–1.
+   *
+   * `null` when the history has no variance to explain — every period sold
+   * the same amount, including the all-zero case. `null` is honest ("the line
+   * is the data"); 0 would claim a bad fit, which is a different statement.
+   *
+   * This is the legitimate replacement for the "forecast confidence" the old
+   * panel showed, which was `100 - |delta| / forecast × 100` — a distance from
+   * the recent average wearing the name of a statistical confidence.
+   */
+  r2: number | null;
+  /**
+   * True when the line was fitted on fewer than `MIN_FORECAST_PERIODS` periods
+   * that actually sold. The projection still ships (a flat line at the mean is
+   * the least-wrong answer), but the panel can say it rests on almost nothing.
+   */
+  thinHistory: boolean;
 }
 
 /**
@@ -510,6 +528,16 @@ export async function getProductTrends(
  * from 2 to 20 and one falling from 20 to 2 have the same mean and so produced the
  * same reorder number. The study's claim is specifically about the *trend*, which
  * is the part a mean discards.
+ *
+ * ### Fit quality, reported rather than guessed
+ *
+ * Each item also carries R² — how much of the per-period movement the line
+ * explains — and a thin-history flag. They are the honest replacement for the
+ * "forecast confidence" the old panel showed, which was a distance from the
+ * recent average wearing a statistical name. Both come from the same fit that
+ * produces the projection: no second model, no invented number. `r2` is `null`
+ * when the history has no variance to explain, and a thin flag says the line
+ * rests on fewer periods than the fit considers a sample.
  * ------------------------------------------------------------------------ */
 
 /**
@@ -541,24 +569,45 @@ const MIN_FORECAST_PERIODS = 3;
  * A sample with no spread (every period identical) has no variance to divide by; a
  * flat line at the mean is returned instead of `NaN`, because one `NaN` here would
  * propagate silently through every figure computed from it.
+ *
+ * The two sums of squares ride along so the caller can report R² without a second
+ * pass: `ssRes` is what the line leaves unexplained, `ssTot` is what there was to
+ * explain. A flat series has `ssTot = 0` and therefore no meaningful R² — the
+ * caller reports `null`, never 1 or 0, because neither is true.
  */
-function fitLinearTrend(values: readonly number[]): { slope: number; intercept: number } {
+function fitLinearTrend(values: readonly number[]): {
+  slope: number;
+  intercept: number;
+  ssRes: number;
+  ssTot: number;
+} {
   const count = values.length;
   const meanX = (count - 1) / 2;
   const meanY = values.reduce((sum, value) => sum + value, 0) / count;
 
   let covariance = 0;
   let variance = 0;
+  let ssTot = 0;
   for (let x = 0; x < count; x += 1) {
     const dx = x - meanX;
-    covariance += dx * ((values[x] ?? 0) - meanY);
+    const dy = (values[x] ?? 0) - meanY;
+    covariance += dx * dy;
     variance += dx * dx;
+    ssTot += dy * dy;
   }
 
-  if (variance === 0) return { slope: 0, intercept: meanY };
+  if (variance === 0) return { slope: 0, intercept: meanY, ssRes: 0, ssTot };
 
   const slope = covariance / variance;
-  return { slope, intercept: meanY - slope * meanX };
+  const intercept = meanY - slope * meanX;
+
+  let ssRes = 0;
+  for (let x = 0; x < count; x += 1) {
+    const residual = (values[x] ?? 0) - (slope * x + intercept);
+    ssRes += residual * residual;
+  }
+
+  return { slope, intercept, ssRes, ssTot };
 }
 
 /**
@@ -735,9 +784,26 @@ export async function getInventoryForecast(
     // across the horizon. An item with no sales history fits a flat line at zero
     // and forecasts nothing, rather than borrowing another item's rate.
     const periodTotals = demand?.periodTotals ?? new Array<number>(periodCount).fill(0);
+    const trend = fitLinearTrend(periodTotals);
     const forecastDemand = Math.round(
-      projectDemand(fitLinearTrend(periodTotals), periodCount, horizonPeriods),
+      projectDemand(trend, periodCount, horizonPeriods),
     );
+
+    /*
+     * Fit quality, reported per item so the panel can say which lines to trust.
+     *
+     * R² is `1 - ssRes/ssTot`, rounded to two places. A series with no variance
+     * (`ssTot === 0` — every period identical, including all zeros) has no
+     * meaningful R², so it is `null` rather than a fabricated 1 or 0: both would
+     * be claims about a line that is simply the data.
+     *
+     * `thinHistory` counts periods that actually sold. `MIN_FORECAST_PERIODS` is
+     * the same threshold the fit treats as its smallest honest sample, so the
+     * flag means exactly "this line was fitted on fewer periods than the fit
+     * itself considers enough".
+     */
+    const r2 = trend.ssTot === 0 ? null : Math.round((1 - trend.ssRes / trend.ssTot) * 100) / 100;
+    const thinHistory = periodTotals.filter((total) => total > 0).length < MIN_FORECAST_PERIODS;
 
     const currentStock = Number(inv.stock);
     const reorderLevel = Number(inv.reorder_level);
@@ -762,6 +828,8 @@ export async function getInventoryForecast(
       recommendedReorder,
       unitPrice,
       status,
+      r2,
+      thinHistory,
     };
   });
 
