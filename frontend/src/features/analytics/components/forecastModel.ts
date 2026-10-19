@@ -1,0 +1,220 @@
+import type { InventoryForecastItem } from '../api/analyticsApi';
+
+/**
+ * Every calculation the forecast panel draws, as pure functions.
+ *
+ * The section component keeps the rendering and nothing else — the
+ * `trendModel.ts` precedent. Two reasons: the arithmetic here has real
+ * edge cases (a zero rate, an item with no sales history, a status rule
+ * that must agree with the order quantity beside it) and those are
+ * cheapest to pin as unit tests with no jsdom and no Recharts in the
+ * room; and the panel was rebuilt because its old logic hid behind its
+ * rendering.
+ *
+ * ### What the panel answers
+ *
+ * The question a shop purchases against is not "how many units over the
+ * horizon" — it is "**by when**". So the model produces the time
+ * dimension the payload already implies: days of cover, the projected
+ * run-out date, and the stock at the end of the horizon. None of it
+ * needs an API change: every figure derives from fields the forecast
+ * already carries.
+ *
+ * ### Vocabulary
+ *
+ * - **cover** — how many days the stock on hand lasts at the observed
+ *   daily rate. Not the projection's rate: the observed one, averaged
+ *   over the fitting window, so the basis is one sentence ("averaged
+ *   over this year to date") rather than a second definition.
+ * - **run-out** — the day cover reaches zero, floored onto the day it
+ *   actually hits zero.
+ * - **end of horizon** — stock minus the projection: the quantity the
+ *   item finishes the horizon with, negative exactly where an order is
+ *   owed.
+ * - **an order is owed** — `recommendedReorder > 0`, the server's own
+ *   figure, which restores the reorder level as safety stock on top of
+ *   the projected need.
+ */
+
+/** How many rows the chart draws; the table shows every row. */
+export const FORECAST_CHART_ROWS = 10;
+
+/** Longest chart label before it is shortened; the full name is in the tooltip. */
+export const FORECAST_CHART_LABEL_MAX = 28;
+
+export type ForecastStatus = InventoryForecastItem['status'];
+
+export interface ForecastTiles {
+  /** Projected units across the horizon, every item. */
+  totalDemand: number;
+  /** Sum of every recommended order. */
+  unitsToReorder: number;
+  /** How many items those units cover. */
+  itemsToReorder: number;
+  /** The item that runs out first; null when no item has a computable cover. */
+  soonest: { item: InventoryForecastItem; daysOfCover: number; runOut: Date } | null;
+}
+
+/**
+ * The status word, derived from the recommendation it sits beside.
+ *
+ * The old rule compared stock against the reorder level and the forecast
+ * *separately*, while the order quantity restored the level on top of
+ * the projected need — so a row could read "healthy" next to "order 18"
+ * (the audit's T-shirt: stock 21, level 20, forecast 19). One rule now:
+ *
+ * - **critical** — at or below the reorder level *now*. Act today.
+ * - **warning** — an order is owed.
+ * - **healthy** — no order needed.
+ *
+ * The stock and reorder-level columns still show "how low is it" in
+ * full, so collapsing that reading into the status word loses nothing
+ * and the contradiction is impossible.
+ *
+ * The payload's own `status` is deliberately ignored: it is computed by
+ * the server's old rule, and the table sorts by the status it DISPLAYS.
+ */
+export function derivedStatus(item: InventoryForecastItem): ForecastStatus {
+  if (item.currentStock <= item.reorderLevel) return 'critical';
+  if (item.recommendedReorder > 0) return 'warning';
+  return 'healthy';
+}
+
+/**
+ * Days of cover: stock on hand divided by the observed daily rate.
+ *
+ * `null` when the rate is zero — an item with no sales in the window has
+ * no computable cover. It is **never** rendered as 0: a zero would read
+ * "runs out today", which is a different (and wrong) statement. The
+ * caller shows a dash with the reason.
+ */
+export function daysOfCover(item: InventoryForecastItem): number | null {
+  if (item.avgDailyDemand <= 0) return null;
+  return item.currentStock / item.avgDailyDemand;
+}
+
+/**
+ * The day cover reaches zero, floored onto the day it actually hits
+ * zero — not rounded up a day it never reaches.
+ *
+ * Local calendar arithmetic (no `Date.UTC`): the run-out day is a
+ * property of the shop's own clock, the same reason the analytics
+ * buckets use local date parts. `null` when cover is not computable.
+ */
+export function runOutDate(item: InventoryForecastItem, now: Date): Date | null {
+  const cover = daysOfCover(item);
+  if (cover === null) return null;
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() + Math.floor(cover));
+}
+
+/** Stock minus the projection: the quantity the item finishes the horizon with. */
+export function endOfHorizon(item: InventoryForecastItem): number {
+  return item.currentStock - item.forecastDemand;
+}
+
+/**
+ * Whether the window has anything to say about this item. A zero rate
+ * with a zero projection is "no sales", not "no need" — the panel marks
+ * it rather than letting it pass as a healthy row.
+ */
+export function hasSalesHistory(item: InventoryForecastItem): boolean {
+  return item.avgDailyDemand > 0 || item.forecastDemand > 0;
+}
+
+/** `Oct 25` — the run-out date as a reader recognises it. */
+export function formatRunOutDate(date: Date): string {
+  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+/**
+ * Every row, ordered for the table: derived status (critical, warning,
+ * healthy), then the order quantity descending, then name ascending so
+ * the order is deterministic. No slicing — the whole catalogue fits,
+ * and the tiles read the same universe the table shows.
+ *
+ * The server sorts by ITS status rule, which is now displayed nowhere;
+ * sorting by the rule on screen keeps the order and the labels honest.
+ */
+export function forecastTableRows(items: readonly InventoryForecastItem[]): InventoryForecastItem[] {
+  const statusOrder: Record<ForecastStatus, number> = { critical: 0, warning: 1, healthy: 2 };
+  return [...items].sort((a, b) => {
+    const byStatus = statusOrder[derivedStatus(a)] - statusOrder[derivedStatus(b)];
+    if (byStatus !== 0) return byStatus;
+    if (b.recommendedReorder !== a.recommendedReorder) return b.recommendedReorder - a.recommendedReorder;
+    return a.name.localeCompare(b.name);
+  });
+}
+
+export interface ForecastChartRow {
+  /** The name as the axis draws it: shortened when long, never two-line. */
+  label: string;
+  /** The name as the tooltip and the table give it. */
+  fullName: string;
+  inStock: number;
+  reorderLevel: number;
+  forecast: number;
+  status: ForecastStatus;
+  item: InventoryForecastItem;
+}
+
+/**
+ * The chart's rows: the table's most urgent `FORECAST_CHART_ROWS`, same
+ * order, so the two views show one list. Three quantities per row —
+ * stock on hand, the reorder level (the reference the old chart lacked),
+ * and the projected need — because the comparison the chart exists for
+ * is "stock against what it will take, against the level".
+ */
+export function chartRows(items: readonly InventoryForecastItem[]): ForecastChartRow[] {
+  return forecastTableRows(items).slice(0, FORECAST_CHART_ROWS).map((item) => ({
+    label: item.name.length > FORECAST_CHART_LABEL_MAX ? `${item.name.slice(0, FORECAST_CHART_LABEL_MAX - 1)}…` : item.name,
+    fullName: item.name,
+    inStock: item.currentStock,
+    reorderLevel: item.reorderLevel,
+    forecast: item.forecastDemand,
+    status: derivedStatus(item),
+    item,
+  }));
+}
+
+/**
+ * The soonest run-out among items with computable cover — the tile that
+ * answers "by when" in one glance. Ties broken by name so the pick is
+ * deterministic.
+ */
+function soonestStockOut(items: readonly InventoryForecastItem[], now: Date): ForecastTiles['soonest'] {
+  let best: ForecastTiles['soonest'] = null;
+  for (const item of items) {
+    const cover = daysOfCover(item);
+    if (cover === null) continue;
+    const runOut = runOutDate(item, now);
+    if (!runOut) continue;
+    if (!best || cover < best.daysOfCover || (cover === best.daysOfCover && item.name.localeCompare(best.item.name) < 0)) {
+      best = { item, daysOfCover: cover, runOut };
+    }
+  }
+  return best;
+}
+
+/**
+ * The four tiles, computed over EVERY item — the same universe the
+ * table now shows, so the tiles and the rows can never disagree about
+ * how many items they counted (audit A3).
+ */
+export function forecastTiles(items: readonly InventoryForecastItem[], now: Date): ForecastTiles {
+  const demanded = items.filter((item) => item.recommendedReorder > 0);
+  return {
+    totalDemand: items.reduce((sum, item) => sum + item.forecastDemand, 0),
+    unitsToReorder: items.reduce((sum, item) => sum + item.recommendedReorder, 0),
+    itemsToReorder: demanded.length,
+    soonest: soonestStockOut(items, now),
+  };
+}
+
+/** The window's leader by projected demand — the AI report's `leadingItem`. */
+export function leadingForecastItem(items: readonly InventoryForecastItem[]): InventoryForecastItem | null {
+  let best: InventoryForecastItem | null = null;
+  for (const item of items) {
+    if (!best || item.forecastDemand > best.forecastDemand) best = item;
+  }
+  return best;
+}

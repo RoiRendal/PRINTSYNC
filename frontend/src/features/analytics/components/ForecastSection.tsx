@@ -4,6 +4,7 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  Cell,
   Legend,
   ResponsiveContainer,
   Tooltip as RechartsTooltip,
@@ -25,8 +26,10 @@ import {
   cellTitle,
 } from '../../../shared/components/ui';
 import {
+  chartTooltipItemStyle,
   chartTooltipStyle,
   getChartColors,
+  statusChartColors,
   type Period,
 } from './analytics-types';
 import { InsightPanel } from './InsightPanel';
@@ -34,6 +37,18 @@ import { useInsightState } from './insightHistory';
 import { StatTile, StatTileRow } from '../../../shared/components/ui';
 import { PeriodSelector } from './PeriodSelector';
 import { SectionCard } from './SectionCard';
+import {
+  chartRows,
+  daysOfCover,
+  derivedStatus,
+  endOfHorizon,
+  forecastTableRows,
+  forecastTiles,
+  formatRunOutDate,
+  leadingForecastItem,
+  runOutDate,
+  type ForecastStatus,
+} from './forecastModel';
 
 interface ForecastSectionProps {
   inventoryForecast: InventoryForecast | null;
@@ -48,6 +63,13 @@ interface ForecastSectionProps {
    */
   branchScope?: string;
 }
+
+/** The in-table tone for each status — the app's one red/orange/green mapping. */
+const STATUS_TONES: Record<ForecastStatus, 'red' | 'orange' | 'green'> = {
+  critical: 'red',
+  warning: 'orange',
+  healthy: 'green',
+};
 
 /**
  * Objective 3's third clause: "forecast future inventory requirements".
@@ -68,19 +90,24 @@ interface ForecastSectionProps {
  *
  * A panelist asking "where does 0.63 come from?" or "how is that confidence
  * computed?" had no good answer, and the honest answer was worse than the
- * question. Both are gone, along with the ±8% band that was drawn as if it were a
- * prediction interval.
+ * question. Both are gone, along with the ±8% band that was drawn as if it were
+ * a prediction interval.
  *
- * ### What is left
+ * ### What it is now
  *
- * Units. Every figure below is counted from the forecast the trend line produced:
- * how many units are expected, how many are short, and for which items. The chart
- * plots each item's stock against its projected need, which is the comparison the
- * panel exists to make; the table says what to reorder.
+ * Units, and the two questions a shop purchases against: **how much**, and
+ * **by when**. "By when" is the dimension the panel lacked until the
+ * 2026-10-19 rebuild — it now answers with days of cover and the projected
+ * run-out day, both derived from the payload's own fields, and with the stock
+ * the item finishes the horizon with. Nothing on screen is money: the forecast
+ * does not produce money, and inventing it is what this panel is being fixed
+ * for.
  *
- * Money is deliberately absent — not because the shop does not care about it, but
- * because the forecast does not produce it. A cost figure would have to be
- * invented, and inventing one is what this panel is being fixed for.
+ * The status word is derived from the recommendation it sits beside (one rule,
+ * one legend, in `forecastModel.ts`); the table shows every row; the chart
+ * draws the table's own order, most urgent first, with the reorder level as
+ * the reference the old chart lacked. All arithmetic lives in
+ * `forecastModel.ts` and is unit-tested there; this component only renders.
  */
 export function ForecastSection({
   inventoryForecast,
@@ -93,56 +120,35 @@ export function ForecastSection({
   const forecastInsight = useInsightState('forecast', branchScope);
   const navigate = useNavigate();
   const colors = getChartColors();
+  // One clock per mount: the run-out dates and the soonest-stock-out tile must
+  // agree about what "today" is, or one of them reads a day off.
+  const now = useMemo(() => new Date(), []);
 
-  const forecastStats = useMemo(() => {
-    const empty = {
-      totalDemand: 0,
-      unitsToReorder: 0,
-      itemsToReorder: 0,
-      belowReorderLevel: 0,
-      leadingItem: '—',
-    };
-    if (!inventoryForecast || inventoryForecast.items.length === 0) return empty;
-
-    const items = inventoryForecast.items;
-    return {
-      totalDemand: items.reduce((sum, item) => sum + item.forecastDemand, 0),
-      unitsToReorder: items.reduce((sum, item) => sum + item.recommendedReorder, 0),
-      itemsToReorder: items.filter((item) => item.recommendedReorder > 0).length,
-      belowReorderLevel: items.filter((item) => item.status === 'critical').length,
-      leadingItem: items.reduce((best, item) => (item.forecastDemand > best.forecastDemand ? item : best), items[0]!).name,
-    };
-  }, [inventoryForecast]);
+  const items = inventoryForecast?.items ?? [];
 
   /*
-   * The ten items with the most projected demand, in that order. Sorted here
-   * rather than taken from `items` because the service sorts by status priority —
-   * right for the table, wrong for a chart, where the tallest bar should be first.
+   * Every row in table order, the chart's rows in that same order's top ten,
+   * and the tiles over the whole catalogue — the three views now count ONE
+   * universe (audit A3: the tiles counted all items, the table showed ten,
+   * the chart a different ten).
    */
-  const chartData = useMemo(() => {
-    if (!inventoryForecast) return [];
-    return [...inventoryForecast.items]
-      .sort((a, b) => b.forecastDemand - a.forecastDemand)
-      .slice(0, 10)
-      .map((item) => ({
-        label: item.name,
-        inStock: item.currentStock,
-        forecast: item.forecastDemand,
-      }));
-  }, [inventoryForecast]);
+  const rows = useMemo(() => forecastTableRows(items), [items]);
+  const chartData = useMemo(() => chartRows(items), [items]);
+  const tiles = useMemo(() => forecastTiles(items, now), [items, now]);
+  const leader = useMemo(() => leadingForecastItem(items), [items]);
 
   const generateForecastInsight = useCallback(async () => {
     await forecastInsight.generate(
       {
         feature: 'forecast',
         horizonDays: inventoryForecast?.horizonDays ?? 0,
-        totalForecastDemand: forecastStats.totalDemand,
-        unitsToReorder: forecastStats.unitsToReorder,
-        itemsToReorder: forecastStats.itemsToReorder,
-        leadingItem: forecastStats.leadingItem,
+        totalForecastDemand: tiles.totalDemand,
+        unitsToReorder: tiles.unitsToReorder,
+        itemsToReorder: tiles.itemsToReorder,
+        leadingItem: leader?.name ?? '—',
       },
     );
-  }, [forecastInsight.generate, inventoryForecast?.horizonDays, forecastStats]);
+  }, [forecastInsight.generate, inventoryForecast?.horizonDays, tiles, leader]);
 
   return (
     <SectionCard
@@ -154,25 +160,61 @@ export function ForecastSection({
         <>
           <div className="my-4">
             <StatTileRow columns={4}>
-              <StatTile label="Forecast demand" value={forecastStats.totalDemand.toLocaleString()} />
-              <StatTile label="Units to reorder" value={forecastStats.unitsToReorder.toLocaleString()} />
-              <StatTile label="Items to reorder" value={forecastStats.itemsToReorder.toLocaleString()} />
-              <StatTile label="Below reorder level" value={forecastStats.belowReorderLevel.toLocaleString()} />
+              <StatTile label="Forecast demand" value={tiles.totalDemand.toLocaleString()} />
+              <StatTile label="Units to reorder" value={tiles.unitsToReorder.toLocaleString()} />
+              <StatTile label="Items to reorder" value={tiles.itemsToReorder.toLocaleString()} />
+              {/*
+                The tile that answers "by when" in one glance: the item that
+                runs out first, with its day. A dash when no item has a
+                computable cover — never a fabricated zero date.
+              */}
+              <StatTile label="Soonest stock-out" value={tiles.soonest ? `${tiles.soonest.item.name} (${formatRunOutDate(tiles.soonest.runOut)})` : '—'} />
             </StatTileRow>
+            {/*
+              The status legend: three words appear in the table's first
+              column and the audit (C3) found their thresholds nowhere on
+              screen, which is why "warning" and "healthy" read as
+              interchangeable.
+            */}
+            <p className="mt-2 text-2xs text-ink-gray-6">critical = at or below the reorder level · warning = an order is recommended · healthy = no order needed</p>
           </div>
           <div className="h-[390px] w-full min-w-0">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-                <CartesianGrid stroke="rgba(142,142,147,0.24)" strokeDasharray="4 4" vertical={false} />
-                <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: colors.axis }} />
-                <YAxis yAxisId="units" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: colors.axis }} />
-                <RechartsTooltip formatter={(value, name) => [Number(value ?? 0).toLocaleString(), String(name)]} labelStyle={{ color: 'var(--color-ink-gray-8)', fontSize: 12 }} contentStyle={chartTooltipStyle} />
+              {/*
+                Horizontal bars: the axis carries the item names (one long name
+                per row, no dropped ticks — audit D1), the rows are the table's
+                own order (D2), and each row draws three quantities: stock on
+                hand, the reorder level as the reference the old chart lacked
+                (D4), and the projected need. The stock bar is coloured by
+                status so criticality is visible on the chart (D3); a healthy
+                item draws grey, so colour means "flagged".
+              */}
+              <BarChart data={chartData} layout="vertical" margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
+                <CartesianGrid stroke="rgba(142,142,147,0.24)" strokeDasharray="4 4" horizontal={false} />
+                <XAxis type="number" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: colors.axis }} />
+                <YAxis type="category" dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: colors.axis }} width={200} interval={0} />
+                <RechartsTooltip
+                  formatter={(value) => Number(value ?? 0).toLocaleString()}
+                  labelFormatter={(label) => chartData.find((row) => row.label === label)?.fullName ?? String(label)}
+                  labelStyle={{ color: 'var(--color-ink-gray-8)', fontSize: 12 }}
+                  itemStyle={chartTooltipItemStyle}
+                  contentStyle={chartTooltipStyle}
+                  cursor={false}
+                />
                 <Legend />
-                <Bar yAxisId="units" dataKey="inStock" name="In stock" fill={colors.neutral} radius={[8, 8, 0, 0]} isAnimationActive={false} />
-                <Bar yAxisId="units" dataKey="forecast" name="Projected need" fill={colors.positive} radius={[8, 8, 0, 0]} isAnimationActive={false} />
+                <Bar dataKey="inStock" name="In stock" radius={[0, 8, 8, 0]} maxBarSize={14} isAnimationActive={false}>
+                  {chartData.map((row) => (
+                    <Cell key={row.fullName} fill={statusChartColors[row.status]} />
+                  ))}
+                </Bar>
+                <Bar dataKey="reorderLevel" name="Reorder level" fill={colors.secondary} radius={[0, 8, 8, 0]} maxBarSize={14} isAnimationActive={false} />
+                <Bar dataKey="forecast" name="Projected need" fill={colors.positive} radius={[0, 8, 8, 0]} maxBarSize={14} isAnimationActive={false} />
               </BarChart>
             </ResponsiveContainer>
           </div>
+          <p className="mt-2 text-2xs text-ink-gray-6">
+            The {chartData.length} most urgent of {inventoryForecast.items.length} items, in the table's order below. Colour marks the status: red critical, orange warning, grey healthy.
+          </p>
           <TableContainer className="mt-4">
             <div className="border-b p-3">
               <p className="text-xs font-semibold text-ink-gray-8">Inventory Reorder Recommendations ({inventoryForecast.horizonDays}-day horizon)</p>
@@ -186,42 +228,88 @@ export function ForecastSection({
                 measured at 130px into a 74px usable box.
               */}
               <p className="mt-0.5 text-2xs font-regular text-ink-gray-6">Avg Daily averages this year's sales to date; Forecast covers the next {inventoryForecast.horizonDays} days.</p>
+              {/*
+                The table's universe, stated: the tiles above read the same
+                rows, so a reader can check one count against the other.
+              */}
+              <p className="mt-0.5 text-2xs font-regular text-ink-gray-6">All {inventoryForecast.items.length} items, most urgent first.</p>
             </div>
             <Table>
               <colgroup>
-                <col style={{ width: '100px' }} />
+                <col style={{ width: '90px' }} />
                 <col style={{ width: '220px' }} />
+                <col style={{ width: '80px' }} />
+                <col style={{ width: '86px' }} />
+                <col style={{ width: '98px' }} />
                 <col style={{ width: '90px' }} />
-                <col style={{ width: '100px' }} />
                 <col style={{ width: '90px' }} />
-                <col style={{ width: '90px' }} />
-                <col style={{ width: '110px' }} />
+                <col style={{ width: '104px' }} />
+                <col style={{ width: '96px' }} />
               </colgroup>
-              <TableHeader><TableRow className="hover:bg-transparent"><TableHead>Status</TableHead><TableHead>Item</TableHead><TableHead className="text-right">Stock</TableHead><TableHead className="text-right">Reorder Lvl</TableHead><TableHead className="text-right">Avg Daily</TableHead><TableHead className="text-right">Forecast</TableHead><TableHead className="text-right">Reorder Qty</TableHead></TableRow></TableHeader>
+              <TableHeader><TableRow className="hover:bg-transparent"><TableHead>Status</TableHead><TableHead>Item</TableHead><TableHead className="text-right">Stock</TableHead><TableHead className="text-right">Reorder Lvl</TableHead><TableHead className="text-right">Days of Cover</TableHead><TableHead className="text-right">Avg Daily</TableHead><TableHead className="text-right">Forecast</TableHead><TableHead className="text-right">End of Horizon</TableHead><TableHead className="text-right">Reorder Qty</TableHead></TableRow></TableHeader>
               {/*
                 Written out one cell per line: with a tooltip on each, the row
                 was a single line of source long enough that a wrong column
                 label could sit in it unnoticed for months.
               */}
               <TableBody>
-                {inventoryForecast.items.slice(0, 10).map((item) => (
-                  <TableRow key={item.sku}>
-                    <TableCell title={cellTitle('Status', item.status)}>
-                      <StatusLabel tone={item.status === 'critical' ? 'red' : item.status === 'warning' ? 'orange' : 'green'}>{item.status}</StatusLabel>
-                    </TableCell>
-                    <TableCell className="text-ink-gray-8" title={cellTitle('Item', item.name)}>{item.name}</TableCell>
-                    <TableCell className="text-right tabular-nums" title={cellTitle('Stock', item.currentStock.toLocaleString())}>{item.currentStock.toLocaleString()}</TableCell>
-                    <TableCell className="text-right tabular-nums" title={cellTitle('Reorder Lvl', item.reorderLevel.toLocaleString())}>{item.reorderLevel.toLocaleString()}</TableCell>
-                    <TableCell className="text-right tabular-nums" title={cellTitle('Avg Daily', `${item.avgDailyDemand.toFixed(1)} units a day, averaged over this year's sales to date`)}>{item.avgDailyDemand.toFixed(1)}</TableCell>
-                    <TableCell className="text-right tabular-nums" title={cellTitle('Forecast', `${item.forecastDemand.toLocaleString()} units expected over the next ${inventoryForecast.horizonDays} days`)}>{item.forecastDemand.toLocaleString()}</TableCell>
-                    <TableCell
-                      className="text-right tabular-nums text-ink-gray-8"
-                      title={cellTitle('Reorder Qty', item.recommendedReorder > 0 ? item.recommendedReorder.toLocaleString() : undefined)}
-                    >
-                      {item.recommendedReorder > 0 ? item.recommendedReorder.toLocaleString() : '—'}
-                    </TableCell>
-                  </TableRow>
-                ))}
+                {rows.map((item) => {
+                  const status = derivedStatus(item);
+                  const cover = daysOfCover(item);
+                  const runOut = cover === null ? null : runOutDate(item, now);
+                  const end = endOfHorizon(item);
+                  return (
+                    <TableRow key={item.sku}>
+                      <TableCell title={cellTitle('Status', status)}>
+                        <StatusLabel tone={STATUS_TONES[status]}>{status}</StatusLabel>
+                      </TableCell>
+                      <TableCell className="text-ink-gray-8" title={cellTitle('Item', item.name)}>{item.name}</TableCell>
+                      <TableCell className="text-right tabular-nums" title={cellTitle('Stock', item.currentStock.toLocaleString())}>{item.currentStock.toLocaleString()}</TableCell>
+                      <TableCell className="text-right tabular-nums" title={cellTitle('Reorder Lvl', item.reorderLevel.toLocaleString())}>{item.reorderLevel.toLocaleString()}</TableCell>
+                      {/*
+                        Days of cover, with the rate it divides and the day it
+                        reaches zero — the "by when" the panel never answered
+                        (audit B1). A zero-rate item shows a dash whose tooltip
+                        says why, rather than a cover of 0 that would read
+                        "runs out today".
+                      */}
+                      <TableCell
+                        className="text-right tabular-nums"
+                        title={cellTitle('Days of Cover', cover === null
+                          ? 'No sales in the fitting window — nothing to compute cover from.'
+                          : `${cover.toFixed(1)} days — current stock divided by the observed daily rate, averaged over this year to date; runs out ${formatRunOutDate(runOut!)}.`)}
+                      >
+                        {cover === null ? '—' : cover.toFixed(1)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums" title={cellTitle('Avg Daily', `${item.avgDailyDemand.toFixed(1)} units a day, averaged over this year's sales to date`)}>{item.avgDailyDemand.toFixed(1)}</TableCell>
+                      <TableCell
+                        className="text-right tabular-nums"
+                        title={cellTitle('Forecast', item.forecastDemand === 0
+                          ? 'Nothing projected for the horizon.'
+                          : `${item.forecastDemand.toLocaleString()} units expected over the next ${inventoryForecast.horizonDays} days`)}
+                      >
+                        {item.forecastDemand === 0 ? '—' : item.forecastDemand.toLocaleString()}
+                      </TableCell>
+                      {/*
+                        Stock minus the projection: the quantity the item
+                        finishes the horizon with, negative exactly where an
+                        order is owed (audit B2).
+                      */}
+                      <TableCell
+                        className="text-right tabular-nums text-ink-gray-8"
+                        title={cellTitle('End of Horizon', `${item.currentStock.toLocaleString()} in stock minus ${item.forecastDemand.toLocaleString()} projected = ${end.toLocaleString()} by the end of the horizon.`)}
+                      >
+                        {end.toLocaleString()}
+                      </TableCell>
+                      <TableCell
+                        className="text-right tabular-nums text-ink-gray-8"
+                        title={cellTitle('Reorder Qty', item.recommendedReorder > 0 ? item.recommendedReorder.toLocaleString() : undefined)}
+                      >
+                        {item.recommendedReorder > 0 ? item.recommendedReorder.toLocaleString() : '—'}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
           </TableContainer>
