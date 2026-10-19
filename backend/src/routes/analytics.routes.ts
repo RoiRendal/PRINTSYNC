@@ -139,11 +139,27 @@ const insightBodySchema = z.discriminatedUnion('feature', [
   }),
   z.object({
     feature: z.literal('forecast'),
+    // Forecast figures — see the forecast variant of `InsightContext` for why
+    // the report carries item names and a soonest stock-out. The stock-out is
+    // nullable (null = no item has computable cover, never a fabricated date),
+    // and topReorderItems is capped at five by the schema, not by convention.
     horizonDays: z.number().int().min(1).max(365),
+    windowLabel: z.string().min(1).max(120),
     totalForecastDemand: z.number(),
     unitsToReorder: z.number(),
     itemsToReorder: z.number(),
-    leadingItem: z.string().min(1).max(200),
+    soonestStockout: z
+      .object({ name: z.string().min(1).max(200), date: z.string().min(1).max(40) })
+      .nullable(),
+    topReorderItems: z
+      .array(
+        z.object({
+          name: z.string().min(1).max(200),
+          status: z.enum(['critical', 'warning', 'healthy']),
+          qty: z.number(),
+        }),
+      )
+      .max(5),
   }),
 ]);
 

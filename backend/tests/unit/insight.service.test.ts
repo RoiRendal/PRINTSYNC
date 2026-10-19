@@ -376,6 +376,63 @@ describe('modules/analytics/insight — the B3 prompt rule', () => {
     assert.match(prompt, /product-demand trends over time/);
   });
 
+  /*
+   * The forecast context was re-scoped when the panel gained its time
+   * dimension, so its field set is pinned the same way: the old five
+   * scalars (horizonDays, totalForecastDemand, unitsToReorder,
+   * itemsToReorder, leadingItem) carried no item names and no "by when",
+   * so a report could say "310 units across 4 items" but never which ones
+   * or how soon the first runs out.
+   */
+  const forecastContext: InsightContext = {
+    feature: 'forecast',
+    horizonDays: 30,
+    windowLabel: 'year to date',
+    totalForecastDemand: 1250,
+    unitsToReorder: 310,
+    itemsToReorder: 4,
+    soonestStockout: { name: 'Tarpaulin 3x5', date: 'Oct 25' },
+    topReorderItems: [
+      { name: 'Tarpaulin 3x5', status: 'critical', qty: 40 },
+      { name: 'Mug Print', status: 'warning', qty: 8 },
+    ],
+  };
+
+  it('sends exactly the declared forecast fields', () => {
+    const prompt = buildInsightPrompt(forecastContext);
+    const json = prompt.slice(prompt.indexOf('{'), prompt.lastIndexOf('}') + 1);
+
+    // `feature` is stripped by the serializer — the model never needs it —
+    // which is why it is absent here exactly as it is in the sales and
+    // trend pins above.
+    assert.deepEqual(Object.keys(JSON.parse(json)).sort(), [
+      'horizonDays',
+      'itemsToReorder',
+      'soonestStockout',
+      'topReorderItems',
+      'totalForecastDemand',
+      'unitsToReorder',
+      'windowLabel',
+    ]);
+  });
+
+  it('names the items to buy and when, not just the totals', () => {
+    // The re-scope's whole point: a report a manager can act on.
+    const prompt = buildInsightPrompt(forecastContext);
+
+    assert.match(prompt, /Tarpaulin 3x5/);
+    assert.match(prompt, /Mug Print/);
+    assert.match(prompt, /Oct 25/);
+  });
+
+  it('serialises a stock-out that cannot be computed as null, never as a date', () => {
+    // No item has a computable cover (every rate zero): null says the figure
+    // does not exist, which is true; a date would be an invention.
+    const prompt = buildInsightPrompt({ ...forecastContext, soonestStockout: null });
+
+    assert.match(prompt, /"soonestStockout": null/);
+  });
+
   it('carries no customer, identifier or free-text field in what it emits', () => {
     // Belt-and-braces on the free tier's terms: nothing that could identify a
     // person may leave the system. Checked across every feature, because the
@@ -399,10 +456,15 @@ describe('modules/analytics/insight — the B3 prompt rule', () => {
       {
         feature: 'forecast',
         horizonDays: 30,
+        windowLabel: 'year to date',
         totalForecastDemand: 1250,
         unitsToReorder: 310,
         itemsToReorder: 4,
-        leadingItem: 'Tarpaulin 3x5',
+        soonestStockout: { name: 'Tarpaulin 3x5', date: 'Oct 25' },
+        topReorderItems: [
+          { name: 'Tarpaulin 3x5', status: 'critical', qty: 40 },
+          { name: 'Mug Print', status: 'warning', qty: 8 },
+        ],
       },
     ];
 
