@@ -4,7 +4,6 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  Cell,
   Legend,
   ResponsiveContainer,
   Tooltip as RechartsTooltip,
@@ -282,9 +281,9 @@ export function ForecastSection({
                 per row, no dropped ticks — audit D1), the rows are the table's
                 own order for the SELECTED items (D2), and each row draws three
                 quantities: stock on hand, the reorder level as the reference the
-                old chart lacked (D4), and the projected need. The stock bar is
-                coloured by status so criticality is visible on the chart (D3);
-                a healthy item draws grey, so colour means "flagged".
+                old chart lacked (D4), and the projected need. Stock is one grey
+                for every row — the Boss's correction (2026-10-19): a red stock
+                bar read as a claim about the stock, not about its status.
               */}
               <BarChart data={chartData} layout="vertical" margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
                 <CartesianGrid stroke="rgba(142,142,147,0.24)" strokeDasharray="4 4" horizontal={false} />
@@ -315,11 +314,16 @@ export function ForecastSection({
                   the caption under the chart says so.
                 */}
                 <Legend itemSorter={null} />
-                <Bar dataKey="inStock" name="In stock" fill={statusChartColors.healthy} radius={[0, 8, 8, 0]} maxBarSize={14} isAnimationActive={false}>
-                  {chartData.map((row) => (
-                    <Cell key={row.fullName} fill={statusChartColors[row.status]} />
-                  ))}
-                </Bar>
+                {/*
+                  One grey for stock, whichever the item's status (the Boss's
+                  correction, 2026-10-19). The bar was coloured per row to make
+                  criticality visible on the chart, but the reader reads a
+                  colour-coded stock bar as a claim about the stock itself —
+                  red looked like a negative quantity. Status keeps its own
+                  words in the table and its legend under the tiles; the chart
+                  stays three quantities, one colour each.
+                */}
+                <Bar dataKey="inStock" name="In stock" fill={statusChartColors.healthy} radius={[0, 8, 8, 0]} maxBarSize={14} isAnimationActive={false} />
                 <Bar dataKey="reorderLevel" name="Reorder level" fill={colors.secondary} radius={[0, 8, 8, 0]} maxBarSize={14} isAnimationActive={false} />
                 <Bar dataKey="forecast" name="Projected need" fill={colors.positive} radius={[0, 8, 8, 0]} maxBarSize={14} isAnimationActive={false} />
               </BarChart>
@@ -329,7 +333,7 @@ export function ForecastSection({
             {selection === null
               ? `The ${chartData.length} most urgent of ${inventoryForecast.items.length} items, in the table's order below.`
               : `The ${selection.length === 1 ? 'item' : `${selection.length} items`} you picked, in the table's order below.`}{' '}
-            Colour marks the status: red critical, orange warning, grey healthy.
+            Grey is stock on hand; the two coloured bars are the reorder level and the projected need. Status is in the table below.
           </p>
           <TableContainer className="mt-4">
             <div className="border-b p-3">
