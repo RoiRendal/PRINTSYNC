@@ -17,6 +17,7 @@ import { AnalyticsSectionSkeleton } from './AnalyticsSectionSkeleton';
 import {
   StatusLabel,
   MultiSelectMenu,
+  Pagination,
   Table,
   TableBody,
   TableCell,
@@ -40,6 +41,7 @@ import { PeriodSelector } from './PeriodSelector';
 import { SectionCard } from './SectionCard';
 import {
   FORECAST_MAX_SERIES,
+  FORECAST_PAGE_SIZE,
   FORECAST_WINDOW_LABEL,
   chartOptions,
   chartRows,
@@ -108,13 +110,14 @@ const STATUS_TONES: Record<ForecastStatus, 'red' | 'orange' | 'green'> = {
  * for.
  *
  * The status word is derived from the recommendation it sits beside (one rule,
- * one legend, in `forecastModel.ts`); the table shows every row; the chart
- * draws five items — the most urgent, or any five the reader picks from the
- * selector — in the table's own order, with the reorder level as the reference
- * the old chart lacked. Each row also discloses its fit — R², or "thin" when
- * the line rests on too few periods — which is the honest replacement for the
- * "confidence" score this panel used to fake. All arithmetic lives in
- * `forecastModel.ts` and is unit-tested there; this component only renders.
+ * one legend, in `forecastModel.ts`); the table pages every row at twenty,
+ * most urgent first; the chart draws five items — the most urgent, or any
+ * five the reader picks from the selector — in the table's own order, with
+ * the reorder level as the reference the old chart lacked. Each row also
+ * discloses its fit — R², or "thin" when the line rests on too few periods —
+ * which is the honest replacement for the "confidence" score this panel used
+ * to fake. All arithmetic lives in `forecastModel.ts` and is unit-tested
+ * there; this component only renders.
  */
 export function ForecastSection({
   inventoryForecast,
@@ -127,6 +130,7 @@ export function ForecastSection({
   const forecastInsight = useInsightState('forecast', branchScope);
   const navigate = useNavigate();
   const [picked, setPicked] = useState<string[] | null>(null);
+  const [page, setPage] = useState(1);
   const colors = getChartColors();
   // One clock per mount: the run-out dates and the soonest-stock-out tile must
   // agree about what "today" is, or one of them reads a day off.
@@ -158,6 +162,16 @@ export function ForecastSection({
   const chartOptionsMemo = useMemo(() => chartOptions(items), [items]);
   const chartData = useMemo(() => chartRows(items, selection), [items, selection]);
   const tiles = useMemo(() => forecastTiles(items, now), [items, now]);
+
+  /*
+   * The table pages at twenty, the Product Trends ranking's page size. A
+   * period switch can shrink the ranking under the reader's feet, so the page
+   * is clamped rather than reset — the same choice the trend panel makes,
+   * and it beats an effect racing the fetch.
+   */
+  const totalPages = Math.max(1, Math.ceil(rows.length / FORECAST_PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pageRows = rows.slice((safePage - 1) * FORECAST_PAGE_SIZE, safePage * FORECAST_PAGE_SIZE);
 
   const generateForecastInsight = useCallback(async () => {
     // The report's figures are the panel's own readings (B3: derived
@@ -322,7 +336,7 @@ export function ForecastSection({
                 label could sit in it unnoticed for months.
               */}
               <TableBody>
-                {rows.map((item) => {
+                {pageRows.map((item) => {
                   const status = derivedStatus(item);
                   const cover = daysOfCover(item);
                   const runOut = cover === null ? null : runOutDate(item, now);
@@ -401,6 +415,9 @@ export function ForecastSection({
               </TableBody>
             </Table>
           </TableContainer>
+          {rows.length > FORECAST_PAGE_SIZE && (
+            <Pagination page={safePage} limit={FORECAST_PAGE_SIZE} total={rows.length} onPageChange={setPage} className="mt-3" />
+          )}
           {/*
             Beneath the table, per the Boss's follow-up (2026-10-17): the
             reading order for the two sections that carry a chart AND a table

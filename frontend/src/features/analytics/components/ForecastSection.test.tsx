@@ -438,6 +438,43 @@ describe('ForecastSection — inventory requirements, not finance', () => {
     });
   });
 
+  it('pages the table at twenty rows, most urgent first', async () => {
+    // The Boss's request after the chart change: the table pages like the
+    // Product Trends ranking, twenty to a page, so a long catalogue does
+    // not become one wall of rows.
+    vi.useRealTimers();
+
+    const items = Array.from({ length: 25 }, (_, index) =>
+      row(`Item ${String(index).padStart(2, '0')}`, {
+        currentStock: 60 - index,
+        reorderLevel: 4,
+        recommendedReorder: 50 - index,
+      }),
+    );
+    renderSection({ ...FORECAST, items });
+
+    // Page one: twenty rows, and the pager states the universe.
+    expect(screen.getAllByTitle(/^Status:/)).toHaveLength(20);
+    expect(screen.getByText('Page 1 of 2 (25 total)')).toBeInTheDocument();
+
+    // Page two carries the tail — five rows, not a second twenty.
+    await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(screen.getAllByTitle(/^Status:/)).toHaveLength(5);
+    expect(screen.getByText('Item 24')).toBeInTheDocument();
+    expect(screen.getByText('Page 2 of 2 (25 total)')).toBeInTheDocument();
+
+    // Back, and the first page is whole again.
+    await userEvent.click(screen.getByRole('button', { name: 'Previous page' }));
+    expect(screen.getAllByTitle(/^Status:/)).toHaveLength(20);
+  });
+
+  it('hides the pager when the catalogue fits on one page', () => {
+    renderSection();
+
+    // Three items: no pager at all, rather than a disabled one.
+    expect(screen.queryByText(/^Page \d+ of \d+/)).not.toBeInTheDocument();
+  });
+
   it('says so plainly when there is nothing to forecast', () => {
     renderSection({ range: FORECAST.range, horizonDays: 30, items: [] });
 
