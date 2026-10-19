@@ -7,6 +7,7 @@ import {
   currentPeriodLabel,
   displayedInsightEntry,
   getChartColors,
+  periodToHorizonDays,
   runInsightRequest,
   type InsightReport,
   type InsightState,
@@ -120,6 +121,33 @@ describe('comparisonFigures measures B against A', () => {
 
     expect(figures.difference).toBe(0);
     expect(figures.growth).toBeNull();
+  });
+});
+
+/**
+ * The horizon each forecast-picker position selects.
+ *
+ * The forecast shares the Sales/Product panels' Weekly/Monthly/Yearly
+ * control, so each position must select the horizon its name promises.
+ * `yearly` used to select 90 days while the page printed "the next 90
+ * days" — the control and its own output contradicting each other, which
+ * a panelist notices immediately. These three numbers are pinned rather
+ * than derived: a horizon edit is a deliberate act, because it silently
+ * makes a label untrue the moment it lands.
+ */
+describe('periodToHorizonDays makes every picker label truthful', () => {
+  it('selects 7 days for Weekly, 30 for Monthly, 365 for Yearly', () => {
+    expect(periodToHorizonDays).toEqual({ weekly: 7, monthly: 30, yearly: 365 });
+  });
+
+  it('names a horizon the route already accepts, so "Yearly" is a year', () => {
+    // The route validates horizonDays 1..365; a map value above that would
+    // fail at the server, and below it would make the label lie again.
+    for (const days of Object.values(periodToHorizonDays)) {
+      expect(days).toBeGreaterThanOrEqual(1);
+      expect(days).toBeLessThanOrEqual(365);
+    }
+    expect(periodToHorizonDays.yearly).toBe(365);
   });
 });
 
