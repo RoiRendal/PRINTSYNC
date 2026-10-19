@@ -168,7 +168,6 @@ export interface ForecastChartRow {
   inStock: number;
   reorderLevel: number;
   forecast: number;
-  status: ForecastStatus;
   item: InventoryForecastItem;
 }
 
@@ -208,7 +207,6 @@ export function chartRows(
     inStock: item.currentStock,
     reorderLevel: item.reorderLevel,
     forecast: item.forecastDemand,
-    status: derivedStatus(item),
     item,
   }));
 }

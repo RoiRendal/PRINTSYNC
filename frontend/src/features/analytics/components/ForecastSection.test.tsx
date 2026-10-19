@@ -303,6 +303,21 @@ describe('ForecastSection — inventory requirements, not finance', () => {
     expect(screen.getByText(/The 3 most urgent of 3 items/)).toBeInTheDocument();
   });
 
+  it('draws every stock bar in one grey, whatever the item’s status', () => {
+    renderSection();
+
+    // The Boss's correction (2026-10-19): the stock bar was coloured per row
+    // by status, and a red bar read as a claim about the STOCK rather than
+    // about its status. The stock series is the first bar group; every
+    // rectangle in it must share the neutral grey.
+    const stockGroup = document.querySelectorAll('.recharts-bar')[0];
+    const fills = Array.from(stockGroup.querySelectorAll('path')).map((node) => node.getAttribute('fill'));
+
+    expect(fills.length).toBeGreaterThan(0);
+    expect(new Set(fills).size).toBe(1);
+    expect(fills[0]).toBe('#6e6e73');
+  });
+
   it('offers a selector for any five items to chart, capped at five', async () => {
     // The menu is a set-builder that stays open, and it needs the real
     // timers this file otherwise freezes for the run-out dates.
