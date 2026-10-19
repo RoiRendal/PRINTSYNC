@@ -1,8 +1,9 @@
 import { cloneElement, type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { ForecastSection } from './ForecastSection';
+import { analyticsApi } from '../api/analyticsApi';
 import type { InventoryForecast, InventoryForecastItem } from '../api/analyticsApi';
 
 /*
@@ -20,6 +21,20 @@ vi.mock('recharts', async (importOriginal) => {
     ),
   };
 });
+
+/*
+ * The HTTP client is the seam for the insight: the panel's generate path
+ * ends there, and the body it sends is the published contract with the
+ * backend (route zod ↔ InsightContext ↔ this mirror). Only the two methods
+ * the panel touches are mocked — the payload test below asserts on what
+ * leaves the machine.
+ */
+vi.mock('../api/analyticsApi', () => ({
+  analyticsApi: {
+    insight: vi.fn(),
+    insightHistory: vi.fn(),
+  },
+}));
 
 /**
  * The forecast panel shows inventory requirements, and these tests keep it that way.
@@ -126,6 +141,8 @@ function renderSection(forecast: InventoryForecast | null = FORECAST) {
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(2026, 9, 19, 12, 0));
+  // The panel's history read, so the mount does not hit a real network.
+  vi.mocked(analyticsApi.insightHistory).mockResolvedValue({ items: [], page: 1, pageSize: 50, total: 0 });
 });
 
 afterEach(() => {
@@ -312,6 +329,51 @@ describe('ForecastSection — inventory requirements, not finance', () => {
 
     // The column's vocabulary, stated once above the table.
     expect(screen.getByText(/Fit = how well each item's trend line follows its history/)).toBeInTheDocument();
+  });
+
+  it('sends the re-scoped forecast figures the report needs', async () => {
+    const saved = {
+      id: 'insight-9',
+      feature: 'forecast',
+      report: {
+        overview: 'Two items need orders.',
+        keyFindings: ['Tarpaulin runs out first.'],
+        riskWatchout: 'Thin history on one line.',
+        recommendedAction: 'Order the tarpaulin.',
+        confidence: 80,
+      },
+      branchId: null,
+      createdBy: 'profile-1',
+      createdByName: 'Owner',
+      createdAt: '2026-10-19T04:00:00.000Z',
+    };
+    vi.mocked(analyticsApi.insight).mockResolvedValue(saved as never);
+
+    renderSection();
+    // `act` flushes the promise chain (the mocked client resolves in
+    // microtasks) — `waitFor` cannot poll under this file's frozen clock.
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Generate Insights' }));
+    });
+
+    expect(analyticsApi.insight).toHaveBeenCalledTimes(1);
+
+    // The payload IS the contract — assert it whole, because a report that
+    // says "48 units across 2 items" without names or a date is the defect
+    // Phase 6 exists to fix.
+    expect(vi.mocked(analyticsApi.insight).mock.calls[0][0]).toEqual({
+      feature: 'forecast',
+      horizonDays: 30,
+      windowLabel: 'year to date',
+      totalForecastDemand: 69,
+      unitsToReorder: 48,
+      itemsToReorder: 2,
+      soonestStockout: { name: 'Tarpaulin 3x5', date: 'Oct 25' },
+      topReorderItems: [
+        { name: 'Tarpaulin 3x5', status: 'warning', qty: 40 },
+        { name: 'Mug Print', status: 'warning', qty: 8 },
+      ],
+    });
   });
 
   it('says so plainly when there is nothing to forecast', () => {

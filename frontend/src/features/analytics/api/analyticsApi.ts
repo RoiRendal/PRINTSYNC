@@ -139,11 +139,19 @@ export type InsightRequest =
     }
   | {
       feature: 'forecast';
+      // Forecast figures — the same set the backend's `InsightContext`
+      // forecast variant declares, mirrored here because the client cannot
+      // send a field the route does not know. `soonestStockout` is null when
+      // no item has computable cover (null = the figure does not exist,
+      // never a fabricated date); `topReorderItems` is capped at five and
+      // carries the table's order, so the report names what to buy first.
       horizonDays: number;
+      windowLabel: string;
       totalForecastDemand: number;
       unitsToReorder: number;
       itemsToReorder: number;
-      leadingItem: string;
+      soonestStockout: { name: string; date: string } | null;
+      topReorderItems: Array<{ name: string; status: 'critical' | 'warning' | 'healthy'; qty: number }>;
     };
 
 /**

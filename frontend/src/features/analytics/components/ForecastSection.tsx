@@ -38,6 +38,7 @@ import { StatTile, StatTileRow } from '../../../shared/components/ui';
 import { PeriodSelector } from './PeriodSelector';
 import { SectionCard } from './SectionCard';
 import {
+  FORECAST_WINDOW_LABEL,
   chartRows,
   daysOfCover,
   derivedStatus,
@@ -45,8 +46,8 @@ import {
   forecastTableRows,
   forecastTiles,
   formatRunOutDate,
-  leadingForecastItem,
   runOutDate,
+  topReorderItems,
   type ForecastStatus,
 } from './forecastModel';
 
@@ -138,20 +139,28 @@ export function ForecastSection({
   const rows = useMemo(() => forecastTableRows(items), [items]);
   const chartData = useMemo(() => chartRows(items), [items]);
   const tiles = useMemo(() => forecastTiles(items, now), [items, now]);
-  const leader = useMemo(() => leadingForecastItem(items), [items]);
 
   const generateForecastInsight = useCallback(async () => {
+    // The report's figures are the panel's own readings (B3: derived
+    // aggregates, a period label, catalogue names — nothing else). The
+    // item names and the soonest stock-out are the re-scope: a report that
+    // says "48 units across 2 items" but never which ones, or how soon the
+    // first runs out, cannot be acted on.
     await forecastInsight.generate(
       {
         feature: 'forecast',
         horizonDays: inventoryForecast?.horizonDays ?? 0,
+        windowLabel: FORECAST_WINDOW_LABEL,
         totalForecastDemand: tiles.totalDemand,
         unitsToReorder: tiles.unitsToReorder,
         itemsToReorder: tiles.itemsToReorder,
-        leadingItem: leader?.name ?? '—',
+        soonestStockout: tiles.soonest
+          ? { name: tiles.soonest.item.name, date: formatRunOutDate(tiles.soonest.runOut) }
+          : null,
+        topReorderItems: topReorderItems(items),
       },
     );
-  }, [forecastInsight.generate, inventoryForecast?.horizonDays, tiles, leader]);
+  }, [forecastInsight.generate, inventoryForecast?.horizonDays, tiles, items]);
 
   return (
     <SectionCard

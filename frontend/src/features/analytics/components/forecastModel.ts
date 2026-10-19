@@ -210,11 +210,35 @@ export function forecastTiles(items: readonly InventoryForecastItem[], now: Date
   };
 }
 
-/** The window's leader by projected demand — the AI report's `leadingItem`. */
-export function leadingForecastItem(items: readonly InventoryForecastItem[]): InventoryForecastItem | null {
-  let best: InventoryForecastItem | null = null;
-  for (const item of items) {
-    if (!best || item.forecastDemand > best.forecastDemand) best = item;
-  }
-  return best;
+/** How many items the AI report names, so a five-item catalogue is a full list. */
+export const TOP_REORDER_ITEMS = 5;
+
+/**
+ * The label for what the trend line was fitted over — the period the AI
+ * report is told its window is.
+ *
+ * It matches `useAnalyticsDateRange` (year-to-date, fixed) and the panel's
+ * own disclosure copy. It lives here rather than at the call site because
+ * the sentence appears in three places (description, table header, report)
+ * and one constant keeps them the same words.
+ */
+export const FORECAST_WINDOW_LABEL = 'year to date';
+
+/**
+ * The most urgent owed orders, for the AI report: the table's order,
+ * filtered to items that actually owe something, capped at five.
+ *
+ * Filtered first and then capped — a cap taken from the raw order would
+ * spend its slots on healthy rows when the urgent list is short, which is
+ * exactly the wrong five items for a report about what to buy first.
+ */
+export function topReorderItems(items: readonly InventoryForecastItem[]): Array<{
+  name: string;
+  status: ForecastStatus;
+  qty: number;
+}> {
+  return forecastTableRows(items)
+    .filter((item) => item.recommendedReorder > 0)
+    .slice(0, TOP_REORDER_ITEMS)
+    .map((item) => ({ name: item.name, status: derivedStatus(item), qty: item.recommendedReorder }));
 }

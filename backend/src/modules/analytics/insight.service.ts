@@ -98,22 +98,40 @@ export type InsightContext =
       biggestFaller: string | null;
       biggestFallerPercent: number | null;
     }
-  /**
-   * Units and counts, not money.
-   *
-   * The previous shape carried `actual`/`forecast` revenue and a
-   * `forecastConfidence` that was really `100 - |delta| / forecast × 100` — a
-   * deviation dressed as a confidence score, computed from a projection that was
-   * itself scaled from a hardcoded 0.63 cost ratio. Everything here is something
-   * the system counted.
-   */
   | {
       feature: 'forecast';
+      /*
+       * Units and counts, not money — and now the questions the panel
+       * actually answers.
+       *
+       * The old shape carried five scalars and no item names, so a report
+       * could say "310 units across 4 items" but never WHICH ones — the one
+       * thing a manager can act on. It also could not say WHEN: the horizon
+       * was a number of days with nothing about what runs out first. The
+       * trend panel's report carries its riser/faller names; this is the
+       * forecast's equivalent.
+       *
+       * `soonestStockout` is NULL when no item has computable cover (every
+       * rate zero) — a figure that does not exist is null, the same honest
+       * convention the trend variant uses for its movers and percents.
+       * `topReorderItems` is capped at five, in the table's order (critical
+       * first, then quantity), so the report names the same urgency the
+       * screen shows.
+       *
+       * The old money projections and the fake `forecastConfidence`
+       * (`100 - |delta| / forecast × 100`, a deviation in a statistical
+       * name) are gone with the panel that showed them. Fit quality now
+       * rides per item in the forecast payload itself as r2/thinHistory
+       * rather than as one invented score.
+       */
       horizonDays: number;
+      /** What the trend line was fitted over — a period label, not a date. */
+      windowLabel: string;
       totalForecastDemand: number;
       unitsToReorder: number;
       itemsToReorder: number;
-      leadingItem: string;
+      soonestStockout: { name: string; date: string } | null;
+      topReorderItems: Array<{ name: string; status: 'critical' | 'warning' | 'healthy'; qty: number }>;
     };
 
 /**
