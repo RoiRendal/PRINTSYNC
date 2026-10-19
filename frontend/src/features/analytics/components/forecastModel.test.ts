@@ -8,6 +8,8 @@ import {
   endOfHorizon,
   forecastTableRows,
   forecastTiles,
+  formatCover,
+  formatDailyRate,
   formatRunOutDate,
   hasSalesHistory,
   topReorderItems,
@@ -194,6 +196,44 @@ describe('forecastTableRows', () => {
  * Five, not ten: the browser pass (2026-10-19) found ten rows of three bars
  * cramped, and the fix is fewer rows plus the selector.
  */
+/**
+ * The two formatters the table's own cells use. Both exist because a true
+ * figure can be unreadable in a column: a rate of 0.004 prints as "0.0" and
+ * reads as zero, and a cover of 125,000 days drowns the 7s and 12s.
+ */
+describe('formatDailyRate', () => {
+  it('prints a rate too small for one decimal as "<0.1", never 0.0', () => {
+    expect(formatDailyRate(0.004)).toBe('<0.1');
+    expect(formatDailyRate(0.099)).toBe('<0.1');
+  });
+
+  it('prints a real zero as 0.0 — nothing sold is a measured figure', () => {
+    expect(formatDailyRate(0)).toBe('0.0');
+  });
+
+  it('prints a normal rate to one decimal', () => {
+    expect(formatDailyRate(0.1)).toBe('0.1');
+    expect(formatDailyRate(1.5)).toBe('1.5');
+    expect(formatDailyRate(12.34)).toBe('12.3');
+  });
+});
+
+describe('formatCover', () => {
+  it('caps a cover past the cap, so the column stays readable', () => {
+    expect(formatCover(1000)).toBe('999+');
+    expect(formatCover(125000)).toBe('999+');
+  });
+
+  it('leaves a figure at or under the cap alone', () => {
+    expect(formatCover(999)).toBe('999.0');
+    expect(formatCover(7.25)).toBe('7.3');
+  });
+
+  it('keeps the dash for a cover that cannot be computed', () => {
+    expect(formatCover(null)).toBe('—');
+  });
+});
+
 describe('chartOptions and chartRows', () => {
   const many = Array.from({ length: 12 }, (_, index) =>
     item(`Item ${String(index).padStart(2, '0')}`, {

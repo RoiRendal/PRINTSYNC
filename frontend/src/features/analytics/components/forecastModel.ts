@@ -247,6 +247,37 @@ export function forecastTiles(items: readonly InventoryForecastItem[], now: Date
   };
 }
 
+/**
+ * The observed rate as the table shows it.
+ *
+ * A slow mover really sells 0.004 units a day; rounded to one decimal that is
+ * 0.0, and beside a forecast of 2 it reads like a broken calculation. A rate
+ * that is above zero but below what the column can show prints as "<0.1" —
+ * true, and no longer indistinguishable from zero.
+ */
+export function formatDailyRate(rate: number): string {
+  if (rate <= 0) return '0.0';
+  if (rate < 0.1) return '<0.1';
+  return rate.toFixed(1);
+}
+
+/** Days of cover past this are capped in the table; the tooltip keeps the figure. */
+export const COVER_CAP_DAYS = 999;
+
+/**
+ * The cover figure as the table shows it.
+ *
+ * 500 units of a slow mover at 0.004 a day is 125,000 days — correct, and
+ * useless beside the 7s and 12s that need attention. Past `COVER_CAP_DAYS`
+ * the cell reads "999+"; the exact number stays in the row's tooltip, so the
+ * cap costs nothing but noise.
+ */
+export function formatCover(days: number | null): string {
+  if (days === null) return '—';
+  if (days > COVER_CAP_DAYS) return `${COVER_CAP_DAYS}+`;
+  return days.toFixed(1);
+}
+
 /** How many items the AI report names, so a five-item catalogue is a full list. */
 export const TOP_REORDER_ITEMS = 5;
 
