@@ -47,6 +47,13 @@ import type { InventoryForecastItem } from '../api/analyticsApi';
  */
 export const FORECAST_MAX_SERIES = 5;
 
+/**
+ * Rows per page in the table, the same page size the Product Trends
+ * ranking uses — and the reason the table no longer needs to fit the
+ * whole catalogue at once.
+ */
+export const FORECAST_PAGE_SIZE = 20;
+
 /** Longest chart label before it is shortened; the full name is in the tooltip. */
 export const FORECAST_CHART_LABEL_MAX = 28;
 
