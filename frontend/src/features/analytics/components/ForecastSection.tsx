@@ -147,7 +147,7 @@ export function ForecastSection({
   return (
     <SectionCard
       title="Inventory Requirements Forecast"
-      description={`Units expected over the next ${inventoryForecast?.horizonDays ?? 0} days, projected from the fitted trend line, against what is on the shelf now.`}
+      description={`Units expected over the next ${inventoryForecast?.horizonDays ?? 0} days, projected from a trend line fitted to this year's sales to date, against what is on the shelf now.`}
       controls={<PeriodSelector value={forecastPeriod} onChange={onForecastPeriodChange} prefix="forecast" />}
     >
       {isLoading ? <AnalyticsSectionSkeleton chartHeight={390} /> : error ? <ErrorState message={error} /> : !inventoryForecast || inventoryForecast.items.length === 0 ? <p className="text-xs text-ink-gray-6">No inventory forecast data available for this period.</p> : (
@@ -174,7 +174,19 @@ export function ForecastSection({
             </ResponsiveContainer>
           </div>
           <TableContainer className="mt-4">
-            <div className="border-b p-3"><p className="text-xs font-semibold text-ink-gray-8">Inventory Reorder Recommendations ({inventoryForecast.horizonDays}-day horizon)</p></div>
+            <div className="border-b p-3">
+              <p className="text-xs font-semibold text-ink-gray-8">Inventory Reorder Recommendations ({inventoryForecast.horizonDays}-day horizon)</p>
+              {/*
+                What each figure's window is. "Avg Daily" and "Forecast" sit one
+                column apart and are measured over different windows — the
+                observed rate over the whole fitting window, the projection over
+                the horizon — and the audit (C1) found neither named on screen.
+                The window is named here rather than in the headers:
+                TableHead truncates at 12px, and the parentheticals were
+                measured at 130px into a 74px usable box.
+              */}
+              <p className="mt-0.5 text-2xs font-regular text-ink-gray-6">Avg Daily averages this year's sales to date; Forecast covers the next {inventoryForecast.horizonDays} days.</p>
+            </div>
             <Table>
               <colgroup>
                 <col style={{ width: '100px' }} />
@@ -200,8 +212,8 @@ export function ForecastSection({
                     <TableCell className="text-ink-gray-8" title={cellTitle('Item', item.name)}>{item.name}</TableCell>
                     <TableCell className="text-right tabular-nums" title={cellTitle('Stock', item.currentStock.toLocaleString())}>{item.currentStock.toLocaleString()}</TableCell>
                     <TableCell className="text-right tabular-nums" title={cellTitle('Reorder Lvl', item.reorderLevel.toLocaleString())}>{item.reorderLevel.toLocaleString()}</TableCell>
-                    <TableCell className="text-right tabular-nums" title={cellTitle('Avg Daily', item.avgDailyDemand.toFixed(1))}>{item.avgDailyDemand.toFixed(1)}</TableCell>
-                    <TableCell className="text-right tabular-nums" title={cellTitle('Forecast', item.forecastDemand.toLocaleString())}>{item.forecastDemand.toLocaleString()}</TableCell>
+                    <TableCell className="text-right tabular-nums" title={cellTitle('Avg Daily', `${item.avgDailyDemand.toFixed(1)} units a day, averaged over this year's sales to date`)}>{item.avgDailyDemand.toFixed(1)}</TableCell>
+                    <TableCell className="text-right tabular-nums" title={cellTitle('Forecast', `${item.forecastDemand.toLocaleString()} units expected over the next ${inventoryForecast.horizonDays} days`)}>{item.forecastDemand.toLocaleString()}</TableCell>
                     <TableCell
                       className="text-right tabular-nums text-ink-gray-8"
                       title={cellTitle('Reorder Qty', item.recommendedReorder > 0 ? item.recommendedReorder.toLocaleString() : undefined)}
