@@ -21,10 +21,22 @@ export const periodToBucket: Record<Period, AnalyticsBucket> = {
   yearly: 'year',
 };
 
+/**
+ * The horizon, in days, that each picker position selects for the forecast.
+ *
+ * The forecast's picker is the SAME Weekly/Monthly/Yearly control the other
+ * two analytics sections use, so each position must select the horizon its
+ * name promises. `yearly` used to select 90 days — a label that lied, the
+ * same defect class `periodToBucket` above was fixed for. The route already
+ * caps `horizonDays` at 365, so a year needs no server change.
+ *
+ * `analytics-types.test.ts` pins these three values: a horizon edit must be
+ * a deliberate act, because it silently makes a label untrue.
+ */
 export const periodToHorizonDays: Record<Period, number> = {
   weekly: 7,
   monthly: 30,
-  yearly: 90,
+  yearly: 365,
 };
 
 export const periodLabel: Record<Period, string> = {

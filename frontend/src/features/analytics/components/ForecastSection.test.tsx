@@ -140,6 +140,23 @@ describe('ForecastSection — inventory requirements, not finance', () => {
     }
   });
 
+  it('names the window the trend line is fitted to, and each figure’s basis', () => {
+    renderSection();
+
+    // The line is fitted to year-to-date periods and the horizon is the
+    // picker's — two different windows, one of which is printed nowhere on
+    // screen until now (audit C1). A reader who cannot see either cannot
+    // tell what the numbers beside them were measured over.
+    expect(screen.getByText(/fitted to this year's sales to date/)).toBeInTheDocument();
+    expect(screen.getByText("Avg Daily averages this year's sales to date; Forecast covers the next 30 days.")).toBeInTheDocument();
+
+    // The same basis travels with each figure into its tooltip. The header
+    // cannot carry it: TableHead truncates at 12px, and the proposed
+    // parentheticals measured 130px of text into a 74px usable box.
+    expect(screen.getByTitle("Avg Daily: 1.5 units a day, averaged over this year's sales to date")).toBeInTheDocument();
+    expect(screen.getByTitle('Forecast: 45 units expected over the next 30 days')).toBeInTheDocument();
+  });
+
   it('says so plainly when there is nothing to forecast', () => {
     renderSection({ range: FORECAST.range, horizonDays: 30, items: [] });
 
