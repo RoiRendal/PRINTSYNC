@@ -1,9 +1,9 @@
 import { cloneElement, type ReactElement } from 'react';
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { ForecastSection } from './ForecastSection';
-import type { InventoryForecast } from '../api/analyticsApi';
+import type { InventoryForecast, InventoryForecastItem } from '../api/analyticsApi';
 
 /*
  * jsdom has no layout, so `ResponsiveContainer` measures 0×0 and recharts prints
@@ -77,6 +77,22 @@ const FORECAST: InventoryForecast = {
   ],
 };
 
+/** A short name for the same item, so fixtures can build many rows cheaply. */
+function row(sku: string, overrides: Partial<InventoryForecastItem>): InventoryForecastItem {
+  return {
+    name: sku,
+    sku,
+    currentStock: 0,
+    reorderLevel: 0,
+    avgDailyDemand: 0,
+    forecastDemand: 0,
+    recommendedReorder: 0,
+    unitPrice: 0,
+    status: 'healthy',
+    ...overrides,
+  };
+}
+
 function renderSection(forecast: InventoryForecast | null = FORECAST) {
   return render(
     <MemoryRouter>
@@ -89,6 +105,29 @@ function renderSection(forecast: InventoryForecast | null = FORECAST) {
       />
     </MemoryRouter>,
   );
+}
+
+/*
+ * The run-out dates are computed from a clock the section reads once per
+ * mount, so "today" is frozen: without this, Oct 25 is only true the day
+ * the test happens to run.
+ */
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(2026, 9, 19, 12, 0));
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+/*
+ * A tile's value: StatTile renders the label and the value as sibling
+ * paragraphs, so the value is read from beside its label. A bare
+ * `getByText('2')` would match every "2" in the table too.
+ */
+function tileValue(label: string): string | null {
+  return screen.getByText(label).nextElementSibling?.textContent ?? null;
 }
 
 describe('ForecastSection — inventory requirements, not finance', () => {
@@ -120,12 +159,91 @@ describe('ForecastSection — inventory requirements, not finance', () => {
   it('counts units and items from the forecast it was given', () => {
     renderSection();
 
-    expect(screen.getByText('Forecast demand')).toBeInTheDocument();
-    expect(screen.getByText('69')).toBeInTheDocument(); // 45 + 15 + 9
-    expect(screen.getByText('Units to reorder')).toBeInTheDocument();
-    expect(screen.getByText('48')).toBeInTheDocument(); // 40 + 0 + 8
-    expect(screen.getByText('Items to reorder')).toBeInTheDocument();
-    expect(screen.getByText('Below reorder level')).toBeInTheDocument();
+    expect(tileValue('Forecast demand')).toBe('69'); // 45 + 15 + 9
+    expect(tileValue('Units to reorder')).toBe('48'); // 40 + 0 + 8
+    expect(tileValue('Items to reorder')).toBe('2'); // the two that owe an order
+  });
+
+  it('answers "by when" with the soonest stock-out', () => {
+    renderSection();
+
+    // The tile the panel never had: the item that runs out first, with its
+    // day. Tarpaulin's 10 units at 1.5/day runs out during day 7.
+    expect(tileValue('Soonest stock-out')).toBe('Tarpaulin 3x5 (Oct 25)');
+  });
+
+  it('shows a legend for the status words it uses', () => {
+    renderSection();
+
+    // The audit (C3) found the thresholds nowhere on screen, which is why
+    // "warning" and "healthy" read as interchangeable.
+    expect(screen.getByText('critical = at or below the reorder level · warning = an order is recommended · healthy = no order needed')).toBeInTheDocument();
+  });
+
+  it('derives the status from the recommendation, not the payload', () => {
+    renderSection();
+
+    // The fixture's Tarpaulin carries the old rule's "critical" while owing
+    // only a warning-level order — the audit's contradiction (A2). The row
+    // must show what its own numbers say, in the table's urgent-first order:
+    // Tarpaulin (owes 40), Mug Print (owes 8), Sublimation Shirt (owes none).
+    // `cellTitle` puts the word in the tooltip; the cell's text is the word.
+    const statuses = screen.getAllByTitle(/^Status:/).map((cell) => cell.textContent);
+
+    expect(statuses).toEqual(['warning', 'warning', 'healthy']);
+  });
+
+  it('shows days of cover with the rate and the run-out day it divides', () => {
+    renderSection();
+
+    // Stock 10 at 1.5/day — the "by when" the panel lacked (audit B1), with
+    // its basis in the tooltip so the number is never a bare figure.
+    expect(screen.getByText('6.7')).toBeInTheDocument();
+    expect(screen.getByTitle("Days of Cover: 6.7 days — current stock divided by the observed daily rate, averaged over this year to date; runs out Oct 25.")).toBeInTheDocument();
+  });
+
+  it('shows the stock the item finishes the horizon with', () => {
+    renderSection();
+
+    // Stock minus projection, negative exactly where an order is owed:
+    // 10 − 45 = −35 for the tarpaulin (audit B2).
+    expect(screen.getByText('-35')).toBeInTheDocument();
+    expect(screen.getByTitle('End of Horizon: 10 in stock minus 45 projected = -35 by the end of the horizon.')).toBeInTheDocument();
+  });
+
+  it('marks an item the window has nothing to say about', () => {
+    renderSection({
+      ...FORECAST,
+      items: [
+        ...FORECAST.items,
+        row('New Stock Item', { currentStock: 12, reorderLevel: 5, avgDailyDemand: 0, forecastDemand: 0, recommendedReorder: 0 }),
+      ],
+    });
+
+    // A dash with the reason, never a zero that would read "runs out today"
+    // (audit B4): the panel can tell "no data" from "no need".
+    expect(screen.getByTitle('Days of Cover: No sales in the fitting window — nothing to compute cover from.')).toBeInTheDocument();
+    expect(screen.getByTitle('Forecast: Nothing projected for the horizon.')).toBeInTheDocument();
+  });
+
+  it('lists every row, and states the universe the tiles read', () => {
+    renderSection({
+      ...FORECAST,
+      items: [
+        ...FORECAST.items,
+        ...Array.from({ length: 9 }, (_, index) => row(`Stock ${index}`, { currentStock: 30 - index, reorderLevel: 4, recommendedReorder: 12 })),
+        // The twelfth row's name is long enough that the CHART shortens it,
+        // so the full name can only be the table's cell.
+        row('Twelfth Item With A Deliberately Long Name', { currentStock: 30, reorderLevel: 4, recommendedReorder: 12 }),
+      ],
+    });
+
+    // Thirteen items: the tiles count all thirteen, the table shows all
+    // thirteen (audit A3 — the old table silently dropped the rows past
+    // ten), and the chart says where its own ten are drawn from.
+    expect(screen.getByText('All 13 items, most urgent first.')).toBeInTheDocument();
+    expect(screen.getByText('Twelfth Item With A Deliberately Long Name')).toBeInTheDocument();
+    expect(screen.getByText(/The 10 most urgent of 13 items/)).toBeInTheDocument();
   });
 
   it('still lists what to reorder, with the horizon it was computed over', () => {
@@ -138,6 +256,18 @@ describe('ForecastSection — inventory requirements, not finance', () => {
     for (const item of ['Tarpaulin 3x5', 'Sublimation Shirt', 'Mug Print']) {
       expect(screen.getAllByText(item).length).toBeGreaterThan(0);
     }
+  });
+
+  it('draws the chart with the reorder level as a reference, in the table’s order', () => {
+    renderSection();
+
+    // The three quantities each row draws, and the caption that ties the
+    // chart to the table's order (audit D2/D4). The order itself is pinned in
+    // forecastModel's suite — chartRows keeps forecastTableRows' sequence.
+    for (const series of ['In stock', 'Reorder level', 'Projected need']) {
+      expect(screen.getByText(series)).toBeInTheDocument();
+    }
+    expect(screen.getByText(/The 3 most urgent of 3 items/)).toBeInTheDocument();
   });
 
   it('names the window the trend line is fitted to, and each figure’s basis', () => {
