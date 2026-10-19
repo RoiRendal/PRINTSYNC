@@ -604,6 +604,7 @@ const INVENTORY = [
   { id: 'item-flat', name: 'Flat Tee', sku: 'FL-1', stock: 0, reorder_level: 0, price: 100, cost_price: 60 },
   { id: 'item-falling', name: 'Falling Tee', sku: 'FA-1', stock: 0, reorder_level: 0, price: 100, cost_price: 60 },
   { id: 'item-idle', name: 'Idle Tee', sku: 'ID-1', stock: 0, reorder_level: 0, price: 100, cost_price: 60 },
+  { id: 'item-thin', name: 'Thin Tee', sku: 'TH-1', stock: 0, reorder_level: 0, price: 100, cost_price: 60 },
 ];
 
 /** One sales row per period, in the quantity that period sold. */
@@ -627,6 +628,9 @@ const SALES = [
   ...salesRows('item-rising', 'Rising Tee', [2, 4, 6, 8]),
   ...salesRows('item-flat', 'Flat Tee', [5, 5, 5, 5]),
   ...salesRows('item-falling', 'Falling Tee', [8, 6, 4, 2]),
+  // Two periods with sales out of four, and the shape fits a flat line badly:
+  // the case both fit-quality signals exist for.
+  ...salesRows('item-thin', 'Thin Tee', [10, 0, 0, 10]),
 ];
 
 async function forecastWith(sales: unknown[], inventory = INVENTORY) {
@@ -742,6 +746,63 @@ describe('inventory forecast fits a trend line to past periods', () => {
       FakeSupabase.hasFilter(supabase.lastCall('inventory_items'), 'eq', ['branch_id', BRANCH_ID]),
       'the inventory read should be narrowed to the caller branch',
     );
+  });
+});
+
+/**
+ * Fit quality — the honest signal the old "forecast confidence" pretended to be.
+ *
+ * R² says how much of the per-period movement the line explains; the thin flag
+ * says the line rests on fewer periods than the fit itself considers a sample.
+ * Both come from the same fit that produces the projection, and each has an
+ * "answerless" case that is a fact rather than a failure: a series with no
+ * variance has no R², and a series with no sales has neither.
+ */
+describe('inventory forecast reports how well the line fits', () => {
+  beforeEach(() => {
+    resetShopTimeZoneCache();
+  });
+
+  it('reports a perfect fit for an exact line', async () => {
+    const { bySku } = await forecastWith(SALES);
+    const rising = bySku.get('RS-1');
+    assert.ok(rising);
+
+    // 2, 4, 6, 8 lies exactly on y = 2x + 2 — nothing is left to explain.
+    assert.equal(rising.r2, 1);
+    assert.equal(rising.thinHistory, false); // sold in all four periods
+  });
+
+  it('reports no R² when the history has no variance to explain', async () => {
+    const { bySku } = await forecastWith(SALES);
+    const flat = bySku.get('FL-1');
+    assert.ok(flat);
+
+    // Every period sold 5: ssTot is 0, so R² is undefined. Null is the honest
+    // answer — 1 would claim a fit and 0 a failure, and neither is true.
+    assert.equal(flat.r2, null);
+  });
+
+  it('flags a history fitted on fewer periods than the fit considers a sample', async () => {
+    const { bySku } = await forecastWith(SALES);
+    const thin = bySku.get('TH-1');
+    assert.ok(thin);
+
+    // Sold in two of four periods. The projection still ships (a flat line at
+    // the mean), but the panel must be able to say it rests on almost nothing.
+    assert.equal(thin.thinHistory, true);
+    // The shape is 10, 0, 0, 10: the best line is the mean, and it explains
+    // none of the movement — 0, not null, because there IS variance.
+    assert.equal(thin.r2, 0);
+  });
+
+  it('flags an item with no sales at all, and gives it no R²', async () => {
+    const { bySku } = await forecastWith(SALES);
+    const idle = bySku.get('ID-1');
+    assert.ok(idle);
+
+    assert.equal(idle.thinHistory, true);
+    assert.equal(idle.r2, null);
   });
 });
 

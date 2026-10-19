@@ -56,6 +56,14 @@ export interface InventoryForecastItem {
   recommendedReorder: number;
   unitPrice: number;
   status: 'healthy' | 'warning' | 'critical';
+  /**
+   * How much of the per-period movement the fitted line explains, 0–1.
+   * `null` when the history has no variance (every period identical) —
+   * there is no R² to report, and a fabricated 1 or 0 would be a claim.
+   */
+  r2: number | null;
+  /** The line was fitted on fewer periods than the fit considers a sample. */
+  thinHistory: boolean;
 }
 
 export interface InventoryForecast {

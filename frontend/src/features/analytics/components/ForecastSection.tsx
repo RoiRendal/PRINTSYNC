@@ -106,8 +106,11 @@ const STATUS_TONES: Record<ForecastStatus, 'red' | 'orange' | 'green'> = {
  * The status word is derived from the recommendation it sits beside (one rule,
  * one legend, in `forecastModel.ts`); the table shows every row; the chart
  * draws the table's own order, most urgent first, with the reorder level as
- * the reference the old chart lacked. All arithmetic lives in
- * `forecastModel.ts` and is unit-tested there; this component only renders.
+ * the reference the old chart lacked. Each row also discloses its fit — R², or
+ * "thin" when the line rests on too few periods — which is the honest
+ * replacement for the "confidence" score this panel used to fake. All
+ * arithmetic lives in `forecastModel.ts` and is unit-tested there; this
+ * component only renders.
  */
 export function ForecastSection({
   inventoryForecast,
@@ -233,20 +236,34 @@ export function ForecastSection({
                 rows, so a reader can check one count against the other.
               */}
               <p className="mt-0.5 text-2xs font-regular text-ink-gray-6">All {inventoryForecast.items.length} items, most urgent first.</p>
+              {/*
+                The Fit column's vocabulary, stated once: a percentage is how
+                much of the movement the line explains, "thin" is the warning
+                that it rests on fewer than three periods with sales, and a
+                dash means the history had no variance to score.
+              */}
+              <p className="mt-0.5 text-2xs font-regular text-ink-gray-6">Fit = how well each item's trend line follows its history; "thin" means fewer than three periods with sales.</p>
             </div>
             <Table>
+              {/*
+                Sized to the card's 978px content width at 1280: the audit's
+                measured columns keep their widths; Item and the numeric
+                columns give up a few pixels each to seat the Fit column, and
+                the browser pass re-measures every header for clipping.
+              */}
               <colgroup>
                 <col style={{ width: '90px' }} />
-                <col style={{ width: '220px' }} />
-                <col style={{ width: '80px' }} />
-                <col style={{ width: '86px' }} />
+                <col style={{ width: '190px' }} />
+                <col style={{ width: '78px' }} />
+                <col style={{ width: '82px' }} />
                 <col style={{ width: '98px' }} />
-                <col style={{ width: '90px' }} />
-                <col style={{ width: '90px' }} />
+                <col style={{ width: '86px' }} />
+                <col style={{ width: '86px' }} />
                 <col style={{ width: '104px' }} />
                 <col style={{ width: '96px' }} />
+                <col style={{ width: '60px' }} />
               </colgroup>
-              <TableHeader><TableRow className="hover:bg-transparent"><TableHead>Status</TableHead><TableHead>Item</TableHead><TableHead className="text-right">Stock</TableHead><TableHead className="text-right">Reorder Lvl</TableHead><TableHead className="text-right">Days of Cover</TableHead><TableHead className="text-right">Avg Daily</TableHead><TableHead className="text-right">Forecast</TableHead><TableHead className="text-right">End of Horizon</TableHead><TableHead className="text-right">Reorder Qty</TableHead></TableRow></TableHeader>
+              <TableHeader><TableRow className="hover:bg-transparent"><TableHead>Status</TableHead><TableHead>Item</TableHead><TableHead className="text-right">Stock</TableHead><TableHead className="text-right">Reorder Lvl</TableHead><TableHead className="text-right">Days of Cover</TableHead><TableHead className="text-right">Avg Daily</TableHead><TableHead className="text-right">Forecast</TableHead><TableHead className="text-right">End of Horizon</TableHead><TableHead className="text-right">Reorder Qty</TableHead><TableHead className="text-right">Fit</TableHead></TableRow></TableHeader>
               {/*
                 Written out one cell per line: with a tooltip on each, the row
                 was a single line of source long enough that a wrong column
@@ -306,6 +323,25 @@ export function ForecastSection({
                         title={cellTitle('Reorder Qty', item.recommendedReorder > 0 ? item.recommendedReorder.toLocaleString() : undefined)}
                       >
                         {item.recommendedReorder > 0 ? item.recommendedReorder.toLocaleString() : '—'}
+                      </TableCell>
+                      {/*
+                        Fit quality (audit C2): how much of the period-to-period
+                        movement the trend line explains. "thin" is the honest
+                        warning that the line rests on fewer periods than the
+                        fit considers a sample — the replacement for the fake
+                        "confidence" score, not a new version of it. A dash when
+                        the history has no variance: there is nothing to score,
+                        and 0 would read as a bad fit.
+                      */}
+                      <TableCell
+                        className="text-right tabular-nums"
+                        title={cellTitle('Fit', item.thinHistory
+                          ? 'Thin history — sold in fewer periods than the fit needs for a reliable line, so treat the projection with care.'
+                          : item.r2 === null
+                            ? 'No variance in the history — every period sold the same amount, so there is no fit to score.'
+                            : `${Math.round(item.r2 * 100)}% — how much of the period-to-period movement the trend line explains over the fitting window.`)}
+                      >
+                        {item.thinHistory ? 'thin' : item.r2 === null ? '—' : `${Math.round(item.r2 * 100)}%`}
                       </TableCell>
                     </TableRow>
                   );
