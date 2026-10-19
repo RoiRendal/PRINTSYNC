@@ -25,6 +25,8 @@ function item(name: string, overrides: Partial<InventoryForecastItem> = {}): Inv
     recommendedReorder: 0,
     unitPrice: 0,
     status: 'healthy',
+    r2: null,
+    thinHistory: false,
     ...overrides,
   };
 }

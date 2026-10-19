@@ -51,6 +51,8 @@ const FORECAST: InventoryForecast = {
       recommendedReorder: 40,
       unitPrice: 100,
       status: 'critical',
+      r2: 0.86,
+      thinHistory: false,
     },
     {
       name: 'Sublimation Shirt',
@@ -62,6 +64,10 @@ const FORECAST: InventoryForecast = {
       recommendedReorder: 0,
       unitPrice: 50,
       status: 'healthy',
+      r2: 0.42,
+      // Sold in fewer periods than the fit considers a sample — the flag wins
+      // over the score on screen, because it changes how the score is read.
+      thinHistory: true,
     },
     {
       name: 'Mug Print',
@@ -73,6 +79,9 @@ const FORECAST: InventoryForecast = {
       recommendedReorder: 8,
       unitPrice: 20,
       status: 'warning',
+      // No variance in the history: no R² to report, so a dash.
+      r2: null,
+      thinHistory: false,
     },
   ],
 };
@@ -89,6 +98,8 @@ function row(sku: string, overrides: Partial<InventoryForecastItem>): InventoryF
     recommendedReorder: 0,
     unitPrice: 0,
     status: 'healthy',
+    r2: null,
+    thinHistory: false,
     ...overrides,
   };
 }
@@ -285,6 +296,22 @@ describe('ForecastSection — inventory requirements, not finance', () => {
     // parentheticals measured 130px of text into a 74px usable box.
     expect(screen.getByTitle("Avg Daily: 1.5 units a day, averaged over this year's sales to date")).toBeInTheDocument();
     expect(screen.getByTitle('Forecast: 45 units expected over the next 30 days')).toBeInTheDocument();
+  });
+
+  it('discloses how well each line fits its history', () => {
+    renderSection();
+
+    // Three display states, one per fixture item (audit C2): a scored fit, a
+    // thin history, and a history with no variance to score. This is the
+    // honest replacement for the "confidence" score the panel used to fake.
+    expect(screen.getByText('86%')).toBeInTheDocument();
+    expect(screen.getByText('thin')).toBeInTheDocument();
+    expect(screen.getByTitle('Fit: 86% — how much of the period-to-period movement the trend line explains over the fitting window.')).toBeInTheDocument();
+    expect(screen.getByTitle('Fit: Thin history — sold in fewer periods than the fit needs for a reliable line, so treat the projection with care.')).toBeInTheDocument();
+    expect(screen.getByTitle('Fit: No variance in the history — every period sold the same amount, so there is no fit to score.')).toBeInTheDocument();
+
+    // The column's vocabulary, stated once above the table.
+    expect(screen.getByText(/Fit = how well each item's trend line follows its history/)).toBeInTheDocument();
   });
 
   it('says so plainly when there is nothing to forecast', () => {
