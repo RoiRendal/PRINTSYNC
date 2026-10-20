@@ -119,6 +119,16 @@ export function OrderPaymentPanel({ order, onRefreshOrder }: OrderPaymentPanelPr
                 <div>
                   <p className="text-2xs font-regular text-ink-gray-8">{payment.method}</p>
                   <p className="text-2xs text-ink-gray-6">{payment.createdAt.slice(0, 10)}</p>
+                  {/*
+                    The note travels with the payment — it is what the cashier
+                    typed when this money was recorded, so it is read beside the
+                    money, not hunted for. The server stores an empty string when
+                    nothing was typed, and a payment without a note renders no
+                    line at all rather than a blank one.
+                  */}
+                  {payment.notes.trim() !== '' && (
+                    <p className="mt-1 text-2xs text-ink-gray-6">{payment.notes}</p>
+                  )}
                 </div>
               </div>
               <div className="text-right">
