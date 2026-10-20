@@ -1,7 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import OrdersPage from './OrdersPage';
+import { makeOrder } from '../../../test/fixtures';
 
 // The store is mocked so the test exercises the page's URL wiring without a
 // backend. `setFilters` is the one call we assert on; everything else is a no-op.
@@ -100,5 +101,39 @@ describe('OrdersPage — URL status filter', () => {
     renderAt('/orders');
     fireEvent.change(screen.getByRole('combobox', { name: 'Filter by payment' }), { target: { value: 'unpaid' } });
     expect(h.setFilters).toHaveBeenLastCalledWith({ unpaid: true });
+  });
+});
+
+/*
+ * The way to the record.
+ *
+ * The dialog is a quick look; the order's page is the record, and this button is
+ * the only route between them. What travels with the navigation is the list's
+ * own URL, so the page's "Back to Orders" can land on the filtered list the
+ * reader was working in rather than on a bare `/orders`.
+ */
+describe('OrdersPage — See Full Details opens the order\'s own address', () => {
+  /** Renders whatever the order route was handed, so its router state can be read. */
+  function OrderPageProbe() {
+    const location = useLocation();
+    return <p>the order page {JSON.stringify(location.state)}</p>;
+  }
+
+  it('navigates to /orders/:id carrying the list URL', async () => {
+    h.orders = [makeOrder({ id: 'ORD-0007', customer: 'Ana Reyes' })];
+    render(
+      <MemoryRouter initialEntries={['/orders?status=Pending']}>
+        <Routes>
+          <Route path="/orders" element={<OrdersPage />} />
+          <Route path="/orders/:orderId" element={<OrderPageProbe />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    // The row opens the quick look; the button under it is the way out.
+    fireEvent.click(screen.getAllByRole('row')[1]);
+    fireEvent.click(await screen.findByRole('button', { name: 'See Full Details' }));
+
+    expect(await screen.findByText(/the order page/)).toHaveTextContent('/orders?status=Pending');
   });
 });
