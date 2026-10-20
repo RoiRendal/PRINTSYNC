@@ -114,16 +114,21 @@ export default function OrderDetailPage() {
       <div className="space-y-3">
         <BackLink to={backTo} label="Back to Orders" />
         <Skeleton className="h-9 w-64" />
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
-          <div className="space-y-4">
-            <Skeleton className="h-40 w-full" />
-            <Skeleton className="h-24 w-full" />
-          </div>
-          <div className="space-y-4">
-            <Skeleton className="h-32 w-full" />
-            <Skeleton className="h-64 w-full" />
-          </div>
+        {/*
+          The placeholder follows the page it stands in for: two panels in a
+          row, then the phase card, then the money. It kept the OLD shape for a
+          round — a narrow column beside a wide one — which is exactly the lie a
+          skeleton is not allowed to tell, since its whole job is to say what is
+          coming. Caught by grepping the deployed bundle for the old grid class,
+          not by looking at the screen: the skeleton is gone before an eye lands
+          on it.
+        */}
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <Skeleton className="h-64 w-full" />
+          <Skeleton className="h-64 w-full" />
         </div>
+        <Skeleton className="h-24 w-full" />
+        <Skeleton className="h-56 w-full" />
       </div>
     );
   }
