@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ErrorState } from '../../../shared/components/feedback/ErrorState';
 import { TableSkeleton } from '../../../shared/components/feedback/TableSkeleton';
@@ -16,7 +16,7 @@ import { useUrlFilter } from '../../../shared/hooks/useUrlFilter';
 import type { Order, OrderStatus } from '../types';
 
 export default function Orders() {
-  const { orders, total, page, limit, isLoading, error, refresh, goToPage, deleteOrder, refreshOrder, setFilters } = useOrders();
+  const { orders, total, page, limit, isLoading, error, refresh, goToPage, deleteOrder, setFilters } = useOrders();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchTerm, setSearchTerm] = useState('');
@@ -60,47 +60,6 @@ export default function Orders() {
       unpaid: unpaidParam === 'true' ? true : undefined,
     });
   }, [statusParam, unpaidParam, setFilters]);
-
-  /** The order the till asked to have put back on screen, carried in the router state. */
-  const reopenOrderId = (location.state as { openOrderId?: string } | null)?.openOrderId ?? null;
-
-  /**
-   * Puts the Order Production Detail dialog back on screen after a cancelled edit.
-   *
-   * Cancelling in the till navigates here carrying the order it was working on:
-   * the dialog is where that detour began, so it is where the user lands. The
-   * order list is a module-level store, so the row is normally still here and
-   * the dialog opens without a round-trip; the fetch covers the case where a
-   * background refresh moved the row out of the current filter.
-   *
-   * The request is honoured once and then cleared — the same discipline
-   * `useOrderEditHydration` uses — so a later refresh cannot reopen a dialog the
-   * user has already closed. The ref is what keeps that guarantee while the
-   * clearing navigation is still in flight; it resets once the state is gone, so
-   * cancelling the same order twice still works.
-   */
-  const honouredReopenId = useRef<string | null>(null);
-  useEffect(() => {
-    if (!reopenOrderId) {
-      honouredReopenId.current = null;
-      return;
-    }
-    if (honouredReopenId.current === reopenOrderId) return;
-    honouredReopenId.current = reopenOrderId;
-
-    // Drop the request without touching the query string: the status and view
-    // filters live there and must survive the round trip.
-    navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
-
-    const known = orders.find((order) => order.id === reopenOrderId);
-    if (known) {
-      setSelectedOrder(known);
-      return;
-    }
-    refreshOrder(reopenOrderId)
-      .then((order) => setSelectedOrder(order))
-      .catch(() => setStatusError('That order could not be reopened. It may have been deleted.'));
-  }, [reopenOrderId, orders, refreshOrder, navigate, location.pathname, location.search]);
 
   const filteredOrders = useOrderFilters(orders, {
     searchTerm,
@@ -193,41 +152,16 @@ export default function Orders() {
    * The list's own URL travels with the navigation — filters included — so the
    * page's "Back to Orders" lands on the list the reader was working in rather
    * than on a bare `/orders`.
+   *
+   * It replaces both of the hand-offs this page used to make: the till's edit
+   * flow starts on the order's own page now (where the whole record is), so this
+   * screen no longer sends anything to the till and no longer has an order sent
+   * back to it.
    */
   const handleSeeFull = (order: Order) => {
     navigate(`/orders/${order.id}`, {
       state: { from: `${location.pathname}${location.search}` },
     });
-  };
-
-  const handleEditOrder = (order: Order) => {
-    /*
-     * `returnTo` carries this list's own URL — filters included — so Cancel in
-     * the till can come back to the same view instead of a bare `/orders`.
-     */
-    navigate('/pos', {
-      state: { editOrderId: order.id, returnTo: `${location.pathname}${location.search}` },
-    });
-  };
-
-  /**
-   * Re-reads one order and keeps the open modal in step with it.
-   *
-   * `refreshOrder` from the store updates the LIST's row, but the detail modal
-   * renders from `selectedOrder` — a separate copy taken when the row was
-   * opened. Recording a payment refreshed the store and left the modal showing
-   * the pre-payment figures, so the new balance only appeared after closing and
-   * reopening it. Writing the fresh row back into `selectedOrder` is what makes
-   * "Total Paid" and "Balance Due" move the moment the payment is recorded.
-   *
-   * Guarded on the id because the fetch is asynchronous: the user can close this
-   * modal (or open a different order) while it is in flight, and the answer must
-   * not land on whatever happens to be open by then.
-   */
-  const refreshSelectedOrder = async (id: string) => {
-    const refreshed = await refreshOrder(id);
-    setSelectedOrder((current) => (current?.id === id ? refreshed : current));
-    return refreshed;
   };
 
   /*
@@ -375,9 +309,7 @@ export default function Orders() {
               <OrderDetailModal
                 order={selectedOrder}
                 onClose={() => setSelectedOrder(null)}
-                onEditOrder={handleEditOrder}
                 onAdvancePhase={updateOrderStatusByStep}
-                onRefreshOrder={refreshSelectedOrder}
                 onSeeFull={handleSeeFull}
               />
 

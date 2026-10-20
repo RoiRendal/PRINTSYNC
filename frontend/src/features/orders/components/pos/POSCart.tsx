@@ -537,8 +537,8 @@ export function POSCart({
             Reworking an order adds a row above the usual pair, because leaving
             an edit and emptying the basket are different decisions: Reset
             clears the cart and stays in the edit, Cancel abandons the edit and
-            hands the order back to its own dialog. Cancel therefore gets its own
-            control rather than displacing Reset.
+            returns to the order's own page — the screen the edit started from.
+            Cancel therefore gets its own control rather than displacing Reset.
 
             It sits on its own row rather than as a third column: "Update Order"
             already fills its column, and three buttons across the two-column
