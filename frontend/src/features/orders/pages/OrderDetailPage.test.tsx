@@ -285,6 +285,33 @@ describe('OrderDetailPage — Edit Order is the till, and only for Pending', () 
   });
 });
 
+  /*
+   * The in-flight state is a SHAPE, not a sentence.
+   *
+   * The Boss asked for the "Loading payments..." line to go. It appeared for a
+   * beat while the order was already on screen — a sentence that says nothing
+   * about what is coming, replaced by rows. The convention ("Loading states — a
+   * shape, never a spinner") is the same rule the tables and charts already
+   * follow, so the panel now draws two rows of the real row's geometry, with
+   * `role="status"` carrying the state for assistive tech.
+   */
+  it('draws the shape of the history while it is in flight', async () => {
+    let release: (rows: unknown[]) => void = () => {};
+    h.paymentsList.mockReturnValue(new Promise((resolve) => { release = resolve; }));
+    h.refreshOrder.mockResolvedValue(ORDER);
+
+    renderPage();
+
+    // The shape is on screen, and announced; the sentence is gone.
+    expect(await screen.findByRole('status', { name: 'Loading payments' })).toBeInTheDocument();
+    expect(screen.queryByText('Loading payments...')).not.toBeInTheDocument();
+
+    // And the rows it promised arrive, with no other step in between.
+    release([{ id: 'pay-1', orderId: ORDER.id, amount: 1000, method: 'Cash', change: 0, createdAt: '2026-10-18T09:00:00.000Z' }]);
+    expect(await screen.findByText('₱1000.00')).toBeInTheDocument();
+    expect(screen.queryByRole('status', { name: 'Loading payments' })).not.toBeInTheDocument();
+  });
+
 describe('OrderDetailPage — the payments behind the figures', () => {
   it('says nothing when the amount tendered is exactly the balance', async () => {
     h.refreshOrder.mockResolvedValue(ORDER);
@@ -303,7 +330,10 @@ describe('OrderDetailPage — the payments behind the figures', () => {
 
     fireEvent.change(screen.getByPlaceholderText('Amount tendered'), { target: { value: '1500' } });
 
-    const notice = screen.getByText(/change goes back/i);
+    // A wait, not a snapshot: the panel's own effect resolves asynchronously,
+    // and CI has caught this one reading the DOM a frame early (a red run on
+    // identical code). The pin is unchanged — the note still has to appear.
+    const notice = await screen.findByText(/change goes back/i);
     expect(notice.textContent).toContain('1300.00');
     expect(notice.textContent).toContain('200.00');
   });
@@ -318,7 +348,7 @@ describe('OrderDetailPage — the payments behind the figures', () => {
 
     fireEvent.change(screen.getByPlaceholderText('Amount tendered'), { target: { value: '2500' } });
 
-    const notice = screen.getByText(/change goes back/i);
+    const notice = await screen.findByText(/change goes back/i);
     expect(notice.textContent).toContain('1300.00');
     expect(notice.textContent).toContain('1200.00');
   });
