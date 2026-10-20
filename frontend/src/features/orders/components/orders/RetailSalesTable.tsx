@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Archive, Ban, Plus, RefreshCw } from '../../../../shared/components/ui/icons';
+import { Archive, Ban, Plus, RefreshCw, Trash2 } from '../../../../shared/components/ui/icons';
 import type { Order, Transaction } from '../../types';
 import {
   Badge, Button, Card, CardContent, CardHeader, Checkbox, DeleteConfirmModal, Modal,
@@ -67,7 +67,7 @@ interface RetailSalesTableProps {
    * The URL is the source of truth (see `useUrlFilter` in `OrdersPage`); this
    * table only renders the control. The switch used to sit on the page above
    * the card — the Boss asked for it in the table's toolbar, in a row of its
-   * own above the search / refresh / void / archive / add row, because it
+   * own above the search / refresh / void / delete / archive / add row, because it
    * decides which table is showing.
    */
   listView: OrderListView;
@@ -117,7 +117,7 @@ interface RetailSalesTableProps {
  * sale hidden by the search box or sitting on another page cannot be voided by
  * accident.
  *
- * ### Two actions, and every row has one
+ * ### Three actions, and every row has one
  *
  * The toolbar carries a square for each thing that can be done to a record in
  * this list:
@@ -127,25 +127,34 @@ interface RetailSalesTableProps {
  *    against. Offered for a `completed` sale only; there is nothing left to
  *    reverse on one that has already been voided. This is the "that was a
  *    mistake" action.
+ *  - **Delete** erases a voided receipt for good. Offered for an
+ *    already-voided walk-in receipt ONLY — never a live sale, never a custom
+ *    order. This is the "that receipt has no use any more" action, the one the
+ *    Boss asked for on top of voiding.
  *  - **Archive** takes the record off the list. Offered for **everything** — a
  *    receipt or a custom order, live or voided. It moves nothing: no stock is
  *    returned and no sale stops counting as revenue. This is the "clear out
  *    piled-up receipts" action, and it is the one the shop asked for.
  *
- * So every row is tickable, and the archive square acts on whatever is ticked. The
- * void square narrows to its own half, so a mixed selection cannot make it fail
- * on a row it would refuse.
+ * So every row is tickable, and the archive square acts on whatever is ticked.
+ * The void and delete squares each narrow to their own half of the selection,
+ * so a mixed batch cannot make either act on a row it would refuse.
  *
- * Archiving replaced a delete here on purpose. Deleting a sale reversed it first,
- * which returned its stock, and deleting an order released its stock — both right
- * for a mistake, and both wrong for a real sale whose goods went out months ago:
- * returning that stock overstates the shelf, silently. A delete also dropped the
- * sale out of revenue, so tidying a list quietly changed the books.
+ * A delete is back in this toolbar, and it is only safe because of what void
+ * already did. The delete this table used to carry ran on LIVE sales: it
+ * reversed the sale first, which returned stock that had physically left the
+ * shop months earlier, and then dropped the row out of revenue — so clearing a
+ * list quietly rewrote the books, and archiving replaced it for that reason.
+ * Erasing a receipt that is ALREADY voided does none of that: the stock went
+ * back and the sale left revenue at the moment it was voided, so the delete
+ * moves nothing and only removes the record. That is the only version on offer
+ * here — the square stays dead unless a voided receipt is ticked, so this
+ * screen cannot reach the live-sale path.
  */
 export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRefresh, isRefreshing = false }: RetailSalesTableProps) {
   const { items: inventory } = useInventory();
   const { orders, archiveOrder } = useOrders();
-  const { transactions, error: transactionError, voidTransaction, archiveTransaction } = usePOSTransactions({ inventory });
+  const { transactions, error: transactionError, voidTransaction, deleteTransaction, archiveTransaction } = usePOSTransactions({ inventory });
   /** Every piece of paper this list can reopen, frozen at the moment of sale. */
   const receipts = usePOSReceipts();
 
@@ -176,6 +185,11 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
   /** Which of a batch could not be archived, and are therefore still in the list. */
   const [archiveError, setArchiveError] = useState<string | null>(null);
 
+  const [receiptsToDelete, setReceiptsToDelete] = useState<Transaction[]>([]);
+  const [isDeleting, setIsDeleting] = useState(false);
+  /** Which of a batch could not be erased, and are therefore still in the list. */
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
   /**
    * The ticked rows, split by what can be done to each.
    *
@@ -197,6 +211,21 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
         ? { kind: 'receipt' as const, id: row.trx!.id, label: saleRef(row.trx!) }
         : { kind: 'order' as const, id: row.order!.id, label: orderLabel(row.order!) },
     );
+
+  /**
+   * The ticked voided receipts — the only rows the delete square will take.
+   *
+   * Narrowed two ways, the same way `selectedCompleted` is: to walk-in
+   * receipts (`source === 'trx'`, so a custom order in this list is never
+   * offered for erasure — it has its own delete in the custom orders table)
+   * and to `voided` rows only, because a live sale must be reversed before it
+   * can be erased and this square deliberately refuses to be the thing that
+   * reverses it. A mixed selection therefore deletes its voided receipts and
+   * leaves the rest for the square that owns them.
+   */
+  const selectedVoidedReceipts = history.filteredRows
+    .filter((row) => row.source === 'trx' && row.status === 'voided' && selection.selectedIds.has(row.trx!.id))
+    .map((row) => row.trx!);
 
   // A new search term is a new result set, so go back to its first page. The
   // hook clamps anyway; this is what *returns* the user to page 1 rather than
@@ -318,11 +347,67 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
     }
   };
 
+  /**
+   * Captures the ticked voided receipts and opens the erase confirmation.
+   *
+   * Snapshotted for the same reason the other two batches are: the list can
+   * refresh underneath an open dialog, and the dialog has to name the receipts
+   * that were actually ticked.
+   */
+  const openDeleteConfirm = () => {
+    if (selectedVoidedReceipts.length === 0) return;
+    setReceiptsToDelete(selectedVoidedReceipts);
+  };
+
+  /**
+   * Erases every receipt named in the confirmation, one at a time.
+   *
+   * The loop is the archive one's, not the void one's: `deleteTransaction`
+   * rejects per row rather than reporting through the store, so a failure is
+   * observed here and the receipts that survived can be named.
+   *
+   * Nothing is reversed on the way out. The sale is already voided — the only
+   * state this square is offered for — so the stock went back and the sale left
+   * revenue at the moment it was voided, and this loop only removes the record.
+   */
+  const confirmDeleteSelected = async () => {
+    if (receiptsToDelete.length === 0 || isDeleting) return;
+    const targets = receiptsToDelete;
+    setDeleteError(null);
+    setIsDeleting(true);
+    const failed: string[] = [];
+    try {
+      for (const sale of targets) {
+        try {
+          await deleteTransaction(sale.id);
+        } catch {
+          // Named the way the dialog named it, so the user can find the row
+          // that is still there.
+          failed.push(saleRef(sale));
+        }
+      }
+    } finally {
+      // A throw before the close below would otherwise leave Confirm spinning
+      // on a dialog that never goes away.
+      setIsDeleting(false);
+    }
+    setReceiptsToDelete([]);
+    selection.clear();
+
+    if (failed.length > 0) {
+      const verb = failed.length === 1 ? 'is' : 'are';
+      setDeleteError(
+        `We couldn't delete ${failed.length} of ${targets.length} receipts: ${failed.join(', ')}. ${failed.length === 1 ? 'It' : 'They'} ${verb} still in the list — please try again. If it keeps happening, contact your administrator.`,
+      );
+    }
+  };
+
   return (
     <>
       {transactionError && <InlineAlert message={transactionError} className="text-2xs" />}
       {voidError && <InlineAlert message={voidError} onDismiss={() => setVoidError(null)} className="text-2xs" />}
       {archiveError && <InlineAlert message={archiveError} onDismiss={() => setArchiveError(null)} className="text-2xs" />}
+      {deleteError && <InlineAlert message={deleteError} onDismiss={() => setDeleteError(null)} className="text-2xs" />}
 
       <Card padding="none" className="overflow-hidden">
         {/*
@@ -342,9 +427,9 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
           <div className={TOOLBAR_ROW_CLASS}>
             <SearchInput className={TOOLBAR_SEARCH_WIDTH_CLASS} aria-label="Filter transaction history" value={history.historySearchTerm} onChange={(e) => history.setHistorySearchTerm(e.target.value)} />
             {/*
-              Re-reads the sales history. To the LEFT of the two action squares —
-              the rule for every table that has one — so the toolbar reads search,
-              refresh, void, delete, add.
+              Re-reads the sales history. To the LEFT of the action squares —
+              the rule for every table that has one — so the toolbar reads
+              search, refresh, void, delete, archive, add.
             */}
             <Button
               type="button"
@@ -365,11 +450,12 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
               sees *why*, so the affordance is discoverable rather than appearing
               from nowhere on the first tick.
 
-              The glyph is a crossed circle, not the bin it used to be. Two
-              removal controls now sit side by side and a bin is the one that
-              ERASES, so leaving it on the reversible action would have made the
-              pair impossible to tell apart — and "which of these destroys the
-              record" is the one question this toolbar has to answer at a glance.
+              The glyph is a crossed circle, not the bin it used to be. Three
+              removal controls now sit side by side and the bin is the one that
+              ERASES — the delete square carries it — so leaving it on the
+              reversible action would have made the pair impossible to tell
+              apart, and "which of these destroys the record" is the one
+              question this toolbar has to answer at a glance.
             */}
             <Button
               type="button"
@@ -382,6 +468,31 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
               className="shrink-0"
             >
               <Ban className="h-3.5 w-3.5" aria-hidden="true" />
+            </Button>
+            {/*
+              The erase control, and the bin the void square deliberately is
+              not. It lights up only when a VOIDED walk-in receipt is ticked —
+              the rows whose reversal has already happened, so erasing one
+              moves no stock and changes no revenue; it only removes the record.
+              A live sale never lights it, because the live-sale delete this
+              table once had was given up on purpose (see the note on the
+              component below), and a custom order is not a receipt at all.
+
+              Disabled until something qualifies, like the other two squares:
+              the hover title is the only place the user sees *why*, so the
+              affordance is discoverable rather than appearing from nowhere.
+            */}
+            <Button
+              type="button"
+              variant="secondary"
+              size="icon"
+              disabled={selectedVoidedReceipts.length === 0}
+              onClick={openDeleteConfirm}
+              aria-label={selectedVoidedReceipts.length > 0 ? `Delete ${selectedVoidedReceipts.length} selected receipt${selectedVoidedReceipts.length === 1 ? '' : 's'}` : 'Delete selected receipts'}
+              title={selectedVoidedReceipts.length === 0 ? 'Tick the voided sales you want to delete first.' : `Delete ${selectedVoidedReceipts.length} receipt${selectedVoidedReceipts.length === 1 ? '' : 's'}`}
+              className="shrink-0"
+            >
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
             {/*
               The archive control, and the table's way of clearing out piled-up
@@ -716,6 +827,27 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
         title="Confirm Archive"
         verb="archive"
         note="These leave the list. Their stock and sales figures are not changed, and nothing is deleted — you can put them back from the Archived view."
+      />
+
+      {/*
+        The delete confirmation — the one of the three for which the shared
+        dialog's default wording ("this cannot be undone") is the whole truth,
+        which is why it is scoped to voided receipts: the reversal has already
+        happened, so what is destroyed is only the record. The note says so in
+        the same breath, because a user who just watched the void square
+        promise "the stock it used is returned" is entitled to know that
+        erasing the receipt moves nothing further — and that the slip can no
+        longer be reprinted, which is the one thing genuinely given up.
+      */}
+      <DeleteConfirmModal
+        isOpen={receiptsToDelete.length > 0}
+        itemLabels={receiptsToDelete.map(saleRef)}
+        isBusy={isDeleting}
+        onClose={() => setReceiptsToDelete([])}
+        onConfirm={confirmDeleteSelected}
+        title="Confirm Delete"
+        verb="delete"
+        note="This permanently erases the receipt and cannot be undone — the receipt can no longer be reprinted afterwards. The stock and the sales figures are not changed: the void already returned them."
       />
 
       {/*
