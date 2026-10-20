@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { RefreshCw, Undo } from '../../../../shared/components/ui/icons';
+import { RefreshCw, Trash2, Undo } from '../../../../shared/components/ui/icons';
 import type { Order, Transaction } from '../../types';
 import {
   Button, Card, CardContent, CardHeader, Checkbox, DeleteConfirmModal,
@@ -82,6 +82,16 @@ interface ArchivedRecordsTableProps {
  * archiving is the only thing that puts a record here. So the select-all box is
  * live whenever there is anything on screen, and the restore square acts on
  * whatever is ticked.
+ *
+ * ### A voided receipt can also be erased
+ *
+ * The second square exists for one kind of row only: an already-voided walk-in
+ * receipt can be permanently deleted, here as on the live list, under the same
+ * rule — the void already returned the stock and took the sale out of revenue,
+ * so erasing the record moves neither. A completed receipt in the archive is
+ * the case it is deliberately NOT offered for (that is the live-sale delete
+ * this app gave up on), and a custom order has its own delete in the custom
+ * orders table.
  */
 export function ArchivedRecordsTable({ listView, onListViewChange, onRefresh, isRefreshing = false }: ArchivedRecordsTableProps) {
   const { items: inventory } = useInventory();
@@ -90,6 +100,11 @@ export function ArchivedRecordsTable({ listView, onListViewChange, onRefresh, is
   const [recordsToRestore, setRecordsToRestore] = useState<ArchivedRecord[]>([]);
   const [isRestoring, setIsRestoring] = useState(false);
   const [restoreError, setRestoreError] = useState<string | null>(null);
+
+  const [receiptsToDelete, setReceiptsToDelete] = useState<Transaction[]>([]);
+  const [isDeleting, setIsDeleting] = useState(false);
+  /** Which of a batch could not be erased, and are therefore still here. */
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const history = usePOSHistory({
     transactions: archive.transactions,
@@ -108,6 +123,23 @@ export function ArchivedRecordsTable({ listView, onListViewChange, onRefresh, is
         ? { kind: 'receipt' as const, id: row.trx!.id, label: saleRef(row.trx!) }
         : { kind: 'order' as const, id: row.order!.id, label: orderLabel(row.order!) },
     );
+
+  /**
+   * The ticked voided receipts — the only rows the delete square will take.
+   *
+   * The live list's rule, restated for the archive: a walk-in receipt
+   * (`source === 'trx'`, so a job is never offered for erasure — it has its
+   * own delete in the custom orders table) that is already `voided`, because
+   * that is the state where erasing the record moves nothing further: the
+   * stock went back and the sale left revenue at the moment of the void. A
+   * completed receipt sitting in the archive is the live-sale delete this app
+   * gave up on — returning stock that went out months ago and dropping the
+   * sale out of revenue — so it stays offered for restore only, and a mixed
+   * selection leaves it for the square that owns it.
+   */
+  const selectedVoidedReceipts = history.filteredRows
+    .filter((row) => row.source === 'trx' && row.status === 'voided' && selection.selectedIds.has(row.trx!.id))
+    .map((row) => row.trx!);
 
   const openRestoreConfirm = () => {
     if (selected.length === 0) return;
@@ -156,12 +188,72 @@ export function ArchivedRecordsTable({ listView, onListViewChange, onRefresh, is
     }
   };
 
+  /**
+   * Captures the ticked voided receipts and opens the erase confirmation.
+   *
+   * Snapshotted for the same reason the restore batch is: the archive can
+   * reload underneath an open dialog, and the dialog has to name the receipts
+   * that were actually ticked.
+   */
+  const openDeleteConfirm = () => {
+    if (selectedVoidedReceipts.length === 0) return;
+    setReceiptsToDelete(selectedVoidedReceipts);
+  };
+
+  /**
+   * Erases every receipt named in the confirmation, one at a time.
+   *
+   * `deleteReceipt` rejects per row and reloads on its own success, so the
+   * receipts that survived are known here rather than inferred from a re-read
+   * — the same shape `confirmRestoreSelected` uses, and what lets the message
+   * name them.
+   *
+   * Nothing is announced on the way out: a restore has to tell the live
+   * stores to pick the record up, while an erased receipt lands on no list at
+   * all — the hook re-reads this one instead.
+   */
+  const confirmDeleteSelected = async () => {
+    if (receiptsToDelete.length === 0 || isDeleting) return;
+    const targets = receiptsToDelete;
+    setDeleteError(null);
+    setIsDeleting(true);
+    const failed: string[] = [];
+    try {
+      for (const sale of targets) {
+        try {
+          await archive.deleteReceipt(sale.id);
+        } catch {
+          // Named the way the dialog named it, so the user can find the row
+          // that is still there.
+          failed.push(saleRef(sale));
+        }
+      }
+    } finally {
+      // A throw before the close below would otherwise leave Confirm spinning
+      // on a dialog that never goes away.
+      setIsDeleting(false);
+    }
+    setReceiptsToDelete([]);
+    selection.clear();
+    // The erased rows have left the archive, so the page they were on may no
+    // longer exist.
+    setPage(1);
+
+    if (failed.length > 0) {
+      const verb = failed.length === 1 ? 'is' : 'are';
+      setDeleteError(
+        `We couldn't delete ${failed.length} of ${targets.length} receipts: ${failed.join(', ')}. ${failed.length === 1 ? 'It' : 'They'} ${verb} still in the archive — please try again. If it keeps happening, contact your administrator.`,
+      );
+    }
+  };
+
   const isBusy = isRefreshing || archive.isLoading;
 
   return (
     <>
       {archive.error && <InlineAlert message={archive.error} className="text-2xs" />}
       {restoreError && <InlineAlert message={restoreError} onDismiss={() => setRestoreError(null)} className="text-2xs" />}
+      {deleteError && <InlineAlert message={deleteError} onDismiss={() => setDeleteError(null)} className="text-2xs" />}
 
       <Card padding="none" className="overflow-hidden">
         {/*
@@ -197,10 +289,11 @@ export function ArchivedRecordsTable({ listView, onListViewChange, onRefresh, is
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
             {/*
-              The restore control — the only action this screen has. Disabled until
-              something is ticked; the hover title is the only place the user sees
-              *why*, so the affordance is discoverable rather than appearing from
-              nowhere on the first tick.
+              The restore control — the reversible half of this screen's two
+              actions. Disabled until something is ticked; the hover title is
+              the only place the user sees *why*, so the affordance is
+              discoverable rather than appearing from nowhere on the first
+              tick.
             */}
             <Button
               type="button"
@@ -213,6 +306,29 @@ export function ArchivedRecordsTable({ listView, onListViewChange, onRefresh, is
               className="shrink-0"
             >
               <Undo className="h-3.5 w-3.5" aria-hidden="true" />
+            </Button>
+            {/*
+              The erase control, and the irreversible half. It lights up only
+              when a VOIDED walk-in receipt is ticked — the same rule the live
+              list's delete square follows, for the same reason: the void
+              already returned the stock and took the sale out of revenue, so
+              erasing the record moves nothing further. A completed receipt
+              and a custom order never light it.
+
+              It sits to the RIGHT of restore, so the reversible action is
+              reached first and the one that cannot be undone comes last.
+            */}
+            <Button
+              type="button"
+              variant="secondary"
+              size="icon"
+              disabled={selectedVoidedReceipts.length === 0}
+              onClick={openDeleteConfirm}
+              aria-label={selectedVoidedReceipts.length > 0 ? `Delete ${selectedVoidedReceipts.length} selected receipt${selectedVoidedReceipts.length === 1 ? '' : 's'}` : 'Delete selected receipts'}
+              title={selectedVoidedReceipts.length === 0 ? 'Tick the voided sales you want to delete first.' : `Delete ${selectedVoidedReceipts.length} receipt${selectedVoidedReceipts.length === 1 ? '' : 's'}`}
+              className="shrink-0"
+            >
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
           </div>
         </CardHeader>
@@ -366,6 +482,24 @@ export function ArchivedRecordsTable({ listView, onListViewChange, onRefresh, is
         title="Confirm Restore"
         verb="restore"
         note="These go back on the list they came from. Their stock and sales figures are not changed — restoring only clears the archive flag."
+      />
+
+      {/*
+        The erase confirmation. It shares the live list's wording on purpose:
+        a voided receipt is a voided receipt wherever it sits, so the one
+        thing genuinely given up — the slip can no longer be reprinted — must
+        be said in both places. The figures are named too, because restore is
+        the action beside it and this moves neither of them.
+      */}
+      <DeleteConfirmModal
+        isOpen={receiptsToDelete.length > 0}
+        itemLabels={receiptsToDelete.map(saleRef)}
+        isBusy={isDeleting}
+        onClose={() => setReceiptsToDelete([])}
+        onConfirm={confirmDeleteSelected}
+        title="Confirm Delete"
+        verb="delete"
+        note="This permanently erases the receipt and cannot be undone — the receipt can no longer be reprinted afterwards. The stock and the sales figures are not changed: the void already returned them."
       />
     </>
   );
