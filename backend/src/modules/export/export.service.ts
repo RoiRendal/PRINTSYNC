@@ -145,7 +145,14 @@ export function buildInventorySheet(items: InventoryItem[], currencySymbol: stri
     { header: 'Reorder Level', width: 14, numFmt: INTEGER_FORMAT, align: 'right' },
     { header: 'Price', width: 14, numFmt: money, align: 'right' },
     { header: 'Cost Price', width: 14, numFmt: money, align: 'right' },
-    { header: 'Image URL', width: 36 },
+    /*
+     * There is deliberately NO image column. It used to carry `item.imageUrl`,
+     * which is a public Supabase storage URL — and a spreadsheet is copied,
+     * emailed and re-shared far more freely than the app is logged into, so
+     * every export was quietly handing out the storage endpoint along with the
+     * shop's whole item list. The picture is still in the app where it belongs;
+     * the file carries the data, not the link. Removed at the Boss's request.
+     */
     { header: 'Created At', width: 18, numFmt: DATETIME_FORMAT },
     { header: 'Updated At', width: 18, numFmt: DATETIME_FORMAT },
   ];
@@ -159,7 +166,6 @@ export function buildInventorySheet(items: InventoryItem[], currencySymbol: stri
     item.reorderLevel,
     item.price,
     item.costPrice,
-    item.imageUrl ?? '',
     excelDate(item.createdAt),
     excelDate(item.updatedAt),
   ]);
