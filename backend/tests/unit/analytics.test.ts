@@ -236,10 +236,17 @@ describe('analytics summary prefers the database function', () => {
 /** The timeline cases span more than a year, unlike the other sections here. */
 const TIMELINE_RANGE = { from: '2025-11-01', to: '2026-09-30' };
 
-/** Stub the transaction read with `rows` and the zone read with UTC. */
-function timelineOf(rows: Array<{ total: number; created_at: string }>) {
+/**
+ * Stub the two money reads with `rows` (walk-in receipts) and `payments`
+ * (custom-job payments), and the zone read with UTC.
+ */
+function timelineOf(
+  rows: Array<{ total: number; created_at: string }>,
+  payments: Array<{ amount: number; created_at: string }> = [],
+) {
   const fake = createFakeSupabase()
     .onTable('sales_transactions', { data: rows })
+    .onTable('order_payments', { data: payments })
     .onTable('business_settings', { data: { time_zone: 'UTC' } });
 
   return (bucket: 'day' | 'week' | 'month' | 'quarter' | 'year') =>
@@ -336,6 +343,33 @@ describe('sales timeline buckets are labelled for the period they cover', () => 
     assert.equal((await timeline('week')).buckets[0]?.label, '2026 W06');
     assert.equal((await timeline('quarter')).buckets[0]?.label, '2026 Q1');
   });
+
+  it('adds custom-job payments to the bucket of the day they were received', async () => {
+    // The Boss's report: a ₱862.40 custom order with ₱200 recorded moved no
+    // figure on the analytics page, because only walk-in receipts were counted.
+    // Both money sources chart now — and a payment lands in the bucket of its
+    // own date, not its order's booking date.
+    const timeline = timelineOf(
+      [{ total: 500, created_at: '2026-02-03T02:00:00.000Z' }],
+      [
+        { amount: 200, created_at: '2026-02-03T04:00:00.000Z' },
+        { amount: 150, created_at: '2026-03-05T10:00:00.000Z' },
+      ],
+    );
+
+    const buckets = (await timeline('month')).buckets;
+
+    assert.deepEqual(
+      buckets.map((bucket) => bucket.label),
+      ['February 2026', 'March 2026'],
+    );
+    // February = the ₱500 walk-in sale plus the ₱200 payment on the job.
+    assert.equal(buckets[0]?.revenue, 700);
+    assert.equal(buckets[0]?.transactionCount, 2);
+    // A payment alone is still a money event on the day it arrived.
+    assert.equal(buckets[1]?.revenue, 150);
+    assert.equal(buckets[1]?.transactionCount, 1);
+  });
 });
 
 /* ─────────────────────────────────────────────────────────────────────────────
@@ -379,6 +413,9 @@ function fullPage<T>(make: (index: number) => T): T[] {
 /** The sentinel that only exists once the second page is read. */
 const SECOND_PAGE_TOTAL = 987_654.32;
 
+/** The same sentinel for the payments read — invisible to a one-page service. */
+const PAYMENT_SECOND_PAGE_TOTAL = 123_456.78;
+
 describe('analytics reads are paged past PostgREST\u2019s 1,000-row cap', () => {
   beforeEach(() => {
     // The time zone is cached per branch in the module, so a case would otherwise
@@ -398,22 +435,42 @@ describe('analytics reads are paged past PostgREST\u2019s 1,000-row cap', () => 
         },
         { data: [{ total: SECOND_PAGE_TOTAL, created_at: '2026-09-15T12:00:00.000Z' }] },
       )
-      // The zone read happens first and must not consume the queue above.
+      // The payments read pages exactly like the receipts read — a full first
+      // page followed by a one-row page carrying its own sentinel.
+      .queueTable(
+        'order_payments',
+        {
+          data: fullPage(() => ({ amount: 1, created_at: '2026-09-01T00:00:00.000Z' })),
+        },
+        { data: [{ amount: PAYMENT_SECOND_PAGE_TOTAL, created_at: '2026-09-15T12:00:00.000Z' }] },
+      )
+      // The zone read happens first and must not consume the queues above.
       .onTable('business_settings', { data: { time_zone: 'UTC' } });
 
     const timeline = await getSalesTimeline(fake.client, RANGE, 'day', BRANCH_ID);
 
-    // Two requests, not one: a full page is followed by another, a short page ends it.
+    // Two requests per money source, not one: a full page is followed by
+    // another, a short page ends it.
     assert.equal(
       fake.callsFor('sales_transactions').length,
       2,
       'a full first page must be followed by a second request',
     );
+    assert.equal(
+      fake.callsFor('order_payments').length,
+      2,
+      'the payments read must page like the receipts read',
+    );
 
-    // The sentinel is only reachable if page two was actually consumed. A service
-    // that read one page reports 1,000 and the chart looks fine.
+    // The sentinels are only reachable if page two was actually consumed. A
+    // service that read one page reports the page-one rows and the chart looks
+    // fine — which is the whole trap this section exists for. The expected
+    // total is rounded too: four float additions in one order and a bucket sum
+    // in another can differ in the last bit, which is not the assertion.
     const revenue = timeline.buckets.reduce((sum, bucket) => sum + bucket.revenue, 0);
-    assert.equal(Math.round(revenue * 100) / 100, EXPORT_PAGE_SIZE + SECOND_PAGE_TOTAL);
+    const expected =
+      EXPORT_PAGE_SIZE + SECOND_PAGE_TOTAL + EXPORT_PAGE_SIZE + PAYMENT_SECOND_PAGE_TOTAL;
+    assert.equal(Math.round(revenue * 100) / 100, Math.round(expected * 100) / 100);
   });
 
   it('getSalesTimeline asks for each page with an explicit range', async () => {
@@ -423,18 +480,25 @@ describe('analytics reads are paged past PostgREST\u2019s 1,000-row cap', () => 
         { data: fullPage(() => ({ total: 1, created_at: '2026-09-01T00:00:00.000Z' })) },
         { data: [] },
       )
+      .queueTable(
+        'order_payments',
+        { data: fullPage(() => ({ amount: 1, created_at: '2026-09-01T00:00:00.000Z' })) },
+        { data: [] },
+      )
       .onTable('business_settings', { data: { time_zone: 'UTC' } });
 
     await getSalesTimeline(fake.client, RANGE, 'day', BRANCH_ID);
 
-    const ranges = fake
-      .callsFor('sales_transactions')
-      .map((call) => FakeSupabase.filterOf(call, 'range'))
-      .filter((args): args is readonly unknown[] => args !== undefined);
+    for (const table of ['sales_transactions', 'order_payments']) {
+      const ranges = fake
+        .callsFor(table)
+        .map((call) => FakeSupabase.filterOf(call, 'range'))
+        .filter((args): args is readonly unknown[] => args !== undefined);
 
-    assert.equal(ranges.length, 2, 'every request should carry a range, including the first');
-    assert.deepEqual(ranges[0], [0, EXPORT_PAGE_SIZE - 1]);
-    assert.deepEqual(ranges[1], [EXPORT_PAGE_SIZE, EXPORT_PAGE_SIZE * 2 - 1]);
+      assert.equal(ranges.length, 2, `${table}: every request should carry a range, including the first`);
+      assert.deepEqual(ranges[0], [0, EXPORT_PAGE_SIZE - 1]);
+      assert.deepEqual(ranges[1], [EXPORT_PAGE_SIZE, EXPORT_PAGE_SIZE * 2 - 1]);
+    }
   });
 
   it('getProductTrends reads a second page and includes its quantity', async () => {
@@ -543,6 +607,11 @@ describe('analytics reads are paged past PostgREST\u2019s 1,000-row cap', () => 
         { data: fullPage(() => ({ total: 1, created_at: '2026-09-01T00:00:00.000Z' })) },
         { data: [] },
       )
+      .queueTable(
+        'order_payments',
+        { data: fullPage(() => ({ amount: 1, created_at: '2026-09-01T00:00:00.000Z' })) },
+        { data: [] },
+      )
       .onTable('business_settings', { data: { time_zone: 'UTC' } });
 
     await getSalesTimeline(fake.client, RANGE, 'day', BRANCH_ID);
@@ -551,6 +620,16 @@ describe('analytics reads are paged past PostgREST\u2019s 1,000-row cap', () => 
       assert.ok(
         FakeSupabase.hasFilter(call, 'eq', ['branch_id', BRANCH_ID]),
         'every page must stay narrowed to the caller branch',
+      );
+    }
+
+    // `order_payments` has no branch column of its own — the predicate rides
+    // the parent order, exactly as the product-trends read does through its
+    // parent transaction.
+    for (const call of fake.callsFor('order_payments')) {
+      assert.ok(
+        FakeSupabase.hasFilter(call, 'eq', ['order.branch_id', BRANCH_ID]),
+        'every page of payments must stay narrowed to the caller branch',
       );
     }
   });
@@ -897,23 +976,34 @@ describe('getAnalyticsSummary — the RPC is branch-scoped', () => {
 });
 
 /*
- * The timeline used to read `sales_transaction_items` and `inventory_items` as
- * well, to build a branch-scoped cost map for COGS. Those figures went with the
- * Profit Margin panel — the thesis names neither profit nor margin — so the
- * timeline is a single query now, and there is no cost map left to mis-scope.
- * What remains to prove is that the one read that is left is still narrowed.
+ * The timeline reads the two money sources — `sales_transactions` for walk-in
+ * receipts and `order_payments` for custom-job payments — and each must stay
+ * narrowed to the caller's branch. `order_payments` has no branch column of
+ * its own, so its predicate rides the parent order (`order.branch_id`), the
+ * same rule the product-trends read uses through its parent transaction.
+ *
+ * The reads that once built a branch-scoped cost map for COGS are long gone:
+ * those figures left with the Profit Margin panel, so there is no cost map
+ * left to mis-scope — what remains to prove is that both money reads are
+ * still narrowed.
  */
-describe('getSalesTimeline — the remaining read is branch-scoped', () => {
-  it('narrows sales_transactions to the branch', async () => {
+describe('getSalesTimeline — both money reads are branch-scoped', () => {
+  it('narrows each read to the branch, payments through the parent order', async () => {
     const fake = createFakeSupabase()
       .onTable('business_settings', { data: { time_zone: 'Asia/Manila' } })
-      .onTable('sales_transactions', { data: [] });
+      .onTable('sales_transactions', { data: [] })
+      .onTable('order_payments', { data: [] });
 
     await getSalesTimeline(fake.client, RANGE, 'day', BALAYAN);
 
     assert.ok(
       FakeSupabase.hasFilter(fake.lastCall('sales_transactions'), 'eq', ['branch_id', BALAYAN]),
       'sales_transactions must be scoped by its own branch_id',
+    );
+
+    assert.ok(
+      FakeSupabase.hasFilter(fake.lastCall('order_payments'), 'eq', ['order.branch_id', BALAYAN]),
+      'order_payments must be scoped through its parent order',
     );
 
     // The decisive half: the two reads that existed only for COGS are gone, so a
@@ -925,15 +1015,18 @@ describe('getSalesTimeline — the remaining read is branch-scoped', () => {
   it('adds no branch predicate for the combined view', async () => {
     const fake = createFakeSupabase()
       .onTable('business_settings', { data: { time_zone: 'Asia/Manila' } })
-      .onTable('sales_transactions', { data: [] });
+      .onTable('sales_transactions', { data: [] })
+      .onTable('order_payments', { data: [] });
 
     await getSalesTimeline(fake.client, RANGE, 'day', null);
 
-    assert.equal(
-      FakeSupabase.filtersOf(fake.lastCall('sales_transactions'), 'eq').some((args) => args[0] === 'branch_id'),
-      false,
-      'the combined view must not carry a branch predicate',
-    );
+    for (const table of ['sales_transactions', 'order_payments']) {
+      assert.equal(
+        FakeSupabase.filtersOf(fake.lastCall(table), 'eq').some((args) => String(args[0]).endsWith('branch_id')),
+        false,
+        `the combined view must not carry a branch predicate on ${table}`,
+      );
+    }
   });
 });
 

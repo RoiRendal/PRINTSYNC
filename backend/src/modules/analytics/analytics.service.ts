@@ -108,6 +108,26 @@ interface TransactionRow {
   created_at: string;
 }
 
+/**
+ * One custom-job payment, read for the sales timeline.
+ *
+ * The timeline used to be built from `sales_transactions` alone — the walk-in
+ * receipts. That left the money a shop earns on custom jobs out of every
+ * chart: a ₱200 payment recorded against a ₱862.40 order moved no figure
+ * anywhere, while a ₱200 walk-in sale moved them all. Since the summary's
+ * revenue counts both sources (see
+ * `20261021000100_analytics_revenue_order_payments.sql`), the timeline has to
+ * as well, or the tile and the chart it opens would disagree.
+ *
+ * Amounts ride the payment's own `created_at` — the day the money arrived —
+ * for the same reason a receipt rides its own: the range answers "what came
+ * in during these dates", not "what was booked".
+ */
+interface OrderPaymentRow {
+  amount: number;
+  created_at: string;
+}
+
 interface TransactionItemRow {
   /** Read only as the paging tiebreaker — the offset order must be total. */
   id: string;
@@ -282,13 +302,14 @@ export async function getAnalyticsSummary(
 /* ---------------------------------------------------------------------------
  * Feature 1 — Historical POS Data (Descriptive Analytics)
  *
- * Buckets completed sales transactions by day/week/month/quarter/year and reports
- * revenue and transaction count per bucket.
+ * Buckets the money received per day/week/month/quarter/year and reports
+ * revenue and the number of money events per bucket.
  *
- * COGS, gross profit and margin used to be computed here as well. They were
- * removed with the Profit Margin panel that consumed them: the thesis names
- * neither profit nor margin anywhere, so a figure the study never asked for was
- * being computed on every request and shipped to a screen that is now gone.
+ * Two sources, one series: completed walk-in receipts (`sales_transactions`)
+ * and custom-job payments (`order_payments`). Before 2026-10-21 the chart was
+ * built from the receipts alone, so a branch earning most of its money on
+ * custom jobs charted a fraction of its takings — with the summary's revenue
+ * figures (which now count both) right beside it on the same screen.
  * ------------------------------------------------------------------------ */
 
 /**
@@ -369,37 +390,62 @@ export async function getSalesTimeline(
   const timeZone = await getShopTimeZone(supabase, branchId ?? undefined);
   const normalizedRange = normalizeRange(range, timeZone);
   /*
-   * Revenue and transaction counts come from the transactions alone. The item and
-   * inventory reads that used to run alongside were there to build a cost map for
-   * COGS, and both went when the margin figures did — this is one query now
-   * instead of three.
+   * Two reads, one per money source, fetched together — the same pairing
+   * `getInventoryForecast` uses for its demand and stock reads.
    *
-   * Paged, because PostgREST caps an un-ranged read at 1,000 rows **silently**.
-   * Left unbounded, a range with more than 1,000 completed sales returned the first
-   * 1,000 and computed revenue and the transaction count from them — a smaller
-   * number, drawn as a chart, with no error to say part of the range was missing.
-   * `id` breaks ties in the sort because offset paging needs a total order: two
-   * transactions can share a `created_at`, and a duplicate sort key lets a page
-   * skip one row and repeat another.
+   * **Receipts** (`sales_transactions`, status `completed`) and **custom-job
+   * payments** (`order_payments`) are the two ways money enters this shop; the
+   * summary's revenue counts both, so the timeline counts both, or the tile
+   * and the chart it opens disagree. The payments read is branch-scoped
+   * through the parent order — `order_payments` has no `branch_id` of its own
+   * — the same rule the product-trends read uses for `transaction.branch_id`.
+   *
+   * Both are paged, because PostgREST caps an un-ranged read at 1,000 rows
+   * **silently**. Left unbounded, a range with more than 1,000 rows of money
+   * returned the first 1,000 and computed the series from them — a smaller
+   * number, drawn as a chart, with no error to say part of the range was
+   * missing. `id` breaks ties in the sort because offset paging needs a total
+   * order: two rows can share a `created_at`, and a duplicate sort key lets a
+   * page skip one row and repeat another.
    */
-  const transactions = await fetchAllPages(async (start, end) => {
-    const { data, error } = await applyBranch(
-      supabase
-        .from('sales_transactions')
-        .select('total, created_at')
-        .eq('status', 'completed')
-        .gte('created_at', normalizedRange.from)
-        .lte('created_at', normalizedRange.to)
-        .order('created_at', { ascending: true })
-        .order('id', { ascending: true }),
-      branchId,
-    ).range(start, end);
+  const [transactions, orderPayments] = await Promise.all([
+    fetchAllPages(async (start, end) => {
+      const { data, error } = await applyBranch(
+        supabase
+          .from('sales_transactions')
+          .select('total, created_at')
+          .eq('status', 'completed')
+          .gte('created_at', normalizedRange.from)
+          .lte('created_at', normalizedRange.to)
+          .order('created_at', { ascending: true })
+          .order('id', { ascending: true }),
+        branchId,
+      ).range(start, end);
 
-    if (error) {
-      throw new AppError(503, 'ANALYTICS_LOOKUP_FAILED', 'Sales timeline could not be generated.');
-    }
-    return data as TransactionRow[];
-  });
+      if (error) {
+        throw new AppError(503, 'ANALYTICS_LOOKUP_FAILED', 'Sales timeline could not be generated.');
+      }
+      return data as TransactionRow[];
+    }),
+    fetchAllPages(async (start, end) => {
+      const { data, error } = await applyBranch(
+        supabase
+          .from('order_payments')
+          .select('amount, created_at, order:orders!inner(branch_id)')
+          .gte('created_at', normalizedRange.from)
+          .lte('created_at', normalizedRange.to)
+          .order('created_at', { ascending: true })
+          .order('id', { ascending: true }),
+        branchId,
+        'order.branch_id',
+      ).range(start, end);
+
+      if (error) {
+        throw new AppError(503, 'ANALYTICS_LOOKUP_FAILED', 'Sales timeline could not be generated.');
+      }
+      return data as OrderPaymentRow[];
+    }),
+  ]);
 
   const revenueByBucket = new Map<string, { revenue: number; transactionCount: number; firstDate: Date }>();
   for (const txn of transactions) {
@@ -407,6 +453,20 @@ export async function getSalesTimeline(
     const key = bucketKey(date, bucket, timeZone);
     const current = revenueByBucket.get(key) ?? { revenue: 0, transactionCount: 0, firstDate: date };
     current.revenue += Number(txn.total);
+    current.transactionCount += 1;
+    if (date < current.firstDate) current.firstDate = date;
+    revenueByBucket.set(key, current);
+  }
+
+  // Custom-job payments fold into the same buckets: a ₱200 payment is one money
+  // event on the day it was received, exactly like a ₱200 walk-in sale. A
+  // payment lands in the bucket of its own `created_at` — not its order's —
+  // because the chart answers "what came in during these dates".
+  for (const payment of orderPayments) {
+    const date = new Date(payment.created_at);
+    const key = bucketKey(date, bucket, timeZone);
+    const current = revenueByBucket.get(key) ?? { revenue: 0, transactionCount: 0, firstDate: date };
+    current.revenue += Number(payment.amount);
     current.transactionCount += 1;
     if (date < current.firstDate) current.firstDate = date;
     revenueByBucket.set(key, current);
