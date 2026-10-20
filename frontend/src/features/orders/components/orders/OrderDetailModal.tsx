@@ -13,32 +13,11 @@ import { isCustomOrder } from '../../utils/orderType';
 import { getOrderLineItems } from '../../utils/orderLines';
 import { orderBalanceDue } from '../../utils/orderBalance';
 import { canEditOrder, ORDER_EDIT_LOCKED_REASON } from '../../utils/orderEditability';
-import { documentFromOrder, type PrintableDocument } from '../../types/printableDocument';
-import { ReceiptModal } from '../pos/ReceiptModal';
-import { orderPaymentsApi, type OrderPayment } from '../../api/orderPaymentsApi';
+import { OrderJobTicketDialog } from './OrderJobTicketDialog';
 import { OrderPhaseControl } from './OrderPhaseControl';
 import { OrderSpecificationsCard } from './OrderSpecificationsCard';
 import { OrderVisualAssets } from './OrderVisualAssets';
 import { OrderPaymentPanel } from './OrderPaymentPanel';
-
-/**
- * Prints a document and names the saved file after it.
- *
- * Local to this dialog until the order's page grows the same button: the shared
- * printer in `hooks/usePOSReceipts` names its file after the document KIND
- * (`Order-<ref>`), while the floor's ticket has always been saved as
- * `JobTicket-<ref>`. When the page takes the button over, one of the two wins —
- * the shared one is renamed or gains the ticket's label — and this copy goes.
- */
-function printDocument(document: PrintableDocument) {
-  const previousTitle = window.document.title;
-  window.document.title = `JobTicket-${document.reference.replace(/[^a-zA-Z0-9-]/g, '')}`;
-  try {
-    window.print();
-  } finally {
-    window.document.title = previousTitle;
-  }
-}
 
 interface OrderDetailModalProps {
   order: Order | null;
@@ -53,16 +32,6 @@ export function OrderDetailModal({ order, onClose, onEditOrder, onAdvancePhase, 
   const [selectedLineItemIndex, setSelectedLineItemIndex] = useState(0);
   /** The order whose job ticket is currently open, or `null`. */
   const [ticketOrder, setTicketOrder] = useState<Order | null>(null);
-  /**
-   * The payments behind the open job ticket.
-   *
-   * The ticket prints the change that went back over the counter, and change is
-   * only knowable from the order's own payments — which the payment panel used
-   * to hold for this dialog. The panel owns that fetch now, so the ticket asks
-   * for the rows it needs when it opens: one small read, on the one surface that
-   * prints money back.
-   */
-  const [ticketPayments, setTicketPayments] = useState<OrderPayment[]>([]);
 
   const selectedOrderLineItems = useMemo(() => {
     if (!order) return [];
@@ -95,21 +64,6 @@ export function OrderDetailModal({ order, onClose, onEditOrder, onAdvancePhase, 
     if (selectedLineItemIndex < selectedOrderLineItems.length) return;
     setSelectedLineItemIndex(0);
   }, [selectedLineItemIndex, selectedOrderLineItems.length]);
-
-  useEffect(() => {
-    if (!ticketOrder) {
-      setTicketPayments([]);
-      return;
-    }
-    // A ticket that closes while its payments are in flight must not be handed
-    // the answer — the same guard the panel's own refresh carries.
-    let live = true;
-    void orderPaymentsApi
-      .list(ticketOrder.id)
-      .then((data) => { if (live) setTicketPayments(data); })
-      .catch(() => { if (live) setTicketPayments([]); });
-    return () => { live = false; };
-  }, [ticketOrder]);
 
   return (
     <Modal
@@ -227,23 +181,11 @@ export function OrderDetailModal({ order, onClose, onEditOrder, onAdvancePhase, 
       )}
 
       {/*
-        A separate dialog rather than a re-skin of this one. The job ticket is a
-        physical, printable sheet that travels to the shop floor; this modal is
-        an interactive console with payment forms. Printing is driven by
-        `#receipt-content` in `index.css`, so nesting a ticket inside the larger
-        modal would print the console around it.
-
-        `payments` is attached here because change is only knowable from the
-        order's own payments, and this modal is already holding them — the list
-        endpoint does not carry them, so there is nothing to attach anywhere else.
+        The ticket is its own dialog, shared with the order's page: it prints
+        from `#receipt-content` and asks for the payments it needs to show
+        change, so neither surface has to hold the ticket's plumbing.
       */}
-      <ReceiptModal
-        isOpen={ticketOrder !== null}
-        onClose={() => setTicketOrder(null)}
-        document={ticketOrder ? documentFromOrder({ ...ticketOrder, payments: ticketPayments }) : null}
-        onPrint={() => ticketOrder && printDocument(documentFromOrder({ ...ticketOrder, payments: ticketPayments }))}
-        title="Job Ticket"
-      />
+      <OrderJobTicketDialog order={ticketOrder} onClose={() => setTicketOrder(null)} />
     </Modal>
   );
 }

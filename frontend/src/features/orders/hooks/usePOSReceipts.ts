@@ -9,11 +9,20 @@ import type { Transaction } from '../types';
  * paper; this decides what the PDF is *called*. Without the rename, a cashier
  * printing three receipts in a row saves three files called "PrintSync" and has
  * to open each to find the right one.
+ *
+ * `titleLabel` overrides the file's prefix for the one document that goes by two
+ * names: a custom order's paper is a *job ticket* to the shop floor and an
+ * *order summary* to the counter, and the floor's convention (`JobTicket-…`) is
+ * the one that has always been saved. Everything that prints through the till
+ * takes the default.
  */
-export function printDocument(document: PrintableDocument) {
+export function printDocument(
+  document: PrintableDocument,
+  titleLabel = document.kind === 'receipt' ? 'Receipt' : 'Order',
+) {
   const previousTitle = window.document.title;
   const safeRef = document.reference.replace(/[^a-zA-Z0-9-]/g, '');
-  window.document.title = `${document.kind === 'receipt' ? 'Receipt' : 'Order'}-${safeRef}`;
+  window.document.title = `${titleLabel}-${safeRef}`;
   try {
     window.print();
   } finally {
