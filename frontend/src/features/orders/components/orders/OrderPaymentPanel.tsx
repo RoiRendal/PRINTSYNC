@@ -5,6 +5,7 @@ import {
   Input,
   NumberField,
   Select,
+  Skeleton,
 } from '../../../../shared/components/ui';
 import { InlineAlert } from '../../../../shared/components/feedback/InlineAlert';
 import { useBusinessBranding } from '../../../../app/providers/BusinessBrandingProvider';
@@ -104,7 +105,7 @@ export function OrderPaymentPanel({ order, onRefreshOrder }: OrderPaymentPanelPr
       </h4>
       {paymentError && <InlineAlert message={paymentError} className="text-2xs" />}
       {paymentsLoading ? (
-        <p className="text-xs text-ink-gray-6">Loading payments...</p>
+        <PaymentHistorySkeleton />
       ) : payments.length === 0 ? (
         <p className="text-xs text-ink-gray-6">No payments recorded yet.</p>
       ) : (
@@ -179,5 +180,41 @@ export function OrderPaymentPanel({ order, onRefreshOrder }: OrderPaymentPanelPr
         )}
       </form>
     </Card>
+  );
+}
+
+/**
+ * What the history looks like while it is in flight.
+ *
+ * A shape, never a sentence — the rule in `CONVENTIONS.md`, "Loading states — a
+ * shape, never a spinner". The Boss asked for the "Loading payments..." line to
+ * go: a sentence that appears and then is replaced by rows is the one loading
+ * state that does not tell you anything about what is coming, and on the order's
+ * page it appeared for a beat while the order was already on screen.
+ *
+ * Two rows of the real row's geometry — badge, two lines, amount — built from
+ * the same primitives, so the delta when the data lands is small. Two, not more:
+ * "a placeholder must never OVER-reserve", and no third row's height would be a
+ * guess about data that has not arrived.
+ *
+ * No change line on the placeholder rows. That line exists only when the
+ * customer overpaid, and every real row does not carry one.
+ */
+function PaymentHistorySkeleton() {
+  return (
+    <div className="space-y-2" role="status" aria-busy="true" aria-label="Loading payments">
+      {[0, 1].map((key) => (
+        <div key={key} className="flex items-center justify-between rounded-[var(--radius-card)] border p-2.5">
+          <div className="flex items-center gap-2">
+            <Skeleton className="h-6 w-6 rounded-full" />
+            <div className="space-y-1">
+              <Skeleton className="h-2.5 w-14" />
+              <Skeleton className="h-2 w-16" />
+            </div>
+          </div>
+          <Skeleton className="h-2.5 w-14" />
+        </div>
+      ))}
+    </div>
   );
 }
