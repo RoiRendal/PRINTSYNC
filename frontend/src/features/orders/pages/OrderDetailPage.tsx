@@ -207,48 +207,65 @@ export default function OrderDetailPage() {
         />
       )}
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="space-y-4">
-          <OrderSpecificationsCard
-            order={order}
-            lineItems={lineItems}
-            selectedLineItemIndex={selectedLineItemIndex}
-            onSelectLineItem={setSelectedLineItemIndex}
-          />
-          {order.notes && (
-            <section className="space-y-2">
-              <h4 className="label-caps text-ink-gray-6">
-                Production Notes
-              </h4>
-              <div className="rounded-[var(--radius-card)] border p-3 text-xs italic text-ink-gray-8">
-                &ldquo;{order.notes}&rdquo;
-              </div>
-            </section>
-          )}
-          <OrderVisualAssets order={order} activeLineItem={activeLineItem} />
-        </div>
+      {/*
+        One row: the job's specifications on the left, its artwork on the right.
 
-        <div className="space-y-4">
-          <div aria-busy={pendingOrderIds.has(order.id)}>
-            <OrderPhaseControl
-              order={order}
-              onAdvancePhase={(target, direction) => void handleAdvancePhase(target, direction)}
-            />
-          </div>
-          {isCustom && (
-            <>
-              {balanceDue > 0 && order.status === 'Ready for Pickup' && (
-                <InlineAlert
-                  tone="warning"
-                  className="text-2xs"
-                  message={`Balance due of ${currencySymbol}${balanceDue.toFixed(2)} remains unpaid. Confirm payment before delivery.`}
-                />
-              )}
-              <OrderPaymentPanel order={order} onRefreshOrder={handleRefreshOrder} />
-            </>
-          )}
-        </div>
+        The Boss's call (2026-10-20) — these two panels used to sit in the left
+        column of a two-column page, which read as a long narrow stack beside
+        the phase card. As a row, the two halves of "what this job is" are read
+        side by side, and the phase and the money follow underneath rather
+        than beside. It collapses to one column below `lg`, where half a screen
+        is too narrow for either panel.
+      */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <OrderSpecificationsCard
+          order={order}
+          lineItems={lineItems}
+          selectedLineItemIndex={selectedLineItemIndex}
+          onSelectLineItem={setSelectedLineItemIndex}
+        />
+        <OrderVisualAssets order={order} activeLineItem={activeLineItem} />
       </div>
+
+      {/*
+        The notes sit under the row rather than under the specifications alone:
+        in the left column they pushed the artwork panel down and made the row's
+        two halves different heights, and what they say — how the job is meant
+        to be made — applies to both halves.
+      */}
+      {order.notes && (
+        <section className="space-y-2">
+          <h4 className="label-caps text-ink-gray-6">
+            Production Notes
+          </h4>
+          <div className="rounded-[var(--radius-card)] border p-3 text-xs italic text-ink-gray-8">
+            &ldquo;{order.notes}&rdquo;
+          </div>
+        </section>
+      )}
+
+      {/*
+        Then the board, then the money — the order the Boss asked for: where the
+        job stands, then what is owed against it.
+      */}
+      <div aria-busy={pendingOrderIds.has(order.id)}>
+        <OrderPhaseControl
+          order={order}
+          onAdvancePhase={(target, direction) => void handleAdvancePhase(target, direction)}
+        />
+      </div>
+      {isCustom && (
+        <>
+          {balanceDue > 0 && order.status === 'Ready for Pickup' && (
+            <InlineAlert
+              tone="warning"
+              className="text-2xs"
+              message={`Balance due of ${currencySymbol}${balanceDue.toFixed(2)} remains unpaid. Confirm payment before delivery.`}
+            />
+          )}
+          <OrderPaymentPanel order={order} onRefreshOrder={handleRefreshOrder} />
+        </>
+      )}
 
       <OrderJobTicketDialog order={ticketOrder} onClose={() => setTicketOrder(null)} />
     </div>

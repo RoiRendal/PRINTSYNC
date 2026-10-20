@@ -50,7 +50,14 @@ export function OrderVisualAssets({ order, activeLineItem }: OrderVisualAssetsPr
         Visual Assets
       </h4>
       {isCustom ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        /*
+          A column — Product above, Custom design below — at the Boss's call
+          (2026-10-20). The two used to sit side by side in their own grid, which
+          suited the page's old two-column layout; with the panel now sharing a
+          row with the job's specifications, one image per line keeps each tile
+          legible at half the page's width instead of a third of it.
+        */
+        <div className="space-y-4">
           <div className="space-y-1.5">
             <Label as="span">Product</Label>
             {activeLineInventoryItem?.imageUrl ? (
