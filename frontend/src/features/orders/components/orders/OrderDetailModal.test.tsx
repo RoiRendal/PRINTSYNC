@@ -183,8 +183,11 @@ describe('OrderDetailModal — the quick look stays a quick look', () => {
     // What it is worth and what is still owed.
     expect(screen.getByText('Total Value')).toBeInTheDocument();
     expect(screen.getByText('Balance Due')).toBeInTheDocument();
-    // Where it stands in production.
-    expect(screen.getByText('Update Work Phase')).toBeInTheDocument();
+    // Where it stands in production — read-only here, so the card is named for
+    // what it is rather than for what the page's arrows do.
+    expect(screen.getByText('Work Phase')).toBeInTheDocument();
+    // The phrase it must NOT read: nothing on this card updates anything.
+    expect(screen.queryByText('Update Work Phase')).not.toBeInTheDocument();
     // And the way to the rest of the record.
     expect(screen.getByRole('button', { name: 'See Full Details' })).toBeEnabled();
   });
@@ -201,7 +204,10 @@ describe('OrderDetailModal — the quick look stays a quick look', () => {
   it('shows the phase but no arrows to move it', async () => {
     await renderModal({ status: 'In Production' });
 
-    expect(screen.getByText('Update Work Phase')).toBeInTheDocument();
+    // Named "Work Phase" — the Boss's word — because a card with no arrows does
+    // not update anything. The page's card keeps the verb.
+    expect(screen.getByText('Work Phase')).toBeInTheDocument();
+    expect(screen.queryByText('Update Work Phase')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Move to the previous phase' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Move to the next phase' })).not.toBeInTheDocument();
   });

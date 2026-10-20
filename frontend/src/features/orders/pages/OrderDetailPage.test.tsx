@@ -232,6 +232,16 @@ describe('OrderDetailPage — the phase can be moved here', () => {
     expect(screen.getByRole('button', { name: 'Move to the next phase' })).toBeEnabled();
   });
 
+  it('keeps the verb in its heading, because this card does update', async () => {
+    // The card's name follows its nature: the dialog reads "Work Phase" (nothing
+    // moves there), this one keeps "Update Work Phase" because its arrows do.
+    h.refreshOrder.mockResolvedValue(ORDER);
+    renderPage();
+
+    expect(await screen.findByText('Update Work Phase')).toBeInTheDocument();
+    expect(screen.queryByText('Work Phase')).not.toBeInTheDocument();
+  });
+
   it('disables the arrow that would leave the board', async () => {
     h.refreshOrder.mockResolvedValue({ ...ORDER, status: 'Pending' });
     renderPage();
