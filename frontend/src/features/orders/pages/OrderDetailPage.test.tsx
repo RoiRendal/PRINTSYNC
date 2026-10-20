@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import OrderDetailPage from './OrderDetailPage';
 import { makeOrder } from '../../../test/fixtures';
@@ -317,6 +317,15 @@ describe('OrderDetailPage — the payments behind the figures', () => {
     h.refreshOrder.mockResolvedValue(ORDER);
     renderPage();
     await screen.findByText('No payments recorded yet.');
+    /*
+     * Settle the panel before typing. `findByText` can resolve between the
+     * panel's commit and its passive effects, and the panel's `[order]`
+     * effect RESETS the form when it runs — so a keystroke typed before that
+     * flush is silently wiped and the change note never appears. CI caught
+     * this race once (2026-10-20); locally it reproduces about one run in
+     * four. One flushed tick makes it deterministic.
+     */
+    await act(async () => {});
 
     fireEvent.change(screen.getByPlaceholderText('Amount tendered'), { target: { value: '1300' } });
 
@@ -327,6 +336,15 @@ describe('OrderDetailPage — the payments behind the figures', () => {
     h.refreshOrder.mockResolvedValue(ORDER);
     renderPage();
     await screen.findByText('No payments recorded yet.');
+    /*
+     * Settle the panel before typing. `findByText` can resolve between the
+     * panel's commit and its passive effects, and the panel's `[order]`
+     * effect RESETS the form when it runs — so a keystroke typed before that
+     * flush is silently wiped and the change note never appears. CI caught
+     * this race once (2026-10-20); locally it reproduces about one run in
+     * four. One flushed tick makes it deterministic.
+     */
+    await act(async () => {});
 
     fireEvent.change(screen.getByPlaceholderText('Amount tendered'), { target: { value: '1500' } });
 
@@ -345,6 +363,15 @@ describe('OrderDetailPage — the payments behind the figures', () => {
     h.refreshOrder.mockResolvedValue(ORDER);
     renderPage();
     await screen.findByText('No payments recorded yet.');
+    /*
+     * Settle the panel before typing. `findByText` can resolve between the
+     * panel's commit and its passive effects, and the panel's `[order]`
+     * effect RESETS the form when it runs — so a keystroke typed before that
+     * flush is silently wiped and the change note never appears. CI caught
+     * this race once (2026-10-20); locally it reproduces about one run in
+     * four. One flushed tick makes it deterministic.
+     */
+    await act(async () => {});
 
     fireEvent.change(screen.getByPlaceholderText('Amount tendered'), { target: { value: '2500' } });
 
@@ -373,6 +400,7 @@ describe('OrderDetailPage — the payments behind the figures', () => {
 
     renderPage();
     await screen.findByText('₱1300.00');
+    await act(async () => {}); // same settle as above: the reset must not fire after the keystroke
 
     fireEvent.change(screen.getByPlaceholderText('Amount tendered'), { target: { value: '1300' } });
     fireEvent.click(screen.getByRole('button', { name: 'Record Payment' }));
