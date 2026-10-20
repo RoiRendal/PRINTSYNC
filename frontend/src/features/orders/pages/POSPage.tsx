@@ -195,18 +195,20 @@ export default function POS() {
   };
 
   /**
-   * Leaves an edit without saving, and puts the order's own dialog back on
-   * screen — the till is a detour from that dialog, so cancelling lands where
-   * the detour began.
+   * Leaves an edit without saving, and returns to the order's own screen — the
+   * till is a detour from that screen, so cancelling lands where the detour
+   * began.
    *
-   * `replace` collapses the detour: the till entry is replaced by the Orders
-   * entry, so the browser's Back button does not drop the user into the till
-   * again. The order id travels in the router state, which is how the Orders
-   * page knows which dialog to reopen.
+   * `replace` collapses the detour: the till entry is replaced by the return
+   * address, so the browser's Back button does not drop the user into the till
+   * again. The address is `editReturnTo` — the order's page, captured into state
+   * before the hydration hook cleared the router state — and nothing else
+   * travels: the order id used to be carried so the Orders LIST could reopen its
+   * dialog, and the list no longer starts edits.
    */
   const handleCancelEdit = () => {
     if (!editingOrderId) return;
-    navigate(editReturnTo, { replace: true, state: { openOrderId: editingOrderId } });
+    navigate(editReturnTo, { replace: true });
   };
 
   usePOSKeyboardShortcuts({
