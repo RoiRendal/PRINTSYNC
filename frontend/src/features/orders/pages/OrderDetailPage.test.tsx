@@ -330,7 +330,10 @@ describe('OrderDetailPage — the payments behind the figures', () => {
 
     fireEvent.change(screen.getByPlaceholderText('Amount tendered'), { target: { value: '1500' } });
 
-    const notice = screen.getByText(/change goes back/i);
+    // A wait, not a snapshot: the panel's own effect resolves asynchronously,
+    // and CI has caught this one reading the DOM a frame early (a red run on
+    // identical code). The pin is unchanged — the note still has to appear.
+    const notice = await screen.findByText(/change goes back/i);
     expect(notice.textContent).toContain('1300.00');
     expect(notice.textContent).toContain('200.00');
   });
@@ -345,7 +348,7 @@ describe('OrderDetailPage — the payments behind the figures', () => {
 
     fireEvent.change(screen.getByPlaceholderText('Amount tendered'), { target: { value: '2500' } });
 
-    const notice = screen.getByText(/change goes back/i);
+    const notice = await screen.findByText(/change goes back/i);
     expect(notice.textContent).toContain('1300.00');
     expect(notice.textContent).toContain('1200.00');
   });
