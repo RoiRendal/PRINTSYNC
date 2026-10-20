@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Image as ImageIcon } from '../../../../shared/components/ui/icons';
+import { Image as ImageIcon } from '../../../../shared/components/ui/icons';
 import {
   Badge,
   Button,
@@ -24,7 +24,7 @@ import { getOrderLineItems } from '../../utils/orderLines';
 import { canEditOrder, ORDER_EDIT_LOCKED_REASON } from '../../utils/orderEditability';
 import { documentFromOrder, type PrintableDocument } from '../../types/printableDocument';
 import { ReceiptModal } from '../pos/ReceiptModal';
-import { PhaseProgress, workPhases } from './PhaseProgress';
+import { OrderPhaseControl } from './OrderPhaseControl';
 import { orderPaymentsApi, type OrderPayment } from '../../api/orderPaymentsApi';
 import { ApiError } from '../../../../shared/api/errors';
 
@@ -439,40 +439,7 @@ export function OrderDetailModal({ order, onClose, onEditOrder, onAdvancePhase, 
             />
           )}
 
-          <Card variant="raised" padding="md">
-            <h4 className="mb-3 label-caps text-ink-gray-6">Update Work Phase</h4>
-            <div className="flex items-center gap-3">
-              <Button
-                type="button"
-                variant="secondary"
-                size="icon"
-                onClick={() => onAdvancePhase(order, -1)}
-                disabled={workPhases.indexOf(order.status) === 0}
-                className="rounded-full"
-              >
-                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-              </Button>
-              <div className="flex-1 space-y-2">
-                <PhaseProgress status={order.status} />
-                <Badge variant="neutral" size="md">{order.status}</Badge>
-              </div>
-              <Button
-                type="button"
-                variant="secondary"
-                size="icon"
-                onClick={() => {
-                  if (selectedOrderIsCustom && balanceDue > 0 && order.status === 'Ready for Pickup') {
-                    if (!window.confirm(`This order has an unpaid balance of ${currencySymbol}${balanceDue.toFixed(2)}. Proceed to Delivered anyway?`)) return;
-                  }
-                  onAdvancePhase(order, 1);
-                }}
-                disabled={workPhases.indexOf(order.status) === workPhases.length - 1}
-                className="rounded-full"
-              >
-                <ChevronRight className="h-4 w-4" aria-hidden="true" />
-              </Button>
-            </div>
-          </Card>
+          <OrderPhaseControl order={order} onAdvancePhase={onAdvancePhase} />
 
           <div className="flex gap-3 pt-2">
             <Button

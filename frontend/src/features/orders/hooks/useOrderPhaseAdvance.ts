@@ -3,7 +3,7 @@ import { useOrders } from '../../../app/stores/useOrderStore';
 import { readOrderConflict } from '../api/ordersApi';
 import { ApiError } from '../../../shared/api/errors';
 import { workPhases } from '../components/orders/PhaseProgress';
-import type { Order } from '../../types';
+import type { Order } from '../types';
 
 /**
  * Moving a job along the production board.

@@ -1,4 +1,4 @@
-import type { Order, OrderLineItem } from '../../types';
+import type { Order, OrderLineItem } from '../types';
 
 /**
  * The order's lines, whichever kind of record it is.

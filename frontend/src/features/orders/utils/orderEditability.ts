@@ -1,4 +1,4 @@
-import type { Order } from '../../types';
+import type { Order } from '../types';
 
 /**
  * Whether the order on screen can still be edited.
