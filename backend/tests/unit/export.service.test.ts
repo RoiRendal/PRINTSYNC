@@ -118,7 +118,6 @@ describe('modules/export/export.service', () => {
         'Reorder Level',
         'Price',
         'Cost Price',
-        'Image URL',
         'Created At',
         'Updated At',
       ]);
@@ -210,10 +209,13 @@ describe('modules/export/export.service', () => {
       assert.equal(cell(sheet, 0, 'Due Date'), '');
     });
 
-    it('renders an empty image URL as an empty cell', () => {
+    // The image column was removed on purpose: it carried the public Supabase
+    // storage URL, and a spreadsheet travels further than the app does. Pin the
+    // absence so it cannot be quietly re-added.
+    it('carries no image column', () => {
       const sheet = buildInventorySheet([item], '₱');
 
-      assert.equal(cell(sheet, 0, 'Image URL'), '');
+      assert.equal(headers(sheet).includes('Image URL'), false);
     });
 
     it('summarises sale lines as quantity-times-name', () => {
@@ -234,7 +236,7 @@ describe('modules/export/export.service', () => {
       const sheet = buildInventorySheet([], '₱');
 
       assert.deepEqual(sheet.rows, []);
-      assert.equal(sheet.columns.length, 12);
+      assert.equal(sheet.columns.length, 11);
       assert.equal(sheet.name, 'Inventory');
     });
   });
