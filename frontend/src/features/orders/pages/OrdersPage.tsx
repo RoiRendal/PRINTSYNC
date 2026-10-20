@@ -15,7 +15,7 @@ import { useUrlFilter } from '../../../shared/hooks/useUrlFilter';
 import type { Order, OrderStatus } from '../types';
 
 export default function Orders() {
-  const { orders, total, page, limit, isLoading, error, refresh, goToPage, deleteOrder, setFilters } = useOrders();
+  const { orders, total, page, limit, isLoading, error, refresh, goToPage, deleteOrder, archiveOrder, setFilters } = useOrders();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchTerm, setSearchTerm] = useState('');
@@ -39,6 +39,8 @@ export default function Orders() {
   const [statusError, setStatusError] = useState<string | null>(null);
   const [ordersToDelete, setOrdersToDelete] = useState<Order[]>([]);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [ordersToArchive, setOrdersToArchive] = useState<Order[]>([]);
+  const [isArchiving, setIsArchiving] = useState(false);
 
   /*
    * A phase is no longer moved from this screen. The Orders table's dialog is a
@@ -133,6 +135,62 @@ export default function Orders() {
   };
 
   /**
+   * Captures the ticked orders and opens the archive confirmation.
+   *
+   * The delete flow's shape exactly — snapshot the ticked rows, because the
+   * list can refresh underneath an open dialog and the dialog has to name the
+   * orders that were actually ticked.
+   */
+  const openArchiveConfirm = () => {
+    const ids = [...selection.selectedIds];
+    if (ids.length === 0) return;
+    setOrdersToArchive(filteredOrders.filter((order) => ids.includes(order.id)));
+  };
+
+  /**
+   * Archives every order named in the confirmation.
+   *
+   * The delete loop's shape, on purpose: one row at a time, per-row failures
+   * named, the same snapshot. What it deliberately does NOT do is move stock.
+   * Deleting returns a job's stock, which is right for a mistake and wrong for
+   * a delivered job whose goods went out with the customer — returning it
+   * would overstate the shelf. Archiving only clears the flag, so a finished
+   * job can be taken off the board without pretending anything is back in
+   * stock, and the row can be brought back from the Archived view.
+   */
+  const confirmArchiveSelected = async () => {
+    if (ordersToArchive.length === 0 || isArchiving) return;
+    const targets = ordersToArchive;
+    setStatusError(null);
+    setIsArchiving(true);
+    const failed: string[] = [];
+    try {
+      for (const order of targets) {
+        try {
+          await archiveOrder(order.id);
+          if (selectedOrder?.id === order.id) setSelectedOrder(null);
+        } catch {
+          // Named by customer rather than by id, the way the dialog named
+          // them — the person reading this needs to know which job to retry.
+          failed.push(order.customer);
+        }
+      }
+    } finally {
+      // A throw before the close below would otherwise leave Confirm spinning
+      // on a dialog that never goes away.
+      setIsArchiving(false);
+    }
+    setOrdersToArchive([]);
+    selection.clear();
+
+    if (failed.length > 0) {
+      setStatusError(
+        `${failed.length} of ${targets.length} orders could not be archived: ${failed.join(', ')}. The rest were taken off the list.`,
+      );
+    }
+  };
+
+  /**
    * The whole record, on its own page.
    *
    * The list's own URL travels with the navigation — filters included — so the
@@ -185,10 +243,10 @@ export default function Orders() {
   const activeView = isArchived ? 'archived' : isRetail ? 'retail' : 'custom';
 
   /*
-   * One line for the page's own sentences — a delete that could not finish, and
-   * nothing else. The phase move's conflicts used to arrive here too; that write
-   * happens on the order's page now, and its sentence is shown beside the card
-   * it belongs to.
+   * One line for the page's own sentences — a bulk action that could not
+   * finish, and nothing else. The phase move's conflicts used to arrive here
+   * too; that write happens on the order's page now, and its sentence is shown
+   * beside the card it belongs to.
    */
   const statusMessage = statusError;
   const dismissStatusMessage = () => setStatusError(null);
@@ -282,6 +340,7 @@ export default function Orders() {
                 onRefresh={refresh}
                 isRefreshing={isLoading}
                 onDeleteSelected={openDeleteConfirm}
+                onArchiveSelected={openArchiveConfirm}
                 selection={selection}
                 // Handed over only when there is more than one page: the band
                 // belongs to the pager, so passing an empty one would leave a
@@ -301,6 +360,26 @@ export default function Orders() {
                 isBusy={isDeleting}
                 onClose={() => setOrdersToDelete([])}
                 onConfirm={confirmDeleteSelected}
+              />
+
+              {/*
+                The archive confirmation, and it says "archive" everywhere for
+                the same reason the delete one overrides the shared dialog's
+                wording: this is not a deletion. The note is the part that
+                makes the control trustworthy — it states outright that no
+                stock is returned and nothing is destroyed, because a user who
+                has just watched the delete square warn about permanence is
+                entitled to know the difference between the two squares.
+              */}
+              <DeleteConfirmModal
+                isOpen={ordersToArchive.length > 0}
+                itemLabels={ordersToArchive.map((order) => order.customer)}
+                isBusy={isArchiving}
+                onClose={() => setOrdersToArchive([])}
+                onConfirm={confirmArchiveSelected}
+                title="Confirm Archive"
+                verb="archive"
+                note="These leave the list. Nothing is deleted and no stock is returned — you can put them back from the Archived view."
               />
             </>
           )}

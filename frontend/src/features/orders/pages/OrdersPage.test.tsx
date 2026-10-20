@@ -1,5 +1,5 @@
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent, within, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import OrdersPage from './OrdersPage';
 import { makeOrder } from '../../../test/fixtures';
@@ -9,13 +9,15 @@ import { makeOrder } from '../../../test/fixtures';
 const h = vi.hoisted(() => {
   const setFilters = vi.fn();
   const refreshOrder = vi.fn();
+  const deleteOrder = vi.fn();
+  const archiveOrder = vi.fn();
   /*
    * The rows the mocked store reports. Typed `unknown[]` rather than `Order[]`
    * on purpose: this callback is moved above the import statements, so a type it
    * named would have to survive the move.
    */
   const orders: unknown[] = [];
-  return { setFilters, refreshOrder, orders };
+  return { setFilters, refreshOrder, deleteOrder, archiveOrder, orders };
 });
 
 vi.mock('../../../app/stores/useOrderStore', () => ({
@@ -29,7 +31,8 @@ vi.mock('../../../app/stores/useOrderStore', () => ({
     refresh: vi.fn(),
     goToPage: vi.fn(),
     updateOrder: vi.fn(),
-    deleteOrder: vi.fn(),
+    deleteOrder: h.deleteOrder,
+    archiveOrder: h.archiveOrder,
     refreshOrder: h.refreshOrder,
     setFilters: h.setFilters,
   }),
@@ -135,5 +138,61 @@ describe('OrdersPage — See Full Details opens the order\'s own address', () =>
     fireEvent.click(await screen.findByRole('button', { name: 'See Full Details' }));
 
     expect(await screen.findByText(/the order page/)).toHaveTextContent('/orders?status=Pending');
+  });
+});
+
+/*
+ * The archive flow, pinned at the page level.
+ *
+ * The square itself is covered in `OrdersTable.test.tsx`; what lives HERE is
+ * the loop the page owns — snapshot, one row at a time, per-row failure
+ * named — because that is the part a component test can only hand a mock to.
+ * The store's `archiveOrder` is a single-row endpoint on purpose, and the
+ * sentence that names what survived is the difference between a user who can
+ * retry one job and a user who re-ticks everything and hopes.
+ */
+describe('OrdersPage — the archive square takes ticked jobs off the board', () => {
+  beforeEach(() => {
+    h.orders.length = 0;
+    h.deleteOrder.mockReset();
+    h.archiveOrder.mockReset();
+  });
+
+  it('archives the ticked orders through the store, and never through the delete writer', async () => {
+    h.orders.push(makeOrder({ id: 'ORD-0001', customer: 'Ana Cruz' }));
+    renderAt('/orders');
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select order ORD-0001' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Archive 1 selected order' }));
+
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('Confirm Archive')).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }));
+
+    await waitFor(() => expect(h.archiveOrder).toHaveBeenCalledWith('ORD-0001'));
+    expect(h.archiveOrder).toHaveBeenCalledTimes(1);
+    // The two squares sit side by side in the toolbar; a click on one must
+    // never reach the other's writer.
+    expect(h.deleteOrder).not.toHaveBeenCalled();
+  });
+
+  it('names the orders that survived a failed archive, and still archives the rest', async () => {
+    h.orders.push(makeOrder({ id: 'ORD-0001', customer: 'Ana Cruz' }));
+    h.orders.push(makeOrder({ id: 'ORD-0002', customer: 'Ben Santos' }));
+    // One row of the batch fails the way the API refuses it.
+    h.archiveOrder.mockImplementation(async (id: string) => {
+      if (id === 'ORD-0002') throw new Error('The order could not be archived.');
+    });
+    renderAt('/orders');
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select order ORD-0001' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select order ORD-0002' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Archive 2 selected orders' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Confirm' }));
+
+    // The batch is not abandoned on one failure — the good row is archived —
+    // and the survivor is named by customer, the way the dialog named it.
+    await waitFor(() => expect(h.archiveOrder).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText(/1 of 2 orders could not be archived: Ben Santos\. The rest were taken off the list/)).toBeTruthy();
   });
 });

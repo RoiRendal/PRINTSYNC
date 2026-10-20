@@ -16,9 +16,9 @@ repository, and every command can be run in front of the panel.
 | --- | --- | --- | --- | --- |
 | Backend unit | 34 | **733** | ~25–35s | every push (CI) |
 | Backend integration | 3 | **65** | ~70s | by hand, against a local Docker stack |
-| Frontend unit | 83 | **1,201** | ~47s | every push (CI) |
+| Frontend unit | 83 | **1,205** | ~47s | every push (CI) |
 | End-to-end (Playwright, chromium) | 2 | **3** | ~1 min | separate workflow (CI) |
-| **Total** | **122** | **2,002** | ~4 min for the two fast tiers | |
+| **Total** | **122** | **2,006** | ~4 min for the two fast tiers | |
 
 ```bash
 npm run test:fast          # types + unit + static gates, both workspaces

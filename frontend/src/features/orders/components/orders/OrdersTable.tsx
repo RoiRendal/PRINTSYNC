@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Plus, RefreshCw, Trash2 } from '../../../../shared/components/ui/icons';
+import { Archive, Plus, RefreshCw, Trash2 } from '../../../../shared/components/ui/icons';
 import {
   Button,
   Card,
@@ -128,6 +128,18 @@ interface OrdersTableProps {
    * control, which is the one place that can state how many rows it will take.
    */
   onDeleteSelected: () => void;
+  /**
+   * Archives every ticked row. Like the delete, it comes only from the header
+   * control, which is the one place that can state how many rows it will take.
+   *
+   * Unlike the delete it moves nothing: the job leaves the list, no stock is
+   * returned, and the row can be brought back from the Archived view. It is
+   * the tool for a finished job the shop wants off the board — the delete is
+   * the tool for a mistake. This is the affordance the Boss asked for when the
+   * Retail Sales list stopped carrying jobs: archiving a job had nowhere left
+   * to happen.
+   */
+  onArchiveSelected: () => void;
   /** Tick state, owned by the page. See `useRowSelection`. */
   selection: RowSelection;
   /** Rendered inside the card, below the table — the shared pagination control. */
@@ -153,6 +165,7 @@ export function OrdersTable({
   onRefresh,
   isRefreshing = false,
   onDeleteSelected,
+  onArchiveSelected,
   selection,
   footer,
 }: OrdersTableProps) {
@@ -254,10 +267,11 @@ export function OrdersTable({
             value={searchTerm}
             onChange={(e) => onSearchTermChange(e.target.value)}
           />
-          {/*
-            Re-reads the list. To the LEFT of delete — the rule for every table
-            that has one — so the toolbar reads search, refresh, delete, add.
-          */}
+            {/*
+              Re-reads the list. To the LEFT of the action squares — the rule
+              for every table that has one — so the toolbar reads search,
+              refresh, delete, archive, add.
+            */}
           <Button
             type="button"
             variant="secondary"
@@ -275,6 +289,11 @@ export function OrdersTable({
             tone as Cancel) so it does not advertise itself as a destructive
             action at a glance — the confirmation modal does that work. The
             hover title is the only place the user sees *why* it is disabled.
+
+            The square to its right is NOT a second delete: the bin is the one
+            that destroys, and the box beside it moves nothing and can be
+            undone — the pair is told apart by glyph, the way the Retail Sales
+            toolbar tells void and delete apart.
           */}
           <Button
             type="button"
@@ -287,6 +306,30 @@ export function OrdersTable({
             className="shrink-0"
           >
             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+          </Button>
+          {/*
+            The archive control, to the right of delete. It lights up for ANY
+            ticked row — every job here can be taken off the board, whatever
+            its phase or balance — because archiving works the same for all of
+            them: the row leaves the list and nothing else moves.
+
+            It deliberately does NOT return stock. Deleting does, and that is
+            right for a mistake and wrong for a delivered job whose goods went
+            out with the customer: returning that stock would overstate the
+            shelf. It is also reversible — the row comes back from the
+            Archived view — which a delete never is.
+          */}
+          <Button
+            type="button"
+            variant="secondary"
+            size="icon"
+            disabled={selection.count === 0}
+            onClick={onArchiveSelected}
+            aria-label={selection.count > 0 ? `Archive ${selection.count} selected order${selection.count === 1 ? '' : 's'}` : 'Archive selected orders'}
+            title={selection.count === 0 ? 'Tick the orders you want to archive first.' : `Archive ${selection.count} order${selection.count === 1 ? '' : 's'}`}
+            className="shrink-0"
+          >
+            <Archive className="h-3.5 w-3.5" aria-hidden="true" />
           </Button>
           {/*
             "New POS Order" as a bare plus, to the right of delete — the same pair
