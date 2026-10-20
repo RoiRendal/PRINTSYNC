@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Archive, Ban, Plus, RefreshCw, Trash2 } from '../../../../shared/components/ui/icons';
-import type { Order, Transaction } from '../../types';
+import type { Transaction } from '../../types';
 import {
   Badge, Button, Card, CardContent, CardHeader, Checkbox, DeleteConfirmModal, Modal,
   Pagination, SearchInput, StatusLabel, Table, TableBody, TableCell, TableContainer,
@@ -13,7 +13,6 @@ import { TOOLBAR_ROW_CLASS, TOOLBAR_SEARCH_WIDTH_CLASS } from '../../../../share
 import { useRowSelection } from '../../../../shared/hooks/useRowSelection';
 import { DEFAULT_PAGE_SIZE } from '../../../../shared/store/createListStore';
 import { useInventory } from '../../../../app/stores/useInventoryStore';
-import { useOrders } from '../../../../app/stores/useOrderStore';
 import { usePaymentStore } from '../../../../app/stores/usePaymentStore';
 import { usePOSHistory } from '../../hooks/usePOSHistory';
 import { usePOSTransactions } from '../../hooks/usePOSTransactions';
@@ -31,34 +30,6 @@ const HISTORY_PAGE_SIZE = DEFAULT_PAGE_SIZE;
  * second copy that drifted would name a receipt the user does not recognise.
  */
 const saleRef = (sale: Transaction) => `#${sale.id.replace('TRX-', '').slice(-8)}`;
-
-/**
- * What the confirmation names a custom order by.
- *
- * The customer, because that is how a job is thought about, plus the short
- * reference so it ties back to the row on screen — the Customer column shows
- * the name alone, so the reference is what tells two of the same customer's
- * jobs apart when a batch names several at once.
- */
-const orderLabel = (order: Order) => {
-  const ref = `#${order.id.replace('TRX-', '').slice(-8)}`;
-  return order.customer ? `${order.customer} (${ref})` : ref;
-};
-
-/**
- * One row the archive square will take off the list.
- *
- * The two kinds go through different endpoints — a receipt through
- * `POST /payments/transactions/:id/archive`, a custom order through
- * `POST /orders/:id/archive` — so the batch carries which is which rather than the
- * table re-deriving it from the id at archive time.
- */
-interface ArchivableRecord {
-  kind: 'receipt' | 'order';
-  id: string;
-  /** What the confirmation names it by. */
-  label: string;
-}
 
 interface RetailSalesTableProps {
   /**
@@ -98,9 +69,19 @@ interface RetailSalesTableProps {
  * It used to be `POSHistoryView`, rendered as the second half of a
  * Terminal/History toggle on `/pos`. The toggle is the thing the Boss liked; the
  * POS was the wrong place for it. Sales are a RECORD, and a record belongs with
- * the other records on the Orders page — next to the custom orders it shares a
- * customer, a date and a till with — not behind a switch on the screen you ring
- * the next sale up on.
+ * the other records on the Orders page — not behind a switch on the screen you
+ * ring the next sale up on.
+ *
+ * ### Receipts only — custom orders live in their own table
+ *
+ * This list once carried custom orders alongside the receipts, merged into one
+ * timeline. The Boss had them removed: a job already appears in the Custom
+ * Orders table, and a record showing up in two lists on one page reads as a
+ * duplication — the panel's first question, and a fair one. So this reads the
+ * till's transactions and nothing else. `usePOSHistory` still merges the two
+ * kinds, because the Archived view legitimately shows both kinds of archived
+ * record; here it is handed no orders at all, and the row-shaping conditionals
+ * that used to serve jobs are gone rather than left as dead branches.
  *
  * Self-contained rather than props-driven, which is the one place it departs
  * from how `POSHistoryView` was written. That component took fourteen props from
@@ -119,7 +100,7 @@ interface RetailSalesTableProps {
  *
  * ### Three actions, and every row has one
  *
- * The toolbar carries a square for each thing that can be done to a record in
+ * The toolbar carries a square for each thing that can be done to a receipt in
  * this list:
  *
  *  - **Void** reverses a sale — the stock goes back and the record stays, marked
@@ -128,13 +109,13 @@ interface RetailSalesTableProps {
  *    reverse on one that has already been voided. This is the "that was a
  *    mistake" action.
  *  - **Delete** erases a voided receipt for good. Offered for an
- *    already-voided walk-in receipt ONLY — never a live sale, never a custom
- *    order. This is the "that receipt has no use any more" action, the one the
- *    Boss asked for on top of voiding.
- *  - **Archive** takes the record off the list. Offered for **everything** — a
- *    receipt or a custom order, live or voided. It moves nothing: no stock is
- *    returned and no sale stops counting as revenue. This is the "clear out
- *    piled-up receipts" action, and it is the one the shop asked for.
+ *    already-voided walk-in receipt ONLY — never a live sale. This is the "that
+ *    receipt has no use any more" action, the one the Boss asked for on top of
+ *    voiding.
+ *  - **Archive** takes the receipt off the list. Offered for every row, live or
+ *    voided. It moves nothing: no stock is returned and no sale stops counting
+ *    as revenue. This is the "clear out piled-up receipts" action, and it is the
+ *    one the shop asked for.
  *
  * So every row is tickable, and the archive square acts on whatever is ticked.
  * The void and delete squares each narrow to their own half of the selection,
@@ -153,7 +134,6 @@ interface RetailSalesTableProps {
  */
 export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRefresh, isRefreshing = false }: RetailSalesTableProps) {
   const { items: inventory } = useInventory();
-  const { orders, archiveOrder } = useOrders();
   const { transactions, error: transactionError, voidTransaction, deleteTransaction, archiveTransaction } = usePOSTransactions({ inventory });
   /** Every piece of paper this list can reopen, frozen at the moment of sale. */
   const receipts = usePOSReceipts();
@@ -161,7 +141,15 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
   const [historyPage, setHistoryPage] = useState(1);
   const history = usePOSHistory({
     transactions,
-    orders,
+    /*
+      No orders, deliberately. `usePOSHistory` still merges both kinds because
+      the Archived view legitimately shows them together, but a custom order
+      has its own table on this very page — the Boss had it taken out of this
+      list so a job never appears in two places at once. The rows that come
+      back are therefore all `source: 'trx'`, and every row-shaping branch
+      below reads that as a fact rather than defending against the other kind.
+    */
+    orders: [],
     inventory,
     page: historyPage,
     pageSize: HISTORY_PAGE_SIZE,
@@ -169,7 +157,7 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
 
   const selection = useRowSelection(
     useMemo(
-      () => history.selectableRows.map((row) => (row.source === 'trx' ? row.trx!.id : row.order!.id)),
+      () => history.selectableRows.map((row) => row.trx!.id),
       [history.selectableRows],
     ),
   );
@@ -180,7 +168,7 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
    *  `transactionError`, which reports a load/void failure generically. */
   const [voidError, setVoidError] = useState<string | null>(null);
 
-  const [recordsToArchive, setRecordsToArchive] = useState<ArchivableRecord[]>([]);
+  const [receiptsToArchive, setReceiptsToArchive] = useState<Transaction[]>([]);
   const [isArchiving, setIsArchiving] = useState(false);
   /** Which of a batch could not be archived, and are therefore still in the list. */
   const [archiveError, setArchiveError] = useState<string | null>(null);
@@ -200,31 +188,25 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
    * delete square takes all of it.
    */
   const selectedCompleted = history.filteredRows
-    .filter((row) => row.source === 'trx' && row.status === 'completed' && selection.selectedIds.has(row.trx!.id))
+    .filter((row) => row.status === 'completed' && selection.selectedIds.has(row.trx!.id))
     .map((row) => row.trx!);
 
-  /** Every ticked row, tagged with the endpoint that will archive it. */
-  const selectedArchivable: ArchivableRecord[] = history.filteredRows
-    .filter((row) => selection.selectedIds.has(row.source === 'trx' ? row.trx!.id : row.order!.id))
-    .map((row) =>
-      row.source === 'trx'
-        ? { kind: 'receipt' as const, id: row.trx!.id, label: saleRef(row.trx!) }
-        : { kind: 'order' as const, id: row.order!.id, label: orderLabel(row.order!) },
-    );
+  /** Every ticked receipt — the archive square acts on all of them. */
+  const selectedArchivable: Transaction[] = history.filteredRows
+    .filter((row) => selection.selectedIds.has(row.trx!.id))
+    .map((row) => row.trx!);
 
   /**
    * The ticked voided receipts — the only rows the delete square will take.
    *
-   * Narrowed two ways, the same way `selectedCompleted` is: to walk-in
-   * receipts (`source === 'trx'`, so a custom order in this list is never
-   * offered for erasure — it has its own delete in the custom orders table)
-   * and to `voided` rows only, because a live sale must be reversed before it
-   * can be erased and this square deliberately refuses to be the thing that
-   * reverses it. A mixed selection therefore deletes its voided receipts and
-   * leaves the rest for the square that owns them.
+   * `voided` only, because a live sale must be reversed before it can be
+   * erased and this square deliberately refuses to be the thing that reverses
+   * it. A mixed selection therefore deletes its voided receipts and leaves the
+   * rest for the square that owns them. (Every row here is a walk-in receipt —
+   * custom orders live in their own table — so there is no kind to narrow by.)
    */
   const selectedVoidedReceipts = history.filteredRows
-    .filter((row) => row.source === 'trx' && row.status === 'voided' && selection.selectedIds.has(row.trx!.id))
+    .filter((row) => row.status === 'voided' && selection.selectedIds.has(row.trx!.id))
     .map((row) => row.trx!);
 
   // A new search term is a new result set, so go back to its first page. The
@@ -291,44 +273,43 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
   };
 
   /**
-   * Captures the ticked records and opens the archive confirmation.
+   * Captures the ticked receipts and opens the archive confirmation.
    *
    * Snapshotted for the same reason the void batch is: the list can refresh
-   * underneath an open dialog, and the dialog has to name the records that were
+   * underneath an open dialog, and the dialog has to name the receipts that were
    * actually ticked.
    */
   const openArchiveConfirm = () => {
     if (selectedArchivable.length === 0) return;
-    setRecordsToArchive(selectedArchivable);
+    setReceiptsToArchive(selectedArchivable);
   };
 
   /**
-   * Takes every record named in the confirmation off the list, one at a time.
+   * Takes every receipt named in the confirmation off the list, one at a time.
    *
-   * Each endpoint is single-row and a bulk route would be a backend change this
-   * screen does not need, so the loop dispatches by kind.
+   * The endpoint is single-row and a bulk route would be a backend change this
+   * screen does not need.
    *
-   * This loop can see its own failures, unlike the void one: both actions reject
-   * per row rather than reporting through a store, so the records that survived
+   * This loop can see its own failures, unlike the void one: archiving rejects
+   * per row rather than reporting through a store, so the receipts that survived
    * are known here rather than inferred from a re-read. That is what lets the
    * message name them, and a partial failure leave the user able to retry just
    * the ones still on screen.
    */
   const confirmArchiveSelected = async () => {
-    if (recordsToArchive.length === 0 || isArchiving) return;
-    const targets = recordsToArchive;
+    if (receiptsToArchive.length === 0 || isArchiving) return;
+    const targets = receiptsToArchive;
     setArchiveError(null);
     setIsArchiving(true);
     const failed: string[] = [];
     try {
-      for (const record of targets) {
+      for (const sale of targets) {
         try {
-          if (record.kind === 'receipt') await archiveTransaction(record.id);
-          else await archiveOrder(record.id);
+          await archiveTransaction(sale.id);
         } catch {
           // Named the way the dialog named it, so the user can find the row that
           // is still there.
-          failed.push(record.label);
+          failed.push(saleRef(sale));
         }
       }
     } finally {
@@ -336,7 +317,7 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
       // a dialog that never goes away.
       setIsArchiving(false);
     }
-    setRecordsToArchive([]);
+    setReceiptsToArchive([]);
     selection.clear();
 
     if (failed.length > 0) {
@@ -496,15 +477,15 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
             </Button>
             {/*
               The archive control, and the table's way of clearing out piled-up
-              records. It lights up for ANY ticked row — a receipt or a custom
-              order, live or voided — because archiving works the same for every
-              kind: the row leaves the list and nothing else moves.
+              receipts. It lights up for ANY ticked row — live or voided —
+              because archiving works the same for every receipt: the row leaves
+              the list and nothing else moves.
 
-              It deliberately does NOT reverse a sale or release an order's stock.
-              Deleting did, and that is wrong for the record this control exists
-              for: an old receipt whose goods went out months ago. Returning that
-              stock would overstate what is on the shelf, and removing the sale
-              outright would drop it out of revenue.
+              It deliberately does NOT reverse a sale. Deleting did, and that is
+              wrong for the record this control exists for: an old receipt whose
+              goods went out months ago. Returning that stock would overstate
+              what is on the shelf, and removing the sale outright would drop it
+              out of revenue.
             */}
             <Button
               type="button"
@@ -591,24 +572,24 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
                 </TableHeader>
                 <TableBody>
                   {history.filteredRows.map((row) => {
-                    const trx = row.source === 'trx' ? row.trx! : history.orderToHistoryTransaction(row.order!);
-                    const key = row.source === 'trx' ? row.trx!.id : row.order!.id;
-                    const refDisplay = row.source === 'trx' ? saleRef(row.trx!) : row.order!.id;
+                    const trx = row.trx!;
+                    const key = row.trx!.id;
+                    const refDisplay = saleRef(row.trx!);
                     /*
-                     * Every row is tickable, because everything here can be
-                     * deleted — a receipt, a job, whatever state it is in. The
-                     * status only decides two things the row itself shows: whether
-                     * it is marked "Voided", and (through `selectedCompleted`)
-                     * whether a tick can ALSO be used for a reversal.
+                     * Every row is tickable, because every receipt here can be
+                     * archived, whatever state it is in. The status only decides
+                     * two things the row itself shows: whether it is marked
+                     * "Voided", and (through `selectedCompleted`) whether a tick
+                     * can ALSO be used for a reversal.
                      */
-                    const isVoided = row.source === 'trx' && row.status === 'voided';
+                    const isVoided = row.status === 'voided';
                     /*
                       Built once each and handed to both the cell and its tooltip,
                       so what the tooltip completes is exactly what the row shows.
                     */
                     const units = trx.items.reduce((acc, curr) => acc + curr.qty, 0);
                     const itemsText = `${units} Units`;
-                    const methodText = row.source === 'trx' ? row.trx!.paymentMethod : 'Order';
+                    const methodText = row.trx!.paymentMethod;
                     const totalText = `₱${trx.total.toFixed(2)}`;
                     /*
                       A blank customer is a walk-in, not a missing value: the
@@ -735,15 +716,6 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
             <div className="space-y-1 border-t pt-3 text-2xs text-ink-gray-6">
               <div className="flex justify-between"><span>Subtotal</span><span className="tabular-nums">₱{history.selectedTransaction.subtotal.toFixed(2)}</span></div>
               {(history.selectedTransaction.discount ?? 0) > 0 && <div className="flex justify-between"><span>Discount</span><span className="tabular-nums">−₱{(history.selectedTransaction.discount ?? 0).toFixed(2)}</span></div>}
-              {/*
-                A custom-order row carries the printing charge it was rung up
-                with. Shown here so the panel's figures add up — the row's
-                subtotal is the items value, and this is what sits between it
-                and the total.
-              */}
-              {(history.selectedTransaction.printingCost ?? 0) > 0 && (
-                <div className="flex justify-between"><span>Printing cost</span><span className="tabular-nums">+₱{(history.selectedTransaction.printingCost ?? 0).toFixed(2)}</span></div>
-              )}
               <div className="flex justify-between"><span>VAT ({history.selectedTransaction.vatRatePercent ?? 12}%)</span><span className="tabular-nums">₱{history.selectedTransaction.tax.toFixed(2)}</span></div>
               <div className="mt-2 flex items-center justify-between border-t pt-2">
                 <span className="text-2xs font-regular text-ink-gray-8">Total Amount</span>
@@ -771,7 +743,7 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
                   history.selectTransaction(null);
                 }}
               >
-                {history.selectedTransaction.paymentMethod === 'Custom Order' ? 'View Order Summary' : 'View Receipt'}
+                View Receipt
               </Button>
               <Button type="button" fullWidth onClick={() => history.selectTransaction(null)}>Done</Button>
             </div>
@@ -819,10 +791,10 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
         at a button that did not exist.
       */}
       <DeleteConfirmModal
-        isOpen={recordsToArchive.length > 0}
-        itemLabels={recordsToArchive.map((record) => record.label)}
+        isOpen={receiptsToArchive.length > 0}
+        itemLabels={receiptsToArchive.map(saleRef)}
         isBusy={isArchiving}
-        onClose={() => setRecordsToArchive([])}
+        onClose={() => setReceiptsToArchive([])}
         onConfirm={confirmArchiveSelected}
         title="Confirm Archive"
         verb="archive"
