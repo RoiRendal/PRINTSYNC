@@ -1,0 +1,317 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import OrderDetailPage from './OrderDetailPage';
+import { makeOrder } from '../../../test/fixtures';
+import type { Order } from '../types';
+
+/*
+ * The order's own record, at its own address.
+ *
+ * The dialog's suites pin the console's rules — the edit gate, the change note,
+ * the per-line process. Those behaviours now live on this page, so their tests
+ * came with them: what is new here is the address itself, which is what the
+ * first block is about.
+ */
+
+const h = vi.hoisted(() => {
+  const refreshOrder = vi.fn();
+  const updateOrder = vi.fn();
+  const refresh = vi.fn();
+  const orders: unknown[] = [];
+  /*
+   * What the payments client answers. Held outside the `vi.mock` factory so a
+   * test can decide what a recorded payment returns and what the history holds.
+   *
+   * PLAIN functions in the factory, never `vi.fn()`: the runner sets
+   * `restoreMocks`, which resets a factory's mocks before every test — a `list`
+   * that then resolved to `undefined` would make the panel's own `.then` throw.
+   */
+  const paymentsList = vi.fn<() => Promise<unknown[]>>(() => Promise.resolve([]));
+  const paymentsCreate = vi.fn<() => Promise<unknown>>(() => Promise.resolve({}));
+  return { refreshOrder, updateOrder, refresh, orders, paymentsList, paymentsCreate };
+});
+
+vi.mock('../../../app/stores/useOrderStore', () => ({
+  useOrders: () => ({
+    orders: h.orders,
+    total: 0,
+    page: 1,
+    limit: 20,
+    isLoading: false,
+    error: null,
+    refresh: h.refresh,
+    goToPage: vi.fn(),
+    updateOrder: h.updateOrder,
+    deleteOrder: vi.fn(),
+    refreshOrder: h.refreshOrder,
+    setFilters: vi.fn(),
+  }),
+}));
+
+vi.mock('../../../app/providers/BusinessBrandingProvider', () => ({
+  useBusinessBranding: () => ({
+    businessDisplayName: 'PrintSync',
+    businessLogoUrl: '',
+    currencySymbol: '₱',
+    vatRate: 12,
+    brandingError: null,
+    setBusinessDisplayName: vi.fn(),
+    uploadBusinessLogo: vi.fn(),
+    setVatRate: vi.fn(),
+    setCurrencySymbol: vi.fn(),
+  }),
+}));
+
+vi.mock('../api/orderPaymentsApi', () => ({
+  orderPaymentsApi: {
+    list: () => h.paymentsList(),
+    create: () => h.paymentsCreate(),
+  },
+}));
+
+vi.mock('../../../app/stores/useDesignStore', () => ({
+  useDesigns: () => ({ designs: [] }),
+}));
+
+vi.mock('../../../app/stores/useInventoryStore', () => ({
+  useInventory: () => ({ items: [] }),
+}));
+
+/** What the record the address names resolves to. */
+const ORDER = makeOrder({
+  id: 'ORD-0007',
+  customer: 'Juan dela Cruz',
+  item: 'Jersey (Home), Jersey (Away)',
+  quantity: 2,
+  status: 'In Production',
+  date: '2026-10-18',
+  dueDate: '2026-10-24',
+  notes: 'Names on the back, heat-pressed.',
+  isCustom: true,
+  amount: 2300,
+  totalPaid: 1000,
+  balanceDue: 1300,
+  lineItems: [
+    { name: 'Jersey (Home)', quantity: 1, unitPrice: 1000, printType: 'sublimation' },
+    { name: 'Jersey (Away)', quantity: 1, unitPrice: 1000 },
+  ],
+});
+
+function renderPage(state?: Record<string, unknown>) {
+  return render(
+    <MemoryRouter initialEntries={[{ pathname: '/orders/ORD-0007', state }]}>
+      <Routes>
+        <Route path="/orders/:orderId" element={<OrderDetailPage />} />
+        <Route path="/pos" element={<p>the till</p>} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+beforeEach(() => {
+  h.orders.length = 0;
+  h.refreshOrder.mockReset();
+  h.updateOrder.mockReset();
+  h.refresh.mockReset();
+  h.paymentsList.mockReset();
+  h.paymentsList.mockImplementation(() => Promise.resolve([]));
+  h.paymentsCreate.mockReset();
+  h.paymentsCreate.mockImplementation(() => Promise.resolve({}));
+});
+
+describe('OrderDetailPage — the address is the record', () => {
+  it('reads the order the address names and shows it in full', async () => {
+    h.refreshOrder.mockResolvedValue(ORDER);
+
+    renderPage();
+
+    // The header: who the job is for, which job it is, and where it stands.
+    expect(await screen.findByRole('heading', { name: 'Juan dela Cruz' })).toBeInTheDocument();
+    expect(screen.getByText('#ORD-0007')).toBeInTheDocument();
+    // Two: the header chip and the one beside the progress bar — the phase is
+    // said twice on purpose, and neither may carry a hue (pinned below).
+    expect(screen.getAllByText('In Production')).toHaveLength(2);
+    expect(screen.getByText(/Order date 2026-10-18/)).toBeInTheDocument();
+    expect(screen.getByText(/Due 2026-10-24/)).toBeInTheDocument();
+
+    // The specifications, including a line's own printing process under its name.
+    expect(screen.getByRole('button', { name: /Jersey \(Home\)/ })).toHaveTextContent('Sublimation');
+    expect(screen.getByRole('button', { name: /Jersey \(Away\)/ })).not.toHaveTextContent('Sublimation');
+    expect(screen.getByText('2 Units')).toBeInTheDocument();
+    expect(screen.getByText('₱2300.00')).toBeInTheDocument(); // Total Value
+    expect(screen.getByText('₱1000.00')).toBeInTheDocument(); // Total Paid
+    expect(screen.getByText('₱1300.00')).toBeInTheDocument(); // Balance Due
+
+    // The notes the shop floor needs.
+    expect(screen.getByText('“Names on the back, heat-pressed.”')).toBeInTheDocument();
+
+    // The work phase card, with the phase said once and coloured nowhere.
+    expect(screen.getByRole('button', { name: 'Print Job Ticket' })).toBeEnabled();
+
+    expect(h.refreshOrder).toHaveBeenCalledWith('ORD-0007');
+  });
+
+  it('paints from the list when the row is there, without waiting', async () => {
+    h.orders.push(ORDER);
+    let release: (order: Order) => void = () => {};
+    h.refreshOrder.mockReturnValue(new Promise<Order>((resolve) => { release = resolve; }));
+
+    renderPage();
+
+    // The name is on screen before the server has answered.
+    expect(screen.getByRole('heading', { name: 'Juan dela Cruz' })).toBeInTheDocument();
+    release(ORDER);
+    await screen.findByText('₱2300.00');
+  });
+
+  it('names the record it could not read, and offers the way back', async () => {
+    h.refreshOrder.mockRejectedValue(new Error('404'));
+
+    renderPage();
+
+    expect(await screen.findByText('That order could not be found.')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Juan dela Cruz' })).not.toBeInTheDocument();
+  });
+
+  it('returns to the list the reader came from, filters included', async () => {
+    h.refreshOrder.mockResolvedValue(ORDER);
+
+    renderPage({ from: '/orders?status=Pending&view=custom' });
+
+    const back = await screen.findByRole('link', { name: 'Back to Orders' });
+    expect(back).toHaveAttribute('href', '/orders?status=Pending&view=custom');
+  });
+
+  it('returns to the list itself when the address was deep-linked', async () => {
+    h.refreshOrder.mockResolvedValue(ORDER);
+
+    renderPage();
+
+    const back = await screen.findByRole('link', { name: 'Back to Orders' });
+    expect(back).toHaveAttribute('href', '/orders');
+  });
+});
+
+describe('OrderDetailPage — the phase carries no colour', () => {
+  const PHASES: Order['status'][] = [
+    'Pending',
+    'In Production',
+    'Designing',
+    'Ready for Pickup',
+    'Delivered',
+    'Completed',
+  ];
+  const HUE = /green|red|orange|purple|amber|violet|yellow/;
+
+  it.each<Order['status']>(PHASES)('draws %s with no hue at all', async (status) => {
+    h.refreshOrder.mockResolvedValue({ ...ORDER, status });
+    renderPage();
+
+    await screen.findByRole('heading', { name: 'Juan dela Cruz' });
+    for (const chip of screen.getAllByText(status)) {
+      expect(chip.className).not.toMatch(HUE);
+    }
+  });
+});
+
+describe('OrderDetailPage — Edit Order is the till, and only for Pending', () => {
+  it('leaves Edit available while the order is still Pending', async () => {
+    h.refreshOrder.mockResolvedValue({ ...ORDER, status: 'Pending' });
+    renderPage();
+
+    expect(await screen.findByRole('button', { name: 'Edit Order' })).toBeEnabled();
+  });
+
+  it.each<Order['status']>(['In Production', 'Designing', 'Ready for Pickup', 'Delivered', 'Completed'])(
+    'locks Edit once the order is %s',
+    async (status) => {
+      h.refreshOrder.mockResolvedValue({ ...ORDER, status });
+      renderPage();
+
+      const edit = await screen.findByRole('button', { name: 'Edit Order' });
+      expect(edit).toBeDisabled();
+      // The reason is stated on the title — the same place the list tables' delete
+      // control puts it, for a button that cannot be pressed.
+      expect(edit).toHaveAttribute('title', expect.stringContaining('Only Pending orders can be edited'));
+    },
+  );
+
+  it('hands the till this page as the place to come back to', async () => {
+    h.refreshOrder.mockResolvedValue({ ...ORDER, status: 'Pending' });
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Order' }));
+
+    // Leaving for the till means the reader arrives there; the assertion is the
+    // navigation itself, not a callback.
+    expect(await screen.findByText('the till')).toBeInTheDocument();
+  });
+});
+
+describe('OrderDetailPage — the payments behind the figures', () => {
+  it('says nothing when the amount tendered is exactly the balance', async () => {
+    h.refreshOrder.mockResolvedValue(ORDER);
+    renderPage();
+    await screen.findByText('No payments recorded yet.');
+
+    fireEvent.change(screen.getByPlaceholderText('Amount tendered'), { target: { value: '1300' } });
+
+    expect(screen.queryByText(/change goes back/i)).not.toBeInTheDocument();
+  });
+
+  it('states the change before the payment is recorded, and does not call it an error', async () => {
+    h.refreshOrder.mockResolvedValue(ORDER);
+    renderPage();
+    await screen.findByText('No payments recorded yet.');
+
+    fireEvent.change(screen.getByPlaceholderText('Amount tendered'), { target: { value: '1500' } });
+
+    const notice = screen.getByText(/change goes back/i);
+    expect(notice.textContent).toContain('1300.00');
+    expect(notice.textContent).toContain('200.00');
+  });
+
+  it('measures the change against what is still owed, not the order total', async () => {
+    // A ₱2,300 order with ₱1,000 already paid: ₱1,300 is owed, so a ₱2,500 tender
+    // gives back ₱1,200. Comparing with the order total would say ₱200 and leave
+    // a phantom unpaid balance behind.
+    h.refreshOrder.mockResolvedValue(ORDER);
+    renderPage();
+    await screen.findByText('No payments recorded yet.');
+
+    fireEvent.change(screen.getByPlaceholderText('Amount tendered'), { target: { value: '2500' } });
+
+    const notice = screen.getByText(/change goes back/i);
+    expect(notice.textContent).toContain('1300.00');
+    expect(notice.textContent).toContain('1200.00');
+  });
+
+  it('closes the payment form once nothing is owed', async () => {
+    h.refreshOrder.mockResolvedValue({ ...ORDER, balanceDue: 0, totalPaid: 2300 });
+    renderPage();
+
+    expect(await screen.findByRole('button', { name: 'Record Payment' })).toBeDisabled();
+    expect(screen.getByText('This order is paid in full.')).toBeInTheDocument();
+  });
+
+  it('moves Total Paid and Balance Due the moment the payment is recorded', async () => {
+    const settled = { ...ORDER, totalPaid: 2300, balanceDue: 0 };
+    /*
+     * The first read is the order as it stands; every read after the write is
+     * the settled record. That is the page's contract with the panel: record,
+     * then re-read, then show the figures the server now holds.
+     */
+    h.refreshOrder.mockResolvedValueOnce(ORDER);
+    h.refreshOrder.mockResolvedValue(settled);
+
+    renderPage();
+    await screen.findByText('₱1300.00');
+
+    fireEvent.change(screen.getByPlaceholderText('Amount tendered'), { target: { value: '1300' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Record Payment' }));
+
+    expect(await screen.findByText('₱0.00')).toBeInTheDocument();
+    expect(screen.queryByText('₱1300.00')).not.toBeInTheDocument();
+  });
+});

@@ -4,21 +4,19 @@ import { ErrorState } from '../../../shared/components/feedback/ErrorState';
 import { TableSkeleton } from '../../../shared/components/feedback/TableSkeleton';
 import { InlineAlert } from '../../../shared/components/feedback/InlineAlert';
 import { DeleteConfirmModal, Pagination } from '../../../shared/components/ui';
-import { ApiError } from '../../../shared/api/errors';
 import { useRowSelection } from '../../../shared/hooks/useRowSelection';
 import { OrderDetailModal } from '../components/orders/OrderDetailModal';
 import { OrdersTable } from '../components/orders/OrdersTable';
 import { ArchivedRecordsTable } from '../components/orders/ArchivedRecordsTable';
 import { RetailSalesTable } from '../components/orders/RetailSalesTable';
-import { readOrderConflict } from '../api/ordersApi';
+import { useOrderPhaseAdvance } from '../hooks/useOrderPhaseAdvance';
 import { useOrderFilters } from '../hooks/useOrderFilters';
 import { useOrders } from '../../../app/stores/useOrderStore';
 import { useUrlFilter } from '../../../shared/hooks/useUrlFilter';
 import type { Order, OrderStatus } from '../types';
-import { workPhases } from '../components/orders/PhaseProgress';
 
 export default function Orders() {
-  const { orders, total, page, limit, isLoading, error, refresh, goToPage, updateOrder, deleteOrder, refreshOrder, setFilters } = useOrders();
+  const { orders, total, page, limit, isLoading, error, refresh, goToPage, deleteOrder, refreshOrder, setFilters } = useOrders();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchTerm, setSearchTerm] = useState('');
@@ -40,9 +38,15 @@ export default function Orders() {
   const [dateTo, setDateTo] = useState('');
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
-  const [pendingOrderIds, setPendingOrderIds] = useState<ReadonlySet<string>>(() => new Set());
   const [ordersToDelete, setOrdersToDelete] = useState<Order[]>([]);
   const [isDeleting, setIsDeleting] = useState(false);
+  /*
+   * The phase move itself — the version token, the in-flight guard, the conflict
+   * sentence — lives in the hook so the order's page and this dialog can share
+   * one implementation of it. What stays here is this page's version: keeping
+   * the open dialog in step with the move that was just made.
+   */
+  const { advance: advanceOrderPhase, pendingOrderIds, error: phaseError, dismissError: dismissPhaseError } = useOrderPhaseAdvance();
 
   /*
    * Keep the server-side filter in step with the URL. Keyed on `statusParam`
@@ -114,58 +118,18 @@ export default function Orders() {
    */
   const selection = useRowSelection(useMemo(() => filteredOrders.map((order) => order.id), [filteredOrders]));
 
-  const markPending = (id: string, pending: boolean) =>
-    setPendingOrderIds((previous) => {
-      const next = new Set(previous);
-      if (pending) next.add(id);
-      else next.delete(id);
-      return next;
-    });
-
+  /**
+   * Moves the order one phase along and keeps the open dialog in step.
+   *
+   * The write and its conflict handling are `useOrderPhaseAdvance`'s job; this is
+   * the list's half — the dialog renders from `selectedOrder`, a copy taken when
+   * the row was opened, so a move made from it has to be written back or the
+   * phase on screen stays the one from before.
+   */
   const updateOrderStatusByStep = async (order: Order, direction: -1 | 1) => {
-    const currentIndex = workPhases.indexOf(order.status);
-    if (currentIndex < 0) return;
-    const nextIndex = Math.max(0, Math.min(workPhases.length - 1, currentIndex + direction));
-    if (nextIndex === currentIndex) return;
-    const nextStatus = workPhases[nextIndex];
-    if (!nextStatus) return;
-
-    /*
-     * The board applies this move the moment it is clicked, which makes a second
-     * click on the same row much more tempting than it was when the row sat
-     * unchanged until the server answered. A second click would send the same
-     * `updatedAt` version twice, so the server would refuse the second write and
-     * the board would report a conflict against the user's own first click.
-     * Dropping the repeat while one is in flight is what prevents that.
-     */
-    if (pendingOrderIds.has(order.id)) return;
-    markPending(order.id, true);
-
-    try {
-      // `order.updatedAt` is the version this board is showing. Sending it means
-      // a phase change cannot land on top of an edit someone else made while
-      // this row was on screen.
-      await updateOrder(order.id, { status: nextStatus }, order.updatedAt);
-      setStatusError(null);
-      const refreshed = await refreshOrder(order.id);
-      if (selectedOrder?.id === order.id) setSelectedOrder(refreshed);
-    } catch (updateError) {
-      // Worth saying out loud rather than only logging: the row the user clicked
-      // was out of date, so their change was not applied — and now that the board
-      // moves optimistically, the card visibly springs back, which needs the
-      // reason attached to it.
-      setStatusError(
-        readOrderConflict(updateError)
-          ? `Someone else changed ${order.customer}'s order first, so this move was not applied. The board has been refreshed — check the current phase and try again.`
-          : updateError instanceof ApiError
-            ? updateError.message
-            : 'The order status could not be updated.',
-      );
-      // Show the other person's version rather than leaving stale phases on screen.
-      await refresh();
-    } finally {
-      markPending(order.id, false);
-    }
+    setStatusError(null);
+    const refreshed = await advanceOrderPhase(order, direction);
+    if (refreshed && selectedOrder?.id === order.id) setSelectedOrder(refreshed);
   };
 
   /**
@@ -221,6 +185,19 @@ export default function Orders() {
         `${failed.length} of ${targets.length} orders could not be deleted: ${failed.join(', ')}. The rest were removed.`,
       );
     }
+  };
+
+  /**
+   * The whole record, on its own page.
+   *
+   * The list's own URL travels with the navigation — filters included — so the
+   * page's "Back to Orders" lands on the list the reader was working in rather
+   * than on a bare `/orders`.
+   */
+  const handleSeeFull = (order: Order) => {
+    navigate(`/orders/${order.id}`, {
+      state: { from: `${location.pathname}${location.search}` },
+    });
   };
 
   const handleEditOrder = (order: Order) => {
@@ -287,6 +264,17 @@ export default function Orders() {
    */
   const activeView = isArchived ? 'archived' : isRetail ? 'retail' : 'custom';
 
+  /*
+   * One line for the page's own sentences (a failed delete, an order that could
+   * not be reopened) and the hook's (a refused phase move): whichever is live is
+   * shown, so the two sources cannot stack two banners over one table.
+   */
+  const statusMessage = phaseError ?? statusError;
+  const dismissStatusMessage = () => {
+    setStatusError(null);
+    dismissPhaseError();
+  };
+
   return (
     <div className="space-y-5">
       {/*
@@ -328,7 +316,7 @@ export default function Orders() {
         />
       ) : (
         <>
-          {statusError && <InlineAlert message={statusError} onDismiss={() => setStatusError(null)} />}
+          {statusMessage && <InlineAlert message={statusMessage} onDismiss={dismissStatusMessage} />}
 
           {/* 6 data columns — Order ID through Balance — plus the select column. */}
           {/*
@@ -390,6 +378,7 @@ export default function Orders() {
                 onEditOrder={handleEditOrder}
                 onAdvancePhase={updateOrderStatusByStep}
                 onRefreshOrder={refreshSelectedOrder}
+                onSeeFull={handleSeeFull}
               />
 
               <DeleteConfirmModal

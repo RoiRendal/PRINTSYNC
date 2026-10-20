@@ -19,6 +19,7 @@ const AnalyticsForecast = lazy(() => import('../features/analytics/pages/Forecas
 const InsightHistory = lazy(() => import('../features/analytics/pages/InsightHistoryPage'));
 const UserManagement = lazy(() => import('../features/users/pages/UserManagementPage'));
 const Orders = lazy(() => import('../features/orders/pages/OrdersPage'));
+const OrderDetail = lazy(() => import('../features/orders/pages/OrderDetailPage'));
 const Settings = lazy(() => import('../features/settings/pages/SettingsPage'));
 const Customers = lazy(() => import('../features/customers/pages/CustomersPage'));
 const AuditLog = lazy(() => import('../features/audit/pages/AuditLogPage'));
@@ -103,6 +104,17 @@ export default function App() {
                 }
               />
               <Route path="/orders" element={<RequirePageAccess><Orders /></RequirePageAccess>} />
+              {/*
+                The order's own record, at an address of its own — where the
+                dialog's "See Full Details" goes, and the only surface that can
+                be deep-linked. A child of `/orders`, so it inherits the same
+                guard through `getNavItem`'s parent lookup: no second grant, and
+                no NAV_ITEMS entry, because a sub-page gets no row of its own.
+                `navigation.ts` names the toolbar through a pattern for exactly
+                this reason — a dynamic route the exact-match map missed would
+                silently name the screen "Dashboard".
+              */}
+              <Route path="/orders/:orderId" element={<RequirePageAccess><OrderDetail /></RequirePageAccess>} />
               <Route path="/inventory" element={<RequirePageAccess><Inventory /></RequirePageAccess>} />
               <Route path="/pos" element={<RequirePageAccess><POS /></RequirePageAccess>} />
               {/*
