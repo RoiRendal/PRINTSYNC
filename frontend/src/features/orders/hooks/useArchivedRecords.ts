@@ -47,6 +47,18 @@ export interface ArchivedRecordsController {
    * come back.
    */
   restoreRecord: (record: RestorableRecord) => Promise<void>;
+  /**
+   * Erases a voided receipt from the archive for good, and rejects if the
+   * server refuses.
+   *
+   * Rethrown rather than swallowed for the same reason `restoreRecord` is:
+   * the table erases in a loop and has to name the rows that survived.
+   *
+   * The archive re-reads on success — the row has left this list entirely.
+   * Nothing is announced, unlike a restore: a restore puts a record back on a
+   * live list somebody else owns, while an erased receipt lands on no list.
+   */
+  deleteReceipt: (id: string) => Promise<void>;
 }
 
 /**
@@ -113,10 +125,28 @@ export function useArchivedRecords(): ArchivedRecordsController {
     [load],
   );
 
+  /**
+   * Erases a receipt, then re-reads the archive.
+   *
+   * The re-read is what takes the row off this screen — the same reason
+   * `restoreRecord` re-reads, since both move a record out of the archive's
+   * own window. What it deliberately does NOT do is announce a change: a
+   * restore has to tell the live stores to pick the record up, while an
+   * erased receipt lands on no list at all, so the event would be a refetch
+   * for nothing.
+   */
+  const deleteReceipt = useCallback(
+    async (id: string) => {
+      await paymentsApi.remove(id);
+      await load();
+    },
+    [load],
+  );
+
   const transactions = useMemo(
     () => rawTransactions.map((transaction) => mapPaymentTransaction(transaction, inventory)),
     [rawTransactions, inventory],
   );
 
-  return { transactions, orders, isLoading, error, refresh: load, restoreRecord };
+  return { transactions, orders, isLoading, error, refresh: load, restoreRecord, deleteReceipt };
 }
