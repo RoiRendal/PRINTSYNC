@@ -30,7 +30,6 @@ async function renderModal(overrides: Partial<Order> = {}) {
       // rows — and the balance alert only fires — for a custom order.
       order={makeOrder({ isCustom: true, ...overrides })}
       onClose={vi.fn()}
-      onAdvancePhase={vi.fn()}
       onSeeFull={onSeeFull}
     />,
   );
@@ -184,10 +183,27 @@ describe('OrderDetailModal — the quick look stays a quick look', () => {
     // What it is worth and what is still owed.
     expect(screen.getByText('Total Value')).toBeInTheDocument();
     expect(screen.getByText('Balance Due')).toBeInTheDocument();
-    // Where it stands, and how to move it.
+    // Where it stands in production.
     expect(screen.getByText('Update Work Phase')).toBeInTheDocument();
     // And the way to the rest of the record.
     expect(screen.getByRole('button', { name: 'See Full Details' })).toBeEnabled();
+  });
+
+  /*
+   * The Boss's call (2026-10-20): the phase card reads as a fact here.
+   *
+   * The dialog is a glance, so the card shows the progress bar and the phase
+   * words and nothing that can move them. The arrows live on the order's page —
+   * pinned from the other side in `OrderDetailPage.test.tsx`, because a control
+   * that quietly disappears from both surfaces is the failure this pair exists
+   * to catch.
+   */
+  it('shows the phase but no arrows to move it', async () => {
+    await renderModal({ status: 'In Production' });
+
+    expect(screen.getByText('Update Work Phase')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Move to the previous phase' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Move to the next phase' })).not.toBeInTheDocument();
   });
 
   it('opens at the narrow width the Boss locked for the quick look', async () => {

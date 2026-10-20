@@ -9,7 +9,6 @@ import {
   DateField,
   SearchInput,
   Select,
-  Skeleton,
   StatusLabel,
   Table,
   TableBody,
@@ -131,13 +130,6 @@ interface OrdersTableProps {
   onDeleteSelected: () => void;
   /** Tick state, owned by the page. See `useRowSelection`. */
   selection: RowSelection;
-  /**
-   * Orders whose phase move has been sent but not yet answered. The row shows a
-   * small spinner beside the status while the write is in flight, so a slow save
-   * does not look like nothing is happening. Phase is now advanced only from the
-   * Order Production Detail modal, so this no longer guards an in-row click.
-   */
-  pendingOrderIds: ReadonlySet<string>;
   /** Rendered inside the card, below the table — the shared pagination control. */
   footer?: ReactNode;
 }
@@ -162,7 +154,6 @@ export function OrdersTable({
   isRefreshing = false,
   onDeleteSelected,
   selection,
-  pendingOrderIds,
   footer,
 }: OrdersTableProps) {
   const { currencySymbol } = useBusinessBranding();
@@ -378,7 +369,6 @@ export function OrdersTable({
               </TableHeader>
               <TableBody>
                 {orders.map((order) => {
-                  const isPending = pendingOrderIds.has(order.id);
                   const isCustom = isCustomOrder(order);
                   /*
                     The display strings are built once and handed to BOTH the cell
@@ -421,28 +411,11 @@ export function OrdersTable({
                               phase; see the note in `Badge.tsx`.
                             */
                             tone="neutral"
-                            className={isPending ? 'opacity-60' : undefined}
                           >
                             {order.status}
                           </StatusLabel>
-                          {/*
-                            The phase on screen has already moved — this says the server has not
-                            confirmed it yet. Without it, a slow write looks like nothing is happening.
-
-                            A SHAPE, not a spinner — see `CONVENTIONS.md`, "Loading states — a shape,
-                            never a spinner". It was a `LoaderCircle`, which could not even animate
-                            (the gate banned `animate-*` outright at the time), so it rendered as a
-                            frozen ring that read as a broken icon rather than as progress. The bar is the app's own
-                            `Skeleton`, in the slot the glyph occupied; the status text dims with it,
-                            so the pair reads "provisional" rather than "here is the new phase".
-                          */}
-                          {isPending && (
-                            <span role="status" aria-label="Saving phase change" className="inline-flex items-center">
-                              <Skeleton className="h-3.5 w-6 rounded-[4px]" />
-                            </span>
-                          )}
-                      </div>
-                    </TableCell>
+                        </div>
+                      </TableCell>
                     <TableCell className="text-right tabular-nums" title={cellTitle('Due Date', order.dueDate)}>
                       {order.dueDate ? (
                         new Date(order.dueDate) < new Date(new Date().toISOString().slice(0, 10)) && order.status !== 'Completed' && order.status !== 'Delivered' ? (

@@ -215,6 +215,32 @@ describe('OrderDetailPage — the phase carries no colour', () => {
   });
 });
 
+/*
+ * The page keeps the arrows.
+ *
+ * The dialog shows the phase as a fact (the Boss's call, 2026-10-20), so this is
+ * the only surface that can move a job along the board — and a control that
+ * vanished from BOTH screens would leave the board unadvanceable with nothing
+ * failing. The two suites pin the pair from either side.
+ */
+describe('OrderDetailPage — the phase can be moved here', () => {
+  it('offers both arrows', async () => {
+    h.refreshOrder.mockResolvedValue(ORDER);
+    renderPage();
+
+    expect(await screen.findByRole('button', { name: 'Move to the previous phase' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Move to the next phase' })).toBeEnabled();
+  });
+
+  it('disables the arrow that would leave the board', async () => {
+    h.refreshOrder.mockResolvedValue({ ...ORDER, status: 'Pending' });
+    renderPage();
+
+    // Nothing comes before Pending.
+    expect(await screen.findByRole('button', { name: 'Move to the previous phase' })).toBeDisabled();
+  });
+});
+
 describe('OrderDetailPage — Edit Order is the till, and only for Pending', () => {
   it('leaves Edit available while the order is still Pending', async () => {
     h.refreshOrder.mockResolvedValue({ ...ORDER, status: 'Pending' });

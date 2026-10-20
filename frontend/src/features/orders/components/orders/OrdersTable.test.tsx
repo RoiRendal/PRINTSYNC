@@ -78,7 +78,6 @@ function Harness({
       onRefresh={vi.fn()}
       onDeleteSelected={vi.fn()}
       selection={selection}
-      pendingOrderIds={new Set<string>()}
     />
   );
 }
