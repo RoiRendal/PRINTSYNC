@@ -14,11 +14,11 @@ repository, and every command can be run in front of the panel.
 
 | Suite | Files | Tests | Runtime | Runs |
 | --- | --- | --- | --- | --- |
-| Backend unit | 34 | **734** | ~25–35s | every push (CI) |
+| Backend unit | 34 | **740** | ~25–35s | every push (CI) |
 | Backend integration | 3 | **65** | ~70s | by hand, against a local Docker stack |
 | Frontend unit | 83 | **1,205** | ~47s | every push (CI) |
 | End-to-end (Playwright, chromium) | 2 | **3** | ~1 min | separate workflow (CI) |
-| **Total** | **122** | **2,007** | ~4 min for the two fast tiers | |
+| **Total** | **122** | **2,013** | ~4 min for the two fast tiers | |
 
 ```bash
 npm run test:fast          # types + unit + static gates, both workspaces
@@ -50,7 +50,7 @@ visibly breaks, no error is raised, and the damage is discovered later.
 | A weak password cannot be set, and one that is set actually works | an account created but locked out; or `password123` accepted | `passwordPolicy.test.ts`; `usersRoutes.test.ts` (the real route applies the rule, before the service is reached); `passwordAcceptance.test.ts` (a password the rule allows signs the new account in) |
 | A failure is described, not leaked | a database error surfaced as a user error, or vice versa | `customers.service.test.ts` ("reports a database failure as an outage, not a rejection"); `users.service.test.ts`; `checkoutErrors.test.ts` |
 | The screen does not show stale data after a write | a list that quietly refetches and drops a pending edit | `createListStore.test.ts` ("does not refetch while the cached page is still fresh", "forceRevalidate bypasses the staleTime window entirely") |
-| Analytics are branch-scoped, not silently truncated, and count every money source | a revenue figure that is quietly wrong — PostgREST stops at 1,000 rows, or custom-job payments are simply not counted | `analytics.test.ts` (the RPC is branch-scoped, staff vs head office, "reads are paged past PostgREST's 1,000-row cap" — payments page like receipts — and "adds custom-job payments to the bucket of the day they were received", "narrows each read to the branch, payments through the parent order"); `pagination.test.ts` |
+| Analytics count every money / demand source, branch-scoped, and never silently truncated | a revenue or demand figure that is quietly wrong — PostgREST stops at 1,000 rows, or custom-job money and materials are simply not counted | `analytics.test.ts` (revenue counts receipts **and** order payments; the payments read pages like the receipts read and stays branch-scoped through `order.branch_id`; "adds custom-job payments to the bucket of the day they were received"; product trends and the forecast count `order_items` — "adds a job line to the bucket of the day its order was taken", "lets a custom-only item trend like any other", "dates a job line in the period of its order, not its delivery", "skips a job line no inventory item was linked to"; "narrows each read to the branch: sales via transaction, jobs via order"); `pagination.test.ts` |
 | A live stream cannot deliver the wrong branch's change | a second shop's sale appearing on the first shop's screen | `eventsStreamBranch.test.ts` ("greets the client with its own branch, so a mis-scoped stream is visible", "does NOT deliver a change made in the other branch", "does not let a forged branch claim a foreign change") |
 | A shipped image's name matches its bytes | a mislabelled asset that only fails when something stops sniffing | `imagePolicy.test.ts` (the gate, and the URL allowlist that decides which stored strings may become an `<img src>`) |
 

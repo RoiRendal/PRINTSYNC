@@ -372,6 +372,42 @@ describe('sales timeline buckets are labelled for the period they cover', () => 
   });
 });
 
+describe('product trends count custom-job lines', () => {
+  beforeEach(() => {
+    // The zone is cached per branch in the module, so a case would otherwise
+    // inherit whatever the previous one resolved.
+    resetShopTimeZoneCache();
+  });
+
+  it('adds a job line to the bucket of the day its order was taken', async () => {
+    // The gap this closes: before 2026-10-21 these lines were read by nothing,
+    // so a product the shop sold mostly through jobs trended at zero.
+    const fake = createFakeSupabase()
+      .onTable('sales_transaction_items', {
+        data: [
+          { id: 'row-1', name: 'Jersey', quantity: 2, transaction: { total: 0, created_at: '2026-09-02T02:00:00.000Z' } },
+        ],
+      })
+      .onTable('order_items', {
+        data: [
+          { id: 'job-1', name: 'Jersey', quantity: 5, order: { created_at: '2026-09-02T04:00:00.000Z' } },
+          { id: 'job-2', name: 'Jersey', quantity: 3, order: { created_at: '2026-09-03T04:00:00.000Z' } },
+        ],
+      })
+      .onTable('business_settings', { data: { time_zone: 'UTC' } });
+
+    const trends = await getProductTrends(fake.client, RANGE, 'day', BRANCH_ID);
+
+    const perDay = new Map(
+      trends.buckets.map((bucket) => [bucket.label, bucket.items[0]?.quantity ?? 0]),
+    );
+    // Same product name, one demand series: the walk-in 2 plus the 5 cut for
+    // the job that was taken the same day.
+    assert.equal(perDay.get('2026-09-02'), 7);
+    assert.equal(perDay.get('2026-09-03'), 3);
+  });
+});
+
 /* ─────────────────────────────────────────────────────────────────────────────
  * From analyticsPaging.test.ts
  * ──────────────────────────────────────────────────────────────────────────── */
@@ -524,6 +560,7 @@ describe('analytics reads are paged past PostgREST\u2019s 1,000-row cap', () => 
           ],
         },
       )
+      .onTable('order_items', { data: [] })
       .onTable('business_settings', { data: { time_zone: 'UTC' } });
 
     const trends = await getProductTrends(fake.client, RANGE, 'day', BRANCH_ID);
@@ -554,6 +591,7 @@ describe('analytics reads are paged past PostgREST\u2019s 1,000-row cap', () => 
         },
         { data: [] },
       )
+      .onTable('order_items', { data: [] })
       .onTable('inventory_items', {
         data: [{ id: 'item-1', name: 'Tee', sku: 'T-1', stock: 0, reorder_level: 0, price: 100 }],
       })
@@ -568,11 +606,47 @@ describe('analytics reads are paged past PostgREST\u2019s 1,000-row cap', () => 
     );
   });
 
+  it('getInventoryForecast pages the custom-job demand read', async () => {
+    // A shop doing most of its work on custom jobs can hold more than 1,000
+    // order lines — the same silent cap, on the read that was added last.
+    const fake = createFakeSupabase()
+      .onTable('sales_transaction_items', { data: [] })
+      .queueTable(
+        'order_items',
+        {
+          data: fullPage((index) => ({
+            id: `row-${index}`,
+            inventory_item_id: 'item-1',
+            name: 'Tee',
+            quantity: 1,
+            unit_price: 100,
+            order: { created_at: '2026-09-01T00:00:00.000Z' },
+          })),
+        },
+        { data: [{ id: 'sentinel-row', inventory_item_id: 'item-1', name: 'Tee', quantity: 4242, unit_price: 100, order: { created_at: '2026-09-15T12:00:00.000Z' } }] },
+      )
+      .onTable('inventory_items', {
+        data: [{ id: 'item-1', name: 'Tee', sku: 'T-1', stock: 0, reorder_level: 0, price: 100 }],
+      })
+      .onTable('business_settings', { data: { time_zone: 'UTC' } });
+
+    const forecast = await getInventoryForecast(fake.client, RANGE, 30, BRANCH_ID);
+
+    assert.equal(fake.callsFor('order_items').length, 2);
+
+    // The sentinel is only reachable if page two was consumed: 1,000 on page
+    // one plus 4,242 on page two is 524.2 units/day over the 30-day range.
+    const tee = forecast.items.find((item) => item.sku === 'T-1');
+    assert.ok(tee, 'the item the job lines belong to must appear');
+    assert.equal(tee.avgDailyDemand, Math.round((5242 / 30) * 100) / 100);
+  });
+
   it('getInventoryForecast pages the inventory read', async () => {
     // The inventory read has no filter of its own, so it is the one most likely to
     // cross the cap unnoticed as line items are added.
     const fake = createFakeSupabase()
       .onTable('sales_transaction_items', { data: [] })
+      .onTable('order_items', { data: [] })
       .queueTable(
         'inventory_items',
         {
@@ -712,9 +786,25 @@ const SALES = [
   ...salesRows('item-thin', 'Thin Tee', [10, 0, 0, 10]),
 ];
 
-async function forecastWith(sales: unknown[], inventory = INVENTORY) {
+/** One custom-job line per period, in the quantity that period's job committed. */
+function jobRows(itemId: string, name: string, perPeriod: readonly number[]): unknown[] {
+  return perPeriod.map((quantity, period) => {
+    const createdAt = PERIOD_STAMPS[period];
+    if (!createdAt) throw new Error(`fixture has no timestamp for period ${period}`);
+    return {
+      inventory_item_id: itemId,
+      name,
+      quantity,
+      unit_price: 100,
+      order: { created_at: createdAt },
+    };
+  });
+}
+
+async function forecastWith(sales: unknown[], inventory = INVENTORY, orderItems: unknown[] = []) {
   const supabase = createFakeSupabase()
     .onTable('sales_transaction_items', { data: sales })
+    .onTable('order_items', { data: orderItems })
     .onTable('inventory_items', { data: inventory });
 
   const forecast = await getInventoryForecast(supabase as never, RANGE, HORIZON_DAYS, BRANCH_ID);
@@ -837,6 +927,79 @@ describe('inventory forecast fits a trend line to past periods', () => {
  * "answerless" case that is a fact rather than a failure: a series with no
  * variance has no R², and a series with no sales has neither.
  */
+describe('inventory forecast counts custom-job demand', () => {
+  beforeEach(() => {
+    // `getShopTimeZone` caches per branch, so without this a case would inherit
+    // whatever the previous one resolved.
+    resetShopTimeZoneCache();
+  });
+
+  it('folds job lines into the same observed rate as walk-in sales', async () => {
+    // A flat 5-per-period item that also moves 5 per period on custom jobs
+    // consumes 10 per period — the stock the shop actually gets through.
+    const { bySku } = await forecastWith(
+      salesRows('item-flat', 'Flat Tee', [5, 5, 5, 5]),
+      undefined,
+      jobRows('item-flat', 'Flat Tee', [5, 5, 5, 5]),
+    );
+    const flat = bySku.get('FL-1');
+    assert.ok(flat);
+    // 40 units over the 30-day range — 20 at the till, 20 on jobs.
+    assert.equal(flat.avgDailyDemand, 1.33);
+  });
+
+  it('lets a custom-only item trend like any other', async () => {
+    // The gap this closes: an item sold ONLY on jobs forecast zero demand, so
+    // a shop doing all its work on custom orders was told to reorder nothing.
+    const { bySku } = await forecastWith([], undefined, jobRows('item-rising', 'Rising Tee', [2, 4, 6, 8]));
+
+    const rising = bySku.get('RS-1');
+    assert.ok(rising);
+    // The same fitted line the walk-in sales produce — y = 2x + 2 over x = 4..7.
+    assert.equal(rising.forecastDemand, 52);
+    assert.equal(rising.avgDailyDemand, 0.67);
+    assert.equal(rising.thinHistory, false);
+  });
+
+  it('dates a job line in the period of its order, not its delivery', async () => {
+    // One 10-unit job booked in the first period: the history must show that
+    // period holding 10, and a one-selling-period history is a thin one.
+    const { bySku } = await forecastWith([], undefined, [
+      {
+        inventory_item_id: 'item-idle',
+        name: 'Idle Tee',
+        quantity: 10,
+        unit_price: 100,
+        order: { created_at: PERIOD_STAMPS[0] },
+      },
+    ]);
+
+    const idle = bySku.get('ID-1');
+    assert.ok(idle);
+    assert.equal(idle.avgDailyDemand, 0.33);
+    assert.equal(idle.thinHistory, true);
+  });
+
+  it('skips a job line no inventory item was linked to', async () => {
+    // A line the staff renamed without linking stock cannot be attributed to
+    // any inventory row — guessing would put demand on the wrong trend line.
+    const { forecast } = await forecastWith([], undefined, [
+      {
+        inventory_item_id: null,
+        name: 'Mystery Print',
+        quantity: 99,
+        unit_price: 100,
+        order: { created_at: PERIOD_STAMPS[0] },
+      },
+    ]);
+
+    assert.ok(
+      forecast.items.every((item) => item.avgDailyDemand === 0),
+      'an unlinked line must not create demand on any item',
+    );
+  });
+});
+
 describe('inventory forecast reports how well the line fits', () => {
   beforeEach(() => {
     resetShopTimeZoneCache();
@@ -1030,25 +1193,32 @@ describe('getSalesTimeline — both money reads are branch-scoped', () => {
   });
 });
 
-describe('getProductTrends — scoped through the parent transaction', () => {
-  it('narrows sales_transaction_items to the branch via transaction.branch_id', async () => {
+describe('getProductTrends — scoped through each parent', () => {
+  it('narrows each read to the branch: sales via transaction, jobs via order', async () => {
     const fake = createFakeSupabase()
       .onTable('business_settings', { data: { time_zone: 'Asia/Manila' } })
-      .onTable('sales_transaction_items', { data: [] });
+      .onTable('sales_transaction_items', { data: [] })
+      .onTable('order_items', { data: [] });
 
     await getProductTrends(fake.client, RANGE, 'day', BALAYAN);
 
     assert.ok(
       FakeSupabase.hasFilter(fake.lastCall('sales_transaction_items'), 'eq', ['transaction.branch_id', BALAYAN]),
     );
+    // `order_items` has no branch column of its own — the predicate rides the
+    // parent order, the same rule the payment timeline uses.
+    assert.ok(
+      FakeSupabase.hasFilter(fake.lastCall('order_items'), 'eq', ['order.branch_id', BALAYAN]),
+    );
   });
 });
 
 describe('getInventoryForecast — demand and stock from the same branch', () => {
-  it('scopes both the demand query and the stock query to the branch', async () => {
+  it('scopes all three reads to the branch', async () => {
     const fake = createFakeSupabase()
       .onTable('business_settings', { data: { time_zone: 'Asia/Manila' } })
       .onTable('sales_transaction_items', { data: [] })
+      .onTable('order_items', { data: [] })
       .onTable('inventory_items', { data: [] });
 
     await getInventoryForecast(fake.client, RANGE, 30, BALAYAN);
@@ -1056,6 +1226,10 @@ describe('getInventoryForecast — demand and stock from the same branch', () =>
     assert.ok(
       FakeSupabase.hasFilter(fake.lastCall('sales_transaction_items'), 'eq', ['transaction.branch_id', BALAYAN]),
       'demand must come from this branch’s sales',
+    );
+    assert.ok(
+      FakeSupabase.hasFilter(fake.lastCall('order_items'), 'eq', ['order.branch_id', BALAYAN]),
+      'demand must come from this branch’s jobs too',
     );
     assert.ok(
       FakeSupabase.hasFilter(fake.lastCall('inventory_items'), 'eq', ['branch_id', BALAYAN]),

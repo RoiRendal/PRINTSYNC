@@ -148,6 +148,43 @@ interface ForecastItemRow {
   transaction: { created_at: string } | null;
 }
 
+/**
+ * One custom-job line item, read for the product-trends series.
+ *
+ * Trends used to be built from `sales_transaction_items` alone, so every
+ * product a shop earns its money on through custom jobs trended at zero.
+ * `order_items` is the other half of demand, and it is the half that moves
+ * the most material in a print shop.
+ *
+ * The item carries no timestamp of its own — its parent order does, and that
+ * is the honest one: the RPC commits the stock when the job is written
+ * (`stock = stock - item_quantity` inside the item loop), so the demand
+ * exists from the day the order was taken. Same anchor `intake14` uses in
+ * `get_orders_summary`.
+ */
+interface OrderItemTrendRow {
+  /** Read only as the paging tiebreaker — the offset order must be total. */
+  id: string;
+  name: string;
+  quantity: number;
+  order: { created_at: string } | null;
+}
+
+/**
+ * The same line item read for the forecast, with the columns the regression
+ * needs — the demand is attributed per `inventory_item_id`, so a row without
+ * one cannot inform any stock line and is skipped (documented on the reader).
+ */
+interface OrderItemDemandRow {
+  /** Read only as the paging tiebreaker — the offset order must be total. */
+  id: string;
+  inventory_item_id: string | null;
+  name: string;
+  quantity: number;
+  unit_price: number;
+  order: { created_at: string } | null;
+}
+
 interface InventoryItemRow {
   id: string;
   name: string;
@@ -493,8 +530,17 @@ export async function getSalesTimeline(
 /* ---------------------------------------------------------------------------
  * Feature 2 — Product Demand Trend Identification
  *
- * Joins sales_transaction_items to sales_transactions, groups by product name
+ * Joins sale line items to their parent transaction, groups by product name
  * and time bucket, returns per-bucket per-product quantities.
+ *
+ * Two sources, one series: walk-in line items (`sales_transaction_items`)
+ * and custom-job line items (`order_items`). Before 2026-10-21 only the
+ * walk-in half was read, so a branch earning most of its money on custom
+ * jobs charted those products at zero — the trend line the shop most needed
+ * to see was the one it could not.
+ *
+ * Quantities only, deliberately: an order line's price is a quoted job price,
+ * not a till price, so money from the two sources does not add up. Units do.
  * ------------------------------------------------------------------------ */
 
 export async function getProductTrends(
@@ -512,30 +558,74 @@ export async function getProductTrends(
   // to be trended on its first 1,000, which understates demand for every product
   // outside that slice while still rendering a plausible chart. Ordered by `id`
   // for a total order — the join multiplies rows, so ties are likely here.
-  const items = await fetchAllPages(async (start, end) => {
-    const { data, error } = await applyBranch(
-      supabase
-        .from('sales_transaction_items')
-        .select('id, name, quantity, transaction:sales_transactions!inner(total, created_at)')
-        .eq('transaction.status', 'completed')
-        .gte('transaction.created_at', normalizedRange.from)
-        .lte('transaction.created_at', normalizedRange.to)
-        .order('id', { ascending: true }),
-      branchId,
-      'transaction.branch_id',
-    ).range(start, end);
+  //
+  // The second read is the custom-job half: `order_items`, scoped through its
+  // parent order the same way, and bucketed on the order's `created_at` — the
+  // day the RPC committed the stock. No status filter: a Pending job already
+  // holds its stock, so its demand is as real as a Delivered one's. No
+  // archived filter either: archiving a finished job never released its stock
+  // (`archiveOrder` deliberately does not), so the material it consumed still
+  // has to appear in the trend — the same call `intake14` makes.
+  const [items, orderItems] = await Promise.all([
+    fetchAllPages(async (start, end) => {
+      const { data, error } = await applyBranch(
+        supabase
+          .from('sales_transaction_items')
+          .select('id, name, quantity, transaction:sales_transactions!inner(total, created_at)')
+          .eq('transaction.status', 'completed')
+          .gte('transaction.created_at', normalizedRange.from)
+          .lte('transaction.created_at', normalizedRange.to)
+          .order('id', { ascending: true }),
+        branchId,
+        'transaction.branch_id',
+      ).range(start, end);
 
-    if (error) {
-      throw new AppError(503, 'ANALYTICS_LOOKUP_FAILED', 'Product trends could not be generated.');
-    }
-    return data as unknown as TransactionItemRow[];
-  });
+      if (error) {
+        throw new AppError(503, 'ANALYTICS_LOOKUP_FAILED', 'Product trends could not be generated.');
+      }
+      return data as unknown as TransactionItemRow[];
+    }),
+    fetchAllPages(async (start, end) => {
+      const { data, error } = await applyBranch(
+        supabase
+          .from('order_items')
+          .select('id, name, quantity, order:orders!inner(created_at, branch_id)')
+          .gte('order.created_at', normalizedRange.from)
+          .lte('order.created_at', normalizedRange.to)
+          .order('id', { ascending: true }),
+        branchId,
+        'order.branch_id',
+      ).range(start, end);
+
+      if (error) {
+        throw new AppError(503, 'ANALYTICS_LOOKUP_FAILED', 'Product trends could not be generated.');
+      }
+      return data as unknown as OrderItemTrendRow[];
+    }),
+  ]);
 
   const bucketMap = new Map<string, { firstDate: Date; items: Map<string, number> }>();
 
   for (const item of items) {
     if (!item.transaction) continue;
     const date = new Date(item.transaction.created_at);
+    const key = bucketKey(date, bucket, timeZone);
+    let entry = bucketMap.get(key);
+    if (!entry) {
+      entry = { firstDate: date, items: new Map() };
+      bucketMap.set(key, entry);
+    }
+    if (date < entry.firstDate) entry.firstDate = date;
+    entry.items.set(item.name, (entry.items.get(item.name) ?? 0) + Number(item.quantity));
+  }
+
+  // Custom-job lines fold into the same per-bucket quantity map, by the same
+  // product name — a jersey sold at the till and a jersey cut for a job are
+  // one product's demand. The bucket is the parent order's `created_at`: the
+  // day the job was taken and its stock committed.
+  for (const item of orderItems) {
+    if (!item.order) continue;
+    const date = new Date(item.order.created_at);
     const key = bucketKey(date, bucket, timeZone);
     let entry = bucketMap.get(key);
     if (!entry) {
@@ -753,17 +843,26 @@ export async function getInventoryForecast(
   const horizonPeriods = horizonDays / periodDays;
 
   /*
-   * Both reads are paged, for the reason given on `getSalesTimeline` — and here
-   * the failure is worse than a smaller total. The forecast is a regression fitted
-   * to the per-period demand series; if the history is truncated at 1,000 rows, the
-   * last periods read as *zero demand* and the fitted line slopes down. A growing
-   * item then forecasts less than it sold, and the reorder recommendation is short.
+   * The demand read is of BOTH sources, for the reason given on
+   * `getProductTrends`: a shop's biggest material consumer is its custom work,
+   * and a forecast fitted on walk-in sales alone under-recommends stock for
+   * exactly the items the shop runs out of. Each read is paged, for the reason
+   * given on `getSalesTimeline` — and here the failure is worse than a smaller
+   * total. The forecast is a regression fitted to the per-period demand series;
+   * if the history is truncated at 1,000 rows, the last periods read as *zero
+   * demand* and the fitted line slopes down. A growing item then forecasts less
+   * than it sold, and the reorder recommendation is short.
    *
-   * The inventory read is bounded too, though it is small today: it has no filter
-   * of its own, so it is the read most likely to cross 1,000 rows as lines are
-   * added, and it would do so silently.
+   * The custom-job read is scoped through its parent order and bucketed on the
+   * order's `created_at` — the day its stock was committed. Same rules as the
+   * trends: no status filter (a Pending job holds its stock), no archived
+   * filter (archiving never released it).
+   *
+   * The inventory read is bounded too, though it is small today: it has no
+   * filter of its own, so it is the read most likely to cross 1,000 rows as
+   * lines are added, and it would do so silently.
    */
-  const [items, inventoryItems] = await Promise.all([
+  const [items, orderItems, inventoryItems] = await Promise.all([
     // Demand comes from the branch's own completed sales; stock on hand from the
     // branch's own inventory. Leaving either unscoped would forecast one shop's
     // demand against the other shop's stock — a recommendation that is wrong twice.
@@ -787,6 +886,26 @@ export async function getInventoryForecast(
         throw new AppError(503, 'ANALYTICS_LOOKUP_FAILED', 'Inventory forecast could not be generated.');
       }
       return data as unknown as ForecastItemRow[];
+    }),
+    fetchAllPages(async (start, end) => {
+      const { data, error } = await applyBranch(
+        supabase
+          .from('order_items')
+          .select(
+            'id, inventory_item_id, name, quantity, unit_price, order:orders!inner(created_at, branch_id)',
+          )
+          .gte('order.created_at', normalizedRange.from)
+          .lte('order.created_at', normalizedRange.to)
+          // `id` last, as a total order for the offset paging.
+          .order('id', { ascending: true }),
+        branchId,
+        'order.branch_id',
+      ).range(start, end);
+
+      if (error) {
+        throw new AppError(503, 'ANALYTICS_LOOKUP_FAILED', 'Inventory forecast could not be generated.');
+      }
+      return data as unknown as OrderItemDemandRow[];
     }),
     fetchAllPages(async (start, end) => {
       const { data, error } = await applyBranch(
@@ -827,6 +946,37 @@ export async function getInventoryForecast(
     }
     const quantity = Number(item.quantity);
     const period = periodIndexFor(item.transaction?.created_at, from, periodDays, periodCount);
+    existing.periodTotals[period] = (existing.periodTotals[period] ?? 0) + quantity;
+    existing.totalQuantity += quantity;
+  }
+
+  // The custom-job half of demand, folded into the same per-item series. Two
+  // deliberate rules, both mirroring the trends reader:
+  //
+  // * A row with no `inventory_item_id` is skipped — a line the staff renamed
+  //   without linking stock cannot be attributed to any inventory row, and
+  //   guessing would put demand on the wrong item's trend line.
+  // * The period is the parent order's `created_at` — the day the RPC
+  //   committed the stock — so a job's material lands in the period it was
+  //   booked in, the same day `intake14` counts it as demand.
+  //
+  // `name` keeps the first value seen: walk-in sales are aggregated first, and
+  // for a linked item the two names agree anyway. A renamed custom line
+  // therefore never relabels the inventory item on the forecast's table.
+  for (const item of orderItems) {
+    if (!item.inventory_item_id) continue;
+    const quantity = Number(item.quantity);
+    const period = periodIndexFor(item.order?.created_at, from, periodDays, periodCount);
+    let existing = demandByItemId.get(item.inventory_item_id);
+    if (!existing) {
+      existing = {
+        name: item.name,
+        unitPrice: Number(item.unit_price),
+        periodTotals: new Array<number>(periodCount).fill(0),
+        totalQuantity: 0,
+      };
+      demandByItemId.set(item.inventory_item_id, existing);
+    }
     existing.periodTotals[period] = (existing.periodTotals[period] ?? 0) + quantity;
     existing.totalQuantity += quantity;
   }
