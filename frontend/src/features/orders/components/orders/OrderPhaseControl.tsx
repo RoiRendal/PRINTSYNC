@@ -38,9 +38,19 @@ export function OrderPhaseControl({ order, onAdvancePhase }: OrderPhaseControlPr
   const { currencySymbol } = useBusinessBranding();
   const balanceDue = orderBalanceDue(order);
 
+  /*
+   * The card's name follows its nature, for the same reason its arrows do.
+   *
+   * "Update Work Phase" names what a card with arrows does. On the dialog's
+   * read-only card it would name something the card no longer offers — so the
+   * dialog reads "Work Phase", and the page, which really does update it, keeps
+   * the verb. One rule rather than a heading each caller remembers to override.
+   */
+  const heading = onAdvancePhase ? 'Update Work Phase' : 'Work Phase';
+
   return (
     <Card variant="raised" padding="md">
-      <h4 className="mb-3 label-caps text-ink-gray-6">Update Work Phase</h4>
+      <h4 className="mb-3 label-caps text-ink-gray-6">{heading}</h4>
       <div className="flex items-center gap-3">
         {onAdvancePhase && (
           <Button
