@@ -17,9 +17,11 @@ import { useInventory } from '../../../../app/stores/useInventoryStore';
 import { useBusinessBranding } from '../../../../app/providers/BusinessBrandingProvider';
 import type { Design } from '../../../designs/types';
 import type { InventoryItem } from '../../../inventory/types';
-import type { Order, OrderLineItem } from '../../types';
+import type { Order } from '../../types';
 import { isCustomOrder } from '../../utils/orderType';
 import { printTypeLabel } from '../../utils/printType';
+import { getOrderLineItems } from '../../utils/orderLines';
+import { canEditOrder, ORDER_EDIT_LOCKED_REASON } from '../../utils/orderEditability';
 import { documentFromOrder, type PrintableDocument } from '../../types/printableDocument';
 import { ReceiptModal } from '../pos/ReceiptModal';
 import { PhaseProgress, workPhases } from './PhaseProgress';
@@ -50,24 +52,6 @@ function ImageFallback({ label }: { label: string }) {
       <p className="px-3 text-center text-2xs font-regular">{label}</p>
     </div>
   );
-}
-
-function getOrderLineItems(order: Order): OrderLineItem[] {
-  if (order.lineItems && order.lineItems.length > 0) return order.lineItems;
-  return order.item
-    .split(',')
-    .map((name) => name.trim())
-    .filter(Boolean)
-    .map((name) => ({
-      name,
-      quantity: order.quantity,
-      designId: order.designId,
-      // A legacy order names its items in one string and carries no per-line
-      // price, so there is none to recover here; the money shown comes from the
-      // order's own `amount`. The field is required by the contract, so it is
-      // stated as zero rather than omitted.
-      unitPrice: 0,
-    }));
 }
 
 interface OrderDetailModalProps {
@@ -111,19 +95,15 @@ export function OrderDetailModal({ order, onClose, onEditOrder, onAdvancePhase, 
   /**
    * Whether the order on screen can still be edited.
    *
-   * Only a Pending order is editable. Once a job has entered production the
-   * shop floor is working to the printed ticket, so an edit from here would
-   * leave the record and the floor disagreeing about the same job — the reason
-   * the manager's professor gave for the button, and the reason the gate is a
-   * rule about the phase rather than about the button.
+   * The rule itself lives in `utils/orderEditability` — it is asked by the
+   * dialog and by the order's page, and one question must have one answer. What
+   * is local is the pair of effects below: this button is the only way into the
+   * till's edit flow, so disabling it closes the whole path.
    *
-   * It lives here because this modal is the only way into the till's edit flow:
-   * `OrdersPage.handleEditOrder` is its sole caller, so disabling this one
-   * control closes the whole path. The API still accepts an edit at any phase
-   * (there is no server-side rule), so this is a UI gate — see the note in
-   * `CONVENTIONS.md`.
+   * The API still accepts an edit at any phase (there is no server-side rule),
+   * so this is a UI gate — see the note in `CONVENTIONS.md`.
    */
-  const canEditOrder = order?.status === 'Pending';
+  const editable = order ? canEditOrder(order) : false;
 
   useEffect(() => {
     setSelectedLineItemIndex(0);
@@ -504,7 +484,7 @@ export function OrderDetailModal({ order, onClose, onEditOrder, onAdvancePhase, 
               Print Job Ticket
             </Button>
             {/*
-              Disabled once the job has left Pending — see `canEditOrder`. The
+              Disabled once the job has left Pending — see `utils/orderEditability`. The
               `title` is the only place the reason is stated, which is the
               pattern the list tables' delete control already uses: a button that
               cannot be pressed has to say why on hover rather than leaving the
@@ -514,13 +494,9 @@ export function OrderDetailModal({ order, onClose, onEditOrder, onAdvancePhase, 
             <Button
               type="button"
               fullWidth
-              disabled={!canEditOrder}
+              disabled={!editable}
               onClick={() => order && onEditOrder(order)}
-              title={
-                canEditOrder
-                  ? undefined
-                  : 'Only Pending orders can be edited. Once a job is in production its details are locked.'
-              }
+              title={editable ? undefined : ORDER_EDIT_LOCKED_REASON}
             >
               Edit Order
             </Button>
