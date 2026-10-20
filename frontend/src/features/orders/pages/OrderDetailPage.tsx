@@ -115,19 +115,16 @@ export default function OrderDetailPage() {
         <BackLink to={backTo} label="Back to Orders" />
         <Skeleton className="h-9 w-64" />
         {/*
-          The placeholder follows the page it stands in for: two panels in a
-          row, then the phase card, then the money. It kept the OLD shape for a
-          round — a narrow column beside a wide one — which is exactly the lie a
-          skeleton is not allowed to tell, since its whole job is to say what is
-          coming. Caught by grepping the deployed bundle for the old grid class,
-          not by looking at the screen: the skeleton is gone before an eye lands
-          on it.
+          The placeholder follows the page it stands in for — the #193 lesson,
+          twice over: it kept the OLD shape for a round, and nobody can catch
+          that with an eye because the placeholder is gone in a few hundred
+          milliseconds. Now it is the page's own stack: specifications, artwork,
+          notes, phase — one band per thing that is coming, in the order it
+          comes. The money is not here: its panel only exists on the loaded page.
         */}
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <Skeleton className="h-64 w-full" />
-          <Skeleton className="h-64 w-full" />
-        </div>
-        <Skeleton className="h-24 w-full" />
+        <Skeleton className="h-64 w-full" />
+        <Skeleton className="h-64 w-full" />
+        <Skeleton className="h-20 w-full" />
         <Skeleton className="h-56 w-full" />
       </div>
     );
@@ -213,46 +210,38 @@ export default function OrderDetailPage() {
       )}
 
       {/*
-        One row: the job's specifications on the left, its artwork on the right.
+        One column, top to bottom — the Boss's call (2026-10-20): what the job
+        IS (specifications, then the notes on how it is made), then what it looks
+        like (artwork), then where it stands (the board), then what is owed
+        against it (the money).
 
-        The Boss's call (2026-10-20) — these two panels used to sit in the left
-        column of a two-column page, which read as a long narrow stack beside
-        the phase card. As a row, the two halves of "what this job is" are read
-        side by side, and the phase and the money follow underneath rather
-        than beside. It collapses to one column below `lg`, where half a screen
-        is too narrow for either panel.
+        These four used to share a two-column page, then a row of two panels
+        beside the board. The two-across tiles made a 1260px row, so the page
+        went long to the point of being work — the reason the Boss asked for this
+        arrangement. Full width, one thing at a time.
       */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="space-y-4">
         <OrderSpecificationsCard
           order={order}
           lineItems={lineItems}
           selectedLineItemIndex={selectedLineItemIndex}
           onSelectLineItem={setSelectedLineItemIndex}
         />
+
+        {order.notes && (
+          <section className="space-y-2">
+            <h4 className="label-caps text-ink-gray-6">
+              Production Notes
+            </h4>
+            <div className="rounded-[var(--radius-card)] border p-3 text-xs italic text-ink-gray-8">
+              &ldquo;{order.notes}&rdquo;
+            </div>
+          </section>
+        )}
+
         <OrderVisualAssets order={order} activeLineItem={activeLineItem} />
       </div>
 
-      {/*
-        The notes sit under the row rather than under the specifications alone:
-        in the left column they pushed the artwork panel down and made the row's
-        two halves different heights, and what they say — how the job is meant
-        to be made — applies to both halves.
-      */}
-      {order.notes && (
-        <section className="space-y-2">
-          <h4 className="label-caps text-ink-gray-6">
-            Production Notes
-          </h4>
-          <div className="rounded-[var(--radius-card)] border p-3 text-xs italic text-ink-gray-8">
-            &ldquo;{order.notes}&rdquo;
-          </div>
-        </section>
-      )}
-
-      {/*
-        Then the board, then the money — the order the Boss asked for: where the
-        job stands, then what is owed against it.
-      */}
       <div aria-busy={pendingOrderIds.has(order.id)}>
         <OrderPhaseControl
           order={order}
