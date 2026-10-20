@@ -307,7 +307,7 @@ describe('OrderDetailPage — Edit Order is the till, and only for Pending', () 
     expect(screen.queryByText('Loading payments...')).not.toBeInTheDocument();
 
     // And the rows it promised arrive, with no other step in between.
-    release([{ id: 'pay-1', orderId: ORDER.id, amount: 1000, method: 'Cash', change: 0, createdAt: '2026-10-18T09:00:00.000Z' }]);
+    release([{ id: 'pay-1', orderId: ORDER.id, amount: 1000, method: 'Cash', notes: '', change: 0, createdAt: '2026-10-18T09:00:00.000Z' }]);
     expect(await screen.findByText('₱1000.00')).toBeInTheDocument();
     expect(screen.queryByRole('status', { name: 'Loading payments' })).not.toBeInTheDocument();
   });
@@ -378,6 +378,29 @@ describe('OrderDetailPage — the payments behind the figures', () => {
     const notice = await screen.findByText(/change goes back/i);
     expect(notice.textContent).toContain('1300.00');
     expect(notice.textContent).toContain('1200.00');
+  });
+
+  it('shows the note a payment was recorded with', async () => {
+    /*
+     * The notes field beside "Record Payment" writes to the payment row, and
+     * the row comes back through this list — so the note the cashier typed
+     * belongs on the row with its money. A payment recorded with nothing typed
+     * stores an empty string and renders no line for it; the one below shows a
+     * row of each kind.
+     */
+    h.refreshOrder.mockResolvedValue(ORDER);
+    h.paymentsList.mockResolvedValue([
+      { id: 'pay-1', orderId: ORDER.id, amount: 1000, method: 'Cash', notes: 'Deposit, ref GC-8817', change: 0, createdAt: '2026-10-18T09:00:00.000Z' },
+      { id: 'pay-2', orderId: ORDER.id, amount: 300, method: 'Card', notes: '', change: 0, createdAt: '2026-10-19T09:00:00.000Z' },
+    ]);
+
+    renderPage();
+
+    // The note is on screen, once, and the row's own money is right beside it.
+    expect(await screen.findByText('Deposit, ref GC-8817')).toBeInTheDocument();
+    expect(screen.getAllByText('Deposit, ref GC-8817')).toHaveLength(1);
+    // The empty-note row is unaffected — its method and amount still read.
+    expect(screen.getByText('₱300.00')).toBeInTheDocument();
   });
 
   it('closes the payment form once nothing is owed', async () => {
