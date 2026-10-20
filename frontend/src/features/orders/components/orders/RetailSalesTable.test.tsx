@@ -5,22 +5,28 @@ import { makeOrder } from '../../../../test/fixtures';
 import type { Transaction as PaymentTransaction } from '@printsync/shared-types';
 
 /*
- * The delete square on the retail-sales list, pinned at the component level.
+ * The retail-sales list, pinned at the component level.
  *
- * This is the third action square in that toolbar, and the one with a live
- * danger in its history: the table used to carry a delete that ran on LIVE
- * sales — it reversed the sale, returning stock that had physically left the
- * shop months earlier, and dropped the row out of revenue, so tidying a list
- * quietly rewrote the books. Archiving replaced it for exactly that reason.
+ * The list is WALK-IN RECEIPTS ONLY — the Boss had custom orders taken out of
+ * it, because a job already has its own table on the same page and one record
+ * in two lists reads as a duplication. The orders store is still mocked to hold
+ * a job here, so a composition ever pointed back at it fails the test below
+ * rather than quietly putting jobs back on screen.
+ *
+ * The delete square is the third action square in that toolbar, and the one
+ * with a live danger in its history: the table used to carry a delete that ran
+ * on LIVE sales — it reversed the sale, returning stock that had physically
+ * left the shop months earlier, and dropped the row out of revenue, so tidying
+ * a list quietly rewrote the books. Archiving replaced it for exactly that
+ * reason.
  *
  * The Boss asked for the erase back, scoped to receipts that have already been
  * voided — where the reversal has already happened, so erasing the row moves
  * neither stock nor revenue and only removes the record. Every test below
  * guards that scoping, because all four failure modes are silent: a delete
- * that reaches a live sale, a delete that reaches a custom order, a confirm
- * that erases more than the user ticked, and a batch whose failures close the
- * dialog without naming what survived all behave exactly like the feature
- * working correctly.
+ * that reaches a live sale, a confirm that erases more than the user ticked,
+ * and a batch whose failures close the dialog without naming what survived all
+ * behave exactly like the feature working correctly.
  */
 
 // The stores are mocked so the test exercises the table's own wiring without a
@@ -153,19 +159,26 @@ describe('RetailSalesTable — the delete square erases voided receipts only', (
     expect(h.archiveTransaction).not.toHaveBeenCalled();
   });
 
-  it('never offers a custom order for erasure, even with every row ticked', () => {
+  it('never puts a custom order on this list, whatever the orders store holds', () => {
     h.orders.push(makeOrder({ id: 'ORD-0001', customer: 'Ana Cruz' }));
     h.transactions.push(makeSale({ id: 'TRX-COMP0001', status: 'completed' }));
     renderTable();
 
-    // Select-all ticks the whole page — the custom order included — and the
-    // erase square stays dead: a job is not a receipt, and it has its own
-    // delete in the custom orders table.
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Select all sales on this page' }));
-    expect(deleteSquare()).toBeDisabled();
+    /*
+      The Boss had jobs taken out of this list: a custom order already appears
+      in the Custom Orders table, and one record showing up in two lists on the
+      same page reads as a duplication — the panel's first question, and a fair
+      one. The orders store is still mocked to HOLD a job here on purpose: the
+      table no longer reads it, and if the composition is ever pointed back at
+      the orders store, this fails.
+    */
+    expect(screen.queryByRole('checkbox', { name: 'Select ORD-0001' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Ana Cruz')).not.toBeInTheDocument();
+    expect(screen.queryByText('ORD-0001')).not.toBeInTheDocument();
 
-    // The order's own row on its own changes nothing either.
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Select ORD-0001' }));
+    // The receipt is the only row, and the list stays receipt-shaped: a
+    // completed sale is still offered for reversal, never for erasure.
+    expect(screen.getByRole('checkbox', { name: 'Select #COMP0001' })).toBeInTheDocument();
     expect(deleteSquare()).toBeDisabled();
   });
 
@@ -210,5 +223,29 @@ describe('RetailSalesTable — the delete square erases voided receipts only', (
     // the survivor is named by reference so the user can retry just it.
     await waitFor(() => expect(h.deleteTransaction).toHaveBeenCalledTimes(2));
     expect(await screen.findByText(/We couldn't delete 1 of 2 receipts: #VOID0002\. It is still in the list/)).toBeTruthy();
+  });
+
+  it('archives every ticked receipt — completed and voided alike — through the one endpoint', async () => {
+    h.transactions.push(makeSale({ id: 'TRX-COMP0001', status: 'completed', date: '2026-10-20T10:00:00.000Z' }));
+    h.transactions.push(makeSale({ id: 'TRX-VOID0001', status: 'voided' }));
+    renderTable();
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select all sales on this page' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Archive 2 selected records' }));
+
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByText('Confirm Archive')).toBeTruthy();
+    expect(dialog.getByText('#COMP0001')).toBeTruthy();
+    expect(dialog.getByText('#VOID0001')).toBeTruthy();
+
+    fireEvent.click(dialog.getByRole('button', { name: 'Confirm' }));
+
+    // Both states are archivable, and everything on this list goes through the
+    // receipts endpoint. The order endpoint this loop used to dispatch to is
+    // gone with the custom orders, and nothing may call it from here.
+    await waitFor(() => expect(h.archiveTransaction).toHaveBeenCalledTimes(2));
+    expect(h.archiveTransaction).toHaveBeenCalledWith('TRX-COMP0001');
+    expect(h.archiveTransaction).toHaveBeenCalledWith('TRX-VOID0001');
+    expect(h.archiveOrder).not.toHaveBeenCalled();
   });
 });
