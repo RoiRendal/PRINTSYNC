@@ -43,6 +43,8 @@ function Harness({
   onDateFromChange = vi.fn(),
   onDateToChange = vi.fn(),
   onListViewChange = vi.fn(),
+  onDeleteSelected = vi.fn(),
+  onArchiveSelected = vi.fn(),
   listView = 'custom',
   dateFrom = '',
   dateTo = '',
@@ -53,6 +55,8 @@ function Harness({
   onDateFromChange?: (value: string) => void;
   onDateToChange?: (value: string) => void;
   onListViewChange?: (view: 'custom' | 'retail' | 'archived') => void;
+  onDeleteSelected?: () => void;
+  onArchiveSelected?: () => void;
   listView?: 'custom' | 'retail' | 'archived';
   dateFrom?: string;
   dateTo?: string;
@@ -76,7 +80,8 @@ function Harness({
       onSelectOrder={vi.fn()}
       onNewOrder={vi.fn()}
       onRefresh={vi.fn()}
-      onDeleteSelected={vi.fn()}
+      onDeleteSelected={onDeleteSelected}
+      onArchiveSelected={onArchiveSelected}
       selection={selection}
     />
   );
@@ -222,5 +227,46 @@ describe('OrdersTable — the list switch', () => {
     // side. Asserted on DOM order because jsdom applies no stylesheet.
     expect(group.parentElement).toBe(toolbarRow?.parentElement);
     expect(group.nextElementSibling).toBe(toolbarRow);
+  });
+});
+
+/*
+ * The archive square, pinned at the component level.
+ *
+ * The Boss asked for it when the Retail Sales list stopped carrying custom
+ * orders: archiving a job had nowhere left to happen, and a finished job the
+ * shop wants off the board had no affordance anywhere. What is pinned here is
+ * the affordance's discipline — dead until something is ticked, renamed for
+ * the count, and its own call rather than the delete's — because a square that
+ * fired on zero or two rows would archive the wrong rows, and a square that
+ * shared a handler with delete would eventually be wired to the wrong one.
+ */
+describe('OrdersTable — the archive square takes the ticked orders off the board', () => {
+  it('stays dead until an order is ticked, then reports the count', () => {
+    render(<Harness orders={[makeOrder({ id: 'ORD-0001' }), makeOrder({ id: 'ORD-0002' })]} />);
+
+    const archive = screen.getByRole('button', { name: 'Archive selected orders' });
+    expect(archive).toBeDisabled();
+    expect(archive).toHaveAttribute('title', 'Tick the orders you want to archive first.');
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select order ORD-0001' }));
+
+    expect(screen.getByRole('button', { name: 'Archive 1 selected order' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select order ORD-0002' }));
+    expect(screen.getByRole('button', { name: 'Archive 2 selected orders' })).toBeEnabled();
+  });
+
+  it('hands the ticked orders to the page, and never to the delete handler', () => {
+    const onArchiveSelected = vi.fn();
+    const onDeleteSelected = vi.fn();
+    render(<Harness orders={[makeOrder({ id: 'ORD-0001' })]} onArchiveSelected={onArchiveSelected} onDeleteSelected={onDeleteSelected} />);
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select order ORD-0001' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Archive 1 selected order' }));
+
+    expect(onArchiveSelected).toHaveBeenCalledTimes(1);
+    // The two squares sit side by side and do different things — one destroys,
+    // one moves nothing — so a click on one must not reach the other.
+    expect(onDeleteSelected).not.toHaveBeenCalled();
   });
 });
