@@ -9,7 +9,6 @@ import { OrderDetailModal } from '../components/orders/OrderDetailModal';
 import { OrdersTable } from '../components/orders/OrdersTable';
 import { ArchivedRecordsTable } from '../components/orders/ArchivedRecordsTable';
 import { RetailSalesTable } from '../components/orders/RetailSalesTable';
-import { useOrderPhaseAdvance } from '../hooks/useOrderPhaseAdvance';
 import { useOrderFilters } from '../hooks/useOrderFilters';
 import { useOrders } from '../../../app/stores/useOrderStore';
 import { useUrlFilter } from '../../../shared/hooks/useUrlFilter';
@@ -40,13 +39,14 @@ export default function Orders() {
   const [statusError, setStatusError] = useState<string | null>(null);
   const [ordersToDelete, setOrdersToDelete] = useState<Order[]>([]);
   const [isDeleting, setIsDeleting] = useState(false);
+
   /*
-   * The phase move itself — the version token, the in-flight guard, the conflict
-   * sentence — lives in the hook so the order's page and this dialog can share
-   * one implementation of it. What stays here is this page's version: keeping
-   * the open dialog in step with the move that was just made.
+   * A phase is no longer moved from this screen. The Orders table's dialog is a
+   * read-only glance since the Boss asked for its arrows to go, so the move —
+   * with its version token, in-flight guard and conflict sentence — lives in
+   * `useOrderPhaseAdvance` on the order's own page alone. Nothing here may write
+   * a status; the screen that did carries no dead half of it any more.
    */
-  const { advance: advanceOrderPhase, pendingOrderIds, error: phaseError, dismissError: dismissPhaseError } = useOrderPhaseAdvance();
 
   /*
    * Keep the server-side filter in step with the URL. Keyed on `statusParam`
@@ -76,20 +76,6 @@ export default function Orders() {
    * accident — see `useRowSelection` for why that intersection is the point.
    */
   const selection = useRowSelection(useMemo(() => filteredOrders.map((order) => order.id), [filteredOrders]));
-
-  /**
-   * Moves the order one phase along and keeps the open dialog in step.
-   *
-   * The write and its conflict handling are `useOrderPhaseAdvance`'s job; this is
-   * the list's half — the dialog renders from `selectedOrder`, a copy taken when
-   * the row was opened, so a move made from it has to be written back or the
-   * phase on screen stays the one from before.
-   */
-  const updateOrderStatusByStep = async (order: Order, direction: -1 | 1) => {
-    setStatusError(null);
-    const refreshed = await advanceOrderPhase(order, direction);
-    if (refreshed && selectedOrder?.id === order.id) setSelectedOrder(refreshed);
-  };
 
   /**
    * Captures the ticked orders and opens the confirmation.
@@ -199,15 +185,13 @@ export default function Orders() {
   const activeView = isArchived ? 'archived' : isRetail ? 'retail' : 'custom';
 
   /*
-   * One line for the page's own sentences (a failed delete, an order that could
-   * not be reopened) and the hook's (a refused phase move): whichever is live is
-   * shown, so the two sources cannot stack two banners over one table.
+   * One line for the page's own sentences — a delete that could not finish, and
+   * nothing else. The phase move's conflicts used to arrive here too; that write
+   * happens on the order's page now, and its sentence is shown beside the card
+   * it belongs to.
    */
-  const statusMessage = phaseError ?? statusError;
-  const dismissStatusMessage = () => {
-    setStatusError(null);
-    dismissPhaseError();
-  };
+  const statusMessage = statusError;
+  const dismissStatusMessage = () => setStatusError(null);
 
   return (
     <div className="space-y-5">
@@ -299,7 +283,6 @@ export default function Orders() {
                 isRefreshing={isLoading}
                 onDeleteSelected={openDeleteConfirm}
                 selection={selection}
-                pendingOrderIds={pendingOrderIds}
                 // Handed over only when there is more than one page: the band
                 // belongs to the pager, so passing an empty one would leave a
                 // stray strip under the last row.
@@ -309,7 +292,6 @@ export default function Orders() {
               <OrderDetailModal
                 order={selectedOrder}
                 onClose={() => setSelectedOrder(null)}
-                onAdvancePhase={updateOrderStatusByStep}
                 onSeeFull={handleSeeFull}
               />
 

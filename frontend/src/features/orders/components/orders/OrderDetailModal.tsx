@@ -18,7 +18,6 @@ import { OrderSpecificationsCard } from './OrderSpecificationsCard';
 interface OrderDetailModalProps {
   order: Order | null;
   onClose: () => void;
-  onAdvancePhase: (order: Order, direction: -1 | 1) => void;
   /**
    * Where the whole record lives.
    *
@@ -34,12 +33,12 @@ interface OrderDetailModalProps {
  * A quick look at one order, opened from the Orders table's row click.
  *
  * It keeps what a person glancing at a row needs — who the job is for, when it
- * is due, what it is, what is still owed, where it stands in production, and the
- * one move that keeps the floor going — and hands everything else to the order's
- * page. Nothing here writes money: a payment is recorded where its history is
- * visible, and a job is edited where the whole record is on screen.
+ * is due, what it is, what is still owed, and where it stands in production —
+ * and hands everything else to the order's page. Nothing here edits: a job is
+ * moved along the board and reworked on the page, where the whole record is on
+ * screen and the arrows sit beside the history they affect.
  */
-export function OrderDetailModal({ order, onClose, onAdvancePhase, onSeeFull }: OrderDetailModalProps) {
+export function OrderDetailModal({ order, onClose, onSeeFull }: OrderDetailModalProps) {
   const { currencySymbol } = useBusinessBranding();
   const [selectedLineItemIndex, setSelectedLineItemIndex] = useState(0);
 
@@ -117,7 +116,13 @@ export function OrderDetailModal({ order, onClose, onAdvancePhase, onSeeFull }: 
             />
           )}
 
-          <OrderPhaseControl order={order} onAdvancePhase={onAdvancePhase} />
+          {/*
+            Where the job stands — the progress bar and the phase words, and no
+            arrows: the Boss asked for this card to read as a fact in the dialog.
+            The moves live on the order's page, which is also the only place a
+            click can change anything about the record.
+          */}
+          <OrderPhaseControl order={order} />
 
           {/*
             The way out to the whole record — ERPNext's "Edit Full Form" move,
