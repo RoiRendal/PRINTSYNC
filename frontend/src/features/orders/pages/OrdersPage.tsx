@@ -187,6 +187,19 @@ export default function Orders() {
     }
   };
 
+  /**
+   * The whole record, on its own page.
+   *
+   * The list's own URL travels with the navigation — filters included — so the
+   * page's "Back to Orders" lands on the list the reader was working in rather
+   * than on a bare `/orders`.
+   */
+  const handleSeeFull = (order: Order) => {
+    navigate(`/orders/${order.id}`, {
+      state: { from: `${location.pathname}${location.search}` },
+    });
+  };
+
   const handleEditOrder = (order: Order) => {
     /*
      * `returnTo` carries this list's own URL — filters included — so Cancel in
@@ -365,6 +378,7 @@ export default function Orders() {
                 onEditOrder={handleEditOrder}
                 onAdvancePhase={updateOrderStatusByStep}
                 onRefreshOrder={refreshSelectedOrder}
+                onSeeFull={handleSeeFull}
               />
 
               <DeleteConfirmModal

@@ -14,11 +14,11 @@ repository, and every command can be run in front of the panel.
 
 | Suite | Files | Tests | Runtime | Runs |
 | --- | --- | --- | --- | --- |
-| Backend unit | 34 | **726** | ~25–35s | every push (CI) |
+| Backend unit | 34 | **733** | ~25–35s | every push (CI) |
 | Backend integration | 3 | **65** | ~70s | by hand, against a local Docker stack |
-| Frontend unit | 78 | **1,109** | ~36s | every push (CI) |
+| Frontend unit | 81 | **1,197** | ~47s | every push (CI) |
 | End-to-end (Playwright, chromium) | 2 | **3** | ~1 min | separate workflow (CI) |
-| **Total** | **117** | **1,903** | ~4 min for the two fast tiers | |
+| **Total** | **120** | **1,998** | ~4 min for the two fast tiers | |
 
 ```bash
 npm run test:fast          # types + unit + static gates, both workspaces
@@ -45,6 +45,7 @@ visibly breaks, no error is raised, and the damage is discovered later.
 | A stale edit cannot overwrite a newer one | a lost update, silently | `api.test.ts` ("refuses an order save that was based on a stale version"); `orderPatchSchema.test.ts` (a version is required, not optional); e2e "a lost race is refused with both versions, not silently overwritten" |
 | Every destructive action leaves a trace | no record at all — the audit log is the only trace of a hard delete | `audit.test.ts` (the write fills request id, address and client string; a failed write **raises** rather than being dropped; the list is branch-scoped and head office still sees unknown-branch rows) |
 | Money arithmetic cannot drift between the screen and the server | totals that reconcile on one screen and not another | `orderTotals.test.ts` ("subtracts what was paid from what the order is worth", "never returns a negative balance", "is the same arithmetic the screen and the ceiling both use") |
+| An order's record has an address, and the two screens that show it cannot disagree | the dialog and the page compute the same figure two ways, or the record cannot be reopened by its own URL | `OrderDetailPage.test.tsx` (the record reads from the address it names and survives a deep link; the phase gate, the change note and the payment figures are pinned on the page); `useOrderPhaseAdvance.test.ts` (one move implementation: the version travels with the write, a second click is dropped, a lost race is said in words) |
 | A weak password cannot be set, and one that is set actually works | an account created but locked out; or `password123` accepted | `passwordPolicy.test.ts`; `usersRoutes.test.ts` (the real route applies the rule, before the service is reached); `passwordAcceptance.test.ts` (a password the rule allows signs the new account in) |
 | A failure is described, not leaked | a database error surfaced as a user error, or vice versa | `customers.service.test.ts` ("reports a database failure as an outage, not a rejection"); `users.service.test.ts`; `checkoutErrors.test.ts` |
 | The screen does not show stale data after a write | a list that quietly refetches and drops a pending edit | `createListStore.test.ts` ("does not refetch while the cached page is still fresh", "forceRevalidate bypasses the staleTime window entirely") |

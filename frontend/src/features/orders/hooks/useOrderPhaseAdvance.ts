@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useOrders } from '../../../app/stores/useOrderStore';
 import { readOrderConflict } from '../api/ordersApi';
 import { ApiError } from '../../../shared/api/errors';
@@ -33,6 +33,16 @@ export function useOrderPhaseAdvance(): OrderPhaseAdvance {
   const { updateOrder, refreshOrder, refresh } = useOrders();
   const [pendingOrderIds, setPendingOrderIds] = useState<ReadonlySet<string>>(() => new Set());
   const [error, setError] = useState<string | null>(null);
+  /*
+   * The guard is a REF, not the state above.
+   *
+   * State is read from the render that created this callback, so two clicks
+   * dispatched before React re-renders would both see an empty set and both
+   * send the same version — exactly the double write the guard exists to stop.
+   * The ref is written synchronously, so the second call sees the first. The
+   * state is still what the board renders from.
+   */
+  const inFlight = useRef<Set<string>>(new Set());
 
   const advance = useCallback(
     async (order: Order, direction: -1 | 1): Promise<Order | null> => {
@@ -51,7 +61,8 @@ export function useOrderPhaseAdvance(): OrderPhaseAdvance {
        * write and the board would report a conflict against the user's own first
        * click. Dropping the repeat while one is in flight is what prevents that.
        */
-      if (pendingOrderIds.has(order.id)) return null;
+      if (inFlight.current.has(order.id)) return null;
+      inFlight.current.add(order.id);
       setPendingOrderIds((previous) => new Set(previous).add(order.id));
 
       try {
@@ -74,6 +85,7 @@ export function useOrderPhaseAdvance(): OrderPhaseAdvance {
         await refresh();
         return null;
       } finally {
+        inFlight.current.delete(order.id);
         setPendingOrderIds((previous) => {
           const next = new Set(previous);
           next.delete(order.id);
@@ -81,7 +93,7 @@ export function useOrderPhaseAdvance(): OrderPhaseAdvance {
         });
       }
     },
-    [pendingOrderIds, refresh, refreshOrder, updateOrder],
+    [refresh, refreshOrder, updateOrder],
   );
 
   const dismissError = useCallback(() => setError(null), []);

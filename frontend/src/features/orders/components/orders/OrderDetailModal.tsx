@@ -25,9 +25,15 @@ interface OrderDetailModalProps {
   onEditOrder: (order: Order) => void;
   onAdvancePhase: (order: Order, direction: -1 | 1) => void;
   onRefreshOrder: (id: string) => Promise<Order>;
+  /**
+   * Where the whole record lives. The dialog shows a subset; this is the way to
+   * the page that holds all of it, and the only way to an address that survives
+   * a refresh.
+   */
+  onSeeFull: (order: Order) => void;
 }
 
-export function OrderDetailModal({ order, onClose, onEditOrder, onAdvancePhase, onRefreshOrder }: OrderDetailModalProps) {
+export function OrderDetailModal({ order, onClose, onEditOrder, onAdvancePhase, onRefreshOrder, onSeeFull }: OrderDetailModalProps) {
   const { currencySymbol } = useBusinessBranding();
   const [selectedLineItemIndex, setSelectedLineItemIndex] = useState(0);
   /** The order whose job ticket is currently open, or `null`. */
@@ -150,7 +156,22 @@ export function OrderDetailModal({ order, onClose, onEditOrder, onAdvancePhase, 
 
           <OrderPhaseControl order={order} onAdvancePhase={onAdvancePhase} />
 
-          <div className="flex gap-3 pt-2">
+          {/*
+            The way out to the whole record — ERPNext's "Edit Full Form" move,
+            adapted: this dialog is a quick look, the page at `/orders/<id>` is
+            the record. It leads the footer because it is the primary act here,
+            and because a dialog that only reads should not end on two buttons
+            that write.
+          */}
+          <Button
+            type="button"
+            fullWidth
+            onClick={() => order && onSeeFull(order)}
+          >
+            See Full Details
+          </Button>
+
+          <div className="flex gap-3">
             <Button
               type="button"
               variant="secondary"

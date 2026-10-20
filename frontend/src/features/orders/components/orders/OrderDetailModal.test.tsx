@@ -42,6 +42,7 @@ vi.mock('../../api/orderPaymentsApi', () => ({
 
 async function renderModal(status: Order['status']) {
   const onEditOrder = vi.fn();
+  const onSeeFull = vi.fn();
   const view = render(
     <OrderDetailModal
       /*
@@ -54,6 +55,7 @@ async function renderModal(status: Order['status']) {
       onEditOrder={onEditOrder}
       onAdvancePhase={vi.fn()}
       onRefreshOrder={vi.fn()}
+      onSeeFull={onSeeFull}
     />,
   );
   /*
@@ -64,7 +66,7 @@ async function renderModal(status: Order['status']) {
   await screen.findByText('No payments recorded yet.');
   // `unmount` is handed back for the tests that render more than once; the
   // global cleanup only covers the last render of a test.
-  return { onEditOrder, unmount: view.unmount };
+  return { onEditOrder, onSeeFull, unmount: view.unmount };
 }
 
 /** Every phase the app can show, in the order the production board runs them. */
@@ -151,6 +153,7 @@ describe('OrderDetailModal — change on an over-tender', () => {
         onEditOrder={vi.fn()}
         onAdvancePhase={vi.fn()}
         onRefreshOrder={onRefreshOrder}
+        onSeeFull={vi.fn()}
       />,
     );
     await screen.findByText('No payments recorded yet.');
@@ -216,6 +219,7 @@ describe('OrderDetailModal — each line shows its printing process', () => {
         onEditOrder={vi.fn()}
         onAdvancePhase={vi.fn()}
         onRefreshOrder={vi.fn()}
+        onSeeFull={vi.fn()}
       />,
     );
     await screen.findByText('No payments recorded yet.');
@@ -257,5 +261,24 @@ describe('OrderDetailModal — each line shows its printing process', () => {
 
     expect(screen.queryByText('Sublimation')).not.toBeInTheDocument();
     expect(screen.queryByText('DTF')).not.toBeInTheDocument();
+  });
+});
+
+/*
+ * The way to the whole record.
+ *
+ * The dialog is a quick look and the page at `/orders/<id>` is the record, so
+ * this button is the one route between them. It hands the order over as it
+ * stands rather than an id to look up again: the page already holds the row and
+ * must not flash an empty screen on the way in.
+ */
+describe('OrderDetailModal — the way to the whole record', () => {
+  it('hands the open order to See Full Details', async () => {
+    const { onSeeFull } = await renderModal('Pending');
+
+    fireEvent.click(screen.getByRole('button', { name: 'See Full Details' }));
+
+    expect(onSeeFull).toHaveBeenCalledTimes(1);
+    expect(onSeeFull.mock.calls[0][0].id).toBe('order-1');
   });
 });

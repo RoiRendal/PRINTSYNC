@@ -133,10 +133,29 @@ const NESTED_PAGE_LABELS: Record<string, string> = {
   '/analytics/forecast/history': 'Forecast History',
 };
 
+/**
+ * Dynamic routes, named by pattern instead of by enumeration.
+ *
+ * `/orders/ORD-0007` is one screen, but the id changes — so the label cannot be
+ * a map entry. The toolbar renders `getPageLabel(path) || 'Dashboard'`, so a
+ * path this lookup does not know does not lose a word: it names the WRONG
+ * SCREEN, silently, and only on that one route. That is what happened to the
+ * three insight-history pages, and it was caught by looking at the deployed
+ * page rather than at the route.
+ *
+ * One entry per parent, not one per record. `/orders/<id>` also resolves to the
+ * parent's own key through `getNavItem`'s prefix search, so access and the label
+ * always agree — unlike the historical pages, which needed both fixes.
+ */
+const DYNAMIC_PAGE_LABELS: ReadonlyArray<{ pattern: RegExp; label: string }> = [
+  { pattern: /^\/orders\/[^/]+$/, label: 'Order Production Detail' },
+];
+
 export function getPageLabel(path: string): string | undefined {
   const normalizedPath = path === '' ? '/' : path;
   return (
     NAV_ITEMS.find((item) => item.path === normalizedPath)?.label ??
-    NESTED_PAGE_LABELS[normalizedPath]
+    NESTED_PAGE_LABELS[normalizedPath] ??
+    DYNAMIC_PAGE_LABELS.find((entry) => entry.pattern.test(normalizedPath))?.label
   );
 }

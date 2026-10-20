@@ -171,3 +171,32 @@ describe('getPageLabel', () => {
     expect(getPageLabel('/not-a-page')).toBeUndefined();
   });
 });
+
+describe('getPageLabel — a dynamic route is named by pattern', () => {
+  /*
+   * `/orders/<id>` is one screen whose address changes with the record, so it
+   * cannot be a map entry. It is named by pattern instead — and the failure it
+   * prevents is the same one the history pages had: a lookup that misses does
+   * not leave the toolbar blank, it names the wrong screen ("Dashboard") on the
+   * one route nobody re-checked.
+   */
+  it('names the order record whatever id it carries', () => {
+    for (const id of ['ORD-0007', 'order-1', '2026-0042']) {
+      expect(getPageLabel(`/orders/${id}`)).toBe('Order Production Detail');
+    }
+  });
+
+  it('leaves the list itself on its own name', () => {
+    expect(getPageLabel('/orders')).toBe('Orders');
+  });
+
+  it('does not swallow a deeper path under an order', () => {
+    // The pattern is one segment deep on purpose: a future `/orders/<id>/…`
+    // screen must state its own label rather than inherit this one.
+    expect(getPageLabel('/orders/ORD-0007/history')).toBeUndefined();
+  });
+
+  it('resolves the same route to the orders key, so label and access agree', () => {
+    expect(getPageAccessKey('/orders/ORD-0007')).toBe('orders');
+  });
+});
