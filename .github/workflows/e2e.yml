@@ -48,17 +48,14 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
-      - name: Install
-        run: npm ci
-        working-directory: frontend
-
-      # `--with-deps` pulls the OS libraries Chromium needs. Without it the browser
-      # fails to launch on a bare runner, which looks like a test failure.
-      - name: Install browsers
-        run: npx playwright install --with-deps chromium
-        working-directory: frontend
-
       # An unset secret is a configuration gap, not a defect. Say so once and pass.
+      #
+      # ⚠ This sits BEFORE the installs, deliberately (2026-10-21). It needs no
+      # dependencies — it is a shell check — but it used to run after `npm ci` and
+      # `playwright install --with-deps chromium`, so every unconfigured nightly
+      # spent ~3 of GitHub's metered minutes installing a browser in order to then
+      # skip. The repo is private, and that waste was part of what exhausted the
+      # free 2,000-minute allowance. A skipped run now costs seconds.
       - name: Check configuration
         id: config
         env:
@@ -76,6 +73,18 @@ jobs:
           else
             echo "configured=true" >> "$GITHUB_OUTPUT"
           fi
+
+      - name: Install
+        if: steps.config.outputs.configured == 'true'
+        run: npm ci
+        working-directory: frontend
+
+      # `--with-deps` pulls the OS libraries Chromium needs. Without it the browser
+      # fails to launch on a bare runner, which looks like a test failure.
+      - name: Install browsers
+        if: steps.config.outputs.configured == 'true'
+        run: npx playwright install --with-deps chromium
+        working-directory: frontend
 
       - name: Run
         if: steps.config.outputs.configured == 'true'

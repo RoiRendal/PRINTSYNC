@@ -1,13 +1,29 @@
 name: CI
 
-# Runs on every push and every pull request. There was previously no pipeline at
-# all, which is how the frontend accumulated 16 type errors without anyone
-# noticing — Vite strips types without checking them, so a broken build still
-# deployed. The point of this file is that those cannot come back.
+# Runs on every pull request, and on a push to main. There was previously no
+# pipeline at all, which is how the frontend accumulated 16 type errors without
+# anyone noticing — Vite strips types without checking them, so a broken build
+# still deployed. The point of this file is that those cannot come back.
+#
+# ⚠ The bare `push:` that used to sit here is deliberately gone (2026-10-21). It
+# ran the whole suite on every push to a branch AND again when that branch's PR
+# opened or moved — two identical runs per change, 64% of this project's runs in
+# a measured month. This repository is private, so Actions is metered against
+# GitHub's 2,000 free minutes a month, and that duplication is what exhausted
+# them: every job was then refused with "recent account payments have failed or
+# your spending limit needs to be increased" while nothing was wrong with the
+# code. A pull request runs on `synchronize`, so a push to a branch under review
+# is still checked — once, at the moment it matters. `push: branches: [main]`
+# keeps the post-merge check, which is the one that catches two PRs that each
+# passed alone.
+#
+# Do not re-add `push:` bare. If a branch needs checking before a PR exists, open
+# the PR (or use `gh workflow run` on a `workflow_dispatch` trigger added for it).
 
 on:
-  push:
   pull_request:
+  push:
+    branches: [main]
 
 # A new push supersedes an in-flight run on the same branch.
 concurrency:
