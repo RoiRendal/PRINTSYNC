@@ -53,6 +53,12 @@ export function resetDataStores(): void {
 export function loadDataStores(canSeeUsers: boolean): void {
   void useCustomerStore.getState().ensureLoaded();
   void useInventoryStore.getState().ensureLoaded();
+  // Primed for every session, not just the till's: the alert generator runs
+  // app-wide and watches the whole shelf, and it cannot report a change it
+  // never saw a first version of. The read is the one the till would make
+  // anyway (paged at the server's limit until the shelf ends), so a session
+  // that never opens a till pays exactly one extra catalogue fetch at sign-in.
+  void useCatalogStore.getState().ensureLoaded();
   void useDesignStore.getState().ensureLoaded();
   void useOrderStore.getState().ensureLoaded();
   if (canSeeUsers) {
@@ -92,9 +98,11 @@ const DOMAIN_REVALIDATORS: Record<DataDomain, (force: boolean) => void> = {
   orders: (force) => revalidateIfLoaded(useOrderStore.getState(), force),
   // Two stores read the same table: the Inventory page's paged list, and the
   // till's whole-catalogue copy. A stock change must reach both, or the tile
-  // pills on the till keep quoting a figure a sale has already moved. Each
-  // guard skips a store this session has never loaded, so the extra entry
-  // costs nothing for a user who has not opened the till.
+  // pills on the till keep quoting a figure a sale has already moved. The
+  // catalogue is primed at sign-in now (the alert generator watches it), so
+  // both entries are normally live; the guards still skip a store a session
+  // has never loaded — a reset one, mid-session — rather than fetch on its
+  // behalf.
   inventory: (force) => {
     revalidateIfLoaded(useInventoryStore.getState(), force);
     revalidateIfLoaded(useCatalogStore.getState(), force);

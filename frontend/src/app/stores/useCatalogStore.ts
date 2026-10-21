@@ -19,9 +19,11 @@ import { createListStore } from '../../shared/store/createListStore';
  * freshness machinery (`ensureLoaded`, `revalidate`, `forceRevalidate`) — and
  * because `DOMAIN_REVALIDATORS.inventory` revalidates it alongside the shared
  * store, a sale that emits an `inventory` change updates the stock figures on
- * the tiles without a page reload. Nothing primes it at login: the till loads
- * its catalogue when the till opens, the same way `usePayments` loads the
- * till's history when the till opens.
+ * the tiles without a page reload. It is primed at sign-in now:
+ * `loadDataStores()` fetches it for every session, because the alert generator
+ * (`useNotificationGenerator`) runs app-wide and watches the whole shelf — a
+ * till that opens later finds the same read already done and pays nothing
+ * extra for its own `ensureLoaded`.
  */
 export const useCatalogStore = createListStore<InventoryItem>({
   // The envelope is synthesised from the full read: the whole list in one

@@ -2,12 +2,15 @@
 /**
  * How the till's catalogue store is wired into the app.
  *
- * Two integration points, and both fail quietly if they are dropped:
+ * Three integration points, and all fail quietly if they are dropped:
  *
  *   1. `resetDataStores()` must clear the catalogue. A till session ends with
  *      sign-out like everything else, and the next user must not inherit the
  *      previous cashier's shelf.
- *   2. An `inventory` domain change must revalidate the catalogue. A retail
+ *   2. `loadDataStores()` must prime the catalogue at sign-in. The alert
+ *      generator runs app-wide and watches the whole shelf from the first
+ *      read; a session that never fetches it would have nothing to watch.
+ *   3. An `inventory` domain change must revalidate the catalogue. A retail
  *      sale emits exactly that, and the stock figures on the till's tiles are
  *      what the cashier is selling against — a stale pill is a sale the server
  *      will refuse at the last step.
@@ -16,18 +19,33 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InventoryItem } from '../../features/inventory/types';
 import { makeInventoryItem } from '../../test/fixtures';
-import { resetDataStores, revalidateDataDomains } from './index';
+import { loadDataStores, resetDataStores, revalidateDataDomains } from './index';
 import { useCatalogStore } from './useCatalogStore';
 
 const h = vi.hoisted(() => {
   const listAll = vi.fn<() => Promise<InventoryItem[]>>(() => Promise.resolve([]));
-  return { listAll };
+  // The collections `loadDataStores()` primes alongside the catalogue. They are
+  // not under test here; they only need to answer so the sign-in path runs.
+  const emptyPage = () => Promise.resolve({ data: [], total: 0, page: 1, limit: 20 });
+  return { listAll, emptyPage };
 });
 
 vi.mock('../../features/inventory/api/inventoryApi', () => ({
   inventoryApi: {
     listAll: () => h.listAll(),
   },
+}));
+
+vi.mock('../../features/customers/api/customersApi', () => ({
+  customersApi: { list: () => h.emptyPage() },
+}));
+
+vi.mock('../../features/designs/api/designsApi', () => ({
+  designsApi: { list: () => h.emptyPage() },
+}));
+
+vi.mock('../../features/orders/api/ordersApi', () => ({
+  ordersApi: { list: () => h.emptyPage() },
 }));
 
 beforeEach(() => {
@@ -64,13 +82,23 @@ describe('stores/index — the catalogue store\'s wiring', () => {
     );
   });
 
-  it('does not fetch the catalogue for a session that never opened the till', () => {
+  it('primes the catalogue at sign-in, because the alert generator watches the whole shelf', async () => {
+    h.listAll.mockResolvedValue([makeInventoryItem({ id: 'item-1' })]);
+    loadDataStores(false);
+
+    // The generator is mounted app-wide; without the priming line it would sit
+    // on an empty shelf until someone opened the till and never report a move
+    // that happened first.
+    await vi.waitFor(() => expect(useCatalogStore.getState().hasLoaded).toBe(true));
+    expect(useCatalogStore.getState().items).toHaveLength(1);
+    expect(h.listAll).toHaveBeenCalledTimes(1);
+  });
+
+  it('still skips the catalogue revalidation when nothing has loaded it', () => {
     revalidateDataDomains(['inventory'], { force: true });
 
-    // `hasLoaded` is false, so the revalidator skips it — a staff member who
-    // signs in and never visits the till must not pay for the till's read.
-    // The call is synchronous inside the revalidator, so this asserts both
-    // now and, by implication, after the fire-and-forget settles.
+    // A store the session never loaded — here, after the sign-out reset — is
+    // left alone rather than fetched on the bus's behalf.
     expect(h.listAll).not.toHaveBeenCalled();
   });
 });
