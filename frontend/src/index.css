@@ -550,6 +550,29 @@ html {
     position: static !important;
   }
 
+  /*
+   * Strip the dialog's own box out of the slip's layout.
+   *
+   * The reset above clears the properties that CROP the slip, but it says
+   * nothing about width or padding — and the dialog is built from utilities that
+   * still apply on paper: the panel is `max-w-md` (448px) and its body is
+   * `px-5 py-[15px]`. Measured in Firefox with a real print, that chain put the
+   * slip's containing block one whole 12mm page margin to the right of the page
+   * area and left it 725px wide, so the slip's right edge — every amount on the
+   * ticket — landed 104pt past the paper's edge and was never printed. Only the
+   * left half of the ticket came out.
+   *
+   * So the chrome's padding and width caps are cleared here, and the slip spans
+   * the page. The `:not()`s matter: the slip's own 12mm padding and the items
+   * panel's inner padding are the design, not the dialog's chrome, and a blanket
+   * `padding: 0` would flatten both. These are normal declarations, not
+   * `!important` ones, so the slip's own rule below still wins on itself.
+   */
+  body *:not(#receipt-content):not(#receipt-content *) {
+    padding: 0;
+    max-width: none;
+  }
+
   #receipt-content {
     /* Must outrank the `position: static` reset above, which is `!important`. */
     position: absolute !important;
@@ -574,6 +597,26 @@ html {
     box-shadow: none;
     background: #fff;
     color: #000;
+  }
+
+  /*
+   * Firefox pays the page margin twice, so pay one back.
+   *
+   * In Firefox's paged layout the slip's containing block starts at 2 x 12mm
+   * instead of 12mm — measured against a real print of the job ticket: the slip
+   * came out at x=68..612pt on a 612pt sheet, its content 102..578pt, hard
+   * against the paper's right edge. Chromium puts the same markup at 34..578pt.
+   * The offset is exactly one page margin, so it is returned here.
+   *
+   * Scoped to Firefox on purpose: Chromium has no such offset, and the same
+   * negative margin there would drag the slip off the LEFT edge instead. The
+   * feature query is the one honest way to say "this engine only" in CSS —
+   * `-moz-appearance` is Firefox's own property and is ignored elsewhere.
+   */
+  @supports (-moz-appearance: none) {
+    #receipt-content {
+      margin-left: -12mm;
+    }
   }
 
   /* Force the document to print on its own plain background regardless of the
