@@ -47,6 +47,14 @@ export function PrintableDocumentView({ document, reprintNote }: PrintableDocume
   const { kind, lines, totals, payment, customerName, soldBy, notes, balance, voided } = document;
   const isOrder = kind === 'order';
   const money = (value: number) => `${currencySymbol}${value.toFixed(2)}`;
+  /**
+   * The order's own payments, as the ticket was built with them.
+   *
+   * Absent on a receipt — a settled sale has one payment and the block names its
+   * method — and absent on a document whose writer never read the payments, in
+   * which case the block falls back to the sentence it always printed.
+   */
+  const orderPayments = balance?.payments ?? [];
 
   /**
    * The status pill.
@@ -228,25 +236,41 @@ export function PrintableDocumentView({ document, reprintNote }: PrintableDocume
 
       {/*
         `Payments` is its own block because it answers a different question from
-        `Totals`: not what the goods cost, but what was handed over and how. On a
-        custom order nothing was collected at the till, so the block says so
-        rather than printing a method that was never used.
+        `Totals`: not what the goods cost, but what was handed over and how.
+
+        A receipt records the one payment that settled it. An ORDER lists what
+        has come in against the job so far — the rows the ticket was built with —
+        because the Totals block's `Amount Paid` figure is otherwise a number
+        with nothing behind it, and a ticket that said "No payment collected at
+        the till" directly above `Amount Paid ₱200.00` contradicted itself on one
+        sheet of paper.
+
+        The middle line covers a document that knows money was applied but does
+        not carry the rows (the payments read failed while the ticket was being
+        opened): it still may not claim nothing was collected, because the block
+        above it names the figure. Only an order with nothing applied at all —
+        the ordinary case at checkout, and every legacy job — prints the plain
+        sentence it always did.
       */}
       <Section label="Payments">
-        {/*
-          A receipt records what was handed over. An ORDER has no payment to
-          record — nothing is collected at the till — and its Totals block
-          already carries `Amount Paid` and the balance, so repeating the deposit
-          here would print the same figure twice under two different headings.
-          Saying plainly that nothing was taken is both shorter and truer.
-        */}
-        {isOrder ? (
-          <p className="text-[10px] text-zinc-500">No payment collected at the till.</p>
-        ) : (
+        {!isOrder ? (
           <div className="flex justify-between text-[10px]">
             <span>Paid via {payment.method}</span>
             <span className="tabular-nums">{money(totals.total)}</span>
           </div>
+        ) : orderPayments.length > 0 ? (
+          <div className="space-y-1 text-[10px]">
+            {orderPayments.map((payment, index) => (
+              <div key={`${payment.method}-${index}`} className="flex justify-between">
+                <span>{payment.method} payment</span>
+                <span className="tabular-nums">{money(payment.amount)}</span>
+              </div>
+            ))}
+          </div>
+        ) : (balance?.totalPaid ?? 0) > 0 ? (
+          <p className="text-[10px] text-zinc-500">Payment recorded against this order.</p>
+        ) : (
+          <p className="text-[10px] text-zinc-500">No payment collected at the till.</p>
         )}
       </Section>
 

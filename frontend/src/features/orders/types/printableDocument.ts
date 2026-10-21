@@ -118,6 +118,18 @@ export interface PrintableDocument {
      * before this field existed.
      */
     change?: number;
+    /**
+     * The order's own payments, oldest first — the rows the Payments block lists.
+     *
+     * Carried so the block can name what was handed over instead of asserting
+     * that nothing was. Without it a ticket that says `Amount Paid ₱200.00` also
+     * said "No payment collected at the till" — the same sheet claiming both.
+     *
+     * A method-and-amount pair per row rather than the whole payment record: the
+     * paper needs to say how the money arrived, and a note or a timestamp on a
+     * narrow slip is a second thing to read past.
+     */
+    payments?: Array<{ method: 'Cash' | 'Card' | 'Other'; amount: number }>;
   };
   /**
    * Set when the sale behind this document was reversed.
@@ -320,17 +332,70 @@ export function documentFromOrder(
   /*
    * The printing charge the order carries, and the value of the items behind it.
    *
-   * `amount` is what the customer was quoted and includes the charge, so the
-   * ticket splits it: items + printing charge = order total. Subtracting is the
-   * only way the printed block can add up — an order carries no stored
-   * pre-charge subtotal — and the items figure is exactly what the shop quoted
-   * for the goods, so nothing is invented. The average line price is computed
-   * from the items value for the same reason: a fallback line must not absorb a
-   * share of a printing charge it never carried.
+   * `amount` is what the customer was quoted and includes the charge — and, for
+   * every order rung up at the till, the VAT on top of both (the checkout sends
+   * `amount: total` off the cart, and the cart's total is `net + tax`). So the
+   * ticket splits the quoted amount back out the way the counter receipt split
+   * it at the till:
+   *
+   *     items + printing charge + VAT = order total
+   *
+   * The items figure is read off the order's OWN lines — the rates the till
+   * stored on `order_items` — so the printed ITEMS block and the printed
+   * subtotal are the same number. Deriving the subtotal as `amount - charge`
+   * used to stand in for that and was wrong the moment a job carried VAT: it
+   * folded the tax into the subtotal, so the sheet showed ₱770.00 of goods under
+   * a ₱862.40 subtotal with nothing on it to explain the ₱92.40 — and it
+   * disagreed with the receipt the same sale printed at the counter, which shows
+   * the VAT line.
+   *
+   * The average line price is computed from the items value for the same reason:
+   * a fallback line must not absorb a share of a charge, or of a tax, it never
+   * carried.
    */
   const printingCost = order.printingCost ?? 0;
-  const itemsValue = Math.max(0, order.amount - printingCost);
+  const linesValue = lineItems.reduce(
+    (sum, lineItem) =>
+      sum +
+      Math.max(0, lineItem.quantity * lineItem.unitPrice - Math.max(0, lineItem.lineDiscount ?? 0)),
+    0,
+  );
+  /*
+   * A legacy order's lines carry no usable price — `order_items.unit_price` is a
+   * non-null column older rows store as `0` — so there is no lines figure to
+   * read and the quoted amount less the charge is the only honest one left. The
+   * `> 0` test on each line below still turns a stored zero into the average.
+   */
+  const itemsValue = linesValue > 0 ? linesValue : Math.max(0, order.amount - printingCost);
   const averageUnitPrice = itemsValue / Math.max(1, order.quantity);
+  /*
+   * Whatever the items and the charge do not account for: the VAT the till
+   * charged, or the money a cart-level discount took off the lines — an order
+   * stores no discount of its own, so that is the only place it can have gone.
+   *
+   * Zero on a legacy order, and on a job rung up with VAT switched off, so
+   * nothing extra prints and the block reads exactly as it did before. The rate
+   * is derived from the amounts, the same way a reprint of a sale whose record
+   * carries no rate derives one: the figure is never estimated, only labelled.
+   * The half-cent threshold keeps float dust (`500 - 500` arriving as 1e-13)
+   * from printing a `VAT (0%) — ₱0.00` line.
+   */
+  const remainder = order.amount - itemsValue - printingCost;
+  const remainderIsMoney = Math.abs(remainder) >= 0.005;
+  const tax = remainder > 0 && remainderIsMoney ? remainder : 0;
+  const discount = remainder < 0 && remainderIsMoney ? -remainder : 0;
+  const taxLabel =
+    tax > 0 && itemsValue + printingCost > 0
+      ? vatLabel((tax / (itemsValue + printingCost)) * 100)
+      : '';
+  /*
+   * The order's own payments, oldest first — the order they were handed over in.
+   * The API returns them newest first, and the Payments block reads as a running
+   * list of what came in, so the copy is sorted rather than printed backwards.
+   */
+  const orderPayments = (order.payments ?? [])
+    .slice()
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   /*
    * Change is read off the order's own payments, summed, and is **not** derived
    * from `order.amount - totalPaid`: that difference is also non-zero for an
@@ -338,7 +403,7 @@ export function documentFromOrder(
    * customer they were owed money they still owe. Zero when the order carries no
    * payments — a job ticket built before this field existed prints unchanged.
    */
-  const change = (order.payments ?? []).reduce((total, payment) => total + (payment.change ?? 0), 0);
+  const change = orderPayments.reduce((total, payment) => total + (payment.change ?? 0), 0);
 
   return {
     kind: 'order',
@@ -369,17 +434,38 @@ export function documentFromOrder(
       printType: lineItem.printType,
     })),
     totals: {
-      // The items' value — `amount` includes the printing charge printed below.
+      // The order's own lines — the printed ITEMS block sums to this figure.
       subtotal: itemsValue,
-      discount: 0,
+      // Non-zero only when a cart-level discount took more off the lines than
+      // the tax put on them; an order stores no discount of its own, so the
+      // remainder line is where such a discount shows up on the paper.
+      discount,
       printingCost,
-      tax: 0,
-      taxLabel: '',
+      tax,
+      taxLabel,
       total: order.amount,
     },
     payment: { method: 'Custom Order', settled: balanceDue <= 0 },
     customerName: order.customer,
     notes: order.notes,
-    balance: { totalPaid, balanceDue, ...(change > 0 ? { change } : {}) },
+    balance: {
+      totalPaid,
+      balanceDue,
+      ...(change > 0 ? { change } : {}),
+      /*
+       * The rows the Payments block lists — omitted when there are none, so a
+       * ticket for an order nobody has paid towards prints exactly as it did
+       * before this field existed. Oldest first: that is the order the money
+       * arrived in, and the API hands them back newest first.
+       */
+      ...(orderPayments.length > 0
+        ? {
+            payments: orderPayments.map((payment) => ({
+              method: payment.method,
+              amount: payment.amount,
+            })),
+          }
+        : {}),
+    },
   };
 }

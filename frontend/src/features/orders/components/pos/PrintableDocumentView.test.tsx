@@ -300,16 +300,138 @@ describe('the slip is composed as labelled blocks', () => {
     expect(screen.getByText('₱1050.00')).toBeInTheDocument();
   });
 
-  it('never claims an order collected money at the till', () => {
-    render(<PrintableDocumentView document={makeOrderDocument()} />);
+  it('says plainly that an unpaid order collected nothing at the till', () => {
+    render(
+      <PrintableDocumentView
+        document={makeOrderDocument({ balance: { totalPaid: 0, balanceDue: 5000 } })}
+      />,
+    );
 
-    // The order's Totals block already carries Amount Paid and the balance;
-    // repeating the deposit under Payments would print one figure twice under
-    // two headings, and "collected at the till" would be untrue of a deposit.
     expect(screen.getByText('No payment collected at the till.')).toBeInTheDocument();
     // Anchored at the start of a node's text: the negative CONTAINS the positive,
     // so an unanchored query would match the very sentence it is excluding.
     expect(screen.queryByText(/^collected at the till/i)).not.toBeInTheDocument();
+  });
+});
+
+/*
+ * The payments an order has actually taken.
+ *
+ * The defect this pins: the job ticket printed "No payment collected at the
+ * till." directly under `Amount Paid ₱200.00` — one sheet claiming both, and
+ * the customer copy contradicting the shop's own record. The Payments block
+ * now lists what came in, and never claims nothing was collected while the
+ * Totals block above it names a figure.
+ */
+describe('an order ticket names the payments it has taken', () => {
+  it('lists each payment with its method and amount', () => {
+    render(
+      <PrintableDocumentView
+        document={makeOrderDocument({
+          balance: {
+            totalPaid: 700,
+            balanceDue: 1300,
+            payments: [
+              { method: 'Cash', amount: 500 },
+              { method: 'Card', amount: 200 },
+            ],
+          },
+        })}
+      />,
+    );
+
+    expect(screen.queryByText('No payment collected at the till.')).not.toBeInTheDocument();
+    expect(screen.getByText('Cash payment')).toBeInTheDocument();
+    expect(screen.getByText('₱500.00')).toBeInTheDocument();
+    expect(screen.getByText('Card payment')).toBeInTheDocument();
+    expect(screen.getByText('₱200.00')).toBeInTheDocument();
+  });
+
+  it('names a deposit without claiming the job is settled', () => {
+    // The ₱862.40 order from the report: a ₱200 cash deposit against it. The
+    // row says what came in; the balance line says what is still owed.
+    render(
+      <PrintableDocumentView
+        document={makeOrderDocument({
+          lines: [{ id: 'line-1', name: 'Single Sports T-Shirt (White)', qty: 1, unitPrice: 770 }],
+          balance: {
+            totalPaid: 200,
+            balanceDue: 662.4,
+            payments: [{ method: 'Cash', amount: 200 }],
+          },
+        })}
+      />,
+    );
+
+    expect(screen.getByText('Cash payment')).toBeInTheDocument();
+    // Twice: the payment row and the Amount Paid it rolls into. That
+    // repetition is the sheet adding up, not a duplicate figure.
+    expect(screen.getAllByText('₱200.00').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText('BALANCE DUE')).toBeInTheDocument();
+    // A deposit is not a receipt — nothing on the sheet may read as "paid in
+    // full" while the job still carries a balance.
+    expect(screen.queryByText(/^paid via/i)).not.toBeInTheDocument();
+  });
+
+  it('does not say nothing was collected when the totals name a figure', () => {
+    // A document that knows money was applied but does not carry the rows —
+    // the payments read failed while the ticket was opened. The sentence
+    // follows the figures, not the missing rows.
+    render(
+      <PrintableDocumentView
+        document={makeOrderDocument({ balance: { totalPaid: 200, balanceDue: 662.4 } })}
+      />,
+    );
+
+    expect(screen.queryByText('No payment collected at the till.')).not.toBeInTheDocument();
+    expect(screen.getByText('Payment recorded against this order.')).toBeInTheDocument();
+  });
+});
+
+/*
+ * The totals block on paper.
+ *
+ * `documentFromOrder` reconstructs the split the till performed — items,
+ * printing charge, VAT — and this is where a reader sees whether it added up.
+ * The figures below are the order from the bug report, whose sheet used to
+ * show ₱770.00 of goods under a ₱862.40 subtotal with nothing to explain the
+ * ₱92.40.
+ */
+describe('the totals block adds up on paper', () => {
+  it('prints the VAT line between the items and the order total', () => {
+    render(
+      <PrintableDocumentView
+        document={makeOrderDocument({
+          lines: [{ id: 'line-1', name: 'Single Sports T-Shirt (White)', qty: 1, unitPrice: 770 }],
+          totals: { subtotal: 770, discount: 0, tax: 92.4, taxLabel: 'VAT (12%)', total: 862.4 },
+        })}
+      />,
+    );
+
+    expect(screen.getByText('VAT (12%)')).toBeInTheDocument();
+    expect(screen.getByText('₱92.40')).toBeInTheDocument();
+    // Three times for the items figure: the rate on the line, the line total,
+    // and the subtotal. They used to disagree with the subtotal — ₱770 of goods
+    // under ₱862.40 with nothing to explain the gap — which was the whole bug.
+    expect(screen.getAllByText('₱770.00').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText('₱862.40').length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('prints the discount the gap leaves behind', () => {
+    render(
+      <PrintableDocumentView
+        document={makeOrderDocument({
+          lines: [{ id: 'line-1', name: 'Banner', qty: 1, unitPrice: 1000 }],
+          totals: { subtotal: 1000, discount: 200, tax: 0, taxLabel: '', total: 800 },
+        })}
+      />,
+    );
+
+    expect(screen.getByText(/^discount$/i)).toBeInTheDocument();
+    expect(screen.getByText('−₱200.00')).toBeInTheDocument();
+    // Twice — the headline figure and the ORDER TOTAL row — which is what a
+    // reader expects of a slip, so the assertion is "it is on the paper".
+    expect(screen.getAllByText('₱800.00').length).toBeGreaterThanOrEqual(1);
   });
 });
 
