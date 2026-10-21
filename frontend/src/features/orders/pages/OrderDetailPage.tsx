@@ -13,6 +13,7 @@ import { isCustomOrder } from '../utils/orderType';
 import { OrderJobTicketDialog } from '../components/orders/OrderJobTicketDialog';
 import { OrderPaymentPanel } from '../components/orders/OrderPaymentPanel';
 import { OrderPhaseControl } from '../components/orders/OrderPhaseControl';
+import { OrderContactPromptDialog } from '../components/orders/OrderContactPromptDialog';
 import { OrderSpecificationsCard } from '../components/orders/OrderSpecificationsCard';
 import { OrderVisualAssets } from '../components/orders/OrderVisualAssets';
 import type { Order } from '../types';
@@ -42,6 +43,8 @@ export default function OrderDetailPage() {
   const [selectedLineItemIndex, setSelectedLineItemIndex] = useState(0);
   /** The order whose job ticket is currently open, or `null`. */
   const [ticketOrder, setTicketOrder] = useState<Order | null>(null);
+  /** The order whose phase has just moved and whose customer should be told, or `null`. */
+  const [contactOrder, setContactOrder] = useState<Order | null>(null);
 
   /*
    * Read the record the address names.
@@ -92,7 +95,13 @@ export default function OrderDetailPage() {
     const fresh = await advance(target, direction);
     // The move is optimistic on the list's rows, and this page is one of them:
     // without the write-back the phase on screen would stay the old one.
-    if (fresh) setOrder(fresh);
+    if (fresh) {
+      setOrder(fresh);
+      // The write landed, so the customer should hear it — the prompt is the
+      // Boss's call (2026-10-21) and opens only for a move that actually
+      // happened: a refused write has nothing to tell anyone.
+      setContactOrder(fresh);
+    }
   };
 
   const handleRefreshOrder = async (id: string) => {
@@ -262,6 +271,7 @@ export default function OrderDetailPage() {
       )}
 
       <OrderJobTicketDialog order={ticketOrder} onClose={() => setTicketOrder(null)} />
+      <OrderContactPromptDialog order={contactOrder} onClose={() => setContactOrder(null)} />
     </div>
   );
 }
