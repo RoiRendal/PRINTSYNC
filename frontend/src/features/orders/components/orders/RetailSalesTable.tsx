@@ -12,7 +12,7 @@ import { formatSelectedCount } from '../../../../shared/lib/selectionLabels';
 import { TOOLBAR_ROW_CLASS, TOOLBAR_SEARCH_WIDTH_CLASS } from '../../../../shared/lib/toolbar';
 import { useRowSelection } from '../../../../shared/hooks/useRowSelection';
 import { DEFAULT_PAGE_SIZE } from '../../../../shared/store/createListStore';
-import { useInventory } from '../../../../app/stores/useInventoryStore';
+import { useCatalog } from '../../../../app/stores/useCatalogStore';
 import { usePaymentStore } from '../../../../app/stores/usePaymentStore';
 import { usePOSHistory } from '../../hooks/usePOSHistory';
 import { usePOSTransactions } from '../../hooks/usePOSTransactions';
@@ -133,7 +133,20 @@ interface RetailSalesTableProps {
  * screen cannot reach the live-sale path.
  */
 export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRefresh, isRefreshing = false }: RetailSalesTableProps) {
-  const { items: inventory } = useInventory();
+  /*
+   * The whole shelf, never the Inventory table's page.
+   *
+   * Every receipt line is looked up here to put the catalogue's figures back on
+   * a line the record only names. Reading `useInventory().items` made that
+   * lookup see one page: a receipt for an item sitting on page two was treated
+   * as "the catalogue no longer carries it" — its line fell back to the recorded
+   * unit price, a synthesised sku and no image or category — so the SAME
+   * receipt showed different money depending on where the Inventory table
+   * happened to be paged. The catalogue store is the same whole-shelf read the
+   * till sells against, and it is primed at sign-in, so it needs no loading
+   * form of its own here.
+   */
+  const { items: inventory } = useCatalog();
   const { transactions, error: transactionError, voidTransaction, deleteTransaction, archiveTransaction } = usePOSTransactions({ inventory });
   /** Every piece of paper this list can reopen, frozen at the moment of sale. */
   const receipts = usePOSReceipts();
