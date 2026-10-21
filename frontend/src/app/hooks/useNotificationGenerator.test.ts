@@ -1,12 +1,14 @@
 /**
  * The notification generator: what it speaks up about, and what it must not.
  *
- * The stock half watches the catalogue store — the whole shelf — and the point
- * of these tests is that an item's position on the Inventory table's page has
- * no bearing on whether its moves get reported. The shared `useInventoryStore`
- * is deliberately exercised too: a crossing recorded there must produce
- * nothing, because that page is not what this hook watches. If someone ever
- * swaps the read back, the "ignores the table's page" test fails.
+ * Both halves watch a WHOLE-LIST read: the catalogue store for the shelf, the
+ * whole-board store for the jobs. The point of these tests is that an item's or
+ * a job's position on the Inventory/Orders table's page has no bearing on
+ * whether its moves get reported. The shared `useInventoryStore` and
+ * `useOrderStore` are deliberately exercised too: a move recorded on either
+ * page alone must produce nothing, because a page is not what this hook
+ * watches. If someone ever swaps a read back, the "ignores the … page" tests
+ * fail.
  *
  * The second thing pinned here is restraint: the first sight of an item (the
  * sign-in read, a deleted item's return) is recorded silently, so a shop that
@@ -21,7 +23,13 @@ import type { InventoryItem } from '../../features/inventory/types';
 import type { Order } from '../../features/orders/types';
 import { makeInventoryItem, makeOrder } from '../../test/fixtures';
 import { useNotificationGenerator } from './useNotificationGenerator';
-import { resetDataStores, useCatalogStore, useInventoryStore, useOrderStore } from '../stores';
+import {
+  resetDataStores,
+  useAllOrdersStore,
+  useCatalogStore,
+  useInventoryStore,
+  useOrderStore,
+} from '../stores';
 
 const h = vi.hoisted(() => {
   const listAll = vi.fn<() => Promise<InventoryItem[]>>(() => Promise.resolve([]));
@@ -31,11 +39,14 @@ const h = vi.hoisted(() => {
   const ordersList = vi.fn<(query?: unknown) => Promise<PaginatedResponse<Order>>>(
     () => Promise.resolve({ data: [], total: 0, page: 1, limit: 20 }),
   );
+  // The whole-board read the generator actually watches. The read's own paging
+  // is pinned in `ordersApi.test.ts`; here it only has to return a board.
+  const ordersListAll = vi.fn<() => Promise<Order[]>>(() => Promise.resolve([]));
   const addNotification = vi.fn();
   // Boxed so the mocked provider can read the live value on every render —
   // a `let` could not cross the hoisting boundary the factory closure needs.
   const stockAlertsEnabled = { value: true };
-  return { listAll, inventoryList, ordersList, addNotification, stockAlertsEnabled };
+  return { listAll, inventoryList, ordersList, ordersListAll, addNotification, stockAlertsEnabled };
 });
 
 vi.mock('../../features/inventory/api/inventoryApi', () => ({
@@ -46,7 +57,10 @@ vi.mock('../../features/inventory/api/inventoryApi', () => ({
 }));
 
 vi.mock('../../features/orders/api/ordersApi', () => ({
-  ordersApi: { list: (query?: unknown) => h.ordersList(query) },
+  ordersApi: {
+    list: (query?: unknown) => h.ordersList(query),
+    listAll: () => h.ordersListAll(),
+  },
 }));
 
 vi.mock('../providers/NotificationProvider', () => {
@@ -69,6 +83,8 @@ beforeEach(() => {
   h.inventoryList.mockResolvedValue({ data: [], total: 0, page: 1, limit: 20 });
   h.ordersList.mockClear();
   h.ordersList.mockResolvedValue({ data: [], total: 0, page: 1, limit: 20 });
+  h.ordersListAll.mockClear();
+  h.ordersListAll.mockResolvedValue([]);
   h.addNotification.mockClear();
   h.stockAlertsEnabled.value = true;
 });
@@ -81,8 +97,22 @@ async function loadShelf(shelf: InventoryItem[]): Promise<void> {
   });
 }
 
-/** Puts orders on the board, the way the orders store's own read does. */
-async function loadOrders(orders: Order[]): Promise<void> {
+/**
+ * Puts jobs in front of the generator the way the whole-board read does — the
+ * read this hook watches.
+ */
+async function loadBoard(orders: Order[]): Promise<void> {
+  h.ordersListAll.mockResolvedValue(orders);
+  await act(async () => {
+    await useAllOrdersStore.getState().fetchList();
+  });
+}
+
+/**
+ * Puts jobs on the Orders board's own page — the read this hook must NOT be
+ * watching. A decoy: whatever happens here is nobody's news.
+ */
+async function loadBoardPage(orders: Order[]): Promise<void> {
   h.ordersList.mockResolvedValue({ data: orders, total: orders.length, page: 1, limit: 20 });
   await act(async () => {
     await useOrderStore.getState().fetchList();
@@ -243,7 +273,7 @@ describe('useNotificationGenerator — order status alerts', () => {
   it('records the first sight of an order without announcing it', async () => {
     renderHook(() => useNotificationGenerator());
 
-    await loadOrders([makeOrder({ id: 'order-1', status: 'Pending' })]);
+    await loadBoard([makeOrder({ id: 'order-1', status: 'Pending' })]);
 
     expect(h.addNotification).not.toHaveBeenCalled();
   });
@@ -251,8 +281,8 @@ describe('useNotificationGenerator — order status alerts', () => {
   it('announces a status move the moment it lands on the board', async () => {
     renderHook(() => useNotificationGenerator());
 
-    await loadOrders([makeOrder({ id: 'order-1', status: 'Pending' })]);
-    await loadOrders([makeOrder({ id: 'order-1', status: 'In Production' })]);
+    await loadBoard([makeOrder({ id: 'order-1', status: 'Pending' })]);
+    await loadBoard([makeOrder({ id: 'order-1', status: 'In Production' })]);
 
     expect(h.addNotification).toHaveBeenCalledTimes(1);
     expect(h.addNotification).toHaveBeenCalledWith({
@@ -261,5 +291,51 @@ describe('useNotificationGenerator — order status alerts', () => {
       type: 'order',
       link: '/orders',
     });
+  });
+
+  it('announces a move for a job that was never on the board\'s page', async () => {
+    renderHook(() => useNotificationGenerator());
+
+    // The whole board holds the job; the page the user is looking at does not.
+    await loadBoard([makeOrder({ id: 'order-off-page', status: 'Pending' })]);
+    await loadBoardPage([]);
+    await loadBoard([makeOrder({ id: 'order-off-page', status: 'Ready for Pickup' })]);
+
+    expect(h.addNotification).toHaveBeenCalledTimes(1);
+    expect(h.addNotification).toHaveBeenCalledWith({
+      title: 'Order Status Updated',
+      message: 'Order #order-off-page for Ada Lovelace moved from "Pending" to "Ready for Pickup".',
+      type: 'order',
+      link: '/orders',
+    });
+  });
+
+  it('ignores a move that happened only on the board\'s page', async () => {
+    // The decoy half: a job that exists nowhere but the page the Orders board
+    // is showing is not what this hook watches, and its moves are nobody's news.
+    renderHook(() => useNotificationGenerator());
+
+    await loadBoard([]);
+    await loadBoardPage([makeOrder({ id: 'decoy-1', status: 'Pending' })]);
+    await loadBoardPage([makeOrder({ id: 'decoy-1', status: 'Completed' })]);
+
+    expect(h.addNotification).not.toHaveBeenCalled();
+  });
+
+  it('still reports a move made while the board was parked on another page', async () => {
+    renderHook(() => useNotificationGenerator());
+
+    await loadBoard([makeOrder({ id: 'order-1', status: 'Pending' })]);
+    // The user pages away; the job moves in the meantime, unseen.
+    await loadBoardPage([makeOrder({ id: 'other', status: 'Pending' })]);
+    await loadBoard([makeOrder({ id: 'order-1', status: 'In Production' })]);
+
+    expect(h.addNotification).toHaveBeenCalledTimes(1);
+    expect(h.addNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Order Status Updated',
+        message: 'Order #order-1 for Ada Lovelace moved from "Pending" to "In Production".',
+      }),
+    );
   });
 });
