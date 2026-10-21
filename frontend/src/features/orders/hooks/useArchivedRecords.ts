@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { emitDataChange } from '../../../shared/store/dataEvents';
-import { useInventory } from '../../../app/stores/useInventoryStore';
+import { useCatalog } from '../../../app/stores/useCatalogStore';
 import { ordersApi } from '../api/ordersApi';
 import { paymentsApi } from '../api/paymentsApi';
 import type { PaymentTransaction } from '../api/paymentsApi';
@@ -80,7 +80,18 @@ export interface ArchivedRecordsController {
  * the two ever sharing a store.
  */
 export function useArchivedRecords(): ArchivedRecordsController {
-  const { items: inventory } = useInventory();
+  /*
+   * The whole shelf, never the Inventory table's page — the same read the live
+   * history makes (see `RetailSalesTable`). An archived receipt's lines are
+   * mapped back onto their catalogue row here; with the table's page an item
+   * on page two fell into `mapPaymentTransaction`'s "the catalogue no longer
+   * carries it" fallback — the recorded unit price, a synthesised sku, no image
+   * or category — so the archive's own copy of the same receipt carried
+   * different line data than the live list's, depending on where the table was
+   * paged. The catalogue is primed at sign-in, so this needs no loading form of
+   * its own.
+   */
+  const { items: inventory } = useCatalog();
   const [rawTransactions, setRawTransactions] = useState<PaymentTransaction[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [isLoading, setIsLoading] = useState(false);

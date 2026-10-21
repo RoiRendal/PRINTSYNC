@@ -12,7 +12,7 @@ import { formatSelectedCount } from '../../../../shared/lib/selectionLabels';
 import { TOOLBAR_ROW_CLASS, TOOLBAR_SEARCH_WIDTH_CLASS } from '../../../../shared/lib/toolbar';
 import { useRowSelection } from '../../../../shared/hooks/useRowSelection';
 import { DEFAULT_PAGE_SIZE } from '../../../../shared/store/createListStore';
-import { useInventory } from '../../../../app/stores/useInventoryStore';
+import { useCatalog } from '../../../../app/stores/useCatalogStore';
 import { usePOSHistory } from '../../hooks/usePOSHistory';
 import { OrderListSwitch, type OrderListView } from './OrderListSwitch';
 import { useArchivedRecords } from '../../hooks/useArchivedRecords';
@@ -94,7 +94,17 @@ interface ArchivedRecordsTableProps {
  * orders table.
  */
 export function ArchivedRecordsTable({ listView, onListViewChange, onRefresh, isRefreshing = false }: ArchivedRecordsTableProps) {
-  const { items: inventory } = useInventory();
+  /*
+   * The whole shelf, never the Inventory table's page.
+   *
+   * An archived JOB's lines are mapped back onto their catalogue row here
+   * (`usePOSHistory`'s order half), exactly as an archived RECEIPT's lines are
+   * inside `useArchivedRecords`. Both reads used to be `useInventory().items`,
+   * the table's one page, so an item on page two was "not found" and the row
+   * carried the synthesised line instead of the shelf's. The catalogue store is
+   * the whole-shelf read the live lists use, and it is primed at sign-in.
+   */
+  const { items: inventory } = useCatalog();
   const archive = useArchivedRecords();
   const [page, setPage] = useState(1);
   const [recordsToRestore, setRecordsToRestore] = useState<ArchivedRecord[]>([]);
