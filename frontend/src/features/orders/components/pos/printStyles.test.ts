@@ -116,6 +116,46 @@ describe('the printed receipt is self-contained', () => {
     expect(declarations).toMatch(/body \*\s*\{[^}]*animation:\s*none\s*!important/);
   });
 
+  it('takes the dialog\u2019s own width and padding out of the slip\u2019s layout', () => {
+    const declarations = printDeclarations();
+
+    /*
+     * Clearing the cropping properties is not enough: the dialog is built from
+     * utilities (`max-w-md` on the panel, `px-5 py-[15px]` on its body) and those
+     * still apply on paper. Measured in Firefox with a real print of a job
+     * ticket, that chain pushed the slip's box to x=172..716pt on a 612pt sheet,
+     * so the right 104pt — the whole money column — was printed past the paper's
+     * edge and never came out. The fix is to clear the chrome's padding and
+     * width caps, while leaving the slip and its contents alone: the slip's 12mm
+     * padding and the items panel's inner padding are the design.
+     */
+    expect(declarations).toMatch(
+      /body \*:not\(#receipt-content\):not\(#receipt-content \*\)\s*\{[^}]*padding:\s*0/,
+    );
+    expect(declarations).toMatch(
+      /body \*:not\(#receipt-content\):not\(#receipt-content \*\)\s*\{[^}]*max-width:\s*none/,
+    );
+
+    // The exclusions are load-bearing: a blanket rule would flatten the slip's
+    // own padding and the items panel's, changing the ticket's look on paper.
+    // (The slip's own rule must still be the one that sets its padding.)
+    expect(declarations).toMatch(/#receipt-content\s*\{[^}]*padding:\s*12mm/);
+  });
+
+  it('pays back the page margin Firefox applies twice, in Firefox only', () => {
+    const declarations = printDeclarations();
+
+    /*
+     * Firefox's paged layout starts the slip's containing block at 2 x 12mm
+     * rather than 12mm — measured on a real print, the slip sat at 68..612pt
+     * with its content hard against the paper's right edge, where Chromium puts
+     * the same markup at 34..578pt. The correction is scoped behind Firefox's
+     * own property so Chromium, which has no such offset, is untouched.
+     */
+    expect(declarations).toMatch(/@supports \(-moz-appearance:\s*none\)\s*\{/);
+    expect(declarations).toMatch(/@supports \(-moz-appearance:\s*none\)\s*\{[^}]*margin-left:\s*-12mm/);
+  });
+
   it('forces black-on-white so a dark-theme screen prints readable paper', () => {
     const declarations = printDeclarations();
 
