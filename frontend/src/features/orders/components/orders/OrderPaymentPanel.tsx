@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react';
 import {
   Button,
   Card,
+  DeleteConfirmModal,
   Input,
   NumberField,
   Select,
   Skeleton,
 } from '../../../../shared/components/ui';
+import { Undo } from '../../../../shared/components/ui/icons';
 import { InlineAlert } from '../../../../shared/components/feedback/InlineAlert';
 import { useBusinessBranding } from '../../../../app/providers/BusinessBrandingProvider';
 import { ApiError } from '../../../../shared/api/errors';
@@ -39,6 +41,10 @@ export function OrderPaymentPanel({ order, onRefreshOrder }: OrderPaymentPanelPr
   const [paymentAmount, setPaymentAmount] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<'Cash' | 'Card' | 'Other'>('Cash');
   const [paymentNotes, setPaymentNotes] = useState('');
+  /** The payment whose undo is being confirmed, or `null` when none is. */
+  const [undoPayment, setUndoPayment] = useState<OrderPayment | null>(null);
+  /** True while the confirmed undo is in flight — the dialog's busy state. */
+  const [isUndoing, setIsUndoing] = useState(false);
 
   const balanceDue = orderBalanceDue(order);
 
@@ -98,6 +104,51 @@ export function OrderPaymentPanel({ order, onRefreshOrder }: OrderPaymentPanelPr
       ? tenderedPreview - balanceDue
       : 0;
 
+  /*
+   * How a payment names itself — in the row's undo button, and in the
+   * confirmation that stands behind it. The money and the day are what make one
+   * row distinguishable from the next; the note rides along when there was one,
+   * so the dialog can name a deposit without opening the order's paperwork.
+   */
+  const paymentLabel = (payment: OrderPayment) =>
+    `${payment.method} payment of ${currencySymbol}${payment.amount.toFixed(2)} on ${payment.createdAt.slice(0, 10)}` +
+    (payment.notes.trim() !== '' ? ` (${payment.notes.trim()})` : '');
+
+  /*
+   * Takes the payment back off the order.
+   *
+   * The undo is a correction, not a receipt move: the server deletes the row,
+   * and the figures the card shows — Total Paid down, Balance Due back up — are
+   * re-read from the server afterwards, the same pair of re-reads recording a
+   * payment makes. The confirmation already named the payment and said the
+   * balance returns, so on success the dialog closes and the row is gone.
+   *
+   * Either way the question has been answered, so the dialog always closes: a
+   * refusal comes back through the panel's own alert — the same surface that
+   * reports a refused recording — in the person's words the server gave us,
+   * and the row it could not take back stays on screen.
+   */
+  const confirmUndoPayment = async () => {
+    if (!undoPayment || isUndoing) return;
+    setIsUndoing(true);
+    try {
+      await orderPaymentsApi.remove(undoPayment.id);
+      const [freshPayments] = await Promise.all([
+        orderPaymentsApi.list(order.id),
+        onRefreshOrder(order.id),
+      ]);
+      setPayments(freshPayments);
+      setPaymentError(null);
+    } catch (err: unknown) {
+      setPaymentError(err instanceof ApiError ? err.message : 'The payment could not be undone.');
+    } finally {
+      setUndoPayment(null);
+      // Always cleared: a throw must never leave Confirm spinning on a dialog
+      // that never goes away.
+      setIsUndoing(false);
+    }
+  };
+
   return (
     <Card variant="raised" padding="md" className="space-y-4">
       <h4 className="label-caps text-ink-gray-6">
@@ -131,19 +182,38 @@ export function OrderPaymentPanel({ order, onRefreshOrder }: OrderPaymentPanelPr
                   )}
                 </div>
               </div>
-              <div className="text-right">
-                <span className="tabular-nums text-2xs font-medium text-ink-gray-8">{currencySymbol}{payment.amount.toFixed(2)}</span>
+              <div className="flex items-center gap-2">
+                <div className="text-right">
+                  <span className="tabular-nums text-2xs font-medium text-ink-gray-8">{currencySymbol}{payment.amount.toFixed(2)}</span>
+                  {/*
+                    The change is printed under the applied amount, not
+                    added to it. It is what went back over the counter, so
+                    the row keeps a record of the tender without that
+                    money ever counting as paid.
+                  */}
+                  {payment.change > 0 && (
+                    <p className="tabular-nums text-2xs text-ink-gray-6">
+                      Change {currencySymbol}{payment.change.toFixed(2)}
+                    </p>
+                  )}
+                </div>
                 {/*
-                  The change is printed under the applied amount, not
-                  added to it. It is what went back over the counter, so
-                  the row keeps a record of the tender without that
-                  money ever counting as paid.
+                  The undo, on the row it undoes. A recording is a
+                  bookkeeping act, and a mistake in one is corrected here
+                  rather than by editing the order — the dialog behind it
+                  names the money and says the balance goes back up
+                  before anything is written.
                 */}
-                {payment.change > 0 && (
-                  <p className="tabular-nums text-2xs text-ink-gray-6">
-                    Change {currencySymbol}{payment.change.toFixed(2)}
-                  </p>
-                )}
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="icon"
+                  onClick={() => setUndoPayment(payment)}
+                  aria-label={`Undo ${paymentLabel(payment)}`}
+                  title={`Undo ${paymentLabel(payment)}`}
+                >
+                  <Undo className="h-3.5 w-3.5" aria-hidden="true" />
+                </Button>
               </div>
             </div>
           ))}
@@ -189,6 +259,30 @@ export function OrderPaymentPanel({ order, onRefreshOrder }: OrderPaymentPanelPr
           <p className="text-2xs text-ink-gray-6">This order is paid in full.</p>
         )}
       </form>
+
+      {/*
+        The question that stands between the undo and the write.
+
+        The shared dialog, with the wording it was built to take from its
+        caller: it is not a deletion, so the title and the verb say "undo", and
+        the note states what actually happens — the money comes off the order
+        and the balance due goes back up — rather than the default warning
+        about permanence, which is the one sentence an undo must not say.
+      */}
+      <DeleteConfirmModal
+        isOpen={undoPayment !== null}
+        itemLabels={undoPayment ? [paymentLabel(undoPayment)] : []}
+        isBusy={isUndoing}
+        onClose={() => setUndoPayment(null)}
+        onConfirm={() => void confirmUndoPayment()}
+        title="Undo Recorded Payment"
+        verb="undo"
+        note={
+          undoPayment
+            ? `The payment is taken off this order and the balance due goes back up by ${currencySymbol}${undoPayment.amount.toFixed(2)}. You can record it again if this was a mistake.`
+            : ''
+        }
+      />
     </Card>
   );
 }

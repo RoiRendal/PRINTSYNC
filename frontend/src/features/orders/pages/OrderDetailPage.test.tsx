@@ -3,6 +3,7 @@ import { act, render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import OrderDetailPage from './OrderDetailPage';
 import { makeOrder } from '../../../test/fixtures';
+import { ApiError } from '../../../shared/api/errors';
 import type { Order } from '../types';
 
 /*
@@ -29,6 +30,8 @@ const h = vi.hoisted(() => {
    */
   const paymentsList = vi.fn<() => Promise<unknown[]>>(() => Promise.resolve([]));
   const paymentsCreate = vi.fn<() => Promise<unknown>>(() => Promise.resolve({}));
+  // The undo on each history row: takes a recorded payment back off the order.
+  const paymentsRemove = vi.fn<(id: string) => Promise<void>>(() => Promise.resolve());
   // The customer the order's contact prompt reads, in the same hoisted style:
   // the dialog looks a linked customer up after a phase move.
   const customerGet = vi.fn<() => Promise<unknown>>(() => Promise.resolve({
@@ -40,7 +43,7 @@ const h = vi.hoisted(() => {
     createdAt: '2026-09-01T00:00:00.000Z',
     updatedAt: '2026-09-01T00:00:00.000Z',
   }));
-  return { refreshOrder, updateOrder, refresh, orders, paymentsList, paymentsCreate, customerGet };
+  return { refreshOrder, updateOrder, refresh, orders, paymentsList, paymentsCreate, paymentsRemove, customerGet };
 });
 
 vi.mock('../../../app/stores/useOrderStore', () => ({
@@ -78,6 +81,7 @@ vi.mock('../api/orderPaymentsApi', () => ({
   orderPaymentsApi: {
     list: () => h.paymentsList(),
     create: () => h.paymentsCreate(),
+    remove: (id: string) => h.paymentsRemove(id),
   },
 }));
 
@@ -138,6 +142,8 @@ beforeEach(() => {
   h.paymentsList.mockImplementation(() => Promise.resolve([]));
   h.paymentsCreate.mockReset();
   h.paymentsCreate.mockImplementation(() => Promise.resolve({}));
+  h.paymentsRemove.mockReset();
+  h.paymentsRemove.mockImplementation(() => Promise.resolve());
   h.customerGet.mockReset();
   h.customerGet.mockImplementation(() => Promise.resolve({
     id: 'cust-1',
@@ -659,5 +665,124 @@ describe('OrderDetailPage — the payments behind the figures', () => {
 
     expect(await screen.findByText('₱0.00')).toBeInTheDocument();
     expect(screen.queryByText('₱1300.00')).not.toBeInTheDocument();
+  });
+});
+
+/*
+ * The undo on a recorded payment.
+ *
+ * A payment is a bookkeeping act, and a mistake in one — wrong amount, wrong
+ * method, recorded twice — is corrected by taking the money back off the
+ * order, not by editing the job. The row carries the control, and the write
+ * behind it is confirmed the way every other money move in the app is: a
+ * question that names the payment before anything is sent.
+ */
+
+describe('OrderDetailPage — a recorded payment can be undone', () => {
+  /* The two payments behind part of the order's ₱2,300: a deposit with a note,
+     and an exact card payment without one — a row of each kind, so the naming
+     is pinned both with and without the note. */
+  const HISTORY = [
+    { id: 'pay-1', orderId: ORDER.id, amount: 1000, method: 'Cash', notes: 'Deposit, ref GC-8817', change: 0, createdAt: '2026-10-18T09:00:00.000Z' },
+    { id: 'pay-2', orderId: ORDER.id, amount: 300, method: 'Card', notes: '', change: 0, createdAt: '2026-10-19T09:00:00.000Z' },
+  ];
+  /** The history as it stands once the deposit has been taken back off. */
+  const REMAINING = HISTORY.slice(1);
+
+  it('offers an undo on every recorded payment, each named for its money', async () => {
+    h.refreshOrder.mockResolvedValue(ORDER);
+    h.paymentsList.mockResolvedValue(HISTORY);
+
+    renderPage();
+
+    await screen.findByText('Deposit, ref GC-8817');
+    // One per payment — there is no single undo for the history — and each
+    // names the money and the day so two rows on screen are distinguishable.
+    expect(screen.getByRole('button', { name: 'Undo Cash payment of ₱1000.00 on 2026-10-18 (Deposit, ref GC-8817)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Undo Card payment of ₱300.00 on 2026-10-19' })).toBeInTheDocument();
+  });
+
+  it('asks the question first, and writes nothing until it is answered', async () => {
+    h.refreshOrder.mockResolvedValue(ORDER);
+    h.paymentsList.mockResolvedValue(HISTORY);
+
+    renderPage();
+    await screen.findByText('Deposit, ref GC-8817');
+
+    fireEvent.click(screen.getByRole('button', { name: /^Undo Cash payment/ }));
+
+    // The question names the payment the way the row did, and says what
+    // happens to the balance. It is not a deletion, so the default warning
+    // about permanence is NOT what it says.
+    const dialog = screen.getByRole('dialog', { name: 'Undo Recorded Payment' });
+    expect(dialog).toHaveTextContent('Cash payment of ₱1000.00 on 2026-10-18 (Deposit, ref GC-8817)');
+    expect(dialog).toHaveTextContent('balance due goes back up by ₱1000.00');
+    expect(screen.queryByText('This action cannot be undone.')).not.toBeInTheDocument();
+    expect(h.paymentsRemove).not.toHaveBeenCalled();
+  });
+
+  it('takes the payment off the order and moves the figures back when confirmed', async () => {
+    /*
+     * The first read is the order as it stands; the read after the undo is the
+     * record with the deposit gone — nothing paid, the whole ₱2,300 owed
+     * again. The history's second read is the list without that row, and every
+     * read after it keeps it off: the panel's effect re-lists once the fresh
+     * order lands, the same re-read recording a payment triggers.
+     */
+    h.refreshOrder.mockResolvedValueOnce(ORDER);
+    h.refreshOrder.mockResolvedValue({ ...ORDER, totalPaid: 0, balanceDue: 2300 });
+    h.paymentsList.mockResolvedValueOnce(HISTORY).mockResolvedValueOnce(REMAINING);
+    h.paymentsList.mockResolvedValue(REMAINING);
+
+    renderPage();
+    await screen.findByText('Deposit, ref GC-8817');
+
+    fireEvent.click(screen.getByRole('button', { name: /^Undo Cash payment/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+
+    // The figures the server now holds are on screen, and the server was told
+    // exactly which payment to take back.
+    expect(await screen.findByText('₱2300.00')).toBeInTheDocument();
+    expect(h.paymentsRemove).toHaveBeenCalledWith('pay-1');
+    // The deposit has left the history, the other payment stayed, and the
+    // question is gone.
+    expect(screen.queryByText('Deposit, ref GC-8817')).not.toBeInTheDocument();
+    expect(screen.getByText('₱300.00')).toBeInTheDocument();
+    expect(screen.queryByText('₱1000.00')).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('leaves the payment where it was when the question is answered no', async () => {
+    h.refreshOrder.mockResolvedValue(ORDER);
+    h.paymentsList.mockResolvedValue(HISTORY);
+
+    renderPage();
+    await screen.findByText('Deposit, ref GC-8817');
+
+    fireEvent.click(screen.getByRole('button', { name: /^Undo Cash payment/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(h.paymentsRemove).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByText('Deposit, ref GC-8817')).toBeInTheDocument();
+  });
+
+  it('keeps the payment and says why when the undo is refused', async () => {
+    // The server's own words, through the panel's own alert: a staff member
+    // without `order_payments.delete` is told exactly that, and the row the
+    // undo could not take back stays on screen.
+    h.refreshOrder.mockResolvedValue(ORDER);
+    h.paymentsList.mockResolvedValue(HISTORY);
+    h.paymentsRemove.mockRejectedValue(new ApiError('The payment could not be deleted.', 400));
+
+    renderPage();
+    await screen.findByText('Deposit, ref GC-8817');
+
+    fireEvent.click(screen.getByRole('button', { name: /^Undo Cash payment/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+
+    expect(await screen.findByText('The payment could not be deleted.')).toBeInTheDocument();
+    expect(screen.getByText('Deposit, ref GC-8817')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });
