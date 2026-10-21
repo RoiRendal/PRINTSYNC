@@ -1,13 +1,23 @@
 import { ShoppingBag } from '../../../../shared/components/ui/icons';
 import type { InventoryItem } from '../../../inventory/types';
 import { stockFigureClass } from '../../../inventory/utils/stockLevel';
-import { CardContent, CardHeader, SearchInput, SegmentedControl, Select, SurfaceCard } from '../../../../shared/components/ui';
+import { CardContent, CardHeader, SearchInput, SegmentedControl, Select, SurfaceCard, Skeleton } from '../../../../shared/components/ui';
 import { EmptyState } from '../../../../shared/components/feedback/EmptyState';
 import { cn } from '../../../../shared/lib/cn';
 import { ALL_CATEGORIES } from '../../hooks/useFilteredProducts';
 import type { PosMode } from '../../hooks/usePOSCart';
 
 import type { RefObject } from 'react';
+
+/**
+ * The tiles' track, named once so the loading form and the real grid cannot
+ * drift into different column counts — a placeholder built from its own copy
+ * of the breakpoints loads into a different grid the moment either one moves.
+ */
+const CATALOG_GRID_CLASS = 'grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5';
+
+/** How many placeholder tiles the loading form shows — roughly one screenful. */
+const CATALOG_SKELETON_COUNT = 10;
 
 interface POSCatalogProps {
   inventory: InventoryItem[];
@@ -16,6 +26,15 @@ interface POSCatalogProps {
   searchTerm: string;
   activeCategory: string;
   currencySymbol: string;
+  /**
+   * `true` while the till's first read of the catalogue is still in flight.
+   *
+   * With no products yet on screen the grid shows its loading form rather than
+   * the "no items" empty state — a search that found nothing is a real answer,
+   * a catalogue that has not arrived yet is not. Once products are on screen
+   * this is ignored: a background refresh never blanks them.
+   */
+  isLoading?: boolean;
   /**
    * Which mode the till is ringing up in, and the way to change it.
    *
@@ -44,7 +63,10 @@ export function POSCatalog({
   onSearchChange,
   onCategoryChange,
   onAddToCart,
+  isLoading = false,
 }: POSCatalogProps) {
+  /** The catalogue has not arrived yet, and nothing on screen is standing in for it. */
+  const showSkeletons = isLoading && filteredProducts.length === 0;
   /*
    * ONE panel, not two — ERPNext's `.items-selector` is a single card whose
    * header carries the search and the item-group filter and whose body is the
@@ -137,7 +159,24 @@ export function POSCatalog({
         reach for most were the two that used to leave the screen first.
       */}
       <CardContent className="scrollbar-thin p-3 xl:min-h-0 xl:flex-1 xl:overflow-y-auto">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+      {showSkeletons ? (
+        /*
+          The loading form: the tile's own silhouette (image box, name line,
+          price line) on the grid's shared track, so the panel keeps its shape
+          while the catalogue is fetched and the real tiles land in place. It
+          is announced as a status region rather than left as anonymous bars.
+        */
+        <div className={CATALOG_GRID_CLASS} role="status" aria-busy="true" aria-label="Loading catalog items">
+          {Array.from({ length: CATALOG_SKELETON_COUNT }, (_, index) => (
+            <div key={index} className="flex flex-col rounded-[var(--radius-card)] border p-2">
+              <Skeleton className="mb-2 h-28 w-full rounded-[0.65rem] xl:h-32" />
+              <Skeleton className="h-3 w-3/4" />
+              <Skeleton className="mt-2 h-3 w-1/3" />
+            </div>
+          ))}
+        </div>
+      ) : (
+      <div className={CATALOG_GRID_CLASS}>
         {filteredProducts.map(product => (
           <button
             key={product.id}
@@ -203,6 +242,7 @@ export function POSCatalog({
           </div>
         )}
       </div>
+      )}
       </CardContent>
     </SurfaceCard>
   );

@@ -1,4 +1,5 @@
 import { apiClient, type ApiClient } from '../../../shared/api/client';
+import { ApiError } from '../../../shared/api/errors';
 import type { PaginatedResponse } from '@printsync/shared-types';
 import type { CreateInventoryItem, InventoryItem, UpdateInventoryItem } from '../types';
 
@@ -28,12 +29,53 @@ export type InventoryAssetUpload = {
   sizeBytes: number;
 };
 
+/**
+ * The server's own ceiling for `limit` — `paginationQuerySchema` rejects
+ * anything above it — so it is the largest page a read may ask for.
+ */
+const MAX_LIMIT = 100;
+
+/**
+ * A guard, not a limit anyone should reach: 100 pages of 100 rows is ten
+ * thousand stock items. It exists so a server that somehow never returns a
+ * short page cannot spin forever; the failure it raises is deliberate, because
+ * a catalogue quietly missing its tail is the exact bug this read exists to
+ * prevent.
+ */
+const MAX_PAGES = 100;
+
 export function createInventoryApi(client: ApiClient = apiClient) {
   return {
     uploadAsset: (payload: InventoryAssetUpload) =>
       client.post<{ imageUrl: string }, InventoryAssetUpload>('/inventory/assets', payload),
     list: (query?: { page?: number; limit?: number } & InventoryListFilters) =>
       client.get<PaginatedResponse<InventoryItem>>('/inventory', query),
+    /**
+     * Reads **every** stock item, not one page of them.
+     *
+     * The list endpoint is paginated and its `limit` is capped at 100, so a
+     * caller that genuinely needs the whole shelf — the till's catalogue, which
+     * a cashier must be able to ring up in full — has to page until a short
+     * page says the table ended. The same rule the backend's export pager
+     * uses, for the same reason: a read that silently returns only its first
+     * page would look complete while missing stock.
+     */
+    listAll: async (): Promise<InventoryItem[]> => {
+      const items: InventoryItem[] = [];
+      for (let page = 1; page <= MAX_PAGES; page += 1) {
+        const response = await client.get<PaginatedResponse<InventoryItem>>('/inventory', {
+          page,
+          limit: MAX_LIMIT,
+        });
+        items.push(...response.data);
+        // A short page is the end of the table.
+        if (response.data.length < MAX_LIMIT) return items;
+      }
+      throw new ApiError(
+        'The stock catalogue is too large to load all at once. Please contact your administrator.',
+        503,
+      );
+    },
     create: (payload: CreateInventoryItem) => client.post<InventoryItem, CreateInventoryItem>('/inventory', payload),
     update: (id: string, payload: UpdateInventoryItem) => client.patch<InventoryItem, UpdateInventoryItem>(`/inventory/${id}`, payload),
     adjust: (id: string, payload: { quantity: number; reason: string }) =>

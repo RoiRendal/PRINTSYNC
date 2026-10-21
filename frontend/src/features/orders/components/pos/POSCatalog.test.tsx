@@ -129,3 +129,41 @@ describe('POSCatalog — the order mode switch', () => {
     expect(group.nextElementSibling).toBe(filterRow);
   });
 });
+
+/*
+ * The loading form.
+ *
+ * The till reads its whole catalogue when the page opens, so the grid can be
+ * empty for a moment before that read lands. The failure this pins is the
+ * panel claiming "No catalog items found" during that window — an answer about
+ * the cashier's search that is really an answer about a request still in
+ * flight. The empty state itself must survive: a search that genuinely matches
+ * nothing is a real result and still needs saying.
+ */
+describe('POSCatalog — the loading form', () => {
+  it('shows placeholder tiles, not the empty state, while the catalogue is still arriving', () => {
+    renderCatalog({ isLoading: true, filteredProducts: [] });
+
+    const status = screen.getByRole('status', { name: 'Loading catalog items' });
+    expect(status).toHaveAttribute('aria-busy', 'true');
+    expect(screen.queryByText('No catalog items found')).not.toBeInTheDocument();
+  });
+
+  it('keeps the tiles on screen when a refresh runs behind them', () => {
+    // A background refresh must never blank a catalogue the cashier is selling
+    // from — the skeleton is for the first read only.
+    renderCatalog({
+      isLoading: true,
+      filteredProducts: [item('i1', 'T-shirt')],
+    });
+
+    expect(screen.getByText('i1 material')).toBeInTheDocument();
+    expect(screen.queryByRole('status', { name: 'Loading catalog items' })).not.toBeInTheDocument();
+  });
+
+  it('still shows the empty state when nothing is loading and nothing matches', () => {
+    renderCatalog({ filteredProducts: [] });
+
+    expect(screen.getByText('No catalog items found')).toBeInTheDocument();
+  });
+});

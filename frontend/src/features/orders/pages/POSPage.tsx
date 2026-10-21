@@ -3,7 +3,6 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useBusinessBranding } from '../../../app/providers/BusinessBrandingProvider';
 import { useAuthStore } from '../../../app/stores/useAuthStore';
 import { useDesigns } from '../../../app/stores/useDesignStore';
-import { useInventory } from '../../../app/stores/useInventoryStore';
 import { useCustomers } from '../../../app/stores/useCustomerStore';
 import { paymentsApi } from '../api/paymentsApi';
 import { POSCart } from '../components/pos/POSCart';
@@ -21,11 +20,27 @@ import { useOrderEditHydration } from '../hooks/useOrderEditHydration';
 import { usePOSTransactions } from '../hooks/usePOSTransactions';
 import { usePOSCheckout } from '../hooks/usePOSCheckout';
 import { useOrders } from '../../../app/stores/useOrderStore';
+import { useCatalog } from '../../../app/stores/useCatalogStore';
 import { emitDataChange } from '../../../shared/store/dataEvents';
+import { ErrorState } from '../../../shared/components/feedback/ErrorState';
 
 
 export default function POS() {
-  const { items: inventory, refresh: refreshInventory } = useInventory();
+  /*
+   * The till's catalogue is its OWN read of the stock table: every item, not
+   * the page the Inventory table happens to be showing. The shared
+   * `useInventoryStore` is deliberately page-scoped — paging the table rewrites
+   * its `items` — and reading it here is what made the till's grid mirror the
+   * table's current page. This store is loaded when the till opens, the same
+   * way the till's payment store loads when the till opens.
+   */
+  const {
+    items: inventory,
+    isLoading: isCatalogLoading,
+    error: catalogError,
+    refresh: refreshCatalog,
+    ensureLoaded: ensureCatalogLoaded,
+  } = useCatalog();
   const { designs } = useDesigns();
   const { addOrder, orders, updateOrder } = useOrders();
   const { customers } = useCustomers();
@@ -35,6 +50,10 @@ export default function POS() {
   const location = useLocation();
   const navigate = useNavigate();
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    void ensureCatalogLoaded();
+  }, [ensureCatalogLoaded]);
 
   /**
    * The basket, and everything typed into it.
@@ -243,7 +262,10 @@ export default function POS() {
     updateOrder,
     recordCommitted,
     reconcileAttempt,
-    refreshInventory,
+    // The till's own catalogue read, not the Inventory table's page — when a
+    // sale is refused for stock, the figures the cashier is looking at are the
+    // ones that have to be pulled back into line.
+    refreshInventory: refreshCatalog,
     recordCompletedSale: receipts.recordCompletedSale,
     // After a sale the panel gives the column back to the cart, ready for the
     // next customer. Nothing is lost by leaving: the sale is a record, and its
@@ -275,29 +297,47 @@ export default function POS() {
        * that only it read.
        */}
       <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto xl:grid xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:grid-rows-1 xl:overflow-hidden">
-        <POSCatalog
-          inventory={inventory}
-          filteredProducts={filteredProducts}
-          categories={categories}
-          searchTerm={searchTerm}
-          activeCategory={activeCategory}
-          currencySymbol={currencySymbol}
-          /*
-           * The mode switch moved here, into the catalog's own toolbar — a row
-           * of its own above the category filter and the search box. The page
-           * still owns the value and still resets the basket when it moves, so
-           * the cart never carries a mode's line items into the other one.
-           */
-          posMode={posMode}
-          onSelectMode={(mode) => {
-            setPosMode(mode);
-            basket.resetForModeSwitch();
-          }}
-          searchRef={searchInputRef}
-          onSearchChange={setSearchTerm}
-          onCategoryChange={setActiveCategory}
-          onAddToCart={(product) => basket.addToCart(product, posMode)}
-        />
+        {/*
+          A first read of the catalogue that failed leaves the till with
+          nothing to sell, so the catalog column says so and offers the retry —
+          the page-level error form the Inventory screen already uses. A
+          background refresh failure never lands here: silent revalidation
+          keeps the last good catalogue on screen.
+        */}
+        {catalogError && inventory.length === 0 ? (
+          <ErrorState message={catalogError} onRetry={() => { void refreshCatalog(); }} className="min-h-64" />
+        ) : (
+          <POSCatalog
+            inventory={inventory}
+            filteredProducts={filteredProducts}
+            categories={categories}
+            searchTerm={searchTerm}
+            activeCategory={activeCategory}
+            currencySymbol={currencySymbol}
+            /*
+             * The till's first read of the catalogue runs when this page opens,
+             * so the grid needs its loading form for that moment. A background
+             * refresh never sets this — silent revalidation keeps the last good
+             * catalogue on screen.
+             */
+            isLoading={isCatalogLoading}
+            /*
+             * The mode switch moved here, into the catalog's own toolbar — a row
+             * of its own above the category filter and the search box. The page
+             * still owns the value and still resets the basket when it moves, so
+             * the cart never carries a mode's line items into the other one.
+             */
+            posMode={posMode}
+            onSelectMode={(mode) => {
+              setPosMode(mode);
+              basket.resetForModeSwitch();
+            }}
+            searchRef={searchInputRef}
+            onSearchChange={setSearchTerm}
+            onCategoryChange={setActiveCategory}
+            onAddToCart={(product) => basket.addToCart(product, posMode)}
+          />
+        )}
         {/*
           One occupant at a time. The cart and the checkout are the same column
           in two states, so the panel swaps in place and the page geometry does
