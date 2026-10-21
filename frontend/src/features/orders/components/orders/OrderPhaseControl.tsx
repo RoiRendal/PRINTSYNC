@@ -1,9 +1,8 @@
+import { useState } from 'react';
 import { ChevronLeft, ChevronRight } from '../../../../shared/components/ui/icons';
 import { Badge, Button, Card } from '../../../../shared/components/ui';
-import { useBusinessBranding } from '../../../../app/providers/BusinessBrandingProvider';
-import { isCustomOrder } from '../../utils/orderType';
-import { orderBalanceDue } from '../../utils/orderBalance';
 import { workPhases, PhaseProgress } from './PhaseProgress';
+import { OrderPhaseConfirmDialog } from './OrderPhaseConfirmDialog';
 import type { Order } from '../../types';
 
 interface OrderPhaseControlProps {
@@ -29,14 +28,15 @@ interface OrderPhaseControlProps {
  * card rather than two copies that drift. The floor reads the same progress bar
  * on both; the arrows appear only where the whole record is on screen.
  *
- * The warning on the forward move is the rule the manager's professor gave: a
- * job with an unpaid balance does not leave on its own. It is a `confirm`, not a
- * block — the floor is allowed to hand the goods over and sort the money out, so
- * the guard makes them say so rather than refusing the write.
+ * The arrows do not write on their own: each press opens `OrderPhaseConfirmDialog`,
+ * which names the move and waits. A phase change is the floor's most frequent
+ * write and the arrows sit one mis-tap from the progress bar, so the confirm is
+ * the rule rather than the exception — including the professor's warning that a
+ * job with an unpaid balance does not leave on its own, which the dialog carries.
  */
 export function OrderPhaseControl({ order, onAdvancePhase }: OrderPhaseControlProps) {
-  const { currencySymbol } = useBusinessBranding();
-  const balanceDue = orderBalanceDue(order);
+  /** Which arrow is awaiting its answer, or `null` when no move is pending. */
+  const [confirmDirection, setConfirmDirection] = useState<-1 | 1 | null>(null);
 
   /*
    * The card's name follows its nature, for the same reason its arrows do.
@@ -57,7 +57,7 @@ export function OrderPhaseControl({ order, onAdvancePhase }: OrderPhaseControlPr
             type="button"
             variant="secondary"
             size="icon"
-            onClick={() => onAdvancePhase(order, -1)}
+            onClick={() => setConfirmDirection(-1)}
             disabled={workPhases.indexOf(order.status) === 0}
             aria-label="Move to the previous phase"
             title="Move to the previous phase"
@@ -75,12 +75,7 @@ export function OrderPhaseControl({ order, onAdvancePhase }: OrderPhaseControlPr
             type="button"
             variant="secondary"
             size="icon"
-            onClick={() => {
-              if (isCustomOrder(order) && balanceDue > 0 && order.status === 'Ready for Pickup') {
-                if (!window.confirm(`This order has an unpaid balance of ${currencySymbol}${balanceDue.toFixed(2)}. Proceed to Delivered anyway?`)) return;
-              }
-              onAdvancePhase(order, 1);
-            }}
+            onClick={() => setConfirmDirection(1)}
             disabled={workPhases.indexOf(order.status) === workPhases.length - 1}
             aria-label="Move to the next phase"
             title="Move to the next phase"
@@ -90,6 +85,18 @@ export function OrderPhaseControl({ order, onAdvancePhase }: OrderPhaseControlPr
           </Button>
         )}
       </div>
+      {onAdvancePhase && (
+        <OrderPhaseConfirmDialog
+          order={order}
+          direction={confirmDirection}
+          onClose={() => setConfirmDirection(null)}
+          onConfirm={() => {
+            const direction = confirmDirection;
+            setConfirmDirection(null);
+            if (direction !== null) onAdvancePhase(order, direction);
+          }}
+        />
+      )}
     </Card>
   );
 }

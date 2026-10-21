@@ -251,6 +251,97 @@ describe('OrderDetailPage — the phase can be moved here', () => {
   });
 });
 
+/*
+ * The arrows ask before they write.
+ *
+ * The Boss's call (2026-10-21): a phase move is the floor's most frequent write,
+ * and the arrows sit one mis-tap away from the progress bar — so every move,
+ * forward or back, is confirmed in a dialog that names both ends of the move
+ * before anything is sent. The professor's balance warning (a job with an
+ * unpaid balance does not leave on its own) rides the same dialog now, where it
+ * used to be a browser `window.confirm` on the forward arrow alone.
+ */
+describe('OrderDetailPage — a phase move is confirmed before it is written', () => {
+  it('asks the question on the arrow alone, and writes nothing yet', async () => {
+    h.refreshOrder.mockResolvedValue(ORDER);
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Move to the next phase' }));
+
+    // The question names both ends of the move — the reader sees where the job
+    // stands and where this click would put it.
+    expect(await screen.findByRole('dialog', { name: 'Update Work Phase' })).toBeInTheDocument();
+    expect(
+      screen.getByText('Are you sure you want to move this order from In Production to Designing?'),
+    ).toBeInTheDocument();
+    // Nothing has been written: the dialog stands between the click and the write.
+    expect(h.updateOrder).not.toHaveBeenCalled();
+  });
+
+  it('writes the move once the question is answered yes', async () => {
+    // The first read is the order as it stands; the read after the write is the
+    // board the server now holds. That is the page's contract with the hook.
+    h.refreshOrder.mockResolvedValueOnce(ORDER);
+    h.refreshOrder.mockResolvedValue({ ...ORDER, status: 'Designing' });
+    h.updateOrder.mockResolvedValue({});
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Move to the next phase' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm' }));
+
+    // The write still carries the version — the dialog changes who presses the
+    // button, not the contract underneath it.
+    expect(h.updateOrder).toHaveBeenCalledWith(
+      'ORD-0007',
+      { status: 'Designing' },
+      ORDER.updatedAt,
+    );
+    // And the phase on screen follows the server's answer, not the click — the
+    // header chip and the card's own badge, the pair the phase is always said in.
+    expect(await screen.findAllByText('Designing')).toHaveLength(2);
+  });
+
+  it('leaves the phase where it was when the question is answered no', async () => {
+    h.refreshOrder.mockResolvedValue(ORDER);
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Move to the next phase' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+
+    // The question closes, and nothing was written.
+    expect(screen.queryByRole('dialog', { name: 'Update Work Phase' })).not.toBeInTheDocument();
+    expect(h.updateOrder).not.toHaveBeenCalled();
+    // The phase is where it was — the header chip and the card's own badge.
+    expect(screen.getAllByText('In Production')).toHaveLength(2);
+  });
+
+  it('asks the same question of the arrow backwards', async () => {
+    h.refreshOrder.mockResolvedValue(ORDER);
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Move to the previous phase' }));
+
+    expect(
+      screen.getByText('Are you sure you want to move this order from In Production to Pending?'),
+    ).toBeInTheDocument();
+    expect(h.updateOrder).not.toHaveBeenCalled();
+  });
+
+  it('says the balance is outstanding when Delivered would hand the goods over', async () => {
+    // A custom order with money still owed, at the hand-over phase: the goods
+    // would leave with the balance outstanding, so the question says so.
+    h.refreshOrder.mockResolvedValue({ ...ORDER, status: 'Ready for Pickup' });
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Move to the next phase' }));
+
+    expect(
+      screen.getByText('This order has an unpaid balance of ₱1300.00. Proceed to Delivered anyway?'),
+    ).toBeInTheDocument();
+    expect(h.updateOrder).not.toHaveBeenCalled();
+  });
+});
+
 describe('OrderDetailPage — Edit Order is the till, and only for Pending', () => {
   it('leaves Edit available while the order is still Pending', async () => {
     h.refreshOrder.mockResolvedValue({ ...ORDER, status: 'Pending' });

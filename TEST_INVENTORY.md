@@ -16,9 +16,9 @@ repository, and every command can be run in front of the panel.
 | --- | --- | --- | --- | --- |
 | Backend unit | 34 | **740** | ~25–35s | every push (CI) |
 | Backend integration | 3 | **65** | ~70s | by hand, against a local Docker stack |
-| Frontend unit | 83 | **1,205** | ~47s | every push (CI) |
+| Frontend unit | 83 | **1,210** | ~47s | every push (CI) |
 | End-to-end (Playwright, chromium) | 2 | **3** | ~1 min | separate workflow (CI) |
-| **Total** | **122** | **2,013** | ~4 min for the two fast tiers | |
+| **Total** | **122** | **2,018** | ~4 min for the two fast tiers | |
 
 ```bash
 npm run test:fast          # types + unit + static gates, both workspaces
@@ -47,6 +47,7 @@ visibly breaks, no error is raised, and the damage is discovered later.
 | A receipt can be erased only after it has been voided | a live sale deleted with its stock returned months later and its revenue quietly dropped — nothing on screen changes while the books are rewritten | `RetailSalesTable.test.tsx` ("stays dead until a voided receipt is ticked — a live sale does not qualify", "never puts a custom order on this list, whatever the orders store holds", "narrows a mixed selection to the voided receipts and names only those"); `ArchivedRecordsTable.test.tsx` (the same scoping in the archive, including "an erased receipt announces nothing"); `payments.service.test.ts` ("deletes a voided sale, scoped to the caller's branch", "does not reverse a sale that is already voided") |
 | Money arithmetic cannot drift between the screen and the server | totals that reconcile on one screen and not another | `orderTotals.test.ts` ("subtracts what was paid from what the order is worth", "never returns a negative balance", "is the same arithmetic the screen and the ceiling both use") |
 | An order's record has an address, and the two screens that show it cannot disagree | the dialog and the page compute the same figure two ways, or the record cannot be reopened by its own URL | `OrderDetailPage.test.tsx` (the record reads from the address it names and survives a deep link; the phase gate, the change note and the payment figures are pinned on the page); `useOrderPhaseAdvance.test.ts` (one move implementation: the version travels with the write, a second click is dropped, a lost race is said in words) |
+| A phase move is confirmed before it is written | a stray click on an arrow silently moves a job along the board — the floor's most frequent write, sitting one mis-tap from the progress bar — and a job with an unpaid balance leaves with the money still owed | `OrderDetailPage.test.tsx` ("asks the question on the arrow alone, and writes nothing yet" — the dialog names both ends of the move and `updateOrder` has not been called; "writes the move once the question is answered yes" — the version still travels with the write and the board follows the server; "leaves the phase where it was when the question is answered no"; "asks the same question of the arrow backwards"; "says the balance is outstanding when Delivered would hand the goods over") |
 | A weak password cannot be set, and one that is set actually works | an account created but locked out; or `password123` accepted | `passwordPolicy.test.ts`; `usersRoutes.test.ts` (the real route applies the rule, before the service is reached); `passwordAcceptance.test.ts` (a password the rule allows signs the new account in) |
 | A failure is described, not leaked | a database error surfaced as a user error, or vice versa | `customers.service.test.ts` ("reports a database failure as an outage, not a rejection"); `users.service.test.ts`; `checkoutErrors.test.ts` |
 | The screen does not show stale data after a write | a list that quietly refetches and drops a pending edit | `createListStore.test.ts` ("does not refetch while the cached page is still fresh", "forceRevalidate bypasses the staleTime window entirely") |
@@ -65,8 +66,8 @@ catch is invisible in a diff.
 | --- | --- | --- |
 | `check:branch-source` | no route or service reads a branch from query, body or headers | 37 files, 2 sanctioned exemptions |
 | `check:image-formats` | every shipped image's bytes match its extension | 1 image, 4 non-image files ignored |
-| `check:visual-language` | the flat-style design system's rules hold | 188 files |
-| `check:shared-types` | the frontend and backend agree on the contract | 59 package names, 186 files |
+| `check:visual-language` | the flat-style design system's rules hold | 202 files |
+| `check:shared-types` | the frontend and backend agree on the contract | 60 package names, 200 files |
 | `replay-migrations` | the migration set replays from empty and leaves no stale function arity | 66 migrations, 0 errors, 93 notes |
 
 All five run in CI on every push. Four also run in `test:full`; the migration gate is
