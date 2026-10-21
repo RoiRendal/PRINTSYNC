@@ -1,5 +1,5 @@
 import { apiClient, type ApiClient } from '../../../shared/api/client';
-import { readApiErrorBody } from '../../../shared/api/errors';
+import { ApiError, readApiErrorBody } from '../../../shared/api/errors';
 import type { OrderConflictDetails, PaginatedResponse } from '@printsync/shared-types';
 import type { CreateOrder, Order, OrderStatus, UpdateOrder } from '../types';
 
@@ -45,6 +45,21 @@ export function readOrderConflict(error: unknown): OrderConflictDetails | null {
  */
 export type OrderListFilters = { status?: OrderStatus; unpaid?: boolean };
 
+/**
+ * The server's own ceiling for `limit` — the shared `paginationQuerySchema`
+ * rejects more (`limit.max(100)`), so a page asked for any larger fails with a
+ * 400 rather than silently returning fewer rows.
+ */
+const MAX_LIMIT = 100;
+
+/**
+ * A guard, not a limit anyone should reach: 100 pages of 100 rows is ten
+ * thousand jobs. It exists so a server that somehow never returns a short page
+ * cannot spin forever; the failure it raises is deliberate, because a board
+ * quietly missing its tail is the exact gap this read exists to close.
+ */
+const MAX_PAGES = 100;
+
 export function createOrdersApi(client: ApiClient = apiClient) {
   return {
     /**
@@ -66,6 +81,37 @@ export function createOrdersApi(client: ApiClient = apiClient) {
       return client.get<PaginatedResponse<Order>>('/orders', params);
     },
     get: (id: string) => client.get<Order>(`/orders/${id}`),
+    /**
+     * Reads **the whole job board**, not one page of it.
+     *
+     * The same read `inventoryApi.listAll()` gives stock, for the same reason:
+     * the list endpoint is paginated with a capped `limit`, so a caller that
+     * genuinely needs every job — the notification generator, which must be able
+     * to notice a status move on a job nobody is looking at — has to page until
+     * a short page says the board ended. A read that returned only its first
+     * page would look complete while missing jobs, which is exactly the gap it
+     * exists to close.
+     *
+     * No filters: this is the whole board. The paged board keeps its
+     * server-side `status` narrowing (`useOrderStore`'s filters); narrowing a
+     * whole-board read would defeat the purpose.
+     */
+    listAll: async (): Promise<Order[]> => {
+      const orders: Order[] = [];
+      for (let page = 1; page <= MAX_PAGES; page += 1) {
+        const response = await client.get<PaginatedResponse<Order>>('/orders', {
+          page,
+          limit: MAX_LIMIT,
+        });
+        orders.push(...response.data);
+        // A short page is the end of the table.
+        if (response.data.length < MAX_LIMIT) return orders;
+      }
+      throw new ApiError(
+        'The job board is too large to load all at once. Please contact your administrator.',
+        503,
+      );
+    },
     create: (payload: CreateOrder) => client.post<Order, CreateOrder>('/orders', payload),
     /**
      * @param expectedUpdatedAt the version this edit was based on, taken from the

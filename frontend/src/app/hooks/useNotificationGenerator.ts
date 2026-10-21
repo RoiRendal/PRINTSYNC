@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useCatalog } from '../stores/useCatalogStore';
-import { useOrders } from '../stores/useOrderStore';
+import { useAllOrders } from '../stores/useAllOrdersStore';
 import { useNotifications } from '../providers/NotificationProvider';
 
 /**
@@ -23,12 +23,16 @@ import { useNotifications } from '../providers/NotificationProvider';
  * twenty-two low items would ring twenty-two bells for a state nobody changed).
  * What rings is the news: "this one just crossed the line".
  *
- * The order half still watches the board's current page, because the orders
- * store has no whole-list read to give it; see the note on the second effect.
+ * The order half watches the whole board through `useAllOrders` — the same
+ * whole-list read the catalogue store gives shelf items — so a status move is
+ * reported for a job that was never on the page the board happens to show, and
+ * for one filtered out of that page by a status search just the same. Until
+ * this store existed, an off-page job's move was invisible here until somebody
+ * paged it into view, and invisible for good to a user who never did.
  */
 export function useNotificationGenerator() {
   const { items } = useCatalog();
-  const { orders } = useOrders();
+  const { items: orders } = useAllOrders();
   const { addNotification, settings } = useNotifications();
 
   const prevStockRef = useRef<Record<string, number>>({});
@@ -84,15 +88,17 @@ export function useNotificationGenerator() {
   // Order status alerts
   useEffect(() => {
     /*
-     * This map is deliberately never pruned, unlike the stock map above, and
-     * the reason is the source: `orders` is the board's current page, not the
-     * whole board. Paging there rewrites the list, so an off-page job's last
-     * known status is what keeps a move made in the meantime reportable —
-     * paging back to it still says it moved. Pruning would keep the map the
-     * size of one page and lose that. The two maps look alike and behave
-     * differently because their sources are different; closing the order-side
-     * gap needs a whole-board read for orders, the way the catalogue store
-     * gave inventory one.
+     * This map is deliberately never pruned, unlike the stock map above. The
+     * two look alike and behave differently because their sources are
+     * different: the stock map is pruned against a non-empty shelf (an empty
+     * read there is `resetList`/sign-out — "unknown", so the memory is kept),
+     * while a job that has left the board has no further moves to report and
+     * keeping its last known status costs one entry. What that entry buys is
+     * the whole overtime case: a move made while nobody was watching (signed
+     * out, or after the board was paged past it) still reports at the next
+     * sign-in. The board it watches is the whole board now — see below — so the
+     * entry is not a workaround for a page any more, it is the memory the
+     * overnight case needs.
      */
     const prevStatuses = prevOrderStatusesRef.current;
 

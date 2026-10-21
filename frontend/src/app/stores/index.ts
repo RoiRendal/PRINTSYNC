@@ -8,6 +8,7 @@
  */
 export { useAuth, useAuthStore } from './useAuthStore';
 export { useOrders, useOrderStore } from './useOrderStore';
+export { useAllOrders, useAllOrdersStore } from './useAllOrdersStore';
 export { useInventory, useInventoryStore } from './useInventoryStore';
 export { useCatalog, useCatalogStore } from './useCatalogStore';
 export { useCustomers, useCustomerStore } from './useCustomerStore';
@@ -20,6 +21,7 @@ import { useDesignStore } from './useDesignStore';
 import { useInventoryStore } from './useInventoryStore';
 import { useCatalogStore } from './useCatalogStore';
 import { useOrderStore } from './useOrderStore';
+import { useAllOrdersStore } from './useAllOrdersStore';
 import { usePaymentStore } from './usePaymentStore';
 import { useUserStore } from './useUserStore';
 import type { DataDomain } from '../../shared/store/dataEvents';
@@ -34,6 +36,7 @@ export function resetDataStores(): void {
   useCatalogStore.getState().resetList();
   useDesignStore.getState().resetList();
   useOrderStore.getState().resetList();
+  useAllOrdersStore.getState().resetList();
   usePaymentStore.getState().resetList();
   useUserStore.getState().resetList();
 }
@@ -61,6 +64,11 @@ export function loadDataStores(canSeeUsers: boolean): void {
   void useCatalogStore.getState().ensureLoaded();
   void useDesignStore.getState().ensureLoaded();
   void useOrderStore.getState().ensureLoaded();
+  // Primed for every session, for the same reason the catalogue is: the alert
+  // generator runs app-wide and watches the WHOLE board, so it cannot report a
+  // status move it never saw a first version of. The paged board above still
+  // loads on its own for the Orders page; this is the watcher's copy.
+  void useAllOrdersStore.getState().ensureLoaded();
   if (canSeeUsers) {
     void useUserStore.getState().ensureLoaded();
   }
@@ -95,7 +103,16 @@ function revalidateIfLoaded(
  * single bespoke endpoint and subscribes to the bus directly.
  */
 const DOMAIN_REVALIDATORS: Record<DataDomain, (force: boolean) => void> = {
-  orders: (force) => revalidateIfLoaded(useOrderStore.getState(), force),
+  // Two stores read the same table: the Orders board's paged, filtered list and
+  // the alert generator's whole-board copy. A status move has to reach both, or
+  // the generator keeps watching a board the writer has already moved past.
+  // The whole-board store is primed at sign-in (the generator watches it), so
+  // both entries are normally live; the guards still skip a store a session has
+  // never loaded — a reset one, mid-session — rather than fetch on its behalf.
+  orders: (force) => {
+    revalidateIfLoaded(useOrderStore.getState(), force);
+    revalidateIfLoaded(useAllOrdersStore.getState(), force);
+  },
   // Two stores read the same table: the Inventory page's paged list, and the
   // till's whole-catalogue copy. A stock change must reach both, or the tile
   // pills on the till keep quoting a figure a sale has already moved. The
