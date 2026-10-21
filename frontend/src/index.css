@@ -606,16 +606,19 @@ html {
    * instead of 12mm — measured against a real print of the job ticket: the slip
    * came out at x=68..612pt on a 612pt sheet, its content 102..578pt, hard
    * against the paper's right edge. Chromium puts the same markup at 34..578pt.
-   * The offset is exactly one page margin, so it is returned here.
+   * The offset is exactly one page margin on BOTH axes, so it is returned here:
+   * without the top correction the slip also sat ~13mm low on the sheet.
    *
    * Scoped to Firefox on purpose: Chromium has no such offset, and the same
-   * negative margin there would drag the slip off the LEFT edge instead. The
-   * feature query is the one honest way to say "this engine only" in CSS —
-   * `-moz-appearance` is Firefox's own property and is ignored elsewhere.
+   * negative margins there would drag the slip off the LEFT and TOP edges
+   * instead. The feature query is the one honest way to say "this engine only"
+   * in CSS — `-moz-appearance` is Firefox's own property and is ignored
+   * elsewhere.
    */
   @supports (-moz-appearance: none) {
     #receipt-content {
       margin-left: -12mm;
+      margin-top: -12mm;
     }
   }
 
