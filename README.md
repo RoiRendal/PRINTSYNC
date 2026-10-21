@@ -67,7 +67,7 @@ configurable at runtime from **Settings**.
 | AI | Gemini (`GEMINI_API_KEY`, optional) for analytics insight reports |
 | Shared | `packages/shared-types` — compiled TypeScript contracts |
 | Tests | Vitest 5 + Testing Library + jsdom; Playwright e2e; Node's `tsx --test` for backend |
-| CI | GitHub Actions — type-check, unit tests, build, and five static gates on every push/PR |
+| CI | GitHub Actions — type-check, unit tests, build, and five static gates on every pull request and every push to `main` |
 
 ## Architecture
 
