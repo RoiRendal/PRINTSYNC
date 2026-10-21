@@ -19,10 +19,12 @@ interface OrderJobTicketDialogProps {
  * `#receipt-content` in `index.css` — nesting it inside a larger surface would
  * print that surface around it.
  *
- * It owns the payments read because change is only knowable from the order's own
- * payments, and the change line is part of what the floor and the customer are
- * owed to see. The rows are fetched when the ticket opens and the fetch is
- * dropped if it closes first — the same guard the payment panel carries.
+ * It owns the payments read because two lines on the ticket are only knowable
+ * from the order's own payments: the change given on them, and the rows the
+ * Payments block now lists — without them the sheet said "No payment collected
+ * at the till" under an `Amount Paid` figure. The rows are fetched when the
+ * ticket opens and the fetch is dropped if it closes first — the same guard the
+ * payment panel carries.
  *
  * The printed file keeps its name: `JobTicket-<order id>`, the floor's
  * convention, which is why `printDocument` is handed the label rather than

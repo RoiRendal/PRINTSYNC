@@ -207,6 +207,40 @@ describe('a job ticket carries the money still owed', () => {
     expect(document.balance).not.toHaveProperty('change');
   });
 
+  /*
+   * The Payments block used to print "No payment collected at the till." over
+   * an `Amount Paid ₱200.00`, because nothing carried the payments down to the
+   * paper. The block now lists them — the method and the amount, oldest first,
+   * which is the order the money arrived in and the order the API hands them
+   * back in reverse.
+   */
+  it('lists the order’s payments for the Payments block to print', () => {
+    const document = documentFromOrder(
+      makeOrder({
+        amount: 2300,
+        totalPaid: 1500,
+        balanceDue: 800,
+        payments: [
+          { id: 'p2', orderId: 'o1', amount: 500, method: 'Card', notes: '', change: 0, createdAt: '2026-10-02T00:00:00Z' },
+          { id: 'p1', orderId: 'o1', amount: 1000, method: 'Cash', notes: '', change: 0, createdAt: '2026-10-01T00:00:00Z' },
+        ],
+      }),
+    );
+
+    expect(document.balance?.payments).toEqual([
+      { method: 'Cash', amount: 1000 },
+      { method: 'Card', amount: 500 },
+    ]);
+  });
+
+  it('carries no payments for an order nobody has paid towards', () => {
+    const document = documentFromOrder(makeOrder({ payments: [] }));
+
+    // Absent, not an empty array: a ticket for an unpaid job has to print
+    // exactly as it did before the block learned to list them.
+    expect(document.balance).not.toHaveProperty('payments');
+  });
+
   it('does not read an unpaid difference as change', () => {
     // ₱5,000 owed, ₱1,500 paid, no payment carried any change. The ₱3,500
     // difference is a debt, not money owed back.
@@ -410,5 +444,101 @@ describe('the printing charge and process', () => {
     expect(document.totals.printingCost).toBe(350);
     expect(document.totals.subtotal + 350).toBe(document.totals.total);
     expect(document.lines[0]?.printType).toBe('dtf');
+  });
+});
+
+/*
+ * The job ticket's totals block has to add up — on the paper, where a customer
+ * reads it as the record of what they were charged.
+ *
+ * Every order is rung up at the till, and the checkout sends `amount: total`
+ * off the cart, whose total is `net + tax`. The ticket used to split only the
+ * printing charge out and leave the VAT inside the subtotal, so a sheet showed
+ * ₱770.00 of goods under a ₱862.40 subtotal with no line to explain the ₱92.40 —
+ * and disagreed with the counter receipt for the same sale, which showed the
+ * VAT line. These tests pin the split the till itself performs.
+ */
+describe('a job ticket splits the quoted amount the way the till did', () => {
+  it('prints the VAT instead of folding it into the subtotal', () => {
+    // The order that surfaced this: one shirt at ₱770, quoted ₱862.40 by a till
+    // running 12% VAT, ₱200 already paid.
+    const document = documentFromOrder(
+      makeOrder({
+        amount: 862.4,
+        totalPaid: 200,
+        balanceDue: 662.4,
+        quantity: 1,
+        lineItems: [
+          { name: 'Single Sports T-Shirt (White)', quantity: 1, unitPrice: 770, lineDiscount: 0 },
+        ],
+      }),
+    );
+
+    expect(document.totals.subtotal).toBe(770);
+    expect(document.totals.tax).toBeCloseTo(92.4, 2);
+    expect(document.totals.taxLabel).toBe('VAT (12%)');
+    expect(document.totals.total).toBe(862.4);
+    // The block adds up…
+    expect(document.totals.subtotal + document.totals.tax).toBeCloseTo(document.totals.total, 2);
+    // …and the printed ITEMS block sums to the printed subtotal.
+    expect(
+      document.lines.reduce((sum, line) => sum + line.unitPrice * line.qty, 0),
+    ).toBe(document.totals.subtotal);
+  });
+
+  it('taxes the printing charge with the goods, as the cart did', () => {
+    // ₱1,400 of goods + ₱250 of printing = ₱1,650 net, taxed at 12%: ₱198.
+    const document = documentFromOrder(
+      makeOrder({
+        amount: 1848,
+        printingCost: 250,
+        quantity: 2,
+        lineItems: [
+          { name: 'Jersey', quantity: 1, unitPrice: 1000, printType: 'dtf' },
+          { name: 'Shorts', quantity: 1, unitPrice: 400 },
+        ],
+      }),
+    );
+
+    expect(document.totals.subtotal).toBe(1400);
+    expect(document.totals.printingCost).toBe(250);
+    expect(document.totals.tax).toBeCloseTo(198, 2);
+    // 198 / 1650 — the charge is inside the taxable base, so the derived rate is
+    // the shop's 12% and not 14.1%.
+    expect(document.totals.taxLabel).toBe('VAT (12%)');
+    expect(document.totals.total).toBe(1848);
+  });
+
+  it('prints the money a cart-level discount took off as a discount', () => {
+    // An order stores no discount of its own, so the only place a cart-level
+    // discount can show up is the gap between the lines and the quoted total.
+    // Printing the gap as what it is is what keeps the block adding up.
+    const document = documentFromOrder(
+      makeOrder({
+        amount: 800,
+        quantity: 1,
+        lineItems: [{ name: 'Banner', quantity: 1, unitPrice: 1000, lineDiscount: 0 }],
+      }),
+    );
+
+    expect(document.totals.discount).toBe(200);
+    expect(document.totals.tax).toBe(0);
+    expect(document.totals.subtotal - document.totals.discount).toBe(document.totals.total);
+  });
+
+  it('prints nothing extra when the amounts leave nothing to explain', () => {
+    // A priced line whose order carries no VAT and no charge — the legacy shape
+    // — must not grow a `VAT (0%) — ₱0.00` line.
+    const document = documentFromOrder(
+      makeOrder({
+        amount: 500,
+        lineItems: [{ name: 'Cards', quantity: 1, unitPrice: 500, lineDiscount: 0 }],
+      }),
+    );
+
+    expect(document.totals.tax).toBe(0);
+    expect(document.totals.taxLabel).toBe('');
+    expect(document.totals.discount).toBe(0);
+    expect(document.totals.subtotal).toBe(document.totals.total);
   });
 });
