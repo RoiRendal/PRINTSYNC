@@ -9,6 +9,7 @@
 export { useAuth, useAuthStore } from './useAuthStore';
 export { useOrders, useOrderStore } from './useOrderStore';
 export { useInventory, useInventoryStore } from './useInventoryStore';
+export { useCatalog, useCatalogStore } from './useCatalogStore';
 export { useCustomers, useCustomerStore } from './useCustomerStore';
 export { useDesigns, useDesignStore } from './useDesignStore';
 export { useUserContext, useUserStore } from './useUserStore';
@@ -17,6 +18,7 @@ export { usePayments, usePaymentStore } from './usePaymentStore';
 import { useCustomerStore } from './useCustomerStore';
 import { useDesignStore } from './useDesignStore';
 import { useInventoryStore } from './useInventoryStore';
+import { useCatalogStore } from './useCatalogStore';
 import { useOrderStore } from './useOrderStore';
 import { usePaymentStore } from './usePaymentStore';
 import { useUserStore } from './useUserStore';
@@ -29,6 +31,7 @@ import type { DataDomain } from '../../shared/store/dataEvents';
 export function resetDataStores(): void {
   useCustomerStore.getState().resetList();
   useInventoryStore.getState().resetList();
+  useCatalogStore.getState().resetList();
   useDesignStore.getState().resetList();
   useOrderStore.getState().resetList();
   usePaymentStore.getState().resetList();
@@ -87,7 +90,15 @@ function revalidateIfLoaded(
  */
 const DOMAIN_REVALIDATORS: Record<DataDomain, (force: boolean) => void> = {
   orders: (force) => revalidateIfLoaded(useOrderStore.getState(), force),
-  inventory: (force) => revalidateIfLoaded(useInventoryStore.getState(), force),
+  // Two stores read the same table: the Inventory page's paged list, and the
+  // till's whole-catalogue copy. A stock change must reach both, or the tile
+  // pills on the till keep quoting a figure a sale has already moved. Each
+  // guard skips a store this session has never loaded, so the extra entry
+  // costs nothing for a user who has not opened the till.
+  inventory: (force) => {
+    revalidateIfLoaded(useInventoryStore.getState(), force);
+    revalidateIfLoaded(useCatalogStore.getState(), force);
+  },
   customers: (force) => revalidateIfLoaded(useCustomerStore.getState(), force),
   designs: (force) => revalidateIfLoaded(useDesignStore.getState(), force),
   users: (force) => revalidateIfLoaded(useUserStore.getState(), force),

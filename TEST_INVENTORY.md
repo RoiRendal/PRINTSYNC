@@ -16,9 +16,9 @@ repository, and every command can be run in front of the panel.
 | --- | --- | --- | --- | --- |
 | Backend unit | 34 | **740** | ~25–35s | every push (CI) |
 | Backend integration | 3 | **65** | ~70s | by hand, against a local Docker stack |
-| Frontend unit | 83 | **1,221** | ~47s | every push (CI) |
+| Frontend unit | 87 | **1,243** | ~47s | every push (CI) |
 | End-to-end (Playwright, chromium) | 2 | **3** | ~1 min | separate workflow (CI) |
-| **Total** | **122** | **2,029** | ~4 min for the two fast tiers | |
+| **Total** | **126** | **2,051** | ~4 min for the two fast tiers | |
 
 ```bash
 npm run test:fast          # types + unit + static gates, both workspaces
@@ -54,6 +54,7 @@ visibly breaks, no error is raised, and the damage is discovered later.
 | A failure is described, not leaked | a database error surfaced as a user error, or vice versa | `customers.service.test.ts` ("reports a database failure as an outage, not a rejection"); `users.service.test.ts`; `checkoutErrors.test.ts` |
 | The screen does not show stale data after a write | a list that quietly refetches and drops a pending edit | `createListStore.test.ts` ("does not refetch while the cached page is still fresh", "forceRevalidate bypasses the staleTime window entirely") |
 | Analytics count every money / demand source, branch-scoped, and never silently truncated | a revenue or demand figure that is quietly wrong — PostgREST stops at 1,000 rows, or custom-job money and materials are simply not counted | `analytics.test.ts` (revenue counts receipts **and** order payments; the payments read pages like the receipts read and stays branch-scoped through `order.branch_id`; "adds custom-job payments to the bucket of the day they were received"; product trends and the forecast count `order_items` — "adds a job line to the bucket of the day its order was taken", "lets a custom-only item trend like any other", "dates a job line in the period of its order, not its delivery", "skips a job line no inventory item was linked to"; "narrows each read to the branch: sales via transaction, jobs via order"); `pagination.test.ts` |
+| The till's catalogue is the whole shelf, not the page the Inventory table is showing | a cashier cannot ring up any item that happens to be on a table page they are not looking at — and paging the table to a two-row page two leaves the till with two tiles | `POSPage.test.tsx` ("renders every item the till read, not the table page the shared store holds" — 25 tiles while the shared store answers with two page-two rows; "renders nothing that only exists on the shared store's current page"; "loads its own catalogue when the till opens"; the loading form and the failed-read retry); `inventoryApi.test.ts` ("pages through the whole shelf until a short page ends the table", "asks for the server's maximum page size, page by page", "refuses to call an endless stream of full pages a complete catalogue", "propagates a failed page rather than returning the partial read"); `useCatalogStore.test.ts`; `index.test.ts` (cleared at sign-out; revalidated on the `inventory` event, skipped for a session that never opened the till) |
 | A live stream cannot deliver the wrong branch's change | a second shop's sale appearing on the first shop's screen | `eventsStreamBranch.test.ts` ("greets the client with its own branch, so a mis-scoped stream is visible", "does NOT deliver a change made in the other branch", "does not let a forged branch claim a foreign change") |
 | A shipped image's name matches its bytes | a mislabelled asset that only fails when something stops sniffing | `imagePolicy.test.ts` (the gate, and the URL allowlist that decides which stored strings may become an `<img src>`) |
 
@@ -69,7 +70,7 @@ catch is invisible in a diff.
 | `check:branch-source` | no route or service reads a branch from query, body or headers | 37 files, 2 sanctioned exemptions |
 | `check:image-formats` | every shipped image's bytes match its extension | 1 image, 4 non-image files ignored |
 | `check:visual-language` | the flat-style design system's rules hold | 203 files |
-| `check:shared-types` | the frontend and backend agree on the contract | 60 package names, 201 files |
+| `check:shared-types` | the frontend and backend agree on the contract | 60 package names, 202 files |
 | `replay-migrations` | the migration set replays from empty and leaves no stale function arity | 66 migrations, 0 errors, 93 notes |
 
 All five run in CI on every push. Four also run in `test:full`; the migration gate is
