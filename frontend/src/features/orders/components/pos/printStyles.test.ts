@@ -149,11 +149,14 @@ describe('the printed receipt is self-contained', () => {
      * Firefox's paged layout starts the slip's containing block at 2 x 12mm
      * rather than 12mm — measured on a real print, the slip sat at 68..612pt
      * with its content hard against the paper's right edge, where Chromium puts
-     * the same markup at 34..578pt. The correction is scoped behind Firefox's
-     * own property so Chromium, which has no such offset, is untouched.
+     * the same markup at 34..578pt. The offset is one page margin on both axes,
+     * so both are paid back; the top half is what left the slip ~13mm low on the
+     * sheet. The correction is scoped behind Firefox's own property so Chromium,
+     * which has no such offset, is untouched.
      */
     expect(declarations).toMatch(/@supports \(-moz-appearance:\s*none\)\s*\{/);
     expect(declarations).toMatch(/@supports \(-moz-appearance:\s*none\)\s*\{[^}]*margin-left:\s*-12mm/);
+    expect(declarations).toMatch(/@supports \(-moz-appearance:\s*none\)\s*\{[^}]*margin-top:\s*-12mm/);
   });
 
   it('forces black-on-white so a dark-theme screen prints readable paper', () => {
