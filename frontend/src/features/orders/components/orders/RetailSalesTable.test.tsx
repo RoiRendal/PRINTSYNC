@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, within, waitFor } from '@testing-library/react';
 import { RetailSalesTable } from './RetailSalesTable';
-import { makeOrder } from '../../../../test/fixtures';
+import { makeInventoryItem, makeOrder } from '../../../../test/fixtures';
 import type { Transaction as PaymentTransaction } from '@printsync/shared-types';
 
 /*
@@ -39,11 +39,24 @@ const h = vi.hoisted(() => {
   const archiveOrder = vi.fn();
   const transactions: unknown[] = [];
   const orders: unknown[] = [];
-  return { deleteTransaction, archiveTransaction, voidTransaction, archiveOrder, transactions, orders };
+  /** What the whole-shelf read (the catalogue store) answers with. */
+  const shelf: unknown[] = [];
+  /**
+   * What the Inventory table's own store answers with — one page, and
+   * deliberately a DIFFERENT page: the decoy row below must never reach a
+   * receipt line, and a composition that reads the table's store instead of
+   * the catalogue fails on it.
+   */
+  const pageItems: unknown[] = [];
+  return { deleteTransaction, archiveTransaction, voidTransaction, archiveOrder, transactions, orders, shelf, pageItems };
 });
 
 vi.mock('../../../../app/stores/useInventoryStore', () => ({
-  useInventory: () => ({ items: [] }),
+  useInventory: () => ({ items: h.pageItems }),
+}));
+
+vi.mock('../../../../app/stores/useCatalogStore', () => ({
+  useCatalog: () => ({ items: h.shelf }),
 }));
 
 vi.mock('../../../../app/stores/useOrderStore', () => ({
@@ -104,6 +117,8 @@ describe('RetailSalesTable — the delete square erases voided receipts only', (
   beforeEach(() => {
     h.transactions.length = 0;
     h.orders.length = 0;
+    h.shelf.length = 0;
+    h.pageItems.length = 0;
     h.deleteTransaction.mockReset();
     h.archiveTransaction.mockReset();
     h.voidTransaction.mockReset();
@@ -247,5 +262,72 @@ describe('RetailSalesTable — the delete square erases voided receipts only', (
     expect(h.archiveTransaction).toHaveBeenCalledWith('TRX-COMP0001');
     expect(h.archiveTransaction).toHaveBeenCalledWith('TRX-VOID0001');
     expect(h.archiveOrder).not.toHaveBeenCalled();
+  });
+});
+
+/*
+ * The list's own catalogue read.
+ *
+ * A receipt line is looked up in the shelf to put the catalogue's figures back
+ * on a line the record only names. The read used to be `useInventory().items` —
+ * the Inventory table's page — so a receipt for an item on page two fell into
+ * the "the catalogue no longer carries it" branch: its line took the RECORDED
+ * unit price instead of the catalogue's, with a synthesised sku and no image or
+ * category, and the same receipt therefore showed different money depending on
+ * where the Inventory table happened to be paged.
+ *
+ * The table's own store stays mocked here, holding a decoy row with a
+ * deliberately wrong price. A composition pointed back at it fails this block,
+ * because the modal would then quote the recorded price rather than the shelf's.
+ */
+describe('RetailSalesTable — receipt lines are enriched from the whole shelf', () => {
+  // A cleared slate of its own: the arrays are hoisted module state shared by
+  // every describe in this file, and a sale pushed by an earlier test would
+  // otherwise come back as a second row with the same short reference.
+  beforeEach(() => {
+    h.transactions.length = 0;
+    h.shelf.length = 0;
+    h.pageItems.length = 0;
+  });
+
+  /** A sale whose only line names a catalogue item by id. */
+  function makeSaleWithLine(overrides: Partial<PaymentTransaction> = {}): PaymentTransaction {
+    return {
+      ...makeSale({ id: 'TRX-WHOLE01', status: 'completed', date: '2026-10-20T10:00:00.000Z' }),
+      items: [{ itemId: 'item-1', name: 'Black T-Shirt', quantity: 2, unitPrice: 250, lineDiscount: 0 }],
+      ...overrides,
+    };
+  }
+
+  /** Opens the row's detail the way a click on it does, and returns the modal. */
+  function openDetail() {
+    renderTable();
+    fireEvent.click(screen.getByText('#WHOLE01'));
+    return within(screen.getByRole('dialog'));
+  }
+
+  it('prices a receipt line from the shelf, not from the recorded line price', () => {
+    // The whole shelf carries the item at the catalogue price.
+    h.shelf.push(makeInventoryItem({ id: 'item-1', name: 'Black T-Shirt', price: 275 }));
+    // The table's own store — a different page — never answers for a line.
+    h.pageItems.push(makeInventoryItem({ id: 'page-decoy', name: 'Decoy', price: 999 }));
+    h.transactions.push(makeSaleWithLine());
+
+    const dialog = openDetail();
+
+    expect(dialog.getByText('2 × ₱275.00')).toBeTruthy();
+    expect(dialog.queryByText('2 × ₱250.00')).toBeNull();
+  });
+
+  it('keeps the line on the shelf even when the table\'s own store holds nothing for it', () => {
+    // The table's page is empty (or on another page entirely): the line must
+    // still resolve against the shelf rather than degrading to the recorded
+    // price, which is what the fallback branch would have shown.
+    h.shelf.push(makeInventoryItem({ id: 'item-1', name: 'Black T-Shirt', price: 275 }));
+    h.transactions.push(makeSaleWithLine());
+
+    const dialog = openDetail();
+
+    expect(dialog.getByText('2 × ₱275.00')).toBeTruthy();
   });
 });
