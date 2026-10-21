@@ -26,11 +26,23 @@ const h = vi.hoisted(() => {
   const remove = vi.fn();
   const restore = vi.fn();
   const emitDataChange = vi.fn();
-  return { transactions, orders, remove, restore, emitDataChange };
+  /** What the whole-shelf read (the catalogue store) answers with. */
+  const shelf: unknown[] = [];
+  /**
+   * What the Inventory table's own page answers with — a decoy read, so a
+   * composition pointed back at it is caught by the enrichment pins in
+   * `useArchivedRecords.test.ts`.
+   */
+  const pageItems: unknown[] = [];
+  return { transactions, orders, remove, restore, emitDataChange, shelf, pageItems };
 });
 
+vi.mock('../../../../app/stores/useCatalogStore', () => ({
+  useCatalog: () => ({ items: h.shelf }),
+}));
+
 vi.mock('../../../../app/stores/useInventoryStore', () => ({
-  useInventory: () => ({ items: [] }),
+  useInventory: () => ({ items: h.pageItems }),
 }));
 
 vi.mock('../../../../shared/store/dataEvents', () => ({
@@ -93,6 +105,8 @@ describe('ArchivedRecordsTable — the delete square erases voided receipts only
   beforeEach(() => {
     h.transactions.length = 0;
     h.orders.length = 0;
+    h.shelf.length = 0;
+    h.pageItems.length = 0;
     h.remove.mockReset();
     h.restore.mockReset();
     h.emitDataChange.mockReset();
