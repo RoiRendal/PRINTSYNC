@@ -29,7 +29,18 @@ const h = vi.hoisted(() => {
    */
   const paymentsList = vi.fn<() => Promise<unknown[]>>(() => Promise.resolve([]));
   const paymentsCreate = vi.fn<() => Promise<unknown>>(() => Promise.resolve({}));
-  return { refreshOrder, updateOrder, refresh, orders, paymentsList, paymentsCreate };
+  // The customer the order's contact prompt reads, in the same hoisted style:
+  // the dialog looks a linked customer up after a phase move.
+  const customerGet = vi.fn<() => Promise<unknown>>(() => Promise.resolve({
+    id: 'cust-1',
+    name: 'Juan dela Cruz',
+    phone: '+63 917 555 1234',
+    email: 'juan@example.com',
+    notes: '',
+    createdAt: '2026-09-01T00:00:00.000Z',
+    updatedAt: '2026-09-01T00:00:00.000Z',
+  }));
+  return { refreshOrder, updateOrder, refresh, orders, paymentsList, paymentsCreate, customerGet };
 });
 
 vi.mock('../../../app/stores/useOrderStore', () => ({
@@ -70,6 +81,12 @@ vi.mock('../api/orderPaymentsApi', () => ({
   },
 }));
 
+vi.mock('../../customers/api/customersApi', () => ({
+  customersApi: {
+    get: () => h.customerGet(),
+  },
+}));
+
 vi.mock('../../../app/stores/useDesignStore', () => ({
   useDesigns: () => ({ designs: [] }),
 }));
@@ -92,6 +109,9 @@ const ORDER = makeOrder({
   amount: 2300,
   totalPaid: 1000,
   balanceDue: 1300,
+  // Linked to the customer record the contact prompt reads — the prompt is
+  // about the email and phone stored there, not the name typed on the order.
+  customerId: 'cust-1',
   lineItems: [
     { name: 'Jersey (Home)', quantity: 1, unitPrice: 1000, printType: 'sublimation' },
     { name: 'Jersey (Away)', quantity: 1, unitPrice: 1000 },
@@ -118,6 +138,16 @@ beforeEach(() => {
   h.paymentsList.mockImplementation(() => Promise.resolve([]));
   h.paymentsCreate.mockReset();
   h.paymentsCreate.mockImplementation(() => Promise.resolve({}));
+  h.customerGet.mockReset();
+  h.customerGet.mockImplementation(() => Promise.resolve({
+    id: 'cust-1',
+    name: 'Juan dela Cruz',
+    phone: '+63 917 555 1234',
+    email: 'juan@example.com',
+    notes: '',
+    createdAt: '2026-09-01T00:00:00.000Z',
+    updatedAt: '2026-09-01T00:00:00.000Z',
+  }));
 });
 
 describe('OrderDetailPage — the address is the record', () => {
@@ -339,6 +369,114 @@ describe('OrderDetailPage — a phase move is confirmed before it is written', (
       screen.getByText('This order has an unpaid balance of ₱1300.00. Proceed to Delivered anyway?'),
     ).toBeInTheDocument();
     expect(h.updateOrder).not.toHaveBeenCalled();
+  });
+});
+
+describe('OrderDetailPage — the customer is told after a move', () => {
+  /*
+   * The Boss's call (2026-10-21): the moment a phase moves, someone should be
+   * prompted to reach the customer — the shop knows the job advanced and the
+   * customer does not. The prompt opens only on a WRITTEN move, and the
+   * customer's email and phone come back as `mailto:` / `tel:` links so the
+   * floor can act on them immediately.
+   */
+  it('prompts to tell the customer once the move is written', async () => {
+    h.refreshOrder.mockResolvedValueOnce(ORDER);
+    h.refreshOrder.mockResolvedValue({ ...ORDER, status: 'Designing' });
+    h.updateOrder.mockResolvedValue({});
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Move to the next phase' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm' }));
+
+    const prompt = await screen.findByRole('dialog', { name: 'Contact the Customer' });
+    // The prompt names the customer and the phase the job has just reached.
+    expect(prompt).toHaveTextContent('Juan dela Cruz');
+    expect(prompt).toHaveTextContent(/Let them know/);
+    expect(prompt).toHaveTextContent('Designing');
+  });
+
+  it('makes the email and phone reachable, not just readable', async () => {
+    h.refreshOrder.mockResolvedValueOnce(ORDER);
+    h.refreshOrder.mockResolvedValue({ ...ORDER, status: 'Designing' });
+    h.updateOrder.mockResolvedValue({});
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Move to the next phase' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm' }));
+
+    // The links are the point: one opens the mail program, one dials. The
+    // dialling link strips the display's spacing — a phone with spaces in it
+    // is a phone some diallers will not accept.
+    const email = await screen.findByRole('link', { name: 'juan@example.com' });
+    expect(email).toHaveAttribute('href', 'mailto:juan@example.com');
+    const phone = await screen.findByRole('link', { name: '+63 917 555 1234' });
+    expect(phone).toHaveAttribute('href', 'tel:+639175551234');
+  });
+
+  it('does not prompt before the question is answered', async () => {
+    h.refreshOrder.mockResolvedValue(ORDER);
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Move to the next phase' }));
+
+    // The confirm question is up, and the contact prompt is nowhere to be
+    // seen: a move that has not been written has nothing to tell the customer.
+    expect(await screen.findByRole('dialog', { name: 'Update Work Phase' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Contact the Customer' })).not.toBeInTheDocument();
+  });
+
+  it('does not prompt when the question is answered no', async () => {
+    h.refreshOrder.mockResolvedValue(ORDER);
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Move to the next phase' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+
+    expect(screen.queryByRole('dialog', { name: 'Contact the Customer' })).not.toBeInTheDocument();
+  });
+
+  it('says so plainly when the order has no linked customer', async () => {
+    // A job made against a typed name has no customer record to read — the
+    // prompt still comes, it just has nothing clickable to offer.
+    h.refreshOrder.mockResolvedValueOnce({ ...ORDER, customerId: undefined });
+    h.refreshOrder.mockResolvedValue({ ...ORDER, status: 'Designing', customerId: undefined });
+    h.updateOrder.mockResolvedValue({});
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Move to the next phase' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm' }));
+
+    const prompt = await screen.findByRole('dialog', { name: 'Contact the Customer' });
+    expect(prompt).toHaveTextContent('Juan dela Cruz');
+    expect(prompt).toHaveTextContent(/No email or phone number on file/);
+    expect(screen.queryByRole('link', { name: 'juan@example.com' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: '+63 917 555 1234' })).not.toBeInTheDocument();
+    // Nothing to look up means no read at all.
+    expect(h.customerGet).not.toHaveBeenCalled();
+  });
+
+  it('falls back to the name when the customer read fails', async () => {
+    // The customer can be deleted after the order points at it — the prompt
+    // still names who the job is for rather than failing the move it follows.
+    h.customerGet.mockRejectedValue(new Error('403'));
+    h.refreshOrder.mockResolvedValueOnce(ORDER);
+    h.refreshOrder.mockResolvedValue({ ...ORDER, status: 'Designing' });
+    h.updateOrder.mockResolvedValue({});
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Move to the next phase' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm' }));
+
+    const prompt = await screen.findByRole('dialog', { name: 'Contact the Customer' });
+    expect(prompt).toHaveTextContent('Juan dela Cruz');
+    /*
+     * A wait, not a snapshot: the dialog paints its settled state only after
+     * the customer read answers, and the mount frame shows the shape it was
+     * about to take. One flushed poll makes the pin deterministic.
+     */
+    await screen.findByText(/could not be loaded/);
+    expect(screen.queryByRole('link', { name: 'juan@example.com' })).not.toBeInTheDocument();
   });
 });
 

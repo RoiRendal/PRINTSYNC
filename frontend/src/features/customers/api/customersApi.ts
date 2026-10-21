@@ -5,6 +5,14 @@ import type { CreateCustomer, Customer, UpdateCustomer } from '@printsync/shared
 export function createCustomersApi(client: ApiClient = apiClient) {
   return {
     list: (query?: { page?: number; limit?: number }) => client.get<PaginatedResponse<Customer>>('/customers', query),
+    /**
+     * One customer by id — the order's contact prompt after a phase move.
+     *
+     * Read by id rather than searched for by name: the order carries the
+     * customer's id, and two customers can share a name. Gated on
+     * `customers.read` server-side, which staff hold.
+     */
+    get: (id: string) => client.get<Customer>(`/customers/${id}`),
     create: (payload: CreateCustomer) => client.post<Customer, CreateCustomer>('/customers', payload),
     update: (id: string, payload: UpdateCustomer) => client.patch<Customer, UpdateCustomer>(`/customers/${id}`, payload),
     remove: (id: string) => client.delete<void>(`/customers/${id}`),
