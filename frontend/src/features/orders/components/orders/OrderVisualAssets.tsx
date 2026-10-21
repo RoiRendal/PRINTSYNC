@@ -1,7 +1,7 @@
 import { Image as ImageIcon } from '../../../../shared/components/ui/icons';
 import { Label } from '../../../../shared/components/ui';
 import { useDesigns } from '../../../../app/stores/useDesignStore';
-import { useInventory } from '../../../../app/stores/useInventoryStore';
+import { useCatalog } from '../../../../app/stores/useCatalogStore';
 import { isCustomOrder } from '../../utils/orderType';
 import type { Design } from '../../../designs/types';
 import type { InventoryItem } from '../../../inventory/types';
@@ -31,7 +31,18 @@ function ImageFallback({ label }: { label: string }) {
  * DTF-printed shirt, so the artwork beside a line has to be that line's.
  */
 export function OrderVisualAssets({ order, activeLineItem }: OrderVisualAssetsProps) {
-  const { items: inventoryItems } = useInventory();
+  /*
+   * The whole shelf, never the Inventory table's page.
+   *
+   * The product image is looked up here against the order's selected line. The
+   * read used to be `useInventory().items` — the Inventory table's one page —
+   * so an item sitting on page two simply was not found: the panel said "No
+   * product image" beside a job whose product has one on the shelf, and the
+   * answer changed with wherever the table happened to be paged. The catalogue
+   * store is the same whole-shelf read the till sells against, and it is primed
+   * at sign-in, so it needs no loading form of its own here.
+   */
+  const { items: inventoryItems } = useCatalog();
   const { designs } = useDesigns();
   const isCustom = isCustomOrder(order);
 
