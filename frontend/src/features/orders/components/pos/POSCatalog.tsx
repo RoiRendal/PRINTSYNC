@@ -64,19 +64,20 @@ function CatalogTilesSkeleton() {
 /**
  * The loading form of the row list — the row's own silhouette, because a wait
  * draws the shape of what is coming: tile placeholders standing in for rows
- * would load into a different list than the one about to arrive. Same status
- * region and same name as the grid's, so the announcement does not depend on
- * which shape was picked.
+ * would load into a different list than the one about to arrive. The bars are
+ * the row's own parts and nothing else — no thumbnail block, because a row
+ * carries no picture, and a placeholder that reserved one would make the list
+ * jump when the real rows landed. Same status region and same name as the
+ * grid's, so the announcement does not depend on which shape was picked.
  */
 function CatalogRowsSkeleton() {
   return (
     <div role="status" aria-busy="true" aria-label="Loading catalog items" className="flex flex-col divide-y divide-[var(--color-outline-gray-1)]">
       {Array.from({ length: CATALOG_SKELETON_COUNT }, (_, index) => (
         <div key={index} className="flex items-center gap-3 px-2 py-1.5">
-          <Skeleton className="h-9 w-9 shrink-0 rounded-[var(--radius-button)]" />
-          <Skeleton className="h-3 w-1/2" />
-          <Skeleton className="ml-auto h-3 w-8 shrink-0" />
-          <Skeleton className="h-3 w-16 shrink-0" />
+          <Skeleton className="h-4 w-1/2" />
+          <Skeleton className="ml-auto h-4 w-8 shrink-0" />
+          <Skeleton className="h-4 w-16 shrink-0" />
         </div>
       ))}
     </div>
@@ -162,8 +163,9 @@ function CatalogTiles({ products, currencySymbol, onAddToCart }: CatalogShapePro
  * A row is the same affordance as a tile, one line of it: the whole row is
  * the button, so a click still adds to the cart and an item with no stock is
  * still refused, and the name keeps the heading the tiles give it. What the
- * shape trades is the picture's size for density — more of the shelf on
- * screen at once, which is what a cashier scanning for a material wants.
+ * shape trades is the picture — a row carries none, the Boss's call — for
+ * density: words and figures only, and more of the shelf on screen at once,
+ * which is what a cashier scanning for a material wants.
  *
  * It is deliberately NOT the shared `Table`. This is a picker, not a
  * management list: there is nothing to tick and nothing to act on in bulk,
@@ -184,18 +186,6 @@ function CatalogRows({ products, currencySymbol, onAddToCart }: CatalogShapeProp
             product.stock <= 0 && 'cursor-not-allowed opacity-50 grayscale',
           )}
         >
-          {/*
-            The tile's image box at row scale — recognition without the
-            height. The fallback keeps the glyph, muted, because the name
-            beside it already says what the item is.
-          */}
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-[var(--radius-button)] border bg-[var(--color-surface-gray-2)]">
-            {product.imageUrl ? (
-              <img src={product.imageUrl} alt={product.name} className="h-full w-full object-cover" />
-            ) : (
-              <ShoppingBag className="h-4 w-4 stroke-1 text-ink-gray-6" aria-hidden="true" />
-            )}
-          </span>
           <h3 className="min-w-0 flex-1 truncate text-xs font-semibold text-ink-gray-8">{product.name}</h3>
           {/*
             The tile's corner badge, inline — same pill and same tones, red at

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { POSCatalog } from './POSCatalog';
 import { ALL_CATEGORIES } from '../../hooks/useFilteredProducts';
 import type { InventoryItem } from '../../../inventory/types';
@@ -233,17 +233,31 @@ describe('POSCatalog — the view picker', () => {
  * learn a second way to add an item. What is pinned here is exactly that —
  * the shape must not quietly become a display-only list — plus the row
  * renderer's own signature, so the grid cannot stand in for the rows and
- * still pass: a row drops the tile's "No image" caption, because the name
- * beside the glyph already says what the item is.
+ * still pass: a row carries no picture at all, so the tile's "No image"
+ * caption cannot appear in one.
  */
 describe('POSCatalog — the list shape', () => {
   /** A row is a button whose name carries the item's own heading. */
   const row = (name: string | RegExp) => screen.getByRole('button', { name });
 
-  /** Proves the row renderer drew, not the tile grid standing in for it. */
+  /** A row carries no picture, so the tile's caption cannot appear — proof the row renderer drew. */
   const expectRowShape = () => {
     expect(screen.queryByText('No image')).not.toBeInTheDocument();
   };
+
+  it('carries no picture in a row, though the grid still shows one', () => {
+    const photo = { ...item('i1', 'T-shirt'), imageUrl: 'https://example.test/i1.png' };
+
+    renderCatalog({ view: 'list', filteredProducts: [photo] });
+    // The Boss's call: a row is words and figures only.
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+
+    // Control: the same item DOES carry its picture on a tile, so the
+    // assertion above is about the shape, not about a fixture with no image.
+    cleanup();
+    renderCatalog({ view: 'image', filteredProducts: [photo] });
+    expect(screen.getByRole('img')).toBeInTheDocument();
+  });
 
   it('adds to the cart when a row is clicked', () => {
     const handlers = renderCatalog({ view: 'list' });
