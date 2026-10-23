@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import type { OrderCalendarEvent } from '@printsync/shared-types';
 import { cn } from '../../../../shared/lib/cn';
 import { WEEKDAY_LABELS, toDateKey, weekDays } from '../../../../shared/lib/calendar';
+import type { CalendarDragProps } from './drag';
 import { OrderEventChip } from './OrderEventChip';
 
 interface WeekGridProps {
@@ -10,6 +12,8 @@ interface WeekGridProps {
   /** Today, as `YYYY-MM-DD`. */
   todayKey: string;
   onOpen: (event: OrderCalendarEvent) => void;
+  /** Absent when the grid is plotted by order date — there is nothing to move. */
+  drag?: CalendarDragProps;
 }
 
 /**
@@ -28,8 +32,10 @@ interface WeekGridProps {
  * Monday is this?", and the title above it only names the range once. The number
  * under each name is the cheapest way to make the column unambiguous.
  */
-export function WeekGrid({ cursor, events, todayKey, onOpen }: WeekGridProps) {
+export function WeekGrid({ cursor, events, todayKey, onOpen, drag }: WeekGridProps) {
   const days = weekDays(cursor);
+  /** The column under the pointer while a job is being carried. */
+  const [overKey, setOverKey] = useState<string | null>(null);
 
   /*
    * Bucketed straight from the wire — `dueDate` and `date` are already day keys,
@@ -92,7 +98,34 @@ export function WeekGrid({ cursor, events, todayKey, onOpen }: WeekGridProps) {
                  * the reader pages through weeks with different workloads, or
                  * everything under it moves.
                  */
-                className="h-[420px] border-b border-r p-1 align-top last:border-r-0"
+                /*
+                 * The drop target. `preventDefault` on dragOver is what makes a
+                 * column droppable at all — without it the browser refuses the drop
+                 * and the drag ends where it started, with nothing said.
+                 */
+                onDragOver={
+                  drag
+                    ? (dragged) => {
+                        dragged.preventDefault();
+                        if (dragged.dataTransfer) dragged.dataTransfer.dropEffect = 'move';
+                        setOverKey(key);
+                      }
+                    : undefined
+                }
+                onDragLeave={drag ? () => setOverKey((current) => (current === key ? null : current)) : undefined}
+                onDrop={
+                  drag
+                    ? (dropped) => {
+                        dropped.preventDefault();
+                        setOverKey(null);
+                        drag.onDropDay(key, dropped.dataTransfer?.getData('text/plain') ?? null);
+                      }
+                    : undefined
+                }
+                className={cn(
+                  'h-[420px] border-b border-r p-1 align-top last:border-r-0',
+                  overKey === key && 'bg-[var(--app-state-hover)]',
+                )}
               >
                 <div className="scrollbar-thin flex h-full flex-col gap-0.5 overflow-y-auto">
                   {dayEvents.map((event) => (
@@ -101,6 +134,15 @@ export function WeekGrid({ cursor, events, todayKey, onOpen }: WeekGridProps) {
                       event={event}
                       todayKey={todayKey}
                       onOpen={onOpen}
+                      {...(drag
+                        ? {
+                            drag: {
+                              isDragging: drag.draggingId === event.id,
+                              onDragStart: drag.onDragStart,
+                              onDragEnd: drag.onDragEnd,
+                            },
+                          }
+                        : {})}
                     />
                   ))}
                 </div>

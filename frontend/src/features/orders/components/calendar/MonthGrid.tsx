@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { OrderCalendarEvent } from '@printsync/shared-types';
 import { cn } from '../../../../shared/lib/cn';
 import {
@@ -6,6 +7,7 @@ import {
   monthGridDays,
   toDateKey,
 } from '../../../../shared/lib/calendar';
+import type { CalendarDragProps } from './drag';
 import { OrderEventChip } from './OrderEventChip';
 
 interface MonthGridProps {
@@ -17,6 +19,8 @@ interface MonthGridProps {
   onOpen: (event: OrderCalendarEvent) => void;
   /** The "+N more" overflow was pressed for that day. */
   onShowDay: (dayKey: string) => void;
+  /** Absent when the grid is plotted by order date — there is nothing to move. */
+  drag?: CalendarDragProps;
 }
 
 /**
@@ -49,8 +53,10 @@ const MONTH_CELL_VISIBLE_EVENTS = 3;
  * pages, which moves everything underneath it — the same reason `DateField`'s
  * panel is fixed at 42 cells.
  */
-export function MonthGrid({ cursor, events, todayKey, onOpen, onShowDay }: MonthGridProps) {
+export function MonthGrid({ cursor, events, todayKey, onOpen, onShowDay, drag }: MonthGridProps) {
   const days = monthGridDays(cursor);
+  /** The cell under the pointer while a job is being carried. */
+  const [overKey, setOverKey] = useState<string | null>(null);
 
   /*
    * Bucket by day key, straight from the wire: `dueDate` and `date` are already
@@ -95,7 +101,36 @@ export function MonthGrid({ cursor, events, todayKey, onOpen, onShowDay }: Month
                 <td
                   key={key}
                   data-date={key}
-                  className="h-[104px] border-b border-r p-1 align-top last:border-r-0"
+                  /*
+                   * The drop target. `preventDefault` on dragOver is what makes a
+                   * cell droppable at all — without it the browser refuses the drop
+                   * and the drag simply ends where it started, with nothing said.
+                   */
+                  onDragOver={
+                    drag
+                      ? (dragged) => {
+                          dragged.preventDefault();
+                          if (dragged.dataTransfer) dragged.dataTransfer.dropEffect = 'move';
+                          setOverKey(key);
+                        }
+                      : undefined
+                  }
+                  onDragLeave={drag ? () => setOverKey((current) => (current === key ? null : current)) : undefined}
+                  onDrop={
+                    drag
+                      ? (dropped) => {
+                          dropped.preventDefault();
+                          setOverKey(null);
+                          drag.onDropDay(key, dropped.dataTransfer?.getData('text/plain') ?? null);
+                        }
+                      : undefined
+                  }
+                  className={cn(
+                    'h-[104px] border-b border-r p-1 align-top last:border-r-0',
+                    // The cell under the pointer, so the drop has a destination
+                    // the eye can see before it happens.
+                    overKey === key && 'bg-[var(--app-state-hover)]',
+                  )}
                 >
                   <div className="flex justify-end">
                     {/*
@@ -126,6 +161,15 @@ export function MonthGrid({ cursor, events, todayKey, onOpen, onShowDay }: Month
                         event={event}
                         todayKey={todayKey}
                         onOpen={onOpen}
+                        {...(drag
+                          ? {
+                              drag: {
+                                isDragging: drag.draggingId === event.id,
+                                onDragStart: drag.onDragStart,
+                                onDragEnd: drag.onDragEnd,
+                              },
+                            }
+                          : {})}
                       />
                     ))}
                     {dayEvents.length > MONTH_CELL_VISIBLE_EVENTS && (

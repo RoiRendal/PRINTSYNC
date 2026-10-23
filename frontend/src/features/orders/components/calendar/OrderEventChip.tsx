@@ -20,6 +20,18 @@ interface OrderEventChipProps {
   /** Today, as `YYYY-MM-DD`, so the tone is decided once per render pass. */
   todayKey: string;
   onOpen: (event: OrderCalendarEvent) => void;
+  /**
+   * Present only when the grid can be rescheduled.
+   *
+   * A calendar plotted by ORDER date has no drag: dropping a job on a day would
+   * claim it was taken that day, and the only field a drop can honestly change is
+   * the promise date. So the affordance is absent rather than present-and-wrong.
+   */
+  drag?: {
+    isDragging: boolean;
+    onDragStart: (event: OrderCalendarEvent) => void;
+    onDragEnd: () => void;
+  };
 }
 
 /**
@@ -43,19 +55,42 @@ interface OrderEventChipProps {
  * The whole chip is a `<button>`: clicking it opens the job, exactly as clicking
  * its row does in the table.
  */
-export function OrderEventChip({ event, todayKey, onOpen }: OrderEventChipProps) {
+export function OrderEventChip({ event, todayKey, onOpen, drag }: OrderEventChipProps) {
   const overdue = isOverdue(event, todayKey);
 
   return (
     <button
       type="button"
       onClick={() => onOpen(event)}
+      /*
+       * `draggable` only when the grid can reschedule. A completed drag does not
+       * fire `click` in the browsers this app targets, so the same element can be
+       * both a button that opens the job and a chip that can be carried — no
+       * "ignore the next click" flag is needed, and adding one would be a timer to
+       * get wrong in tests.
+       */
+      draggable={drag !== undefined}
+      onDragStart={
+        drag
+          ? (dragged) => {
+              // The id travels on the drag itself so the cell needs no shared
+              // state to know what was dropped — and so a drop from another
+              // window carries nothing usable.
+              dragged.dataTransfer?.setData('text/plain', event.id);
+              if (dragged.dataTransfer) dragged.dataTransfer.effectAllowed = 'move';
+              drag.onDragStart(event);
+            }
+          : undefined
+      }
+      onDragEnd={drag?.onDragEnd}
       title={`${formatOrderRef(event.id)} · ${event.customer} · ${event.status}${
         event.dueDate ? ` · due ${event.dueDate}` : ''
       }`}
       className={cn(
         'flex w-full min-w-0 items-center gap-1 rounded-[var(--radius-button)] px-1 py-0.5 text-left text-xs leading-4',
         'hover:bg-[var(--app-state-hover)]',
+        drag && 'cursor-grab',
+        drag?.isDragging && 'opacity-50',
         overdue ? 'text-ink-red-8' : 'text-ink-gray-8',
       )}
     >

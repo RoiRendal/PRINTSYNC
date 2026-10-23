@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import type { OrderCalendar, OrderCalendarEvent } from '@printsync/shared-types';
+import type { Order, OrderCalendar, OrderCalendarEvent } from '@printsync/shared-types';
+import { ApiError } from '../../../../shared/api/errors';
 import { OrdersCalendar } from './OrdersCalendar';
 import { ordersApi } from '../../api/ordersApi';
 
 vi.mock('../../api/ordersApi', () => ({
-  ordersApi: { calendar: vi.fn(), get: vi.fn() },
+  ordersApi: { calendar: vi.fn(), get: vi.fn(), update: vi.fn() },
 }));
 
 /*
@@ -422,5 +423,102 @@ describe('OrdersCalendar — narrowing the list', () => {
 
     expect(await screen.findByText('Acme Print Co')).toBeInTheDocument();
     expect(within(dayCell('2026-10-28')).queryByText(/more/)).not.toBeInTheDocument();
+  });
+});
+
+/*
+ * Rescheduling by drag.
+ *
+ * The gesture is the easy part; what these pin is that it never writes on its
+ * own. A drop only ever PROPOSES a move — the dialog is asked, and the version
+ * the grid was drawn from travels with the answer, so a drag that lands on top of
+ * someone else's edit is refused rather than silently overwriting it.
+ */
+describe('OrdersCalendar — rescheduling by drag', () => {
+  const job = event({ id: 'order-1', customer: 'Acme Print Co', dueDate: '2026-10-28' });
+
+  /** jsdom has no DataTransfer, so the drag carries a stand-in that really stores. */
+  function dataTransfer() {
+    const held = new Map<string, string>();
+    return {
+      setData: (key: string, value: string) => held.set(key, value),
+      getData: (key: string) => held.get(key) ?? '',
+      dropEffect: 'none',
+      effectAllowed: 'none',
+    };
+  }
+
+  async function dragTo(dayKey: string) {
+    const chip = (await screen.findByText('Acme Print Co')).closest('button');
+    if (!chip) throw new Error('no chip');
+    const carried = dataTransfer();
+    fireEvent.dragStart(chip, { dataTransfer: carried });
+    fireEvent.dragOver(dayCell(dayKey), { dataTransfer: carried });
+    fireEvent.drop(dayCell(dayKey), { dataTransfer: carried });
+  }
+
+  it('asks before writing, and names both days in full', async () => {
+    vi.mocked(ordersApi.calendar).mockResolvedValue(answer({ events: [job] }));
+    renderCalendar();
+
+    await dragTo('2026-11-02');
+
+    const dialog = screen.getByRole('dialog');
+    // Spelled out, not two bare keys: the weekday is what the reader is checking.
+    expect(within(dialog).getByText(/From Wednesday, 28 October 2026/)).toBeInTheDocument();
+    expect(within(dialog).getByText('Monday, 2 November 2026')).toBeInTheDocument();
+    expect(ordersApi.update).not.toHaveBeenCalled();
+  });
+
+  it('writes the date with the version the grid was drawn from', async () => {
+    vi.mocked(ordersApi.calendar).mockResolvedValue(answer({ events: [job] }));
+    vi.mocked(ordersApi.update).mockResolvedValue({ id: 'order-1' } as Order);
+    renderCalendar();
+
+    await dragTo('2026-11-02');
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Move job' }));
+
+    await waitFor(() => expect(ordersApi.update).toHaveBeenCalled());
+    // `{ dueDate }` and nothing else: a request carrying content would be a content
+    // edit, and would be refused on any job the floor has started.
+    expect(ordersApi.update).toHaveBeenCalledWith(
+      'order-1',
+      { dueDate: '2026-11-02' },
+      '2026-10-24T05:00:00.000Z',
+    );
+  });
+
+  it('keeps the question open with the server’s own words when the move is refused', async () => {
+    vi.mocked(ordersApi.calendar).mockResolvedValue(answer({ events: [job] }));
+    vi.mocked(ordersApi.update).mockRejectedValue(
+      new ApiError('This order changed while you were looking at it. Reload and try again.', 409),
+    );
+    renderCalendar();
+
+    await dragTo('2026-11-02');
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Move job' }));
+
+    expect(await screen.findByText(/changed while you were looking at it/)).toBeInTheDocument();
+    // Still open: the cashier has to be able to read what happened.
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('does not ask when a job is dropped back on its own day', async () => {
+    vi.mocked(ordersApi.calendar).mockResolvedValue(answer({ events: [job] }));
+    renderCalendar();
+
+    await dragTo('2026-10-28');
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('offers no drag at all when the board is plotted by order date', async () => {
+    // Dropping there would claim the job was TAKEN on that day, and the one field a
+    // drop can honestly change is the promise date.
+    vi.mocked(ordersApi.calendar).mockResolvedValue(answer({ anchor: 'created', events: [job] }));
+    renderCalendar({ anchor: 'created' });
+
+    const chip = (await screen.findByText('Acme Print Co')).closest('button');
+    expect(chip).not.toHaveAttribute('draggable', 'true');
   });
 });

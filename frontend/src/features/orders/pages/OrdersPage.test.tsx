@@ -12,13 +12,14 @@ const h = vi.hoisted(() => {
   const refreshOrder = vi.fn();
   const deleteOrder = vi.fn();
   const archiveOrder = vi.fn();
+  const updateOrder = vi.fn();
   /*
    * The rows the mocked store reports. Typed `unknown[]` rather than `Order[]`
    * on purpose: this callback is moved above the import statements, so a type it
    * named would have to survive the move.
    */
   const orders: unknown[] = [];
-  return { setFilters, refreshOrder, deleteOrder, archiveOrder, orders };
+  return { setFilters, refreshOrder, deleteOrder, archiveOrder, updateOrder, orders };
 });
 
 vi.mock('../../../app/stores/useOrderStore', () => ({
@@ -37,6 +38,15 @@ vi.mock('../../../app/stores/useOrderStore', () => ({
     refreshOrder: h.refreshOrder,
     setFilters: h.setFilters,
   }),
+  /*
+   * The calendar's reschedule path reads `updateOrder` off the store DIRECTLY
+   * (`useOrderReschedule`), not through `useOrders()`, because it needs the one
+   * action that emits the `orders` change event. Without this export the hook
+   * receives `undefined` and the whole card fails to render — which is how these
+   * tests failed the first time.
+   */
+  useOrderStore: (selector: (state: { updateOrder: unknown }) => unknown) =>
+    selector({ updateOrder: h.updateOrder }),
 }));
 
 // `OrdersTable` reads business branding (logo, currency) from context. Stub the
