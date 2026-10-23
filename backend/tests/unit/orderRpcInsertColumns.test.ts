@@ -157,6 +157,11 @@ function assertMoneyAndIdentityPairing(body: string, label: string, table: strin
     // item loop. A value here that is not that accumulator is a client-supplied
     // figure sneaking back in, or another column's expression slipping a slot.
     ['printing_cost', 'calculated_print_cost'],
+    // What the till charged on top of the lines. Accepted from the caller — the
+    // cart is the only thing that knows them — and nullable, so the value must be
+    // the parameter itself and never a coalesced default.
+    ['vat_rate', 'p_vat_rate'],
+    ['cart_discount', 'p_cart_discount'],
   ];
   for (const [column, fragment] of expects) {
     const value = insert.pairing.get(column);
@@ -245,6 +250,36 @@ describe('the order RPCs write their columns in the order they name them', () =>
       assert.ok(
         (insert.pairing.get('print_type') ?? '').includes('item_print_type'),
         `${functionName}.order_items: print_type is written from "${insert.pairing.get('print_type')}"`,
+      );
+    }
+  });
+
+  /*
+   * The header's printing charge is the SUM of the lines, and the header row is
+   * written before the lines are — so the sum has to be taken in its own pass
+   * ahead of that write.
+   *
+   * 20261018000300 got this wrong in both RPCs: the accumulator lived inside the
+   * item loop, which runs after the header write, so `printing_cost` was written
+   * as 0 on every create and every edit. Nothing else noticed — the column was
+   * written from the right variable and the counts matched — and the only
+   * symptom was a job ticket that folded the charge into its VAT line.
+   */
+  it('sums the printing charge before the header row is written', () => {
+    const cases = [
+      ['create_order_with_items', 'insert into public.orders'],
+      ['replace_order_with_items', 'update public.orders'],
+    ] as const;
+
+    for (const [functionName, headerWrite] of cases) {
+      const body = latestDefinition(functionName);
+      const sumAt = body.indexOf('calculated_print_cost := calculated_print_cost +');
+      const headerAt = body.indexOf(headerWrite);
+      assert.ok(sumAt > 0, `${functionName}: no printing-charge accumulator`);
+      assert.ok(headerAt > 0, `${functionName}: no header write`);
+      assert.ok(
+        sumAt < headerAt,
+        `${functionName}: the printing charge is summed AFTER the header write — the row would be written with 0`,
       );
     }
   });

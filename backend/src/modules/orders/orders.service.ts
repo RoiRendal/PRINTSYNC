@@ -101,6 +101,18 @@ export interface OrderRecord {
    * changes a line's charge therefore cannot leave the order's total behind it.
    */
   printingCost?: number | undefined;
+  /**
+   * The VAT rate this job was rung up at, as a percentage, and the whole-cart
+   * discount the cashier typed on top of the lines' own.
+   *
+   * Both are NULLABLE on the row and absent from the wire when null: an order
+   * written before the till recorded them genuinely does not know, and the cart
+   * must then keep the shop's default rate rather than be handed a fabricated
+   * one. The cart restores them on reopen — without them an edit re-prices the
+   * job at the default rate, which is the defect 20261023000100 closes.
+   */
+  vatRate?: number | undefined;
+  cartDiscount?: number | undefined;
 }
 
 export interface OrderInput {
@@ -112,6 +124,8 @@ export interface OrderInput {
   isCustom?: boolean | undefined;
   customerId?: string | undefined;
   dueDate?: string | undefined;
+  vatRate?: number | undefined;
+  cartDiscount?: number | undefined;
 }
 
 export interface OrderUpdateInput {
@@ -123,9 +137,11 @@ export interface OrderUpdateInput {
   isCustom?: boolean | undefined;
   customerId?: string | undefined;
   dueDate?: string | undefined;
+  vatRate?: number | undefined;
+  cartDiscount?: number | undefined;
 }
 
-const orderSelect = 'id, customer, customer_id, due_date, status, amount, printing_cost, notes, is_custom, created_at, updated_at';
+const orderSelect = 'id, customer, customer_id, due_date, status, amount, printing_cost, vat_rate, cart_discount, notes, is_custom, created_at, updated_at';
 
 function toRecord(
   row: Record<string, unknown>,
@@ -160,6 +176,11 @@ function toRecord(
     // read back through this mapper; the optional spelling on the interface is
     // the wire's, for a response from an API that predates the column.
     printingCost: Number(row.printing_cost ?? 0),
+    // Null means the order was rung up before the till recorded it, and the
+    // cart must then fall back to the shop's own rate. Not `?? 0`: a stored 0%
+    // is a real rate (VAT switched off), and the two must not read alike.
+    vatRate: row.vat_rate === null || row.vat_rate === undefined ? undefined : Number(row.vat_rate),
+    cartDiscount: row.cart_discount === null || row.cart_discount === undefined ? undefined : Number(row.cart_discount),
   };
 }
 
@@ -449,6 +470,11 @@ export async function createOrder(supabase: SupabaseClient, input: OrderInput, a
     p_items: input.lineItems,
     p_customer_id: input.customerId ?? null,
     p_due_date: input.dueDate ?? null,
+    // What the till charged on top of the lines. Null is "not recorded", which
+    // is the honest value for a caller that does not know them; the cart then
+    // keeps the shop's default rate instead of being handed a made-up one.
+    p_vat_rate: input.vatRate ?? null,
+    p_cart_discount: input.cartDiscount ?? null,
     // The RPC writes the `order.created` audit row itself, inside its own
     // transaction, so the row cannot be lost while the order survives. The branch
     // rides along in the helper's result: it is both the branch the order is filed
@@ -568,6 +594,11 @@ export async function updateOrder(
       p_actor_id: actorId,
       p_customer_id: input.customerId ?? existing.customerId ?? null,
       p_due_date: input.dueDate ?? existing.dueDate ?? null,
+      // The rate and the cart discount travel with the line items they priced.
+      // The RPC coalesces them into the row, so a caller that leaves them out
+      // keeps what the order already carries.
+      p_vat_rate: input.vatRate ?? null,
+      p_cart_discount: input.cartDiscount ?? null,
       // The printing charge is no longer a parameter: the RPC derives it from
       // the lines it is about to write, so there is nothing to merge or forward.
       p_expected_updated_at: expectedUpdatedAt,

@@ -75,6 +75,17 @@ export const orderSchema = z.object({
   customerId: z.string().uuid().optional(),
   dueDate: z.string().date().optional(),
   /*
+   * What the till charged on top of the lines: the VAT rate the job was rung up
+   * at (a percentage — 8 for 8%) and the whole-cart discount the cashier typed.
+   *
+   * Both are stored so an edit can restore them; without them the cart reopened
+   * at the shop's default rate and saved a different total over the order. No
+   * upper bound on the rate here: the cart's own field has none, and a rate the
+   * column cannot hold is a 400 from the RPC rather than a silent clamp.
+   */
+  vatRate: z.number().min(0).optional(),
+  cartDiscount: z.number().min(0).optional(),
+  /*
    * No order-level printing charge: since 20261018000300 the figure is DERIVED
    * by the RPC as the sum of the lines' `printingCost`, so accepting one here
    * would be a second source for the same number. A caller that still sends the

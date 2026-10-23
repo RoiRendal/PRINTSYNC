@@ -382,12 +382,25 @@ export function documentFromOrder(
    */
   const remainder = order.amount - itemsValue - printingCost;
   const remainderIsMoney = Math.abs(remainder) >= 0.005;
-  const tax = remainder > 0 && remainderIsMoney ? remainder : 0;
-  const discount = remainder < 0 && remainderIsMoney ? -remainder : 0;
+  /*
+   * A stored whole-cart discount is money taken off the lines BEFORE the tax was
+   * worked out, so the remainder above is the tax MINUS that discount. Adding it
+   * back is what separates the two figures; with no stored discount this is
+   * exactly the arithmetic this block has always done, so a pre-column order
+   * prints as it did.
+   */
+  const cartDiscount = order.cartDiscount ?? 0;
+  const taxableBase = Math.max(0, itemsValue - cartDiscount) + printingCost;
+  const tax =
+    cartDiscount > 0
+      ? Math.max(0, remainder + cartDiscount)
+      : remainder > 0 && remainderIsMoney
+        ? remainder
+        : 0;
+  const discount =
+    cartDiscount > 0 ? cartDiscount : remainder < 0 && remainderIsMoney ? -remainder : 0;
   const taxLabel =
-    tax > 0 && itemsValue + printingCost > 0
-      ? vatLabel((tax / (itemsValue + printingCost)) * 100)
-      : '';
+    tax > 0 && taxableBase > 0 ? vatLabel((tax / taxableBase) * 100) : '';
   /*
    * The order's own payments, oldest first — the order they were handed over in.
    * The API returns them newest first, and the Payments block reads as a running

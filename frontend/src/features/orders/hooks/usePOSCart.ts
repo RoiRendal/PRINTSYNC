@@ -416,10 +416,23 @@ export function usePOSCart({ inventory, vatRate }: UsePOSCartOptions): POSCartCo
      * it. An order with no due date hydrates to `''`, which is "none set".
      */
     setDueDate(order.dueDate ?? '');
+    /*
+     * What the job was rung up at. Without these the cart re-prices it the
+     * moment it opens: the rate falls back to the shop's default and the
+     * discount to nothing, so an 8% job given ₱100 off reopens at 12% and full
+     * price — and saving writes that total over the order.
+     *
+     * `?? vatRate` rather than `?? 12`: an order written before the till
+     * recorded a rate genuinely does not know one, and the shop's own setting is
+     * the only honest answer left. A stored `0` is a real rate — VAT switched
+     * off — and survives because the test is nullish, not falsy.
+     */
+    setVatRatePercent(order.vatRate ?? vatRate);
+    setCartDiscount(order.cartDiscount ?? 0);
     setCart(hydratedCart);
     setEditingOrderId(order.id);
     setEditingOrderVersion(order.updatedAt);
-  }, []);
+  }, [vatRate]);
 
   const resetForModeSwitch = useCallback(() => {
     setCart([]);

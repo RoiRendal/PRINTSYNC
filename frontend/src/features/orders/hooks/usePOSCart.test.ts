@@ -557,6 +557,46 @@ describe('usePOSCart', () => {
 
       expect(result.current.cart).toMatchObject([{ id: 'item-1', qty: 2 }]);
     });
+
+    /*
+     * The rate and the discount the job was rung up with.
+     *
+     * Without them the cart re-prices the order the moment it opens: the rate
+     * falls back to the shop's default and the discount to nothing, so an 8% job
+     * given ₱100 off reopened at 12% and full price — and saving wrote that
+     * total over the order.
+     */
+    it('restores the VAT rate and the whole-cart discount the job was rung up with', () => {
+      const { result } = renderCart(12);
+      const order = makeOrder({ vatRate: 8, cartDiscount: 100 });
+
+      act(() => result.current.hydrateFromOrder(order, CATALOGUE));
+
+      expect(result.current.vatRatePercent).toBe(8);
+      expect(result.current.cartDiscount).toBe(100);
+    });
+
+    it('falls back to the shop’s own rate only when the order records none', () => {
+      const { result } = renderCart(12);
+      // A pre-column order: written before the till recorded either figure.
+      const order = makeOrder({ vatRate: undefined, cartDiscount: undefined });
+
+      act(() => result.current.hydrateFromOrder(order, CATALOGUE));
+
+      expect(result.current.vatRatePercent).toBe(12);
+      expect(result.current.cartDiscount).toBe(0);
+    });
+
+    it('keeps a recorded 0% rate — VAT switched off is a rate, not a missing one', () => {
+      const { result } = renderCart(12);
+      const order = makeOrder({ vatRate: 0 });
+
+      act(() => result.current.hydrateFromOrder(order, CATALOGUE));
+
+      // `??` and not `||`: a falsy-but-real 0 must survive, or a job rung up
+      // with VAT off would reopen taxed at the shop's default.
+      expect(result.current.vatRatePercent).toBe(0);
+    });
   });
 
   describe('the three ways the basket is emptied', () => {
