@@ -1,7 +1,8 @@
 import { ShoppingBag } from '../../../../shared/components/ui/icons';
 import type { InventoryItem } from '../../../inventory/types';
 import { stockFigureClass } from '../../../inventory/utils/stockLevel';
-import { CardContent, CardHeader, SearchInput, SegmentedControl, Select, SurfaceCard, Skeleton } from '../../../../shared/components/ui';
+import { CardContent, CardHeader, SearchInput, SegmentedControl, Select, SurfaceCard, Skeleton, ViewSelect } from '../../../../shared/components/ui';
+import type { ViewShape } from '../../../../shared/components/ui';
 import { EmptyState } from '../../../../shared/components/feedback/EmptyState';
 import { cn } from '../../../../shared/lib/cn';
 import { ALL_CATEGORIES } from '../../hooks/useFilteredProducts';
@@ -18,6 +19,211 @@ const CATALOG_GRID_CLASS = 'grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-4
 
 /** How many placeholder tiles the loading form shows — roughly one screenful. */
 const CATALOG_SKELETON_COUNT = 10;
+
+/** What both shapes are handed: the items on offer, the money, and the click. */
+interface CatalogShapeProps {
+  products: InventoryItem[];
+  currencySymbol: string;
+  onAddToCart: (product: InventoryItem) => void;
+}
+
+/**
+ * Both shapes answer a filter that matched nothing with the same words.
+ *
+ * One copy, because the sentence is a contract the cashier reads the same way
+ * whichever shape they are standing in — two copies is how the two drift.
+ */
+function CatalogEmptyState({ className }: { className?: string }) {
+  return (
+    <div className={cn('py-12', className)}>
+      <EmptyState title="No catalog items found" message="Adjust the search or category filter to find printable stock." />
+    </div>
+  );
+}
+
+/**
+ * The loading form of the tile grid — the tile's own silhouette on the grid's
+ * shared track, so the panel keeps its shape while the catalogue is fetched
+ * and the real tiles land in place. Announced as a status region rather than
+ * left as anonymous bars.
+ */
+function CatalogTilesSkeleton() {
+  return (
+    <div className={CATALOG_GRID_CLASS} role="status" aria-busy="true" aria-label="Loading catalog items">
+      {Array.from({ length: CATALOG_SKELETON_COUNT }, (_, index) => (
+        <div key={index} className="flex flex-col rounded-[var(--radius-card)] border p-2">
+          <Skeleton className="mb-2 h-28 w-full rounded-[0.65rem] xl:h-32" />
+          <Skeleton className="h-3 w-3/4" />
+          <Skeleton className="mt-2 h-3 w-1/3" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * The loading form of the row list — the row's own silhouette, because a wait
+ * draws the shape of what is coming: tile placeholders standing in for rows
+ * would load into a different list than the one about to arrive. Same status
+ * region and same name as the grid's, so the announcement does not depend on
+ * which shape was picked.
+ */
+function CatalogRowsSkeleton() {
+  return (
+    <div role="status" aria-busy="true" aria-label="Loading catalog items" className="flex flex-col divide-y divide-[var(--color-outline-gray-1)]">
+      {Array.from({ length: CATALOG_SKELETON_COUNT }, (_, index) => (
+        <div key={index} className="flex items-center gap-3 px-2 py-1.5">
+          <Skeleton className="h-9 w-9 shrink-0 rounded-[var(--radius-button)]" />
+          <Skeleton className="h-3 w-1/2" />
+          <Skeleton className="ml-auto h-3 w-8 shrink-0" />
+          <Skeleton className="h-3 w-16 shrink-0" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * The catalogue as tiles — the shape the till has always opened on.
+ *
+ * Three cues per item: image, name, price. The whole tile is the button, so a
+ * click adds to the cart and an item with no stock is refused.
+ */
+function CatalogTiles({ products, currencySymbol, onAddToCart }: CatalogShapeProps) {
+  return (
+    <div className={CATALOG_GRID_CLASS}>
+      {products.map(product => (
+        <button
+          key={product.id}
+          type="button"
+          onClick={() => onAddToCart(product)}
+          disabled={product.stock <= 0}
+          className={cn(
+            'group flex cursor-pointer flex-col rounded-[var(--radius-card)] border p-2 text-left hover:border-[var(--color-outline-gray-5)]',
+            product.stock <= 0 && 'cursor-not-allowed opacity-50 grayscale',
+          )}
+        >
+          <div className="relative mb-2 flex h-28 items-center justify-center overflow-hidden rounded-[0.65rem] border bg-[var(--color-surface-gray-2)] dark:bg-[var(--color-surface-gray-2)] xl:h-32">
+            {product.imageUrl ? (
+              <img src={product.imageUrl} alt={product.name} className="h-full w-full object-cover" />
+            ) : (
+              <div className="flex flex-col items-center text-ink-gray-6 group-hover:text-surface-gray-10 dark:group-hover:text-app-accent-soft">
+                <ShoppingBag className="h-9 w-9 stroke-1" aria-hidden="true" />
+                <span className="mt-1 text-3xs">No image</span>
+              </div>
+            )}
+            {/*
+              A solid, borderless pill, not the bare number it replaced. A bare
+              figure over the tile's photo is unreadable whenever the image is a
+              similar colour — exactly the case that matters (a dark product
+              shot, a coloured stock figure). The fill is the raised-surface
+              token, so it is opaque in both themes and hides the image
+              underneath; the text keeps its threshold tone — red at zero, the
+              warning tone below the reorder level — so the cue survives. No
+              `border-*` class: the one outline the change asked to drop is the
+              pill's own.
+            */}
+            <span
+              className={cn(
+                'absolute right-1.5 top-1.5 rounded-full bg-[var(--color-surface-elevation-1)] px-2 py-0.5 tabular-nums text-2xs font-regular',
+                stockFigureClass(product) ?? 'text-ink-gray-6',
+              )}
+            >
+              {product.stock}
+            </span>
+          </div>
+          <h3 className="truncate text-xs font-semibold text-ink-gray-8 xl:text-xs">{product.name}</h3>
+          {/*
+            Three cues: image, name, price. The `+` glyph is gone — the whole
+            tile is already the button, so the plus was a second affordance
+            pointing at the first one. ERPNext's tile carries no add control
+            either.
+          */}
+          {/*
+            The unit rides on the price, the way ERPNext prints it — the figure
+            and what it buys are one fact, so they read as one line. The unit
+            is part of the item, not of this tile, so it is set on the product
+            and not here.
+          */}
+          <p className="mt-2 tabular-nums text-2xs font-medium text-ink-gray-8 xl:text-xs">
+            {currencySymbol}{product.price.toFixed(2)}
+            <span className="font-medium text-ink-gray-6"> / {product.uom}</span>
+          </p>
+        </button>
+      ))}
+      {products.length === 0 && <CatalogEmptyState className="col-span-full" />}
+    </div>
+  );
+}
+
+/**
+ * The catalogue as rows — the List View of the tile grid.
+ *
+ * A row is the same affordance as a tile, one line of it: the whole row is
+ * the button, so a click still adds to the cart and an item with no stock is
+ * still refused, and the name keeps the heading the tiles give it. What the
+ * shape trades is the picture's size for density — more of the shelf on
+ * screen at once, which is what a cashier scanning for a material wants.
+ *
+ * It is deliberately NOT the shared `Table`. This is a picker, not a
+ * management list: there is nothing to tick and nothing to act on in bulk,
+ * and a `<tr>` cannot carry the button semantics a keyboard user needs to
+ * add an item. The hover and the one-line clip follow the tables anyway.
+ */
+function CatalogRows({ products, currencySymbol, onAddToCart }: CatalogShapeProps) {
+  return (
+    <div className="flex flex-col divide-y divide-[var(--color-outline-gray-1)]">
+      {products.map((product) => (
+        <button
+          key={product.id}
+          type="button"
+          onClick={() => onAddToCart(product)}
+          disabled={product.stock <= 0}
+          className={cn(
+            'flex w-full cursor-pointer items-center gap-3 px-2 py-1.5 text-left hover:bg-[var(--color-surface-gray-2)]',
+            product.stock <= 0 && 'cursor-not-allowed opacity-50 grayscale',
+          )}
+        >
+          {/*
+            The tile's image box at row scale — recognition without the
+            height. The fallback keeps the glyph, muted, because the name
+            beside it already says what the item is.
+          */}
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-[var(--radius-button)] border bg-[var(--color-surface-gray-2)]">
+            {product.imageUrl ? (
+              <img src={product.imageUrl} alt={product.name} className="h-full w-full object-cover" />
+            ) : (
+              <ShoppingBag className="h-4 w-4 stroke-1 text-ink-gray-6" aria-hidden="true" />
+            )}
+          </span>
+          <h3 className="min-w-0 flex-1 truncate text-xs font-semibold text-ink-gray-8">{product.name}</h3>
+          {/*
+            The tile's corner badge, inline — same pill and same tones, red at
+            zero and the warning tone below the reorder level, so the cue a
+            cashier reads off the tiles is the cue the rows give.
+          */}
+          <span
+            className={cn(
+              'shrink-0 rounded-full bg-[var(--color-surface-elevation-1)] px-2 py-0.5 tabular-nums text-2xs font-regular',
+              stockFigureClass(product) ?? 'text-ink-gray-6',
+            )}
+          >
+            {product.stock}
+          </span>
+          {/*
+            The unit rides on the price, the way the tile prints it — the
+            figure and what it buys are one fact, so they read as one line.
+          */}
+          <p className="w-24 shrink-0 text-right tabular-nums text-2xs font-medium text-ink-gray-8 xl:text-xs">
+            {currencySymbol}{product.price.toFixed(2)}
+            <span className="font-medium text-ink-gray-6"> / {product.uom}</span>
+          </p>
+        </button>
+      ))}
+      {products.length === 0 && <CatalogEmptyState />}
+    </div>
+  );
+}
 
 interface POSCatalogProps {
   inventory: InventoryItem[];
@@ -45,6 +251,18 @@ interface POSCatalogProps {
    */
   posMode: PosMode;
   onSelectMode: (mode: PosMode) => void;
+  /**
+   * Which shape the catalogue is drawn in, and the way to change it.
+   *
+   * The two shapes are the app's shared view vocabulary — `image` is the tile
+   * grid this panel has always been, `list` is the dense row picker — so the
+   * control is the shared `ViewSelect` every other surface uses, in the same
+   * leading position at the head of the filter row. The page owns the value,
+   * exactly as it owns the mode and the category; this component only renders
+   * the picker and the shape it names.
+   */
+  view: ViewShape;
+  onViewChange: (view: ViewShape) => void;
   searchRef?: RefObject<HTMLInputElement | null>;
   onSearchChange: (value: string) => void;
   onCategoryChange: (category: string) => void;
@@ -59,6 +277,8 @@ export function POSCatalog({
   currencySymbol,
   posMode,
   onSelectMode,
+  view,
+  onViewChange,
   searchRef,
   onSearchChange,
   onCategoryChange,
@@ -114,6 +334,20 @@ export function POSCatalog({
           who cannot see that.
         */}
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+          {/*
+            The view picker leads the row — left of the category dropdown and
+            the search box — the position every other surface gives it (the
+            stock list, the design repository), so the established order reads
+            view, filter, search. It is the shared `ViewSelect`, so the two
+            shapes carry the app's one vocabulary and the trigger names the
+            current one; the chevron is what marks it as a control that opens.
+
+            No `useRefocusOnChange` here, unlike those two surfaces: switching
+            shape swaps this panel's BODY only, so the trigger the dropdown
+            returns focus to is still mounted. That hook exists for toolbars
+            that are rebuilt whole when the shape changes.
+          */}
+          <ViewSelect value={view} onChange={onViewChange} ariaLabel="Catalog view" />
           <Select
             aria-label="Filter by category"
             className="w-full lg:w-44"
@@ -154,95 +388,24 @@ export function POSCatalog({
       </CardHeader>
 
       {/*
-        The grid is the catalog's scroll owner, so the search box and the
-        category dropdown stay put while the tiles move — the two controls you
-        reach for most were the two that used to leave the screen first.
+        The shape on screen is the catalog's scroll owner, so the search box,
+        the category dropdown and the view picker stay put while the items move
+        — the controls you reach for most were the ones that used to leave the
+        screen first.
       */}
       <CardContent className="scrollbar-thin p-3 xl:min-h-0 xl:flex-1 xl:overflow-y-auto">
-      {showSkeletons ? (
-        /*
-          The loading form: the tile's own silhouette (image box, name line,
-          price line) on the grid's shared track, so the panel keeps its shape
-          while the catalogue is fetched and the real tiles land in place. It
-          is announced as a status region rather than left as anonymous bars.
-        */
-        <div className={CATALOG_GRID_CLASS} role="status" aria-busy="true" aria-label="Loading catalog items">
-          {Array.from({ length: CATALOG_SKELETON_COUNT }, (_, index) => (
-            <div key={index} className="flex flex-col rounded-[var(--radius-card)] border p-2">
-              <Skeleton className="mb-2 h-28 w-full rounded-[0.65rem] xl:h-32" />
-              <Skeleton className="h-3 w-3/4" />
-              <Skeleton className="mt-2 h-3 w-1/3" />
-            </div>
-          ))}
-        </div>
-      ) : (
-      <div className={CATALOG_GRID_CLASS}>
-        {filteredProducts.map(product => (
-          <button
-            key={product.id}
-            type="button"
-            onClick={() => onAddToCart(product)}
-            disabled={product.stock <= 0}
-            className={cn(
-              'group flex cursor-pointer flex-col rounded-[var(--radius-card)] border p-2 text-left hover:border-[var(--color-outline-gray-5)]',
-              product.stock <= 0 && 'cursor-not-allowed opacity-50 grayscale',
-            )}
-          >
-            <div className="relative mb-2 flex h-28 items-center justify-center overflow-hidden rounded-[0.65rem] border bg-[var(--color-surface-gray-2)] dark:bg-[var(--color-surface-gray-2)] xl:h-32">
-              {product.imageUrl ? (
-                <img src={product.imageUrl} alt={product.name} className="h-full w-full object-cover" />
-              ) : (
-                <div className="flex flex-col items-center text-ink-gray-6 group-hover:text-surface-gray-10 dark:group-hover:text-app-accent-soft">
-                  <ShoppingBag className="h-9 w-9 stroke-1" aria-hidden="true" />
-                  <span className="mt-1 text-3xs">No image</span>
-                </div>
-              )}
-              {/*
-                A solid, borderless pill, not the bare number it replaced. A bare
-                figure over the tile's photo is unreadable whenever the image is a
-                similar colour — exactly the case that matters (a dark product
-                shot, a coloured stock figure). The fill is the raised-surface
-                token, so it is opaque in both themes and hides the image
-                underneath; the text keeps its threshold tone — red at zero, the
-                warning tone below the reorder level — so the cue survives. No
-                `border-*` class: the one outline the change asked to drop is the
-                pill's own.
-              */}
-              <span
-                className={cn(
-                  'absolute right-1.5 top-1.5 rounded-full bg-[var(--color-surface-elevation-1)] px-2 py-0.5 tabular-nums text-2xs font-regular',
-                  stockFigureClass(product) ?? 'text-ink-gray-6',
-                )}
-              >
-                {product.stock}
-              </span>
-            </div>
-            <h3 className="truncate text-xs font-semibold text-ink-gray-8 xl:text-xs">{product.name}</h3>
-            {/*
-              Three cues: image, name, price. The `+` glyph is gone — the whole
-              tile is already the button, so the plus was a second affordance
-              pointing at the first one. ERPNext's tile carries no add control
-              either.
-            */}
-            {/*
-              The unit rides on the price, the way ERPNext prints it — the figure
-              and what it buys are one fact, so they read as one line. The unit
-              is part of the item, not of this tile, so it is set on the product
-              and not here.
-            */}
-            <p className="mt-2 tabular-nums text-2xs font-medium text-ink-gray-8 xl:text-xs">
-              {currencySymbol}{product.price.toFixed(2)}
-              <span className="font-medium text-ink-gray-6"> / {product.uom}</span>
-            </p>
-          </button>
-        ))}
-        {filteredProducts.length === 0 && (
-          <div className="col-span-full py-12">
-            <EmptyState title="No catalog items found" message="Adjust the search or category filter to find printable stock." />
-          </div>
+        {/*
+          One shape at a time, and the loading form matches the one that is
+          coming: a wait draws the silhouette of what is about to land, so
+          tiles never stand in for rows or the other way round.
+        */}
+        {showSkeletons ? (
+          view === 'list' ? <CatalogRowsSkeleton /> : <CatalogTilesSkeleton />
+        ) : view === 'list' ? (
+          <CatalogRows products={filteredProducts} currencySymbol={currencySymbol} onAddToCart={onAddToCart} />
+        ) : (
+          <CatalogTiles products={filteredProducts} currencySymbol={currencySymbol} onAddToCart={onAddToCart} />
         )}
-      </div>
-      )}
       </CardContent>
     </SurfaceCard>
   );

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import POSPage from './POSPage';
 import { makeInventoryItem } from '../../../test/fixtures';
@@ -117,9 +117,9 @@ const PAGE_TWO: InventoryItem[] = [
   makeInventoryItem({ id: 'page-two-right', name: 'Page Two Right' }),
 ];
 
-function renderTill() {
+function renderTill(entry = '/pos') {
   return render(
-    <MemoryRouter initialEntries={['/pos']}>
+    <MemoryRouter initialEntries={[entry]}>
       <Routes>
         <Route path="/pos" element={<POSPage />} />
       </Routes>
@@ -181,5 +181,55 @@ describe('POSPage — the catalogue shows the whole shelf', () => {
 
     expect(screen.getByText('The stock catalogue could not be loaded.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+  });
+});
+
+/*
+ * The catalogue's shape, read from the URL and written back to it.
+ *
+ * The page owns the value the way the stock list and the design repository
+ * own theirs, so what is pinned here is the URL half: an absent param means
+ * the tiles, `?view=list` opens the rows, and a value that was never a view
+ * falls back rather than blanking the shelf. The last test is the write —
+ * because the picker is controlled by the URL, a choice that sticks IS the
+ * param moving, and a picker wired to a dead callback could not pass it.
+ */
+describe('POSPage — the catalogue view', () => {
+  const viewTrigger = () => screen.getByRole('button', { name: 'Catalog view' });
+
+  it('opens on the tiles when the URL says nothing', () => {
+    renderTill();
+
+    expect(viewTrigger()).toHaveTextContent('Image View');
+    expect(tiles()).toHaveLength(25);
+  });
+
+  it('opens on the rows when the URL asks for the list', () => {
+    renderTill('/pos?view=list');
+
+    expect(viewTrigger()).toHaveTextContent('List View');
+    // The row is the add-to-cart affordance in this shape. The item name is a
+    // heading in both shapes, so the row BUTTON is what says which one is on
+    // screen.
+    expect(screen.getByRole('button', { name: /Shelf Item 03/ })).toBeInTheDocument();
+  });
+
+  it('falls back to the tiles on a value that was never a view', () => {
+    renderTill('/pos?view=gallery');
+
+    expect(viewTrigger()).toHaveTextContent('Image View');
+    expect(tiles()).toHaveLength(25);
+  });
+
+  it('writes the chosen shape, and the till follows it', () => {
+    renderTill();
+
+    fireEvent.click(viewTrigger());
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'List View' }));
+
+    // The picker is controlled by the URL, so the rows on screen are the
+    // proof the param moved — no probe needed.
+    expect(viewTrigger()).toHaveTextContent('List View');
+    expect(screen.getByRole('button', { name: /Shelf Item 03/ })).toBeInTheDocument();
   });
 });
