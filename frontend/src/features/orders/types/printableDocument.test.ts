@@ -526,6 +526,32 @@ describe('a job ticket splits the quoted amount the way the till did', () => {
     expect(document.totals.subtotal - document.totals.discount).toBe(document.totals.total);
   });
 
+  it('separates a stored cart discount from the VAT instead of folding one into the other', () => {
+    // ₱500 of goods, ₱100 off the whole cart, 8% on the ₱400 that remains: ₱32
+    // of VAT and a ₱432 quote. The gap between the lines and the total is only
+    // ₱32 — reading it as the discount alone would hide the tax, and reading it
+    // as the tax alone would put the discount on the paper as 6.4% VAT.
+    const document = documentFromOrder(
+      makeOrder({
+        amount: 432,
+        vatRate: 8,
+        cartDiscount: 100,
+        quantity: 1,
+        lineItems: [{ name: 'Jersey', quantity: 1, unitPrice: 500, lineDiscount: 0 }],
+      }),
+    );
+
+    expect(document.totals.subtotal).toBe(500);
+    expect(document.totals.discount).toBe(100);
+    expect(document.totals.tax).toBeCloseTo(32, 2);
+    expect(document.totals.taxLabel).toBe('VAT (8%)');
+    expect(document.totals.total).toBe(432);
+    // The block still adds up: goods − discount + tax = what was quoted.
+    expect(
+      document.totals.subtotal - document.totals.discount + document.totals.tax,
+    ).toBeCloseTo(document.totals.total, 2);
+  });
+
   it('prints nothing extra when the amounts leave nothing to explain', () => {
     // A priced line whose order carries no VAT and no charge — the legacy shape
     // — must not grow a `VAT (0%) — ₱0.00` line.

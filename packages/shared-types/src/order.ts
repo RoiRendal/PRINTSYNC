@@ -113,6 +113,23 @@ export interface Order {
    * it on a read.
    */
   printingCost?: number;
+  /**
+   * The VAT rate this job was rung up at, as a percentage — `8` for 8%.
+   *
+   * Absent when the order does not know: it was written before the till recorded
+   * the rate. The cart must then keep whatever the shop's settings say, because
+   * inventing a rate re-prices the job — an 8% order reopened at 12% is a
+   * different total, and saving it writes that total back.
+   *
+   * A stored `0` is a real rate (VAT switched off) and must not be read as
+   * "unknown" — hence optional rather than defaulted.
+   */
+  vatRate?: number;
+  /**
+   * The whole-cart discount the cashier typed, ON TOP of the lines' own
+   * `lineDiscount`. Absent when there was none, and on an older order.
+   */
+  cartDiscount?: number;
 }
 
 /**

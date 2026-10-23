@@ -268,6 +268,14 @@ export function usePOSCheckout(options: UsePOSCheckoutOptions): POSCheckoutContr
           isCustom: true,
           notes: options.orderNotes,
           /*
+           * What the cart charged on top of the lines, so reopening the job
+           * restores it instead of re-pricing it at the shop's default rate.
+           * Sent from the FROZEN totals for the same reason the amount is: the
+           * order must describe the cart that was actually rung up.
+           */
+          vatRate: saleTotals.vatRatePercent,
+          cartDiscount: saleTotals.cartDiscount,
+          /*
            * `|| undefined`, deliberately — not the raw value.
            *
            * An empty date input yields `''`, and the API's schema requires a real

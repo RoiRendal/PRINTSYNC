@@ -296,6 +296,67 @@ describe('a custom order', () => {
   });
 
   /*
+   * What the cart charged, carried onto the record.
+   *
+   * The order stores one total, so without these two figures an edit cannot
+   * restore the price the job was quoted at: the cart reopens at the shop's
+   * default rate with no discount, recomputes, and saves a different total over
+   * the order.
+   */
+  it('carries the VAT rate and the cart discount onto a new order', async () => {
+    const { result, mocks } = renderCheckout({
+      posMode: 'custom',
+      totals: makeTotals({
+        subtotal: 500,
+        cartDiscount: 100,
+        discount: 100,
+        afterDiscount: 400,
+        printingCost: 0,
+        tax: 32,
+        total: 432,
+        vatRatePercent: 8,
+      }),
+    });
+
+    await act(async () => {
+      await result.current.finalize();
+    });
+
+    const payload = mocks.addOrder.mock.calls[0][0] as CreateOrder;
+    expect(payload.amount).toBe(432);
+    expect(payload.vatRate).toBe(8);
+    expect(payload.cartDiscount).toBe(100);
+  });
+
+  it('carries them back onto the edited order too', async () => {
+    const { result, mocks } = renderCheckout({
+      posMode: 'custom',
+      editingOrderId: 'ORD-9',
+      editingOrderVersion: '2026-09-20T11:22:33.444Z',
+      orders: [makeOrder({ id: 'ORD-9' })],
+      totals: makeTotals({
+        subtotal: 500,
+        cartDiscount: 100,
+        discount: 100,
+        afterDiscount: 400,
+        printingCost: 0,
+        tax: 32,
+        total: 432,
+        vatRatePercent: 8,
+      }),
+    });
+
+    await act(async () => {
+      await result.current.finalize();
+    });
+
+    const payload = mocks.updateOrder.mock.calls[0][1] as CreateOrder;
+    expect(payload.amount).toBe(432);
+    expect(payload.vatRate).toBe(8);
+    expect(payload.cartDiscount).toBe(100);
+  });
+
+  /*
    * The printing charge and the per-line process are what make an apparel job
    * re-openable: the charge is inside `amount` and is also stored on its own, so
    * a reopen can explain the total, and each line names the machine it runs on.
