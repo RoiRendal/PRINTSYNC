@@ -55,6 +55,7 @@ interface Harness {
     peekAttempt: ReturnType<typeof vi.fn>;
     completeAttempt: ReturnType<typeof vi.fn>;
     onCheckoutSettled: ReturnType<typeof vi.fn>;
+    clearBasket: ReturnType<typeof vi.fn>;
   };
 }
 
@@ -71,6 +72,7 @@ function renderCheckout(overrides: Partial<UsePOSCheckoutOptions> = {}): RenderH
     peekAttempt: vi.fn(() => 'attempt-key'),
     completeAttempt: vi.fn(),
     onCheckoutSettled: vi.fn(),
+    clearBasket: vi.fn(),
   };
 
   const options: UsePOSCheckoutOptions = {
@@ -133,6 +135,46 @@ describe('a retail sale', () => {
     // the page — the cart for a sale, the order for a saved edit.
     expect(mocks.onCheckoutSettled).toHaveBeenCalledOnce();
     expect(result.current.checkoutSuccess).toBe(false);
+  });
+
+  /*
+   * The basket that produced a sale is spent once the sale is a record.
+   *
+   * This is not tidiness: a till that keeps the last sale in its cart can ring
+   * it up a second time. It is cleared at the beat rather than the instant the
+   * sale commits, because the panel's own header counts the lines while it
+   * says "Order Created" — "0 items" beside a receipt describes nothing.
+   */
+  it('empties the basket at the beat, not while the receipt is on screen', async () => {
+    const { result, mocks } = renderCheckout();
+
+    await act(async () => {
+      await result.current.finalize();
+    });
+
+    expect(mocks.clearBasket).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+    });
+
+    expect(mocks.clearBasket).toHaveBeenCalledOnce();
+  });
+
+  it('leaves the basket alone when the sale is refused', async () => {
+    const { result, mocks } = renderCheckout();
+    mocks.createPayment.mockRejectedValueOnce(new ApiError('Only staff can process a sale.', 403));
+
+    await act(async () => {
+      await result.current.finalize();
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+    });
+
+    // A refused sale wrote nothing, so the cashier must still have the cart to
+    // try again with.
+    expect(mocks.clearBasket).not.toHaveBeenCalled();
   });
 
   it('is a no-op on an empty cart', async () => {
@@ -226,6 +268,31 @@ describe('a custom order', () => {
 
     const payload = mocks.updateOrder.mock.calls[0][1] as CreateOrder;
     expect(payload.dueDate).toBeUndefined();
+  });
+
+  /*
+   * An edit keeps its basket, and not out of sentiment: the order's id lives on
+   * it, and the page needs that id to take the user back to the order it just
+   * saved. Clearing here would strand them on a till holding an order nobody is
+   * editing any more.
+   */
+  it('keeps the basket for an edit, whose order id the page still needs', async () => {
+    const { result, mocks } = renderCheckout({
+      posMode: 'custom',
+      editingOrderId: 'ORD-9',
+      editingOrderVersion: '2026-09-20T11:22:33.444Z',
+      orders: [makeOrder({ id: 'ORD-9' })],
+    });
+
+    await act(async () => {
+      await result.current.finalize();
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+    });
+
+    expect(mocks.updateOrder).toHaveBeenCalledOnce();
+    expect(mocks.clearBasket).not.toHaveBeenCalled();
   });
 
   /*

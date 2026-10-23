@@ -5,6 +5,7 @@ import POSPage from './POSPage';
 import { makeInventoryItem, makeOrder } from '../../../test/fixtures';
 import type { InventoryItem } from '../../inventory/types';
 import type { Order } from '../types';
+import { paymentsApi, type PaymentTransaction } from '../api/paymentsApi';
 
 /*
  * What the till's grid is allowed to show: EVERY stock item, not the page the
@@ -149,6 +150,7 @@ beforeEach(() => {
   h.ensureCatalogLoaded.mockClear();
   h.orders.length = 0;
   h.updateOrder.mockClear();
+  vi.mocked(paymentsApi.create).mockReset();
 });
 
 describe('POSPage — the catalogue shows the whole shelf', () => {
@@ -316,6 +318,49 @@ describe('POSPage — a saved edit returns to the order', () => {
 
     expect(
       await screen.findByRole('heading', { name: 'Order Detail ORD-9' }, { timeout: 2000 }),
+    ).toBeInTheDocument();
+  }, 10_000);
+});
+
+/*
+ * The basket a sale was rung up from is spent once the sale is a record.
+ *
+ * This is the end-to-end half of the hook's own test: the till used to hand the
+ * column back to a cart still holding the last customer's items, which the next
+ * cashier could ring up a second time with one click.
+ */
+describe('POSPage — a completed sale empties the basket', () => {
+  /** The sale the API answers with, priced from the shelf fixture. */
+  const sale = (): PaymentTransaction => ({
+    id: 'TRX-1',
+    status: 'completed',
+    customer: '',
+    items: [{ itemId: 'item-1', name: 'Shelf Item 01', quantity: 1, unitPrice: 100, lineDiscount: 0 }],
+    subtotal: 100,
+    discount: 0,
+    tax: 12,
+    total: 112,
+    paymentMethod: 'Cash',
+    paymentAmount: 112,
+    date: '2026-10-23T07:00:00.000Z',
+  });
+
+  it('leaves the till ready for the next customer, not holding the last sale', async () => {
+    vi.mocked(paymentsApi.create).mockResolvedValueOnce(sale());
+
+    renderTill();
+
+    // Ring up one item and pay for it.
+    fireEvent.click(screen.getByRole('button', { name: /Shelf Item 01/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Quick Pay' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm & Pay' }));
+
+    expect(await screen.findByText('Transaction Successful')).toBeInTheDocument();
+
+    // The panel gives the column back to the cart — and that cart is empty, so
+    // the next customer does not begin with the last one's items in it.
+    expect(
+      await screen.findByText('No items in cart.', {}, { timeout: 4000 }),
     ).toBeInTheDocument();
   }, 10_000);
 });

@@ -322,6 +322,10 @@ export default function POS() {
     // ones that have to be pulled back into line.
     refreshInventory: refreshCatalog,
     recordCompletedSale: receipts.recordCompletedSale,
+    // The sale empties the basket that produced it — customer, notes and date
+    // with it. The hook decides when to ask: at the success beat, and never for
+    // an edit, whose order id this page still needs to get back to the order.
+    clearBasket: basket.clearAfterSale,
     // The success panel has had its beat. A retail sale gives the column back to
     // the cart, ready for the next customer. A saved edit has no next customer:
     // it returns to the order (the effect above), once any job ticket the
