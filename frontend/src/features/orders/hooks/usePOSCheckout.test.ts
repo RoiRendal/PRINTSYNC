@@ -82,7 +82,12 @@ function renderCheckout(overrides: Partial<UsePOSCheckoutOptions> = {}): RenderH
     customerName: 'Cust',
     customerId: null,
     orderNotes: '',
-    dueDate: '',
+    /*
+     * A real date, because since 2026-10-23 a custom order cannot be saved
+     * without one — a harness that defaulted to `''` would make every custom-mode
+     * test below a test of the refusal. Retail ignores the field entirely.
+     */
+    dueDate: '2026-10-30',
     editingOrderId: null,
     editingOrderVersion: null,
     orders: [],
@@ -218,11 +223,14 @@ describe('a custom order', () => {
   });
 
   /*
-   * The due date the till could not set. Every custom order used to be written
-   * with `due_date = NULL`, so the Orders table's Due Date column read `—` for
-   * all live work and the overdue warning could only ever fire on seeded rows.
-   * These two pin both halves: the date travels when one is chosen, and an empty
-   * field travels as ABSENT.
+   * The due date the till could not set — and, since 2026-10-23, cannot omit.
+   *
+   * Every custom order used to be written with `due_date = NULL`, so the Orders
+   * table's Due Date column read `—` for all live work and the overdue warning
+   * could only ever fire on seeded rows. The field fixed the first half; the rule
+   * fixes the second. These three pin all of it: the date travels when one is
+   * chosen, a till with no date writes NOTHING, and an edit cannot clear a date
+   * that is already on the order.
    */
   it('carries the promised date onto the order', async () => {
     const { result, mocks } = renderCheckout({ posMode: 'custom', dueDate: '2026-10-20' });
@@ -236,24 +244,23 @@ describe('a custom order', () => {
     );
   });
 
-  it('sends an empty due date as absent, never as an empty string', async () => {
+  it('refuses a custom order with no due date, and writes nothing', async () => {
+    const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {});
     const { result, mocks } = renderCheckout({ posMode: 'custom', dueDate: '' });
 
     await act(async () => {
       await result.current.finalize();
     });
 
-    const payload = mocks.addOrder.mock.calls[0][0] as CreateOrder;
-    /*
-     * `''` must not reach the wire. The API's schema requires a real date, so a
-     * blank field would be a 400 on create — and on an edit it is worse: `''`
-     * survives the service's `?? existing.dueDate` fallback, so it would
-     * overwrite a real due date with a value Postgres cannot cast.
-     */
-    expect(payload.dueDate).toBeUndefined();
+    expect(alertSpy).toHaveBeenCalledOnce();
+    expect(mocks.addOrder).not.toHaveBeenCalled();
+    // The refusal is before the network, so the receipt and the success beat
+    // never run either — a half-completed sale is not a state this can reach.
+    expect(mocks.recordCompletedSale).not.toHaveBeenCalled();
   });
 
-  it('leaves the stored date alone when the field is emptied on an edit', async () => {
+  it('refuses an edit that would clear the promised date', async () => {
+    const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {});
     const { result, mocks } = renderCheckout({
       posMode: 'custom',
       dueDate: '',
@@ -266,8 +273,15 @@ describe('a custom order', () => {
       await result.current.finalize();
     });
 
-    const payload = mocks.updateOrder.mock.calls[0][1] as CreateOrder;
-    expect(payload.dueDate).toBeUndefined();
+    /*
+     * Clearing the field used to travel as "absent", which the service's
+     * `?? existing.dueDate` fallback turned into "leave the stored date alone".
+     * That was a courtesy to a caller that could send anything; now the till does
+     * not send it at all, because an order with no promise date is the defect the
+     * rule exists to prevent.
+     */
+    expect(alertSpy).toHaveBeenCalledOnce();
+    expect(mocks.updateOrder).not.toHaveBeenCalled();
   });
 
   /*

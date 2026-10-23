@@ -185,6 +185,49 @@ describe('POSCart — the due date field', () => {
 });
 
 /*
+ * The promise date is a PRECONDITION of saving a custom order, not a nicety.
+ *
+ * As of 2026-10-23 the API refuses to create an order without one, so the till
+ * must not offer a button that would be rejected. What is pinned here is the
+ * gate's shape: the button stays disabled, the panel says which of the two
+ * preconditions is still missing, and a counter sale — which has no promise date
+ * by nature — is untouched by any of it.
+ */
+describe('POSCart — a custom order needs a promise date', () => {
+  const cart = [cartLine('Banner A')];
+
+  it('will not start checkout while the date is missing', () => {
+    renderCart(null, { cart, dueDate: '' });
+
+    expect(screen.getByRole('button', { name: 'Create Order' })).toBeDisabled();
+    expect(screen.getByText('Add a due date to continue')).toBeInTheDocument();
+  });
+
+  it('unlocks once the customer and the date are both there', () => {
+    renderCart(null, { cart, dueDate: '2026-10-20' });
+
+    expect(screen.getByRole('button', { name: 'Create Order' })).toBeEnabled();
+    expect(screen.queryByText('Add a due date to continue')).not.toBeInTheDocument();
+    expect(screen.queryByText('Add a customer to continue')).not.toBeInTheDocument();
+  });
+
+  it('asks for the customer first when both are missing', () => {
+    renderCart(null, { cart, customerName: '', dueDate: '' });
+
+    // One line, naming the next step — not a checklist of two failures.
+    expect(screen.getByText('Add a customer to continue')).toBeInTheDocument();
+    expect(screen.queryByText('Add a due date to continue')).not.toBeInTheDocument();
+  });
+
+  it('leaves a counter sale alone — a walk-in has no date to promise', () => {
+    renderCart(null, { posMode: 'retail', cart, dueDate: '' });
+
+    expect(screen.getByRole('button', { name: 'Quick Pay' })).toBeEnabled();
+    expect(screen.queryByText('Add a due date to continue')).not.toBeInTheDocument();
+  });
+});
+
+/*
  * The panel's scarcest resource is the height the ITEMS get: measured on the real
  * layout, a custom cart row is 119px and the panel is 606px, of which the header
  * and footer were taking 428px between them. These pin the one fold that hands

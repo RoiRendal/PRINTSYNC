@@ -136,12 +136,23 @@ export interface Order {
  * `updatedAt` is omitted along with the other server-owned fields: a client
  * creating an order has no version to name yet. It comes back on the created row
  * and is echoed on every update from then on.
+ *
+ * **`dueDate` is required here and optional on `Order`, and the asymmetry is the
+ * point.** Since 2026-10-23 the API refuses to create an order without one, so a
+ * caller that leaves it out is not "being flexible" — it is writing a request the
+ * server will reject. Making it required moves that failure from a 400 at runtime
+ * to a compile error at the call site.
+ *
+ * `Order.dueDate` stays optional because the orders written before the rule
+ * genuinely have no date, and the read side has to be able to say so.
  */
 export type CreateOrder = Omit<
   Order,
-  'id' | 'date' | 'updatedAt' | 'totalPaid' | 'balanceDue' | 'payments' | 'item' | 'quantity'
+  'id' | 'date' | 'updatedAt' | 'totalPaid' | 'balanceDue' | 'payments' | 'item' | 'quantity' | 'dueDate'
 > & {
   lineItems: OrderLineItem[];
+  /** `YYYY-MM-DD` — the day the job is promised to the customer. */
+  dueDate: string;
 };
 
 export type UpdateOrder = Partial<CreateOrder>;

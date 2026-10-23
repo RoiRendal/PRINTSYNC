@@ -165,6 +165,18 @@ export function usePOSCheckout(options: UsePOSCheckoutOptions): POSCheckoutContr
       window.alert('Please enter customer name for custom orders.');
       return;
     }
+    /*
+     * A custom order must name the day it is promised for (2026-10-23, the Boss's
+     * rule). The cart's checkout button is already disabled without one, so this
+     * is the backstop rather than the gate — it is here for the same reason the
+     * customer-name check above is: `finalize` is the one door to the write, and a
+     * precondition enforced only in a button's `disabled` prop is a precondition a
+     * second surface can forget.
+     */
+    if (options.posMode === 'custom' && !options.dueDate) {
+      window.alert('Please set a due date for custom orders.');
+      return;
+    }
 
     const { subtotal: trxSubtotal, discount: trxDiscount, tax: trxTax, total: trxTotal } = options.totals;
     // INVARIANT 1 — frozen before anything is sent. See the header note.
@@ -276,20 +288,18 @@ export function usePOSCheckout(options: UsePOSCheckoutOptions): POSCheckoutContr
           vatRate: saleTotals.vatRatePercent,
           cartDiscount: saleTotals.cartDiscount,
           /*
-           * `|| undefined`, deliberately — not the raw value.
+           * The day the job is promised for. Sent as typed, with no `|| undefined`
+           * escape hatch, because there is no longer an empty case to escape: the
+           * guard above refuses a custom order with no date before anything is
+           * sent, and `CreateOrder` requires the field.
            *
-           * An empty date input yields `''`, and the API's schema requires a real
-           * date (`z.string().date()`), so sending `''` would come back as a 400
-           * on the create path. On the EDIT path it is worse than a rejection:
-           * the service falls back with `?? existing.dueDate`, and `''` is not
-           * nullish, so it would overwrite a real due date with a value Postgres
-           * cannot cast — silently clearing the date the job was promised by.
-           *
-           * So absent means "leave whatever is there", which is the same semantic
-           * the update path already applies to `customerId` and every other
-           * optional field.
+           * The escape hatch is worth remembering even so. `''` must never reach
+           * the wire: the API's schema takes a real date, so a blank would be a
+           * 400 on create — and on an edit it is worse, because `''` survives the
+           * service's `?? existing.dueDate` fallback and would overwrite a real
+           * due date with a value Postgres cannot cast.
            */
-          dueDate: options.dueDate || undefined,
+          dueDate: options.dueDate,
           designId: saleCart[0]?.designId,
         };
 

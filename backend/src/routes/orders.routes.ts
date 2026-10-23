@@ -73,7 +73,23 @@ export const orderSchema = z.object({
   notes: z.string().trim().optional(),
   isCustom: z.boolean().optional(),
   customerId: z.string().uuid().optional(),
-  dueDate: z.string().date().optional(),
+  /*
+   * **Required as of 2026-10-23** — the Boss's rule: an order must name the day
+   * it is promised for.
+   *
+   * A due date is what every other surface on this board is built on. The Orders
+   * table's Due Date column, its overdue red, and the calendar view that plots
+   * jobs by promise date all read it; an order without one is a job the shop
+   * cannot see coming. The till was the only place that could produce such a job,
+   * and it was optional there, so 3 of the 99 live orders carry no date.
+   *
+   * Required on CREATE only. `updateSchema` below is `.partial()`, and that is
+   * deliberate: an order written before this rule keeps its NULL and can still be
+   * patched — a status move has to work on it — rather than being frozen out of
+   * the board for a field it could never have had. The till refuses to save one
+   * without a date, so the backlog drains as orders are touched.
+   */
+  dueDate: z.string().date(),
   /*
    * What the till charged on top of the lines: the VAT rate the job was rung up
    * at (a percentage — 8 for 8%) and the whole-cart discount the cashier typed.

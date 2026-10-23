@@ -562,7 +562,17 @@ export function POSCart({
               screen, so a glyph in front of it would compete with the label for the
               same eye.
             */}
-            <Button type="button" variant="primary" onClick={onCheckout} disabled={cart.length === 0 || (posMode === 'custom' && !customerName)}>
+            <Button
+              type="button"
+              variant="primary"
+              onClick={onCheckout}
+              /*
+                Two preconditions for a custom order, and they are the same two
+                the nudge below names: who it is for, and when it is promised.
+                Retail has neither — a walk-in sale is anonymous and instant.
+              */
+              disabled={cart.length === 0 || (posMode === 'custom' && (!customerName || !dueDate))}
+            >
               {posMode === 'retail' ? 'Quick Pay' : editingOrderId ? 'Update Order' : 'Create Order'}
             </Button>
           </div>
@@ -572,9 +582,17 @@ export function POSCart({
           The button below is already disabled while this is showing, so the
           words alone tell the cashier what to do. Per the R19–R22 rule, hue is
           reserved for status that no other cue carries.
+
+          ONE line, naming the first thing still missing, rather than a list: the
+          button unlocks the moment the last one is filled, so the sentence should
+          read as the next step, not as a checklist. A customer comes first
+          because it is the order's header — the date is meaningless until the
+          shop knows who is waiting for it.
         */}
-        {posMode === 'custom' && !customerName && cart.length > 0 && (
-          <div className="text-center text-3xs font-regular text-ink-gray-6">Add a customer to continue</div>
+        {posMode === 'custom' && cart.length > 0 && (!customerName || !dueDate) && (
+          <div className="text-center text-3xs font-regular text-ink-gray-6">
+            {!customerName ? 'Add a customer to continue' : 'Add a due date to continue'}
+          </div>
         )}
       </div>
 
