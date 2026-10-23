@@ -20,6 +20,17 @@ import { MONTH_NAMES } from './months';
 /** Sunday first — the grid order both this app and ERPNext draw. */
 export const WEEKDAY_LABELS: readonly string[] = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
+/** The same days spelled out, for a dialog title. */
+const WEEKDAY_NAMES: readonly string[] = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+];
+
 /** A month grid is always six rows: sizing it to the month makes it jump. */
 const WEEKS_SHOWN = 6;
 
@@ -115,6 +126,17 @@ export function visibleRange(layout: 'month' | 'week', cursor: Date): { from: st
 /** "October 2026" — the month view's title. */
 export function formatMonthTitle(date: Date): string {
   return `${MONTH_NAMES[date.getMonth()]} ${date.getFullYear()}`;
+}
+
+/**
+ * "Thursday, 29 October 2026" — the title of one day's list.
+ *
+ * Built from the same tables as the grid rather than from `toLocaleDateString`,
+ * so the wording cannot change with the machine's locale: a dialog titled
+ * differently on two staff laptops is a support call about a missing order.
+ */
+export function formatDayTitle(date: Date): string {
+  return `${WEEKDAY_NAMES[date.getDay()]}, ${date.getDate()} ${MONTH_NAMES[date.getMonth()]} ${date.getFullYear()}`;
 }
 
 /** "Oct 25 – Oct 31, 2026" — the week view's title. */

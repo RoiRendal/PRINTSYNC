@@ -17,7 +17,7 @@ import { useUrlFilter } from '../../../shared/hooks/useUrlFilter';
 import { ordersApi } from '../api/ordersApi';
 import { parseDateKey, toDateKey, today } from '../../../shared/lib/calendar';
 import type { Order, OrderStatus } from '../types';
-import type { OrderCalendarEvent } from '@printsync/shared-types';
+import type { OrderCalendarAnchor, OrderCalendarEvent } from '@printsync/shared-types';
 
 export default function Orders() {
   const { orders, total, page, limit, isLoading, error, refresh, goToPage, deleteOrder, archiveOrder, setFilters } = useOrders();
@@ -265,7 +265,15 @@ export default function Orders() {
    */
   const [layoutParam, setLayout] = useUrlFilter('layout', 'list');
   const layout = parseViewShape(layoutParam, 'list', ORDER_VIEW_SHAPES);
-  const isCalendar = layout === 'month';
+  const isCalendar = layout === 'month' || layout === 'week';
+  /*
+   * Which date places a job on the grid. `due` is the default and is therefore
+   * absent from the URL — a plain link means "the promise date", which is what a
+   * production calendar is for. `created` is the other reading: what was taken
+   * that day, rather than what is owed that day.
+   */
+  const [anchorParam, setAnchor] = useUrlFilter('anchor', 'due');
+  const anchor: OrderCalendarAnchor = anchorParam === 'created' ? 'created' : 'due';
   /*
    * Which period the calendar is drawing, as a day inside it. The param is
    * deleted when it points at today, so a plain `/orders?layout=month` always
@@ -346,18 +354,23 @@ export default function Orders() {
           */}
           {isCalendar ? (
             <OrdersCalendar
-              layout="month"
+              layout={layout === 'week' ? 'week' : 'month'}
               onLayoutChange={setLayout}
               listView={activeView}
               onListViewChange={setListView}
               cursor={cursor}
               onCursorChange={handleCursorChange}
-              // The anchor toggle lands with the week view; until then the board
-              // is plotted by promise date, which is what a production calendar
-              // is for.
-              anchor="due"
-              status={statusFilter === 'All' ? undefined : statusFilter}
-              unpaid={isUnpaidFilter}
+              anchor={anchor}
+              onAnchorChange={setAnchor}
+              // The narrowing controls the table already had. The calendar reads
+              // the same records, so a filter set on one screen is visible and
+              // changeable on the other rather than applying invisibly.
+              searchTerm={searchTerm}
+              onSearchTermChange={setSearchTerm}
+              statusFilter={statusFilter}
+              onStatusFilterChange={setStatusParam}
+              unpaidOnly={isUnpaidFilter}
+              onUnpaidOnlyChange={(unpaidOnly) => setUnpaidParam(unpaidOnly ? 'true' : '')}
               onOpenEvent={handleOpenCalendarEvent}
             />
           ) : /* 6 data columns — Order ID through Balance — plus the select column. */

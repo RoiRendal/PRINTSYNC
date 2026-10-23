@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   addDays,
   addMonths,
+  formatDayTitle,
   formatMonthTitle,
   formatWeekTitle,
   isSameDay,
@@ -137,6 +138,14 @@ describe('titles', () => {
 
   it('drops the repeated month inside one week', () => {
     expect(formatWeekTitle(parseDateKey('2026-10-23') as Date)).toBe('Oct 18 – 24, 2026');
+  });
+
+  it('names a day in full, without asking the machine what language it speaks', () => {
+    // Built from the module's own tables rather than `toLocaleDateString`: a
+    // dialog titled differently on two staff laptops is a support call about a
+    // missing order.
+    expect(formatDayTitle(parseDateKey('2026-10-28') as Date)).toBe('Wednesday, 28 October 2026');
+    expect(formatDayTitle(parseDateKey('2026-11-01') as Date)).toBe('Sunday, 1 November 2026');
   });
 });
 
