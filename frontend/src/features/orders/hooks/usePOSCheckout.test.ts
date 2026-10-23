@@ -54,7 +54,7 @@ interface Harness {
     beginAttempt: ReturnType<typeof vi.fn>;
     peekAttempt: ReturnType<typeof vi.fn>;
     completeAttempt: ReturnType<typeof vi.fn>;
-    onAutoDismiss: ReturnType<typeof vi.fn>;
+    onCheckoutSettled: ReturnType<typeof vi.fn>;
   };
 }
 
@@ -70,7 +70,7 @@ function renderCheckout(overrides: Partial<UsePOSCheckoutOptions> = {}): RenderH
     beginAttempt: vi.fn(() => 'attempt-key'),
     peekAttempt: vi.fn(() => 'attempt-key'),
     completeAttempt: vi.fn(),
-    onAutoDismiss: vi.fn(),
+    onCheckoutSettled: vi.fn(),
   };
 
   const options: UsePOSCheckoutOptions = {
@@ -119,7 +119,7 @@ describe('a retail sale', () => {
     expect(result.current.checkoutError).toBeNull();
   });
 
-  it('closes the dialog after two seconds', async () => {
+  it('hands the page its cue after two seconds, and clears the panel', async () => {
     const { result, mocks } = renderCheckout();
 
     await act(async () => {
@@ -129,7 +129,9 @@ describe('a retail sale', () => {
       await vi.advanceTimersByTimeAsync(2000);
     });
 
-    expect(mocks.onAutoDismiss).toHaveBeenCalledOnce();
+    // The hook says "the panel has had its beat"; what happens next belongs to
+    // the page — the cart for a sale, the order for a saved edit.
+    expect(mocks.onCheckoutSettled).toHaveBeenCalledOnce();
     expect(result.current.checkoutSuccess).toBe(false);
   });
 

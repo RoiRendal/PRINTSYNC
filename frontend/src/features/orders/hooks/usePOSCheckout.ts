@@ -80,11 +80,15 @@ export interface UsePOSCheckoutOptions {
   recordCompletedSale: (document: PrintableDocument) => void;
 
   /**
-   * Closes the checkout dialog two seconds after a sale. The modal does not
-   * self-dismiss and stays open on success until told, so the hook asks the page
-   * to drop it once the receipt has been on screen long enough to read.
+   * The success panel has had its beat — two seconds — and the page decides what
+   * comes next.
+   *
+   * The panel does not self-dismiss, so the hook has to ask. What "next" means
+   * is the page's business, not the hook's: a retail sale hands the column back
+   * to the cart for the next customer, while a saved edit leaves the till for
+   * the order it just changed.
    */
-  onAutoDismiss: () => void;
+  onCheckoutSettled: () => void;
 }
 
 export interface POSCheckoutController {
@@ -368,10 +372,10 @@ export function usePOSCheckout(options: UsePOSCheckoutOptions): POSCheckoutContr
     setCheckoutSuccess(true);
     setCheckoutRecovered(saleRecovered);
 
-    // The modal stays open showing success; drop it after a beat so the receipt
-    // is visible but the cashier is not stuck on a stale confirmation.
+    // The panel stays up showing success; after a beat the page is told, so the
+    // confirmation is readable without leaving the cashier on a stale screen.
     window.setTimeout(() => {
-      options.onAutoDismiss();
+      options.onCheckoutSettled();
       setCheckoutSuccess(false);
       setCheckoutRecovered(false);
     }, 2000);

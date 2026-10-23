@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useParams } from 'react-router-dom';
 import POSPage from './POSPage';
-import { makeInventoryItem } from '../../../test/fixtures';
+import { makeInventoryItem, makeOrder } from '../../../test/fixtures';
 import type { InventoryItem } from '../../inventory/types';
+import type { Order } from '../types';
 
 /*
  * What the till's grid is allowed to show: EVERY stock item, not the page the
@@ -28,7 +29,10 @@ const h = vi.hoisted(() => {
   /** What the shared inventory store answers with: page two of the table. */
   const sharedPage: InventoryItem[] = [];
   const ensureCatalogLoaded = vi.fn<() => Promise<void>>(() => Promise.resolve());
-  return { catalog, sharedPage, ensureCatalogLoaded };
+  /** The order store, so a test can hand the till an order to rework. */
+  const orders: Order[] = [];
+  const updateOrder = vi.fn(async (id: string, order: Partial<Order>) => ({ ...order, id }) as Order);
+  return { catalog, sharedPage, ensureCatalogLoaded, orders, updateOrder };
 });
 
 vi.mock('../../../app/stores/useCatalogStore', () => ({
@@ -75,7 +79,7 @@ vi.mock('../../../app/stores/useCustomerStore', () => ({
 }));
 
 vi.mock('../../../app/stores/useOrderStore', () => ({
-  useOrders: () => ({ orders: [], addOrder: vi.fn(), updateOrder: vi.fn() }),
+  useOrders: () => ({ orders: h.orders, addOrder: vi.fn(), updateOrder: h.updateOrder }),
 }));
 
 vi.mock('../../../app/stores/usePaymentStore', () => ({
@@ -117,11 +121,18 @@ const PAGE_TWO: InventoryItem[] = [
   makeInventoryItem({ id: 'page-two-right', name: 'Page Two Right' }),
 ];
 
-function renderTill(entry = '/pos') {
+/** The order's own screen, standing in for the real one. */
+function OrderDetailMarker() {
+  const { orderId } = useParams();
+  return <h1>Order Detail {orderId}</h1>;
+}
+
+function renderTill(entry: string | { pathname: string; state?: unknown } = '/pos') {
   return render(
     <MemoryRouter initialEntries={[entry]}>
       <Routes>
         <Route path="/pos" element={<POSPage />} />
+        <Route path="/orders/:orderId" element={<OrderDetailMarker />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -136,6 +147,8 @@ beforeEach(() => {
   h.catalog.error = null;
   h.sharedPage = PAGE_TWO;
   h.ensureCatalogLoaded.mockClear();
+  h.orders.length = 0;
+  h.updateOrder.mockClear();
 });
 
 describe('POSPage — the catalogue shows the whole shelf', () => {
@@ -232,4 +245,77 @@ describe('POSPage — the catalogue view', () => {
     expect(viewTrigger()).toHaveTextContent('List View');
     expect(screen.getByRole('button', { name: /Shelf Item 03/ })).toBeInTheDocument();
   });
+});
+
+/*
+ * Where a saved edit ends.
+ *
+ * The till is a detour from the order's own page, and an edit's success belongs
+ * to the job rather than to the next customer — so the success panel's beat is
+ * followed by the order, not by an empty cart. The second test is the guard on
+ * that: the panel offers the job ticket, and leaving while it is open would take
+ * the dialog the cashier just asked for with it.
+ */
+describe('POSPage — a saved edit returns to the order', () => {
+  /** An order the till can rework, priced from the shelf fixture. */
+  const editableOrder = (): Order =>
+    makeOrder({
+      id: 'ORD-9',
+      customer: 'Ada Lovelace',
+      isCustom: true,
+      status: 'In Production',
+      updatedAt: '2026-10-20T00:00:00.000Z',
+      lineItems: [
+        { itemId: 'item-1', name: 'Shelf Item 01', quantity: 2, unitPrice: 100, lineDiscount: 0 },
+      ],
+    });
+
+  /** Opens the till on the order and walks the two confirm clicks to a save. */
+  async function saveEdit() {
+    // The cart is hydrated from the order and offers the edit's own verb...
+    fireEvent.click(await screen.findByRole('button', { name: 'Update Order' }));
+    // ...and the checkout panel it opens says the same thing.
+    fireEvent.click(await screen.findByRole('button', { name: 'Update Order' }));
+    expect(await screen.findByText('Order Updated')).toBeInTheDocument();
+  }
+
+  /*
+   * Both tests wait out the panel's real two-second beat, so they carry their
+   * own timeout — without one, a regression would report "timed out" instead of
+   * naming the assertion that broke.
+   */
+  it('leaves the till for the edited order once the success panel has had its beat', async () => {
+    h.orders.push(editableOrder());
+    renderTill({ pathname: '/pos', state: { editOrderId: 'ORD-9', returnTo: '/orders/ORD-9' } });
+
+    await saveEdit();
+
+    // A confirmation, not a destination: the order the change belongs to is
+    // where the work continues.
+    expect(
+      await screen.findByRole('heading', { name: 'Order Detail ORD-9' }, { timeout: 4000 }),
+    ).toBeInTheDocument();
+  }, 10_000);
+
+  it('waits for the job ticket to be closed before leaving', async () => {
+    h.orders.push(editableOrder());
+    renderTill({ pathname: '/pos', state: { editOrderId: 'ORD-9', returnTo: '/orders/ORD-9' } });
+
+    await saveEdit();
+
+    // The cashier asks for paper before the panel's beat is up.
+    fireEvent.click(screen.getByRole('button', { name: 'Print Order Summary' }));
+    expect(await screen.findByRole('button', { name: 'New Order' })).toBeInTheDocument();
+
+    // Past the beat and still at the till: leaving would take the dialog — and
+    // the print just asked for — with it.
+    await new Promise((resolve) => setTimeout(resolve, 2200));
+    expect(screen.queryByRole('heading', { name: /Order Detail/ })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'New Order' }));
+
+    expect(
+      await screen.findByRole('heading', { name: 'Order Detail ORD-9' }, { timeout: 2000 }),
+    ).toBeInTheDocument();
+  }, 10_000);
 });
