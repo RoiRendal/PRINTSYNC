@@ -1,6 +1,6 @@
 import { apiClient, type ApiClient } from '../../../shared/api/client';
 import { ApiError, readApiErrorBody } from '../../../shared/api/errors';
-import type { OrderConflictDetails, PaginatedResponse } from '@printsync/shared-types';
+import type { OrderCalendar, OrderCalendarAnchor, OrderConflictDetails, PaginatedResponse } from '@printsync/shared-types';
 import type { CreateOrder, Order, OrderStatus, UpdateOrder } from '../types';
 
 /**
@@ -81,6 +81,30 @@ export function createOrdersApi(client: ApiClient = apiClient) {
       return client.get<PaginatedResponse<Order>>('/orders', params);
     },
     get: (id: string) => client.get<Order>(`/orders/${id}`),
+
+    /**
+     * The jobs inside a date window, for the calendar view.
+     *
+     * `from`/`to` are the first and last day of the **visible grid**, not the
+     * calendar month: a month grid starts on the Sunday before the 1st, and a job
+     * due in that leading week is on screen. The server reads the window and
+     * nothing else — see `listOrderCalendar`.
+     *
+     * `unpaid` translates to the literal `'true'` for the same reason the list's
+     * flags do: a boolean serialises as `"false"`, which the server rejects.
+     */
+    calendar: (query: {
+      from: string;
+      to: string;
+      anchor?: OrderCalendarAnchor;
+      status?: OrderStatus;
+      unpaid?: boolean;
+    }) => {
+      const { unpaid, ...rest } = query;
+      const params: Record<string, string | number | undefined> = { ...rest };
+      if (unpaid) params.unpaid = 'true';
+      return client.get<OrderCalendar>('/orders/calendar', params);
+    },
     /**
      * Reads **the whole job board**, not one page of it.
      *

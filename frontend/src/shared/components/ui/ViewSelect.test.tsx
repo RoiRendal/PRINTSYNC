@@ -33,6 +33,31 @@ describe('parseViewShape', () => {
     expect(parseViewShape('nonsense', 'list')).toBe('list');
     expect(parseViewShape('nonsense', 'image')).toBe('image');
   });
+
+  /*
+   * The calendar's two shapes are part of the vocabulary now, but only a surface
+   * that opts in can be handed one.
+   *
+   * Without the allowlist, adding `month` for the orders board would have
+   * silently changed what `?stockView=month` means on the stock list: the parser
+   * would return a shape that surface has no renderer for, and the page would
+   * render nothing. The default set is the original pair, so every caller that
+   * predates the calendar is untouched.
+   */
+  it('refuses a calendar shape on a surface that never asked for one', () => {
+    expect(parseViewShape('month', 'list')).toBe('list');
+    expect(parseViewShape('week', 'image')).toBe('image');
+  });
+
+  it('accepts a calendar shape where the surface offers it', () => {
+    const ordersShapes = ['list', 'month'] as const;
+    expect(parseViewShape('month', 'list', ordersShapes)).toBe('month');
+    expect(parseViewShape('list', 'month', ordersShapes)).toBe('list');
+    // Still falls back for a shape this surface does not offer — `week` is the
+    // next one to land, and until it does a bookmark carrying it is not a view.
+    expect(parseViewShape('week', 'list', ordersShapes)).toBe('list');
+    expect(parseViewShape('image', 'list', ordersShapes)).toBe('list');
+  });
 });
 
 describe('ViewSelect', () => {
@@ -53,5 +78,35 @@ describe('ViewSelect', () => {
   it('names the control for the surface it belongs to', () => {
     render(<ViewSelect value="image" onChange={vi.fn()} ariaLabel="Design view" />);
     expect(screen.getByRole('button', { name: 'Design view' })).toHaveTextContent('Image View');
+  });
+
+  it('lists only the shapes the surface offers, in the order it gives them', () => {
+    render(
+      <ViewSelect
+        value="list"
+        onChange={vi.fn()}
+        ariaLabel="Orders view"
+        shapes={['list', 'month']}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Orders view' }));
+    // No "Image View": the orders board has no gallery, and a menu that offers
+    // one would be offering a shape the page cannot draw.
+    expect(screen.getAllByRole('menuitemradio').map((o) => o.textContent)).toEqual([
+      'List View',
+      'Month View',
+    ]);
+  });
+
+  it('shows the calendar as the current choice', () => {
+    render(
+      <ViewSelect
+        value="month"
+        onChange={vi.fn()}
+        ariaLabel="Orders view"
+        shapes={['list', 'month']}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Orders view' })).toHaveTextContent('Month View');
   });
 });

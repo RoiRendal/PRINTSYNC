@@ -19,8 +19,11 @@ import {
   TableRow,
   TableSelectCell,
   TableSelectHead,
+  ViewSelect,
   cellTitle,
 } from '../../../../shared/components/ui';
+import type { ViewShape } from '../../../../shared/components/ui';
+import { ORDER_VIEW_SHAPES } from './ordersView';
 import { formatSelectedCount } from '../../../../shared/lib/selectionLabels';
 import { TOOLBAR_ROW_CLASS, TOOLBAR_SEARCH_WIDTH_CLASS } from '../../../../shared/lib/toolbar';
 import { useBusinessBranding } from '../../../../app/providers/BusinessBrandingProvider';
@@ -80,6 +83,18 @@ interface OrdersTableProps {
    */
   listView: OrderListView;
   onListViewChange: (view: OrderListView) => void;
+  /**
+   * How the board is drawn — `list` while this table is on screen, and the way
+   * to ask for the other shape.
+   *
+   * The table renders the picker rather than the page, because the picker
+   * decides what the table's own region contains: the same placement the till's
+   * catalogue and the stock list give theirs. The calendar carries the same
+   * control in its own toolbar, from the one `ORDER_VIEW_SHAPES` list, so the
+   * two surfaces cannot offer different sets.
+   */
+  layout: ViewShape;
+  onLayoutChange: (shape: ViewShape) => void;
   searchTerm: string;
   onSearchTermChange: (value: string) => void;
   /**
@@ -150,6 +165,8 @@ export function OrdersTable({
   orders,
   listView,
   onListViewChange,
+  layout,
+  onLayoutChange,
   searchTerm,
   onSearchTermChange,
   statusFilter,
@@ -194,6 +211,20 @@ export function OrdersTable({
         */}
         <OrderListSwitch value={listView} onChange={onListViewChange} />
         <div className={TOOLBAR_ROW_CLASS}>
+          {/*
+            The view picker LEADS the row, ahead of the narrowing controls, for
+            the same reason the stock list and the till's catalogue put theirs
+            there: it decides what this whole region is, so it comes before the
+            controls that narrow it. Choosing the calendar replaces this card
+            with the grid, and the grid carries the same picker back.
+          */}
+          <ViewSelect
+            value={layout}
+            onChange={onLayoutChange}
+            shapes={ORDER_VIEW_SHAPES}
+            ariaLabel="Orders view"
+            className="shrink-0"
+          />
           {/*
             The narrowing controls LEAD the toolbar row — left of the search box
             — so the documented order (search → refresh → trash → +) is untouched
