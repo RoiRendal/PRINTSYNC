@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { POSCatalog } from './POSCatalog';
 import { ALL_CATEGORIES } from '../../hooks/useFilteredProducts';
 import type { InventoryItem } from '../../../inventory/types';
@@ -13,6 +13,12 @@ import type { InventoryItem } from '../../../inventory/types';
  * These tests pin what the dropdown is handed and what it reports back — the
  * page owns the state (as it always did), so the contract that matters is the
  * options in and the chosen value out.
+ *
+ * The view picker and the two shapes it chooses between are pinned here too.
+ * The picker is the shared `ViewSelect` at the head of the filter row, and the
+ * list shape must keep the picker's contract — a click still adds to the cart,
+ * an item with no stock is still refused — because a shape that lost either
+ * would still render and still look plausible.
  */
 
 function item(id: string, category: string): InventoryItem {
@@ -39,6 +45,7 @@ function renderCatalog(props: Partial<React.ComponentProps<typeof POSCatalog>> =
     onCategoryChange: vi.fn(),
     onAddToCart: vi.fn(),
     onSelectMode: vi.fn(),
+    onViewChange: vi.fn(),
   };
   render(
     <POSCatalog
@@ -49,6 +56,7 @@ function renderCatalog(props: Partial<React.ComponentProps<typeof POSCatalog>> =
       activeCategory={ALL_CATEGORIES}
       currencySymbol="₱"
       posMode="retail"
+      view="image"
       {...handlers}
       {...props}
     />,
@@ -82,12 +90,16 @@ describe('POSCatalog — the category dropdown', () => {
     expect(handlers.onCategoryChange).toHaveBeenCalledWith(ALL_CATEGORIES);
   });
 
-  it('renders no pill buttons where the scrolling strip used to be', () => {
+  it('keeps the pill strip out of the filter row — the view trigger is its only button', () => {
     renderCatalog();
     // The strip was a row of pill buttons in the header; a leftover one would
-    // read as a second, conflicting way to filter the same list.
-    const header = categoryFilter().closest('div');
-    expect(header?.querySelectorAll('button')).toHaveLength(0);
+    // read as a second, conflicting way to filter the same list. The row now
+    // carries exactly one button — the view picker's trigger — so a surviving
+    // pill would be a second one and this fails.
+    const row = categoryFilter().parentElement;
+    const buttons = Array.from(row?.querySelectorAll('button') ?? []);
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0]).toHaveAttribute('aria-label', 'Catalog view');
   });
 });
 
@@ -165,5 +177,115 @@ describe('POSCatalog — the loading form', () => {
     renderCatalog({ filteredProducts: [] });
 
     expect(screen.getByText('No catalog items found')).toBeInTheDocument();
+  });
+});
+
+/*
+ * The view picker, and where it sits.
+ *
+ * The Boss's standing call is dropdowns, never switchers, so the shapes are
+ * chosen through the shared `ViewSelect` — the same control the stock list
+ * and the design repository use — and it leads the filter row the way it
+ * leads theirs. Both halves are pinned because either can be lost without
+ * anything failing: a picker that still works but sits beside the mode
+ * switch, or one in the right place wired to nothing.
+ */
+describe('POSCatalog — the view picker', () => {
+  const viewTrigger = () => screen.getByRole('button', { name: 'Catalog view' });
+
+  it('leads the filter row, left of the category dropdown', () => {
+    renderCatalog();
+
+    // Both live in the row the category dropdown shares with the search box,
+    // the picker first. Asserted on DOM order because jsdom applies no
+    // stylesheet, so layout is not observable here.
+    const row = categoryFilter().parentElement;
+    expect(viewTrigger().parentElement).toBe(row);
+    expect(row?.firstElementChild).toBe(viewTrigger());
+  });
+
+  it('shows the tiles as the current shape by default', () => {
+    renderCatalog({ view: 'image' });
+    expect(viewTrigger()).toHaveTextContent('Image View');
+  });
+
+  it('shows the rows as the current shape when the page is in the list', () => {
+    renderCatalog({ view: 'list' });
+    expect(viewTrigger()).toHaveTextContent('List View');
+  });
+
+  it('offers the shared two views, in reading order, and hands the choice back to the page', () => {
+    const handlers = renderCatalog();
+
+    fireEvent.click(viewTrigger());
+    expect(screen.getAllByRole('menuitemradio').map((option) => option.textContent)).toEqual(['List View', 'Image View']);
+
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'List View' }));
+    expect(handlers.onViewChange).toHaveBeenCalledWith('list');
+  });
+});
+
+/*
+ * The list shape.
+ *
+ * A row is the tile's contract at row scale: the whole row is the button, so
+ * the picker behaves the same in either shape and a cashier never has to
+ * learn a second way to add an item. What is pinned here is exactly that —
+ * the shape must not quietly become a display-only list — plus the row
+ * renderer's own signature, so the grid cannot stand in for the rows and
+ * still pass: a row carries no picture at all, so the tile's "No image"
+ * caption cannot appear in one.
+ */
+describe('POSCatalog — the list shape', () => {
+  /** A row is a button whose name carries the item's own heading. */
+  const row = (name: string | RegExp) => screen.getByRole('button', { name });
+
+  /** A row carries no picture, so the tile's caption cannot appear — proof the row renderer drew. */
+  const expectRowShape = () => {
+    expect(screen.queryByText('No image')).not.toBeInTheDocument();
+  };
+
+  it('carries no picture in a row, though the grid still shows one', () => {
+    const photo = { ...item('i1', 'T-shirt'), imageUrl: 'https://example.test/i1.png' };
+
+    renderCatalog({ view: 'list', filteredProducts: [photo] });
+    // The Boss's call: a row is words and figures only.
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+
+    // Control: the same item DOES carry its picture on a tile, so the
+    // assertion above is about the shape, not about a fixture with no image.
+    cleanup();
+    renderCatalog({ view: 'image', filteredProducts: [photo] });
+    expect(screen.getByRole('img')).toBeInTheDocument();
+  });
+
+  it('adds to the cart when a row is clicked', () => {
+    const handlers = renderCatalog({ view: 'list' });
+
+    expectRowShape();
+    fireEvent.click(row(/i1 material/));
+    expect(handlers.onAddToCart).toHaveBeenCalledWith(expect.objectContaining({ id: 'i1' }));
+  });
+
+  it('still refuses an item with no stock', () => {
+    renderCatalog({ view: 'list', filteredProducts: [{ ...item('i1', 'T-shirt'), stock: 0 }] });
+
+    expectRowShape();
+    expect(row(/i1 material/)).toBeDisabled();
+  });
+
+  it('still says so when the filter matches nothing', () => {
+    renderCatalog({ view: 'list', filteredProducts: [] });
+
+    expect(screen.getByText('No catalog items found')).toBeInTheDocument();
+  });
+
+  it('shows placeholder rows, not the empty state, while the catalogue is still arriving', () => {
+    renderCatalog({ view: 'list', isLoading: true, filteredProducts: [] });
+
+    // The same status region the grid's loading form announces — the wait is
+    // the panel's, not the shape's.
+    expect(screen.getByRole('status', { name: 'Loading catalog items' })).toHaveAttribute('aria-busy', 'true');
+    expect(screen.queryByText('No catalog items found')).not.toBeInTheDocument();
   });
 });
