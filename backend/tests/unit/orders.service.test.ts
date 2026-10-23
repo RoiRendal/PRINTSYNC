@@ -815,6 +815,90 @@ describe('orders.service', () => {
         );
         assert.deepEqual(db.lastCall('orders', 'update')?.payload, { status: 'Delivered' });
       });
+
+      /*
+       * The promise date is a SCHEDULE, not content (the Boss's call, 2026-10-23,
+       * made for the calendar view). It is movable at every phase — the jobs a shop
+       * needs to push back are the ones already in production — while everything
+       * that describes what the job IS stays frozen past `Pending`.
+       *
+       * All three halves are pinned: the date moves, a date that travels with
+       * content does not, and the line-item path is gated whatever else is sent.
+       */
+      it('moves a promise date on an order that has left Pending', async () => {
+        const db = createFakeSupabase();
+        // The compare-and-swap matched, so the write is allowed.
+        db.queueTable('orders', {
+          data: { ...ORDER_ROW, status: 'In Production', due_date: '2026-10-30' },
+          error: null,
+        });
+        queueOrderSingle(db, { ...ORDER_ROW, status: 'In Production', due_date: '2026-10-30' });
+        queueShopTimeZone(db);
+
+        await updateOrder(db.client, 'order-1', { dueDate: '2026-10-30' }, 'actor-1', version, BRANCH);
+
+        const write = db.lastCall('orders', 'update');
+        const eqs = (write?.filters ?? []).filter((filter) => filter.method === 'eq');
+        assert.equal(
+          eqs.some((filter) => filter.args[0] === 'status'),
+          false,
+          'a date move must not be gated on the phase — it is a schedule, not content',
+        );
+        const payload = write?.payload as Record<string, unknown> | undefined;
+        assert.equal(payload?.due_date, '2026-10-30');
+      });
+
+      it('still refuses a date move that travels with content', async () => {
+        const db = createFakeSupabase();
+        db.queueTable('orders', { data: null, error: null });
+        db.queueTable('orders', {
+          data: { id: 'order-1', status: 'Designing', updated_at: ORDER_ROW.updated_at },
+          error: null,
+        });
+
+        // One field of content re-freezes the whole write: a request carrying
+        // content is a content request, whatever else is in it.
+        const error = await assertAppError(
+          () =>
+            updateOrder(
+              db.client,
+              'order-1',
+              { dueDate: '2026-11-02', notes: 'Rush' },
+              'actor-1',
+              version,
+              BRANCH,
+            ),
+          409,
+          'ORDER_PHASE_LOCKED',
+        );
+
+        assert.match(error.message, /already Designing/);
+      });
+
+      it('refuses a line-item edit even when it also moves the date', async () => {
+        const db = createFakeSupabase();
+        queueOrderSingle(db, { ...ORDER_ROW, status: 'In Production' });
+
+        // That path re-prices the order and re-reserves stock, so it is content by
+        // any reading — a date beside it does not make the whole write scheduling.
+        await assertAppError(
+          () =>
+            updateOrder(
+              db.client,
+              'order-1',
+              {
+                lineItems: [{ name: 'Poster', quantity: 1, unitPrice: 20, lineDiscount: 0 }],
+                dueDate: '2026-11-02',
+              },
+              'actor-1',
+              version,
+              BRANCH,
+            ),
+          409,
+          'ORDER_PHASE_LOCKED',
+        );
+        assert.equal(db.callsFor('replace_order_with_items').length, 0);
+      });
     });
   });
 
