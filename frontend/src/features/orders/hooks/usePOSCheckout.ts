@@ -80,11 +80,25 @@ export interface UsePOSCheckoutOptions {
   recordCompletedSale: (document: PrintableDocument) => void;
 
   /**
-   * Closes the checkout dialog two seconds after a sale. The modal does not
-   * self-dismiss and stays open on success until told, so the hook asks the page
-   * to drop it once the receipt has been on screen long enough to read.
+   * Empties the basket a sale was rung up from.
+   *
+   * Passed in for the same reason as the rest of these: the hook orchestrates
+   * the sale, the page owns what is on screen. It used to be called by the page
+   * straight after `finalize` succeeded — before the orchestration moved here,
+   * which is how it came to be dropped.
    */
-  onAutoDismiss: () => void;
+  clearBasket: () => void;
+
+  /**
+   * The success panel has had its beat — two seconds — and the page decides what
+   * comes next.
+   *
+   * The panel does not self-dismiss, so the hook has to ask. What "next" means
+   * is the page's business, not the hook's: a retail sale hands the column back
+   * to the cart for the next customer, while a saved edit leaves the till for
+   * the order it just changed.
+   */
+  onCheckoutSettled: () => void;
 }
 
 export interface POSCheckoutController {
@@ -368,10 +382,22 @@ export function usePOSCheckout(options: UsePOSCheckoutOptions): POSCheckoutContr
     setCheckoutSuccess(true);
     setCheckoutRecovered(saleRecovered);
 
-    // The modal stays open showing success; drop it after a beat so the receipt
-    // is visible but the cashier is not stuck on a stale confirmation.
+    // The panel stays up showing success; after a beat the page is told, so the
+    // confirmation is readable without leaving the cashier on a stale screen.
     window.setTimeout(() => {
-      options.onAutoDismiss();
+      /*
+       * The basket is spent once the sale is a record — cleared at the beat
+       * rather than the instant it committed, because the panel's own header
+       * counts the lines while it says "Order Created": "0 items" beside a
+       * receipt is a figure that describes nothing.
+       *
+       * An edit keeps its basket. The page is on its way back to the order, and
+       * the order's id — which lives on the basket — is what takes it there;
+       * clearing first would strand the user on a till holding an order nobody
+       * is editing any more.
+       */
+      if (!options.editingOrderId) options.clearBasket();
+      options.onCheckoutSettled();
       setCheckoutSuccess(false);
       setCheckoutRecovered(false);
     }, 2000);

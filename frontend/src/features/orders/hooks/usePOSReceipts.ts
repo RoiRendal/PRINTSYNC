@@ -59,8 +59,8 @@ export interface POSReceipts {
  * Owns every piece of paper the till can produce.
  *
  * One rule runs through all of it: **a document is frozen when it is created**.
- * The live cart is cleared the instant a sale completes, so anything rendered
- * from live state prints an empty slip — which is exactly what this used to do.
+ * The live cart is cleared once a sale completes, so anything rendered from live
+ * state prints an empty slip — which is exactly what this used to do.
  * `recordCompletedSale` therefore takes the document, never the cart.
  */
 export function usePOSReceipts(): POSReceipts {
@@ -71,9 +71,8 @@ export function usePOSReceipts(): POSReceipts {
    * Files a completed sale's paperwork.
    *
    * The document is staged for the receipt dialog and nothing else: a document
-   * is frozen when it is created, because the live cart is cleared the instant
-   * the sale completes and anything rendered from live state would print an
-   * empty slip.
+   * is frozen when it is created, because the live cart is cleared once the sale
+   * completes and anything rendered from live state would print an empty slip.
    */
   const recordCompletedSale = useCallback((document: PrintableDocument) => {
     setReceipt(document);

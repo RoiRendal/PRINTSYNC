@@ -126,6 +126,37 @@ export default function POS() {
   /** Every piece of paper the till can produce, frozen at the moment of sale. */
   const receipts = usePOSReceipts();
 
+  /**
+   * Set once an edit has been saved and its success panel has had its beat —
+   * the till's cue to hand the user back to the order.
+   *
+   * A flag rather than a navigation fired straight from the checkout's callback,
+   * because the job ticket may be open over the till: "Print Order Summary" on
+   * the success panel stages the document in a dialog THIS page owns, and
+   * leaving would take the dialog — and the print the cashier just asked for —
+   * with it. The effect below waits for that dialog to close.
+   */
+  const [editSaved, setEditSaved] = useState(false);
+
+  /**
+   * Returns a saved edit to the order it changed.
+   *
+   * The till is a detour from the order's own page, and once the change is
+   * written there is nothing left to do at the till: a retail sale's success
+   * belongs to the next customer, but an edit's belongs to the job. That is the
+   * whole difference between the two — the sale waits at the till, the edit
+   * leaves.
+   *
+   * `replace`, for the same reason Cancel uses it: the detour is collapsed, so
+   * Back does not drop the user into a till still holding an order that is no
+   * longer being edited.
+   */
+  useEffect(() => {
+    if (!editSaved || !editingOrderId) return;
+    if (receipts.isReceiptModalOpen) return;
+    navigate(`/orders/${editingOrderId}`, { replace: true });
+  }, [editSaved, editingOrderId, receipts.isReceiptModalOpen, navigate]);
+
   // The catalog's category dropdown is built from the stock on hand: the
   // sentinel leads (it is the "no filter" option) and every distinct category
   // follows, in the order the inventory reports it.
@@ -291,10 +322,21 @@ export default function POS() {
     // ones that have to be pulled back into line.
     refreshInventory: refreshCatalog,
     recordCompletedSale: receipts.recordCompletedSale,
-    // After a sale the panel gives the column back to the cart, ready for the
-    // next customer. Nothing is lost by leaving: the sale is a record, and its
-    // receipt reprints from Orders → Retail Sales → the row.
-    onAutoDismiss: () => setRightMode('cart'),
+    // The sale empties the basket that produced it — customer, notes and date
+    // with it. The hook decides when to ask: at the success beat, and never for
+    // an edit, whose order id this page still needs to get back to the order.
+    clearBasket: basket.clearAfterSale,
+    // The success panel has had its beat. A retail sale gives the column back to
+    // the cart, ready for the next customer. A saved edit has no next customer:
+    // it returns to the order (the effect above), once any job ticket the
+    // cashier opened over the till has been closed.
+    onCheckoutSettled: () => {
+      if (editingOrderId) {
+        setEditSaved(true);
+        return;
+      }
+      setRightMode('cart');
+    },
   });
 
 
