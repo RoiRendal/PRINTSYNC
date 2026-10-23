@@ -279,3 +279,57 @@ describe('OrdersPage — the calendar view', () => {
     expect(await screen.findByText(/the list is at/)).toHaveTextContent('layout=month');
   });
 });
+
+/*
+ * P2's two new axes, pinned where they live: the URL.
+ *
+ * The week is another SHAPE of the same list and the anchor is another FILTER on
+ * it, so both are query parameters rather than component state — a link to "the
+ * week of the 18th, by order date" has to survive being sent to someone.
+ */
+describe('OrdersPage — the week and the anchor', () => {
+  const calendarAnswer = {
+    from: '2026-10-18',
+    to: '2026-10-24',
+    anchor: 'due' as const,
+    events: [],
+    undated: { count: 0, events: [] },
+  };
+
+  function UrlProbe() {
+    const location = useLocation();
+    return <p>the list is at {location.search}</p>;
+  }
+
+  it('draws seven days when the URL asks for the week', async () => {
+    vi.mocked(ordersApi.calendar).mockResolvedValue(calendarAnswer);
+    renderAt('/orders?layout=week');
+
+    expect(await screen.findByRole('button', { name: 'Orders view' })).toHaveTextContent('Week View');
+    await waitFor(() => expect(document.querySelectorAll('[data-date]')).toHaveLength(7));
+  });
+
+  it('plots by the order date when the URL says so', async () => {
+    vi.mocked(ordersApi.calendar).mockResolvedValue({ ...calendarAnswer, anchor: 'created' });
+    renderAt('/orders?layout=month&anchor=created');
+
+    await waitFor(() => expect(ordersApi.calendar).toHaveBeenCalled());
+    expect(ordersApi.calendar).toHaveBeenCalledWith(expect.objectContaining({ anchor: 'created' }));
+    expect(screen.getByRole('button', { name: 'Place orders by' })).toHaveTextContent('By order date');
+  });
+
+  it('writes the anchor into the URL when it is changed', async () => {
+    vi.mocked(ordersApi.calendar).mockResolvedValue(calendarAnswer);
+    render(
+      <MemoryRouter initialEntries={['/orders?layout=month']}>
+        <OrdersPage />
+        <UrlProbe />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Place orders by' }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'By order date' }));
+
+    expect(await screen.findByText(/the list is at/)).toHaveTextContent('anchor=created');
+  });
+});
