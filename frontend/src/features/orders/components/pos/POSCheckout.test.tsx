@@ -197,6 +197,27 @@ describe('custom orders are not sales', () => {
     expect(screen.queryByText(/payment method/i)).not.toBeInTheDocument();
   });
 
+  /*
+   * Editing an order that already exists is the same panel as creating one, so
+   * the wording is the only thing that tells the cashier which of the two they
+   * are about to do. Both labels move together: a confirm button saying
+   * "Create Order" over an edit promises a second job in the pipeline, and an
+   * "Order Created" heading afterwards says one was made.
+   */
+  it('says Update Order, not Create Order, when an existing order is being edited', () => {
+    renderCheckout({ posMode: 'custom', isEditing: true });
+
+    expect(screen.getByRole('button', { name: 'Update Order' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /create order/i })).not.toBeInTheDocument();
+  });
+
+  it('reports a saved edit as an update rather than a new order', () => {
+    renderCheckout({ posMode: 'custom', isEditing: true, checkoutSuccess: true });
+
+    expect(screen.getByText('Order Updated')).toBeInTheDocument();
+    expect(screen.queryByText('Order Created')).not.toBeInTheDocument();
+  });
+
   it('asks for a payment method on a retail sale', () => {
     renderCheckout({ posMode: 'retail' });
 
