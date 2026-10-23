@@ -9,6 +9,25 @@ vi.mock('../../api/ordersApi', () => ({
 }));
 
 /*
+ * The day dialog reads the shop's currency from branding, and it is only mounted
+ * when opened. The stub keeps that read out of these tests — the dialog's own
+ * contents are asserted where they matter, not here.
+ */
+vi.mock('../../../../app/providers/BusinessBrandingProvider', () => ({
+  useBusinessBranding: () => ({
+    businessDisplayName: 'PrintSync',
+    businessLogoUrl: '',
+    currencySymbol: '₱',
+    vatRate: 12,
+    brandingError: null,
+    setBusinessDisplayName: vi.fn(),
+    uploadBusinessLogo: vi.fn(),
+    setVatRate: vi.fn(),
+    setCurrencySymbol: vi.fn(),
+  }),
+}));
+
+/*
  * The calendar as a screen, not as arithmetic.
  *
  * What is pinned here is what a person would notice if it broke: a job landing
@@ -56,7 +75,13 @@ function renderCalendar(overrides: Partial<Parameters<typeof OrdersCalendar>[0]>
     cursor: CURSOR,
     onCursorChange: vi.fn(),
     anchor: 'due' as const,
-    unpaid: false,
+    onAnchorChange: vi.fn(),
+    searchTerm: '',
+    onSearchTermChange: vi.fn(),
+    statusFilter: 'All' as const,
+    onStatusFilterChange: vi.fn(),
+    unpaidOnly: false,
+    onUnpaidOnlyChange: vi.fn(),
     onOpenEvent: vi.fn(),
     ...overrides,
   };
@@ -222,5 +247,180 @@ describe('OrdersCalendar — a failed read', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
 
     expect(await screen.findByText('Acme Print Co')).toBeInTheDocument();
+  });
+});
+
+/*
+ * P2: the week, the anchor, the overflow and the filters.
+ *
+ * The filters are the part worth a comment. A calendar that applies the board's
+ * status filter while showing no control for it is a screen that lies about what
+ * it is showing — the list is the same list, so the ways of narrowing it have to
+ * be visible here too.
+ */
+describe('OrdersCalendar — the week', () => {
+  it('draws seven days, not forty-two', async () => {
+    vi.mocked(ordersApi.calendar).mockResolvedValue(answer());
+    renderCalendar({ layout: 'week' });
+
+    await waitFor(() => expect(ordersApi.calendar).toHaveBeenCalled());
+    expect(document.querySelectorAll('[data-date]')).toHaveLength(7);
+  });
+
+  it('names the week it is drawing', async () => {
+    vi.mocked(ordersApi.calendar).mockResolvedValue(answer());
+    renderCalendar({ layout: 'week' });
+    // 23 October 2026 is a Friday, so the week runs Sunday 18 to Saturday 24.
+    expect(screen.getByText('Oct 18 – 24, 2026')).toBeInTheDocument();
+  });
+
+  it('steps a week at a time', async () => {
+    vi.mocked(ordersApi.calendar).mockResolvedValue(answer());
+    const { props } = renderCalendar({ layout: 'week' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next week' }));
+    expect(props.onCursorChange).toHaveBeenCalledWith(new Date(2026, 9, 30));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Previous week' }));
+    expect(props.onCursorChange).toHaveBeenCalledWith(new Date(2026, 9, 16));
+  });
+});
+
+describe('OrdersCalendar — the anchor', () => {
+  it('shows which date is placing the jobs, and reports a change', async () => {
+    vi.mocked(ordersApi.calendar).mockResolvedValue(answer());
+    const { props } = renderCalendar();
+
+    const trigger = screen.getByRole('button', { name: 'Place orders by' });
+    expect(trigger).toHaveTextContent('By due date');
+
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'By order date' }));
+    expect(props.onAnchorChange).toHaveBeenCalledWith('created');
+  });
+
+  it('asks the server for the other column when the anchor moves', async () => {
+    vi.mocked(ordersApi.calendar).mockResolvedValue(answer({ anchor: 'created' }));
+    renderCalendar({ anchor: 'created' });
+
+    await waitFor(() => expect(ordersApi.calendar).toHaveBeenCalled());
+    expect(ordersApi.calendar).toHaveBeenCalledWith(expect.objectContaining({ anchor: 'created' }));
+  });
+
+  it('drops the undated footnote when jobs are placed by order date', async () => {
+    // Every order has the day it was taken, so there is no invisible tail to
+    // report — and a footnote saying otherwise would invent a problem.
+    vi.mocked(ordersApi.calendar).mockResolvedValue(
+      answer({ anchor: 'created', undated: { count: 3, events: [] } }),
+    );
+    renderCalendar({ anchor: 'created' });
+
+    await waitFor(() => expect(ordersApi.calendar).toHaveBeenCalled());
+    expect(screen.queryByText(/have no due date/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Show them' })).not.toBeInTheDocument();
+  });
+});
+
+describe('OrdersCalendar — a day with more than a cell can hold', () => {
+  const busy = ['a', 'b', 'c', 'd'].map((id, index) =>
+    event({ id, customer: `Customer ${id}`, dueDate: '2026-10-28', amount: index * 10 }),
+  );
+
+  it('shows three and counts the rest', async () => {
+    vi.mocked(ordersApi.calendar).mockResolvedValue(answer({ events: busy }));
+    renderCalendar();
+
+    await screen.findByText('Customer a');
+    const cell = within(dayCell('2026-10-28'));
+    expect(cell.getByText('Customer c')).toBeInTheDocument();
+    // The fourth is not silently dropped — it is counted, and one click away.
+    expect(cell.queryByText('Customer d')).not.toBeInTheDocument();
+    expect(cell.getByText('+1 more')).toBeInTheDocument();
+  });
+
+  it('opens the whole day when the overflow is pressed', async () => {
+    vi.mocked(ordersApi.calendar).mockResolvedValue(answer({ events: busy }));
+    renderCalendar();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Show all 4 orders on 2026-10-28' }));
+
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('Wednesday, 28 October 2026')).toBeInTheDocument();
+    expect(within(dialog).getByText('Customer d')).toBeInTheDocument();
+  });
+
+  it('lists the undated jobs when the footnote offers to', async () => {
+    vi.mocked(ordersApi.calendar).mockResolvedValue(
+      answer({
+        undated: {
+          count: 2,
+          events: [
+            event({ id: 'u1', customer: 'No Date Co', dueDate: undefined }),
+            event({ id: 'u2', customer: 'Also Undated', dueDate: undefined }),
+          ],
+        },
+      }),
+    );
+    renderCalendar();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Show them' }));
+
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('No due date')).toBeInTheDocument();
+    expect(within(dialog).getByText('Also Undated')).toBeInTheDocument();
+  });
+});
+
+describe('OrdersCalendar — narrowing the list', () => {
+  it('offers the same status and payment filters the table does', async () => {
+    vi.mocked(ordersApi.calendar).mockResolvedValue(answer());
+    renderCalendar();
+
+    // Without these the board's filters would still apply — the page passes them
+    // through — while nothing on screen said so.
+    expect(screen.getByRole('combobox', { name: 'Filter by status' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Filter by payment' })).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Search...')).toBeInTheDocument();
+  });
+
+  it('sends the chosen status to the server with the window', async () => {
+    vi.mocked(ordersApi.calendar).mockResolvedValue(answer());
+    renderCalendar({ statusFilter: 'In Production' });
+
+    await waitFor(() => expect(ordersApi.calendar).toHaveBeenCalled());
+    expect(ordersApi.calendar).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'In Production' }),
+    );
+  });
+
+  it('narrows the grid to what the search matches', async () => {
+    vi.mocked(ordersApi.calendar).mockResolvedValue(
+      answer({
+        events: [
+          event({ id: 'order-1', customer: 'Acme Print Co' }),
+          event({ id: 'order-2', customer: 'Beta Signs' }),
+        ],
+      }),
+    );
+    renderCalendar({ searchTerm: 'acme' });
+
+    expect(await screen.findByText('Acme Print Co')).toBeInTheDocument();
+    expect(screen.queryByText('Beta Signs')).not.toBeInTheDocument();
+  });
+
+  it('counts the overflow against the MATCHES, not the whole day', async () => {
+    // Four jobs on the day, one of which matches. A "+3 more" here would send the
+    // reader to a list of three jobs the search had already excluded.
+    const day = [
+      event({ id: 'order-1', customer: 'Acme Print Co', dueDate: '2026-10-28' }),
+      event({ id: 'order-2', customer: 'Beta Signs', dueDate: '2026-10-28' }),
+      event({ id: 'order-3', customer: 'Gamma Ltd', dueDate: '2026-10-28' }),
+      event({ id: 'order-4', customer: 'Delta Co', dueDate: '2026-10-28' }),
+    ];
+    vi.mocked(ordersApi.calendar).mockResolvedValue(answer({ events: day }));
+    renderCalendar({ searchTerm: 'acme' });
+
+    expect(await screen.findByText('Acme Print Co')).toBeInTheDocument();
+    expect(within(dayCell('2026-10-28')).queryByText(/more/)).not.toBeInTheDocument();
   });
 });

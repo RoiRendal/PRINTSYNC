@@ -34,40 +34,13 @@ import { formatOrderRef } from '../../../../shared/lib/orderRef';
 import type { Order, OrderStatus } from '../../types';
 import { isCustomOrder } from '../../utils/orderType';
 import { OrderListSwitch, type OrderListView } from './OrderListSwitch';
+import { STATUS_FILTER_OPTIONS, UNPAID_FILTER_OPTIONS } from './orderFilterOptions';
 
 /**
- * The status filter's options, in the order the dropdown shows them.
- *
- * The work phases in job order rather than alphabetically — the list is read as
- * "where can this order be", and an alphabetical one scatters the flow.
- * "All statuses" leads and clears the filter, the same first-option idiom the
- * Audit Log's dropdowns use ("All Actions" / "All Records"), so a dropdown with
- * no visible label still names what it is filtering.
- *
- * These used to be pill buttons in a row above this card; the Boss asked for
- * them as a dropdown in the table's toolbar instead, alongside the audit log's.
+ * The status and payment options live in `orderFilterOptions.ts`, because the
+ * calendar renders the same two dropdowns: two drawings of one list must not
+ * offer different choices.
  */
-const STATUS_FILTER_OPTIONS: ReadonlyArray<{ label: string; value: OrderStatus | 'All' }> = [
-  { label: 'All statuses', value: 'All' },
-  { label: 'Pending', value: 'Pending' },
-  { label: 'Designing', value: 'Designing' },
-  { label: 'In Production', value: 'In Production' },
-  { label: 'Ready for Pickup', value: 'Ready for Pickup' },
-  { label: 'Completed', value: 'Completed' },
-  { label: 'Delivered', value: 'Delivered' },
-];
-
-/**
- * The payment filter's options.
- *
- * A second, independent dimension — "Pending AND unpaid" is a combination the
- * server applies on top of the status — so it stays its own dropdown rather
- * than folding into the status one.
- */
-const UNPAID_FILTER_OPTIONS: ReadonlyArray<{ label: string; value: 'all' | 'unpaid' }> = [
-  { label: 'All orders', value: 'all' },
-  { label: 'Unpaid only', value: 'unpaid' },
-];
 
 interface OrdersTableProps {
   orders: Order[];

@@ -15,7 +15,18 @@ interface MonthGridProps {
   /** Today, as `YYYY-MM-DD`. Passed in so every cell agrees on the same day. */
   todayKey: string;
   onOpen: (event: OrderCalendarEvent) => void;
+  /** The "+N more" overflow was pressed for that day. */
+  onShowDay: (dayKey: string) => void;
 }
+
+/**
+ * How many chips a cell shows before the rest move behind "+N more".
+ *
+ * A cell is 104px: a 20px day number plus padding leaves room for three 18px
+ * chips and the overflow link. Any more and the cell either grows (moving every
+ * row below it) or scrolls (hiding work in a place nobody thinks to look).
+ */
+const MONTH_CELL_VISIBLE_EVENTS = 3;
 
 /**
  * Six weeks of days, Sunday first, with a chip per job.
@@ -38,7 +49,7 @@ interface MonthGridProps {
  * pages, which moves everything underneath it — the same reason `DateField`'s
  * panel is fixed at 42 cells.
  */
-export function MonthGrid({ cursor, events, todayKey, onOpen }: MonthGridProps) {
+export function MonthGrid({ cursor, events, todayKey, onOpen, onShowDay }: MonthGridProps) {
   const days = monthGridDays(cursor);
 
   /*
@@ -103,13 +114,13 @@ export function MonthGrid({ cursor, events, todayKey, onOpen }: MonthGridProps) 
                     </span>
                   </div>
                   {/*
-                    The cell scrolls rather than hiding the tail: a month cell
-                    holds three chips comfortably, and a busy day can hold six.
-                    Truncating to three would drop real work off a screen that
-                    looks complete, which is the one thing this grid must not do.
+                    Three chips, then the overflow link. The rest of the day is
+                    one click away rather than truncated: a month that hides work
+                    is a month that lies about the workload, which is the one
+                    thing this grid must not do.
                   */}
-                  <div className="scrollbar-thin mt-0.5 flex max-h-[74px] flex-col gap-0.5 overflow-y-auto">
-                    {dayEvents.map((event) => (
+                  <div className="mt-0.5 flex flex-col gap-0.5">
+                    {dayEvents.slice(0, MONTH_CELL_VISIBLE_EVENTS).map((event) => (
                       <OrderEventChip
                         key={event.id}
                         event={event}
@@ -117,6 +128,16 @@ export function MonthGrid({ cursor, events, todayKey, onOpen }: MonthGridProps) 
                         onOpen={onOpen}
                       />
                     ))}
+                    {dayEvents.length > MONTH_CELL_VISIBLE_EVENTS && (
+                      <button
+                        type="button"
+                        onClick={() => onShowDay(key)}
+                        className="w-full rounded-[var(--radius-button)] px-1 py-0.5 text-left text-2xs text-ink-gray-6 hover:bg-[var(--app-state-hover)] hover:text-ink-gray-8"
+                        aria-label={`Show all ${dayEvents.length} orders on ${key}`}
+                      >
+                        +{dayEvents.length - MONTH_CELL_VISIBLE_EVENTS} more
+                      </button>
+                    )}
                   </div>
                 </td>
               );
