@@ -1,5 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type {
+  OrderCalendar,
+  OrderCalendarAnchor,
+  OrderCalendarEvent,
   OrderConflictDetails,
   OrdersSummary,
   OrderStatusCount,
@@ -11,7 +14,7 @@ import { AppError } from '../../shared/errors.js';
 import { loadInChunks } from '../../shared/chunkedQuery.js';
 import { logger } from '../../shared/logger.js';
 import { calculateRange, createPaginatedResponse, fetchAllPages } from '../../shared/pagination.js';
-import { getShopTimeZone, toShopDateKey, type ShopDayWindow } from '../../shared/shopClock.js';
+import { getShopTimeZone, shopDayEnd, shopDayStart, toShopDateKey, type ShopDayWindow } from '../../shared/shopClock.js';
 import { balanceFromTotals, sumPaymentsByOrder } from '../../shared/orderTotals.js';
 import { auditRpcArguments } from '../../shared/requestContext.js';
 import { ORDER_STATUSES } from './orderStatuses.js';
@@ -443,6 +446,270 @@ export async function listOrders(
   if (error) throw new AppError(503, 'ORDERS_LOOKUP_FAILED', 'Orders could not be loaded.');
   const orders = await mapOrders(supabase, data, branchId);
   return createPaginatedResponse(orders, count ?? 0, params.page, params.limit);
+}
+
+/**
+ * The widest window the calendar will read in one request.
+ *
+ * A month grid spans 42 days and a week spans 7, so 62 is "two months of grid"
+ * with room to spare. The cap is not about performance — it is about a caller
+ * asking for ten years and getting a timeout instead of an answer: a refusal
+ * that names the limit is a better failure than a request that never returns.
+ */
+export const MAX_CALENDAR_SPAN_DAYS = 62;
+
+/** How many undated jobs the calendar carries back for its "Show them" list. */
+export const UNDATED_PREVIEW_LIMIT = 100;
+
+/**
+ * How many days apart two `YYYY-MM-DD` keys are — negative when `to` precedes
+ * `from`.
+ *
+ * Pure calendar arithmetic on `Date.UTC`, the same trick `shopClock`'s
+ * `shiftDateKey` uses: both keys are read as if they were UTC, so the subtraction
+ * is exact and no zone can add or remove a day. `new Date('2026-10-06')` would be
+ * UTC midnight already, but parsing the parts keeps the intent visible and
+ * survives a key with a time suffix.
+ */
+export function calendarSpanDays(from: string, to: string): number {
+  const [fromYear, fromMonth, fromDay] = from.split('-').map(Number);
+  const [toYear, toMonth, toDay] = to.split('-').map(Number);
+  const start = Date.UTC(fromYear!, fromMonth! - 1, fromDay!);
+  const end = Date.UTC(toYear!, toMonth! - 1, toDay!);
+  return Math.round((end - start) / 86_400_000);
+}
+
+/**
+ * Refuses a window the calendar cannot honestly answer.
+ *
+ * Two refusals, both 400 with a sentence rather than a silent clamp:
+ *
+ *  - **backwards** — `to` before `from` would match nothing, and an empty month
+ *    is indistinguishable from a quiet one;
+ *  - **too wide** — a caller asking for ten years gets a request that never
+ *    returns. Naming the limit is a better failure than a timeout, and the cap is
+ *    generous: a month grid is 42 days and a week is 7.
+ */
+export function assertCalendarWindow(from: string, to: string): void {
+  const span = calendarSpanDays(from, to);
+  if (span < 0) {
+    throw new AppError(400, 'INVALID_ORDER_QUERY', 'The calendar range ends before it starts.');
+  }
+  if (span >= MAX_CALENDAR_SPAN_DAYS) {
+    throw new AppError(
+      400,
+      'INVALID_ORDER_QUERY',
+      `The calendar can show up to ${MAX_CALENDAR_SPAN_DAYS} days at a time. Narrow the range and try again.`,
+    );
+  }
+}
+
+/**
+ * The columns a calendar needs, and no others.
+ *
+ * This is the whole reason the calendar does not reuse `mapOrders`: that mapper
+ * reads every line item and sums every payment to build `item`, `quantity`,
+ * `totalPaid` and `balanceDue`, and the grid draws none of them. Paging a month
+ * would pay for three reads it never shows.
+ */
+const calendarSelect = 'id, customer, status, due_date, amount, is_custom, created_at, updated_at';
+
+export interface OrderCalendarQuery {
+  /** First day of the visible grid, `YYYY-MM-DD`, inclusive. */
+  from: string;
+  /** Last day of the visible grid, `YYYY-MM-DD`, inclusive. */
+  to: string;
+  anchor: OrderCalendarAnchor;
+  status?: OrderStatus | undefined;
+  unpaid?: boolean | undefined;
+}
+
+/**
+ * The jobs inside a date window, for the calendar view.
+ *
+ * ### A window, not a page
+ *
+ * ERPNext's calendar asks its endpoint for the range it is drawing and nothing
+ * else (`frappe/desk/calendar.py:get_events`), and so does this. The list
+ * endpoint pages the newest 20 rows, which is the wrong question for a calendar:
+ * a month view needs every job *in that month*, however old it is.
+ *
+ * The window is the **visible grid**, not the calendar month. A month grid starts
+ * on the Sunday before the 1st, so a job due on 28 September is on October's
+ * screen and has to be in the answer.
+ *
+ * ### Two anchors, one shape
+ *
+ * `due` filters on `due_date` (a `date` column, so the key compares directly).
+ * `created` filters on `created_at` (a `timestamptz`), which must be turned into
+ * the shop's own midnight-to-midnight instants — a UTC boundary cuts the morning
+ * shift in half, the bug `shared/shopClock.ts` exists to prevent.
+ *
+ * ### Paging
+ *
+ * `fetchAllPages` reads until a short page, because PostgREST caps an un-ranged
+ * read at 1,000 rows **silently**. A month is a few dozen jobs, but "few dozen"
+ * is a fact about today, not a guarantee, and a calendar missing its tail is
+ * indistinguishable from a quiet month.
+ *
+ * The order is `(anchor column, id)`: offset paging over a sort with duplicates
+ * can return a row twice and skip another, so the tiebreaker is load-bearing
+ * rather than tidy.
+ */
+export async function listOrderCalendar(
+  supabase: SupabaseClient,
+  query: OrderCalendarQuery,
+  branchId: string,
+): Promise<OrderCalendar> {
+  const timeZone = await getShopTimeZone(supabase, branchId);
+
+  /*
+   * The window predicate. Both branches are inclusive: the caller sends the first
+   * and last day of the grid, and a job due on the last day is on screen.
+   */
+  let windowQuery = supabase
+    .from('orders')
+    .select(calendarSelect)
+    .eq('branch_id', branchId)
+    .is('archived_at', null);
+  if (query.status) windowQuery = windowQuery.eq('status', query.status);
+  windowQuery =
+    query.anchor === 'due'
+      ? windowQuery.gte('due_date', query.from).lte('due_date', query.to)
+      : windowQuery
+          .gte('created_at', shopDayStart(query.from, timeZone).toISOString())
+          .lte('created_at', shopDayEnd(query.to, timeZone).toISOString());
+
+  const anchorColumn = query.anchor === 'due' ? 'due_date' : 'created_at';
+  const ordered = windowQuery.order(anchorColumn, { ascending: true }).order('id', { ascending: true });
+
+  const windowRows = await readEveryPage(ordered);
+
+  /*
+   * The unpaid filter is applied here rather than in SQL for the same reason the
+   * list endpoint uses an RPC for it: the predicate compares a column to an
+   * aggregate over a child table, which PostgREST cannot express. The difference
+   * is that a calendar is a bounded window, so filtering the rows it already read
+   * costs one grouped read instead of a second query shape to keep in step.
+   */
+  const events = await dropSettled(supabase, windowRows, query.unpaid === true);
+
+  if (query.anchor !== 'due') {
+    /*
+     * Every order has the day it was taken, so a calendar plotted by that day has
+     * no invisible tail. Reporting a count here would be inventing a problem.
+     */
+    return {
+      from: query.from,
+      to: query.to,
+      anchor: query.anchor,
+      events: events.map((row) => toCalendarEvent(row, timeZone)),
+      undated: { count: 0, events: [] },
+    };
+  }
+
+  /*
+   * The honest tail. A job with no due date falls in no window at all, so without
+   * this it would be missing from the calendar with nothing said — and the board
+   * would look complete.
+   *
+   * Read whole rather than counted: the set can only shrink (a due date is
+   * required on create as of 2026-10-23, and the till refuses to save one without
+   * a date), it is small today, and the same rows feed the "Show them" list, so a
+   * separate `count: 'exact'` query would be a second read of the same thing.
+   */
+  let undatedQuery = supabase
+    .from('orders')
+    .select(calendarSelect)
+    .eq('branch_id', branchId)
+    .is('archived_at', null)
+    .is('due_date', null);
+  if (query.status) undatedQuery = undatedQuery.eq('status', query.status);
+
+  const undatedRows = await readEveryPage(
+    undatedQuery.order('created_at', { ascending: false }).order('id', { ascending: true }),
+  );
+  const undatedEvents = await dropSettled(supabase, undatedRows, query.unpaid === true);
+
+  return {
+    from: query.from,
+    to: query.to,
+    anchor: query.anchor,
+    events: events.map((row) => toCalendarEvent(row, timeZone)),
+    undated: {
+      count: undatedEvents.length,
+      events: undatedEvents.slice(0, UNDATED_PREVIEW_LIMIT).map((row) => toCalendarEvent(row, timeZone)),
+    },
+  };
+}
+
+/** The builder shape `readEveryPage` needs: a range applied to an ordered query. */
+interface PagedOrdersQuery {
+  range: (start: number, end: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
+}
+
+/**
+ * Every row the query matches, page by page.
+ *
+ * The one place the calendar turns a failed read into a sentence a person can
+ * read. `fetchAllPages` owns the paging and the "a short page is the end" rule;
+ * this owns what a failure looks like.
+ */
+async function readEveryPage(builder: PagedOrdersQuery): Promise<Record<string, unknown>[]> {
+  return fetchAllPages(async (start, end) => {
+    const { data, error } = await builder.range(start, end);
+    if (error) {
+      logger.error('Order calendar read failed', { error: error.message });
+      throw new AppError(
+        503,
+        'ORDERS_LOOKUP_FAILED',
+        "We couldn't read the calendar. Please try again. If it keeps happening, contact your administrator.",
+      );
+    }
+    return (data ?? []) as Record<string, unknown>[];
+  });
+}
+
+/**
+ * Drops jobs whose payments already cover their value, when `unpaid` is on.
+ *
+ * Only then: an unasked-for read of every payment in the window would be the
+ * exact cost this projection exists to avoid.
+ */
+async function dropSettled(
+  supabase: SupabaseClient,
+  rows: Record<string, unknown>[],
+  unpaid: boolean,
+): Promise<Record<string, unknown>[]> {
+  if (!unpaid || rows.length === 0) return rows;
+  const paidByOrder = await sumPaymentsByOrder(
+    supabase,
+    rows.map((row) => String(row.id)),
+  );
+  return rows.filter((row) => (paidByOrder.get(String(row.id)) ?? 0) < Number(row.amount));
+}
+
+/**
+ * One row, as the calendar draws it.
+ *
+ * `date` goes through `toShopDateKey` for the same reason `toRecord` does: a
+ * `timestamptz` sliced at the tenth character answers "what day is it in UTC",
+ * which puts every order taken before 08:00 local on the previous day. The chip
+ * and the table row must not disagree about which day a job belongs to.
+ */
+function toCalendarEvent(row: Record<string, unknown>, timeZone: string): OrderCalendarEvent {
+  return {
+    id: String(row.id),
+    customer: String(row.customer),
+    status: String(row.status) as OrderStatus,
+    // Absent, never `''`: the column is nullable, and `undefined` is what the
+    // contract means by "this job predates the field".
+    ...(row.due_date ? { dueDate: String(row.due_date) } : {}),
+    date: toShopDateKey(String(row.created_at), timeZone),
+    amount: Number(row.amount),
+    isCustom: Boolean(row.is_custom),
+    updatedAt: String(row.updated_at),
+  };
 }
 
 export async function getOrder(supabase: SupabaseClient, id: string, branchId?: string): Promise<OrderRecord> {

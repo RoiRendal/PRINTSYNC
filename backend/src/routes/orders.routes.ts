@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { getSupabaseAdminClient } from '../integrations/supabase/adminClient.js';
 import { authenticate } from '../middleware/authenticate.js';
 import { requirePermission } from '../middleware/authorize.js';
-import { archiveOrder, createOrder, deleteOrder, getOrder, getOrdersSummary, listOrders, restoreOrder, updateOrder } from '../modules/orders/orders.service.js';
+import { archiveOrder, assertCalendarWindow, createOrder, deleteOrder, getOrder, getOrdersSummary, listOrderCalendar, listOrders, restoreOrder, updateOrder } from '../modules/orders/orders.service.js';
 import { ORDER_STATUSES } from '../modules/orders/orderStatuses.js';
 import { PRINT_TYPES } from '../modules/orders/printTypes.js';
 import { resolveCustomerForSale } from '../modules/customers/customers.service.js';
@@ -144,6 +144,27 @@ const listOrdersQuerySchema = paginationQuerySchema.extend({
     message: 'An unpaid list is a board view and cannot be combined with the archive.',
   });
 
+/**
+ * The calendar's query string: a window, an anchor, and the two board filters.
+ *
+ * No `archived`: the calendar draws the board. An archived job is off the board
+ * by definition, and a calendar that could show it would need the archive switch
+ * beside it — a control this screen does not have and should not grow.
+ */
+export const calendarQuerySchema = z.object({
+  from: z.string().date(),
+  to: z.string().date(),
+  /**
+   * Which column places a job on the grid. Defaulted in the route rather than
+   * here, so the schema stays a description of the wire and the default stays a
+   * product decision in one visible place.
+   */
+  anchor: z.enum(['due', 'created']).optional(),
+  status: z.enum(ORDER_STATUSES).optional(),
+  /** Same string rule as the list's: only the literal `"true"` means unpaid. */
+  unpaid: z.literal('true').optional(),
+});
+
 export const updateSchema = orderSchema.partial().extend({
   /**
    * The `updatedAt` the editor loaded, echoed back so the server can refuse a save
@@ -194,10 +215,50 @@ ordersRouter.get('/summary', authenticate, requirePermission('orders.read'), asy
   sendSuccess(response, await getOrdersSummary(getSupabase(), getCallerBranch(request)));
 });
 
+/**
+ * The window a calendar view is drawing, as a date range rather than a page.
+ *
+ * A month grid spans 42 days and a week spans 7, so the window is always small —
+ * but it is a *window*, not a page of the newest 20. `from`/`to` are the first and
+ * last day of the visible grid (inclusive), which is not the calendar month: a
+ * month grid starts on the Sunday before the 1st, and a job due in that leading
+ * week is on screen and has to be in the answer.
+ *
+ * Same ordering trap as `/summary` above: this must be registered before `/:id`,
+ * or Express reads "calendar" as an order id.
+ *
+ * The span is refused rather than truncated. A caller asking for ten years would
+ * otherwise get a request that never returns; a 400 naming the limit is a better
+ * failure than a timeout.
+ */
+ordersRouter.get('/calendar', authenticate, requirePermission('orders.read'), async (request, response) => {
+  const parsed = calendarQuerySchema.safeParse(request.query);
+  if (!parsed.success) {
+    throw new AppError(
+      400,
+      'INVALID_ORDER_QUERY',
+      'The calendar needs a "from" and a "to" date, each as YYYY-MM-DD.',
+    );
+  }
+  const { from, to, anchor, status, unpaid } = parsed.data;
+
+  // Backwards, or wider than the calendar will read. Both are 400s with a
+  // sentence — see `assertCalendarWindow`.
+  assertCalendarWindow(from, to);
+
+  sendSuccess(
+    response,
+    await listOrderCalendar(
+      getSupabase(),
+      { from, to, anchor: anchor ?? 'due', status, unpaid: unpaid === 'true' },
+      getCallerBranch(request),
+    ),
+  );
+});
+
 ordersRouter.get('/:id', authenticate, requirePermission('orders.read'), async (request, response) => {
   sendSuccess(response, await getOrder(getSupabase(), getOrderId(request), getCallerBranch(request)));
 });
-
 ordersRouter.post('/', authenticate, requirePermission('orders.create'), async (request, response) => {
   const parsed = orderSchema.safeParse(request.body);
   if (!parsed.success || !request.auth) throw new AppError(400, 'INVALID_ORDER_REQUEST', 'The order details are invalid.');

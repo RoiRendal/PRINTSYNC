@@ -296,3 +296,65 @@ export interface OrdersSummary {
    */
   intake14: Array<{ date: string; count: number }>;
 }
+
+/**
+ * Which date a calendar is plotting orders by.
+ *
+ * `due` is the promise date — the day the shop has told the customer. `created`
+ * is the day the job was taken. ERPNext plots its Sales Order calendar on the
+ * delivery date for the same reason: a calendar of when work was *booked* is
+ * history, and a calendar of when it is *due* is a plan.
+ */
+export type OrderCalendarAnchor = 'due' | 'created';
+
+/**
+ * One job, as a calendar needs it.
+ *
+ * Deliberately a **projection of `Order`**, not an `Order`. The grid draws a
+ * name, a phase, a tone and a day; it never draws the lines, the payments or the
+ * balance, and `mapOrders` costs two extra reads per call to build exactly those.
+ * A window read that fetched them would be paying for three columns it does not
+ * paint, on every month the user pages through.
+ *
+ * `updatedAt` is the exception, and it is here for a reason the grid never
+ * shows: it is the compare-and-swap token a dragged job has to carry, so the
+ * calendar can move a due date without a read-then-write race.
+ */
+export interface OrderCalendarEvent {
+  id: string;
+  customer: string;
+  status: OrderStatus;
+  /** The promise date, `YYYY-MM-DD` — absent on a job written before the field. */
+  dueDate?: string;
+  /** The shop-local day the order was taken, `YYYY-MM-DD`. */
+  date: string;
+  amount: number;
+  isCustom: boolean;
+  updatedAt: string;
+}
+
+/**
+ * What `GET /orders/calendar` answers.
+ *
+ * `events` are the jobs inside the requested window, plotted on whichever anchor
+ * was asked for. `undated` is the honest tail of a due-date calendar: a job with
+ * no promise date falls in no window at all, so it would vanish without a word —
+ * and a board that looks complete while rows are missing is the failure this
+ * codebase keeps writing guards against.
+ *
+ * `undated` is always empty when `anchor` is `created`, because every order has
+ * the day it was taken.
+ */
+export interface OrderCalendar {
+  /** The window actually read, `YYYY-MM-DD`, inclusive — the visible grid, not the month. */
+  from: string;
+  to: string;
+  anchor: OrderCalendarAnchor;
+  events: OrderCalendarEvent[];
+  undated: {
+    /** How many jobs carry no due date at all, under the same filters. */
+    count: number;
+    /** The first page of them, for the "Show them" list. Never more than 100. */
+    events: OrderCalendarEvent[];
+  };
+}
