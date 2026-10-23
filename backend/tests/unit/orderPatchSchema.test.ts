@@ -93,10 +93,14 @@ describe('orders PATCH schema', () => {
     // `orderSchema` is the create body as well, so these three have to stay
     // OMITTABLE — the service supplies the defaults itself. `.optional()` keeps that
     // true while stopping `.partial()` from fabricating values for the PATCH.
+    //
+    // `dueDate` is deliberately NOT one of them: it became required on create on
+    // 2026-10-23 (see `orderCreateSchema.test.ts`), so it is supplied here.
     const parsed = orderSchema.safeParse({
       customer: 'Acme Print Co',
       lineItems: [{ name: 'Banner', quantity: 1 }],
       amount: 500,
+      dueDate: '2026-12-31',
     });
     assert.equal(parsed.success, true);
     if (!parsed.success) return;
@@ -114,6 +118,7 @@ describe('orders PATCH schema', () => {
         { name: 'Shirt', quantity: 1, printType: 'dtf' },
       ],
       amount: 500,
+      dueDate: '2026-12-31',
     });
     assert.equal(withProcess.success, true);
 
@@ -124,12 +129,18 @@ describe('orders PATCH schema', () => {
       customer: 'Acme Print Co',
       lineItems: [{ name: 'Jersey', quantity: 1, printType: 'screen-print' }],
       amount: 500,
+      dueDate: '2026-12-31',
     });
     assert.equal(unknown.success, false);
   });
 
   it('takes the printing charge on the LINE and ignores one on the order', () => {
-    const base = { customer: 'Acme Print Co', lineItems: [{ name: 'Banner', quantity: 1 }], amount: 500 };
+    const base = {
+      customer: 'Acme Print Co',
+      lineItems: [{ name: 'Banner', quantity: 1 }],
+      amount: 500,
+      dueDate: '2026-12-31',
+    };
 
     // Per line, and the column the RPC reads it from.
     assert.equal(orderSchema.safeParse({ ...base, lineItems: [{ name: 'Banner', quantity: 1, printingCost: 350 }] }).success, true);

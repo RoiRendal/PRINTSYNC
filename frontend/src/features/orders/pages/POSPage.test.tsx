@@ -266,6 +266,12 @@ describe('POSPage — a saved edit returns to the order', () => {
       customer: 'Ada Lovelace',
       isCustom: true,
       status: 'In Production',
+      /*
+       * A promise date, because since 2026-10-23 the till will not save a custom
+       * order without one — the cart's button stays disabled. An order in
+       * production written after that rule always has this field.
+       */
+      dueDate: '2026-10-30',
       updatedAt: '2026-10-20T00:00:00.000Z',
       lineItems: [
         { itemId: 'item-1', name: 'Shelf Item 01', quantity: 2, unitPrice: 100, lineDiscount: 0 },

@@ -428,6 +428,8 @@ describe('PRINTSYNC API integration', () => {
         amount: 0,
         status: 'Pending',
         notes: 'Automatically cleaned up by integration tests',
+        // Required since 2026-10-23 — see `orderCreateSchema.test.ts`.
+        dueDate: '2026-12-31',
         isCustom: true,
       }),
     });
@@ -463,6 +465,7 @@ describe('PRINTSYNC API integration', () => {
         lineItems: [{ name: 'Test line', quantity: 1, unitPrice: 0 }],
         amount: 0,
         status: 'Pending',
+        dueDate: '2026-12-31',
         isCustom: true,
       }),
     });
@@ -510,6 +513,7 @@ describe('PRINTSYNC API integration', () => {
         lineItems: [{ name: 'Test line', quantity: 1, unitPrice: 5 }],
         amount: 5,
         status: 'Pending',
+        dueDate: '2026-12-31',
         isCustom: true,
       }),
     });
