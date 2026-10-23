@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import { OrdersTable } from './OrdersTable';
 import { useRowSelection } from '../../../../shared/hooks/useRowSelection';
+import type { ViewShape } from '../../../../shared/components/ui';
 import { makeOrder } from '../../../../test/fixtures';
 import type { Order, OrderStatus } from '../../types';
 
@@ -43,6 +44,7 @@ function Harness({
   onDateFromChange = vi.fn(),
   onDateToChange = vi.fn(),
   onListViewChange = vi.fn(),
+  onLayoutChange = vi.fn(),
   onDeleteSelected = vi.fn(),
   onArchiveSelected = vi.fn(),
   listView = 'custom',
@@ -55,6 +57,7 @@ function Harness({
   onDateFromChange?: (value: string) => void;
   onDateToChange?: (value: string) => void;
   onListViewChange?: (view: 'custom' | 'retail' | 'archived') => void;
+  onLayoutChange?: (shape: ViewShape) => void;
   onDeleteSelected?: () => void;
   onArchiveSelected?: () => void;
   listView?: 'custom' | 'retail' | 'archived';
@@ -67,6 +70,8 @@ function Harness({
       orders={orders}
       listView={listView}
       onListViewChange={onListViewChange}
+      layout="list"
+      onLayoutChange={onLayoutChange}
       searchTerm=""
       onSearchTermChange={vi.fn()}
       statusFilter="All"

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { cloneElement, type ReactElement } from 'react';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import DashboardPage from './DashboardPage';
 import type { OrdersSummary } from '../../orders/types';
@@ -66,20 +66,33 @@ function setState(state: Partial<StateShape>) {
   });
 }
 
-function renderPage() {
-  return render(
+/**
+ * Render the page and let React finish committing.
+ *
+ * `act(async () => {})` after `render` is not decoration. Every assertion below
+ * is a synchronous `getBy*`, and under a loaded worker the commit can land
+ * AFTER `render()` returns — React 19 time-slices — so the first assertion ran
+ * against an empty container. It failed roughly one full-suite run in three and
+ * never on its own, which is the signature of a race rather than a regression.
+ * Flushing once, here, is what makes the `getBy`s below mean what they say.
+ */
+async function renderPage() {
+  const result = render(
     <MemoryRouter>
       <DashboardPage />
     </MemoryRouter>,
   );
+  await act(async () => {});
+  return result;
 }
 
+/** The link a queue card points at. */
 const hrefFor = (name: RegExp) => screen.getByRole('link', { name }).getAttribute('href') ?? '';
 
 describe('DashboardPage — the Workspace', () => {
-  it('links every work-waiting queue to its filtered list', () => {
+  it('links every work-waiting queue to its filtered list', async () => {
     setState({ summary: SUMMARY });
-    renderPage();
+    await renderPage();
 
     expect(hrefFor(/pending/i)).toBe('/orders?status=Pending');
     expect(hrefFor(/designing/i)).toBe('/orders?status=Designing');
@@ -87,18 +100,18 @@ describe('DashboardPage — the Workspace', () => {
     expect(hrefFor(/ready for pickup/i)).toContain('status=Ready');
   });
 
-  it('shows the counts from the summary, zero-filling an empty status', () => {
+  it('shows the counts from the summary, zero-filling an empty status', async () => {
     setState({ summary: SUMMARY });
-    renderPage();
+    await renderPage();
 
     expect(screen.getByRole('link', { name: /pending/i })).toHaveTextContent('3');
     // Designing has no orders — the card still renders a 0, it does not vanish.
     expect(screen.getByRole('link', { name: /designing/i })).toHaveTextContent('0');
   });
 
-  it("shows Inventory's three figures in the stock row, with Low Stock linked", () => {
+  it("shows Inventory's three figures in the stock row, with Low Stock linked", async () => {
     setState({ summary: SUMMARY });
-    renderPage();
+    await renderPage();
 
     expect(screen.getByText('Total Stock')).toBeInTheDocument();
     expect(screen.getByText('148')).toBeInTheDocument();
@@ -112,9 +125,9 @@ describe('DashboardPage — the Workspace', () => {
     expect(screen.getByRole('link', { name: /low stock/i })).toHaveTextContent('5');
   });
 
-  it('shows the unpaid figures in the money-and-stock row, both linked to the unpaid list', () => {
+  it('shows the unpaid figures in the money-and-stock row, both linked to the unpaid list', async () => {
     setState({ summary: SUMMARY });
-    renderPage();
+    await renderPage();
 
     expect(screen.getByText('Unpaid orders')).toBeInTheDocument();
     expect(screen.getByText('7')).toBeInTheDocument();
@@ -128,9 +141,9 @@ describe('DashboardPage — the Workspace', () => {
     expect(hrefFor(/receivables/i)).toBe('/orders?unpaid=true');
   });
 
-  it('renders both charts from the summary payload, with no dated money anywhere', () => {
+  it('renders both charts from the summary payload, with no dated money anywhere', async () => {
     setState({ summary: SUMMARY });
-    renderPage();
+    await renderPage();
 
     expect(screen.getByText('Order intake')).toBeInTheDocument();
     expect(screen.getByText('Orders by status')).toBeInTheDocument();
@@ -144,7 +157,7 @@ describe('DashboardPage — the Workspace', () => {
     expect(screen.queryByText(/sales/i)).not.toBeInTheDocument();
   });
 
-  it('counts unpaid orders as work waiting in the all-clear note', () => {
+  it('counts unpaid orders as work waiting in the all-clear note', async () => {
     setState({
       summary: {
         ...SUMMARY,
@@ -153,16 +166,16 @@ describe('DashboardPage — the Workspace', () => {
         byStatus: SUMMARY.byStatus.map((entry) => ({ ...entry, count: 0 })),
       },
     });
-    renderPage();
+    await renderPage();
 
     // The queues are clear but three orders are owed money — the note must not
     // claim the shop has nothing to do.
     expect(screen.queryByText(/nothing is waiting/i)).not.toBeInTheDocument();
   });
 
-  it('shows a loading state on first load, before any count exists', () => {
+  it('shows a loading state on first load, before any count exists', async () => {
     setState({ summary: null, isLoading: true });
-    renderPage();
+    await renderPage();
 
     // The Workspace's placeholder is a row of figure boxes, not a spinner and
     // not a card grid — and still not five real tiles, because a screen of zeros
@@ -171,9 +184,9 @@ describe('DashboardPage — the Workspace', () => {
     expect(screen.queryByRole('link', { name: /pending/i })).not.toBeInTheDocument();
   });
 
-  it('says so on failure and renders no zero cards', () => {
+  it('says so on failure and renders no zero cards', async () => {
     setState({ summary: null, error: 'The workspace counts could not be loaded.' });
-    renderPage();
+    await renderPage();
 
     expect(screen.getByText(/workspace unavailable/i)).toBeInTheDocument();
     expect(screen.getByText(/could not be loaded/i)).toBeInTheDocument();
@@ -181,7 +194,7 @@ describe('DashboardPage — the Workspace', () => {
     expect(screen.queryByRole('link', { name: /pending/i })).not.toBeInTheDocument();
   });
 
-  it('notes when nothing is waiting', () => {
+  it('notes when nothing is waiting', async () => {
     setState({
       summary: {
         ...SUMMARY,
@@ -190,7 +203,7 @@ describe('DashboardPage — the Workspace', () => {
         byStatus: SUMMARY.byStatus.map((entry) => ({ ...entry, count: 0 })),
       },
     });
-    renderPage();
+    await renderPage();
 
     expect(screen.getByText(/nothing is waiting/i)).toBeInTheDocument();
   });

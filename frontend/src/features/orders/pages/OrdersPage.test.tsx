@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, within, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import OrdersPage from './OrdersPage';
+import { ordersApi } from '../api/ordersApi';
 import { makeOrder } from '../../../test/fixtures';
 
 // The store is mocked so the test exercises the page's URL wiring without a
@@ -53,6 +54,18 @@ vi.mock('../../../app/providers/BusinessBrandingProvider', () => ({
     setVatRate: vi.fn(),
     setCurrencySymbol: vi.fn(),
   }),
+}));
+
+/*
+ * The calendar reads its own window from the API — a different question from the
+ * store's page — so the page test stubs the call rather than letting it reach
+ * `fetch`. Only the calendar branch touches it; the table's tests never do.
+ */
+vi.mock('../api/ordersApi', () => ({
+  ordersApi: {
+    calendar: vi.fn(),
+    get: vi.fn(),
+  },
 }));
 
 function renderAt(path: string, state?: Record<string, unknown>) {
@@ -194,5 +207,75 @@ describe('OrdersPage — the archive square takes ticked jobs off the board', ()
     // and the survivor is named by customer, the way the dialog named it.
     await waitFor(() => expect(h.archiveOrder).toHaveBeenCalledTimes(2));
     expect(await screen.findByText(/1 of 2 orders could not be archived: Ben Santos\. The rest were taken off the list/)).toBeTruthy();
+  });
+});
+
+/*
+ * The calendar, pinned at the page level.
+ *
+ * What lives here rather than in the component test is the URL wiring: the
+ * calendar is a SHAPE of the same list, so it is chosen and remembered the same
+ * way the status filter is — in the query string, not in component state. The
+ * grid's own behaviour (days, tones, paging) is covered in
+ * `OrdersCalendar.test.tsx`.
+ */
+describe('OrdersPage — the calendar view', () => {
+  const calendarAnswer = {
+    from: '2026-09-27',
+    to: '2026-11-07',
+    anchor: 'due' as const,
+    events: [],
+    undated: { count: 0, events: [] },
+  };
+
+  /** Renders the current query string, so a URL write can be read back. */
+  function UrlProbe() {
+    const location = useLocation();
+    return <p>the list is at {location.search}</p>;
+  }
+
+  it('draws the grid, not the table, when the URL asks for the calendar', async () => {
+    vi.mocked(ordersApi.calendar).mockResolvedValue(calendarAnswer);
+    renderAt('/orders?layout=month');
+
+    expect(await screen.findByRole('button', { name: 'Orders view' })).toHaveTextContent('Month View');
+    await waitFor(() => expect(document.querySelectorAll('[data-date]')).toHaveLength(42));
+    // The table's own header must be gone — two ways of drawing one list on
+    // screen at once would be a bug nobody could describe.
+    expect(screen.queryByText('Order ID')).not.toBeInTheDocument();
+  });
+
+  it('leaves the table exactly as it was when the URL says nothing', () => {
+    renderAt('/orders');
+
+    expect(screen.getByText('Order ID')).toBeInTheDocument();
+    expect(document.querySelectorAll('[data-date]')).toHaveLength(0);
+    expect(screen.getByRole('button', { name: 'Orders view' })).toHaveTextContent('List View');
+  });
+
+  it('falls back to the table on a shape this board cannot draw', () => {
+    // `image` is a real value of the shared vocabulary — the stock list's — and a
+    // stale bookmark carrying it must land somewhere usable.
+    renderAt('/orders?layout=image');
+
+    expect(screen.getByText('Order ID')).toBeInTheDocument();
+    expect(document.querySelectorAll('[data-date]')).toHaveLength(0);
+  });
+
+  it('writes the chosen shape into the URL', async () => {
+    vi.mocked(ordersApi.calendar).mockResolvedValue(calendarAnswer);
+    render(
+      <MemoryRouter initialEntries={['/orders']}>
+        <OrdersPage />
+        <UrlProbe />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Orders view' }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Month View' }));
+
+    // The URL is the one source of truth for what the board is drawn as, so the
+    // probe is the proof — not the component's own state.
+    expect(await screen.findByText(/the list is at/)).toHaveTextContent('layout=month');
   });
 });

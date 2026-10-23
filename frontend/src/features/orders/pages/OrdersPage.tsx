@@ -3,16 +3,21 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { ErrorState } from '../../../shared/components/feedback/ErrorState';
 import { TableSkeleton } from '../../../shared/components/feedback/TableSkeleton';
 import { InlineAlert } from '../../../shared/components/feedback/InlineAlert';
-import { DeleteConfirmModal, Pagination } from '../../../shared/components/ui';
+import { DeleteConfirmModal, Pagination, parseViewShape } from '../../../shared/components/ui';
 import { useRowSelection } from '../../../shared/hooks/useRowSelection';
 import { OrderDetailModal } from '../components/orders/OrderDetailModal';
 import { OrdersTable } from '../components/orders/OrdersTable';
+import { OrdersCalendar } from '../components/calendar/OrdersCalendar';
+import { ORDER_VIEW_SHAPES } from '../components/orders/ordersView';
 import { ArchivedRecordsTable } from '../components/orders/ArchivedRecordsTable';
 import { RetailSalesTable } from '../components/orders/RetailSalesTable';
 import { useOrderFilters } from '../hooks/useOrderFilters';
 import { useOrders } from '../../../app/stores/useOrderStore';
 import { useUrlFilter } from '../../../shared/hooks/useUrlFilter';
+import { ordersApi } from '../api/ordersApi';
+import { parseDateKey, toDateKey, today } from '../../../shared/lib/calendar';
 import type { Order, OrderStatus } from '../types';
+import type { OrderCalendarEvent } from '@printsync/shared-types';
 
 export default function Orders() {
   const { orders, total, page, limit, isLoading, error, refresh, goToPage, deleteOrder, archiveOrder, setFilters } = useOrders();
@@ -208,6 +213,22 @@ export default function Orders() {
     });
   };
 
+  /**
+   * Opening a job from the calendar.
+   *
+   * The calendar carries a slim projection — only the columns a grid draws — so
+   * the dialog's record has to be read before it can open. That is one request
+   * per click, which is the price of not fetching line items and payment sums for
+   * every cell on the screen.
+   */
+  const handleOpenCalendarEvent = async (event: OrderCalendarEvent) => {
+    try {
+      setSelectedOrder(await ordersApi.get(event.id));
+    } catch {
+      setStatusError('That order could not be opened. Please try again.');
+    }
+  };
+
   /*
    * Which list this page is showing.
    *
@@ -233,6 +254,28 @@ export default function Orders() {
    * actually on screen, in every one of their toolbars.
    */
   const isArchived = listView === 'archived';
+  /*
+   * How the Custom Orders list is DRAWN, which is a different question from which
+   * list is showing. `view` was already spent on the latter, so this axis gets its
+   * own param rather than overloading one: `/orders?view=custom&layout=month`.
+   *
+   * `parseViewShape` is given the set this page can actually draw, so a stale
+   * bookmark carrying `?layout=image` falls back to the table instead of handing
+   * the page a shape it has no renderer for.
+   */
+  const [layoutParam, setLayout] = useUrlFilter('layout', 'list');
+  const layout = parseViewShape(layoutParam, 'list', ORDER_VIEW_SHAPES);
+  const isCalendar = layout === 'month';
+  /*
+   * Which period the calendar is drawing, as a day inside it. The param is
+   * deleted when it points at today, so a plain `/orders?layout=month` always
+   * means "this month" and a shared link only carries a cursor when the reader
+   * actually moved.
+   */
+  const todayKey = toDateKey(today());
+  const [cursorParam, setCursorParam] = useUrlFilter('cursor', todayKey);
+  const cursor = parseDateKey(cursorParam ?? '') ?? today();
+  const handleCursorChange = (date: Date) => setCursorParam(toDateKey(date));
   /*
    * What the switch should report. Derived rather than passing `listView` straight
    * through, because that is `string | null` — the URL can carry no `view` at all,
@@ -294,14 +337,37 @@ export default function Orders() {
         <>
           {statusMessage && <InlineAlert message={statusMessage} onDismiss={dismissStatusMessage} />}
 
-          {/* 6 data columns — Order ID through Balance — plus the select column. */}
           {/*
+            The calendar is a second way to draw the SAME list, so it sits in the
+            same place and keeps the same switch. It owns its own read (a date
+            window, not a page) and therefore its own loading and error states —
+            the store's `orders` below belong to the table and are not consulted
+            here.
+          */}
+          {isCalendar ? (
+            <OrdersCalendar
+              layout="month"
+              onLayoutChange={setLayout}
+              listView={activeView}
+              onListViewChange={setListView}
+              cursor={cursor}
+              onCursorChange={handleCursorChange}
+              // The anchor toggle lands with the week view; until then the board
+              // is plotted by promise date, which is what a production calendar
+              // is for.
+              anchor="due"
+              status={statusFilter === 'All' ? undefined : statusFilter}
+              unpaid={isUnpaidFilter}
+              onOpenEvent={handleOpenCalendarEvent}
+            />
+          ) : /* 6 data columns — Order ID through Balance — plus the select column. */
+          /*
             The skeleton is for the first paint only. `isLoading` is also what
             `refresh()` sets, so this used to blank the status chips, the date
             range and the order-detail dialog along with the rows on every
             refresh. With rows already on screen the list dims instead.
-          */}
-          {isLoading && orders.length === 0 ? (
+          */
+          isLoading && orders.length === 0 ? (
             <TableSkeleton columns={6} className="min-h-64" />
           ) : error && orders.length === 0 ? (
             <ErrorState message={error} onRetry={refresh} className="min-h-64" />
@@ -319,6 +385,8 @@ export default function Orders() {
                 orders={filteredOrders}
                 listView={activeView}
                 onListViewChange={setListView}
+                layout={layout}
+                onLayoutChange={setLayout}
                 searchTerm={searchTerm}
                 onSearchTermChange={setSearchTerm}
                 statusFilter={statusFilter}
