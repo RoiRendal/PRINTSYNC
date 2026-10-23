@@ -804,6 +804,22 @@ function mapUpdateFailure(error: { message?: string; details?: string | null } |
 const EDITABLE_STATUS: OrderStatus = 'Pending';
 
 /**
+ * The **columns** a job's schedule is made of, and they are not content.
+ *
+ * Named as the database spells them, because the set is compared against the keys
+ * of the `updates` map below — which is built in column names, not the API's.
+ *
+ * A promise date says WHEN the customer comes back, not what the job is. It is
+ * movable at every phase — see the gate in `updateOrder` for why that matters,
+ * and for the one rule that keeps it honest: a request that carries any other
+ * field is still a content request, and still frozen past `Pending`.
+ *
+ * This list is deliberately short. A column earns its place here only when
+ * moving it cannot change what the floor builds or what the customer pays.
+ */
+const SCHEDULING_FIELDS: readonly string[] = ['due_date'];
+
+/**
  * Refused because the job has left the only editable phase.
  *
  * A 409 rather than a 403: nothing is forbidden about the caller — the request
@@ -891,16 +907,32 @@ export async function updateOrder(
   // RPC, so the only way to change it is the line-item path, which rewrites them.
 
   /*
-   * Anything other than the status is a content edit, and content is frozen once
-   * the job has left `Pending`.
+   * A **SCHEDULING** edit, and it is deliberately not a content edit.
    *
-   * The phase gate is a PREDICATE on the compare-and-swap rather than a separate
-   * read, so the check and the write are one statement with no window between
-   * them. A status-only update is deliberately left unconstrained: that is how the
-   * production board moves a job, and it has to keep working at every phase —
-   * which is exactly why a blanket "no updates past Pending" would be wrong.
+   * Approved by the Boss on 2026-10-23, for the calendar view: a job's promise
+   * date has to be movable after the floor has started on it, because the jobs a
+   * shop needs to push back are exactly the ones already in production. Locking
+   * it behind `Pending` would have made the calendar's headline interaction dead
+   * on the whole of the board that matters.
+   *
+   * The distinction is about what the edit MEANS, not what it touches. Moving a
+   * promise date does not re-price the job, does not re-reserve stock and does not
+   * change what the floor prints — it changes when the customer is told to come
+   * back. That is a schedule. `customer`, `amount`, `notes`, `is_custom` and the
+   * line items are content: they describe what the job IS, and the floor is
+   * already working to them.
+   *
+   * So `{ dueDate }` passes at every phase, and `{ dueDate, notes }` still does
+   * not — one field of content re-freezes the whole write, because a request that
+   * carries content is a content request.
+   *
+   * ⚠ The line-item path (`replace_order_with_items`, above) keeps its own gate
+   * unchanged. That path re-prices the order and re-reserves stock, so it is
+   * content by any reading, even when the caller's only change is a date.
    */
-  const editsContent = Object.keys(updates).some((key) => key !== 'status');
+  const editsContent = Object.keys(updates).some(
+    (key) => key !== 'status' && !SCHEDULING_FIELDS.includes(key),
+  );
 
   /*
    * A compare-and-swap rather than a plain update: carrying the loaded version in
