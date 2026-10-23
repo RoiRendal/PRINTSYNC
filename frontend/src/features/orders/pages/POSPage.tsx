@@ -381,6 +381,7 @@ export default function POS() {
             isSubmitting={checkout.isSubmitting}
             checkoutError={checkout.checkoutError}
             posMode={posMode}
+            isEditing={editingOrderId !== null}
             cart={cart}
             totals={totals}
             paymentMethod={checkout.paymentMethod}

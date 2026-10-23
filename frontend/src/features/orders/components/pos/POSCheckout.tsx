@@ -86,6 +86,18 @@ interface POSCheckoutProps {
   isSubmitting: boolean;
   checkoutError: CheckoutError | null;
   posMode: 'retail' | 'custom';
+  /**
+   * `true` when the till was opened to change an order that already exists
+   * rather than to write a new one.
+   *
+   * The cart already says "Update Order" in this state, so the panel it hands
+   * over to has to say the same thing: a confirm button reading "Create Order"
+   * over an order that is being edited invites the cashier to expect a second
+   * job in the pipeline, and a "Order Created" heading after the save says one
+   * was made. Both labels are the same fact — this is an edit — so they are
+   * driven by the one flag.
+   */
+  isEditing?: boolean;
   cart: CartItem[];
   totals: CartTotals;
   paymentMethod: 'Cash' | 'Card';
@@ -120,6 +132,7 @@ export function POSCheckout({
   isSubmitting,
   checkoutError,
   posMode,
+  isEditing = false,
   cart,
   totals,
   paymentMethod,
@@ -185,10 +198,18 @@ export function POSCheckout({
             </span>
             <div>
               <h4 className="text-lg font-semibold text-ink-gray-8">
-                {posMode === 'retail' ? 'Transaction Successful' : 'Order Created'}
+                {posMode === 'retail'
+                  ? 'Transaction Successful'
+                  : isEditing
+                    ? 'Order Updated'
+                    : 'Order Created'}
               </h4>
               <p className="text-xs text-ink-gray-6">
-                {posMode === 'retail' ? 'Inventory updated and record saved.' : 'Custom job entered into production pipeline.'}
+                {posMode === 'retail'
+                  ? 'Inventory updated and record saved.'
+                  : isEditing
+                    ? 'Changes saved to this order.'
+                    : 'Custom job entered into production pipeline.'}
               </p>
               {recovered && (
                 <p className="mt-3 rounded-[var(--radius-card)] border bg-[var(--color-surface-gray-3)] px-3 py-2 text-2xs font-semibold leading-relaxed text-surface-gray-10 dark:text-app-accent-soft">
@@ -373,7 +394,13 @@ export function POSCheckout({
               disabled={remaining > 0}
               onClick={onConfirm}
             >
-              {isSubmitting ? 'Processing…' : posMode === 'retail' ? 'Confirm & Pay' : 'Create Order'}
+              {isSubmitting
+                ? 'Processing…'
+                : posMode === 'retail'
+                  ? 'Confirm & Pay'
+                  : isEditing
+                    ? 'Update Order'
+                    : 'Create Order'}
             </Button>
           </div>
         </div>
