@@ -685,6 +685,20 @@ export interface OrderCalendarQuery {
   anchor: OrderCalendarAnchor;
   status?: OrderStatus | undefined;
   unpaid?: boolean | undefined;
+  /*
+   * The same three scheduling filters the list takes (2026-10-24).
+   *
+   * The calendar is a second drawing of the same board, so a filter set on one
+   * view must mean the same thing on the other — otherwise switching views
+   * silently changes what you are looking at, which is the defect this whole
+   * campaign exists to remove.
+   *
+   * `dueToday` and `overdue` both imply "open only", exactly as they do on the
+   * list: a job promised yesterday and collected yesterday is not late.
+   */
+  dueToday?: boolean | undefined;
+  overdue?: boolean | undefined;
+  openOnly?: boolean | undefined;
 }
 
 /**
@@ -735,6 +749,21 @@ export async function listOrderCalendar(
   if (branchId) windowQuery = windowQuery.eq('branch_id', branchId);
   windowQuery = windowQuery.is('archived_at', null);
   if (query.status) windowQuery = windowQuery.eq('status', query.status);
+  /*
+   * The dashboard's three scheduling filters, on the calendar's copy of the board.
+   *
+   * The `open` predicate rides along with either date filter — overdue is a
+   * property of unfinished work — and the date comes from the shop's clock, never
+   * from the grid the browser drew.
+   */
+  if (query.openOnly === true || query.dueToday === true || query.overdue === true) {
+    windowQuery = windowQuery.not('status', 'in', '("Completed","Delivered")');
+  }
+  if (query.dueToday === true || query.overdue === true) {
+    const today = shopToday(timeZone);
+    if (query.dueToday === true) windowQuery = windowQuery.eq('due_date', today);
+    if (query.overdue === true) windowQuery = windowQuery.lt('due_date', today);
+  }
   windowQuery =
     query.anchor === 'due'
       ? windowQuery.gte('due_date', query.from).lte('due_date', query.to)
@@ -760,6 +789,22 @@ export async function listOrderCalendar(
     /*
      * Every order has the day it was taken, so a calendar plotted by that day has
      * no invisible tail. Reporting a count here would be inventing a problem.
+     */
+    return {
+      from: query.from,
+      to: query.to,
+      anchor: query.anchor,
+      events: events.map((row) => toCalendarEvent(row, timeZone)),
+      undated: { count: 0, events: [] },
+    };
+  }
+
+  if (query.dueToday === true || query.overdue === true) {
+    /*
+     * A date filter excludes every job that has no date — by definition — so the
+     * preview that exists to surface exactly those jobs has nothing left to show.
+     * Running the query anyway would return rows the filter has just excluded, and
+     * the calendar would report "12 undated" under a "Due today" heading.
      */
     return {
       from: query.from,

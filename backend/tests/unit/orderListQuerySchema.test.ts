@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { listOrdersQuerySchema } from '../../src/routes/orders.routes.js';
+import { calendarQuerySchema, listOrdersQuerySchema } from '../../src/routes/orders.routes.js';
 
 /**
  * The board's query string, as a wire contract.
@@ -50,5 +50,37 @@ describe('listOrdersQuerySchema', () => {
     assert.equal(parsed.success && parsed.data.due, undefined);
     assert.equal(parsed.success && parsed.data.overdue, undefined);
     assert.equal(parsed.success && parsed.data.open, undefined);
+  });
+});
+
+/**
+ * The calendar's query string. It is a second drawing of the same board, so it
+ * takes the same three scheduling filters — a parameter accepted by one view and
+ * ignored by the other is exactly the defect this whole shape exists to remove.
+ */
+describe('calendarQuerySchema', () => {
+  const window = { from: '2026-10-01', to: '2026-10-31' };
+
+  it('accepts each scheduling filter alongside the window', () => {
+    for (const extra of [{ due: 'today' }, { overdue: 'true' }, { open: 'true' }]) {
+      assert.equal(calendarQuerySchema.safeParse({ ...window, ...extra }).success, true, JSON.stringify(extra));
+    }
+  });
+
+  it('refuses the same near-misses the list refuses', () => {
+    assert.equal(calendarQuerySchema.safeParse({ ...window, due: 'yesterday' }).success, false);
+    assert.equal(calendarQuerySchema.safeParse({ ...window, overdue: 'false' }).success, false);
+    assert.equal(calendarQuerySchema.safeParse({ ...window, open: '1' }).success, false);
+  });
+
+  it('refuses due-today together with overdue, with the same sentence', () => {
+    const list = listOrdersQuerySchema.safeParse({ due: 'today', overdue: 'true' });
+    const calendar = calendarQuerySchema.safeParse({ ...window, due: 'today', overdue: 'true' });
+    assert.equal(calendar.success, false);
+    // One predicate, one message: the two views must not explain the same mistake
+    // differently.
+    const messages = (result: { success: boolean; error?: { issues: Array<{ message: string }> } }) =>
+      result.success ? [] : (result.error?.issues ?? []).map((issue) => issue.message);
+    assert.deepEqual(messages(calendar), messages(list));
   });
 });

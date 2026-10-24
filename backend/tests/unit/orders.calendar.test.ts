@@ -9,7 +9,7 @@ import {
   UNDATED_PREVIEW_LIMIT,
 } from '../../src/modules/orders/orders.service.js';
 import { calendarQuerySchema, ordersRouter } from '../../src/routes/orders.routes.js';
-import { resetShopTimeZoneCache } from '../../src/shared/shopClock.js';
+import { resetShopTimeZoneCache, shopToday } from '../../src/shared/shopClock.js';
 import { assertAppError } from './helpers/assertAppError.js';
 import { createFakeSupabase, type FakeCall } from './helpers/fakeSupabase.js';
 
@@ -26,6 +26,9 @@ import { createFakeSupabase, type FakeCall } from './helpers/fakeSupabase.js';
 
 const BRANCH = 'branch-balayan';
 const SHOP_TZ = 'Asia/Manila';
+
+/** One visible month, so the scheduling-filter tests can vary only their own flag. */
+const WINDOW = { from: '2026-10-25', to: '2026-12-05', anchor: 'due' } as const;
 
 /** One `orders` row, as PostgREST hands it back. */
 function row(overrides: Record<string, unknown> = {}): Record<string, unknown> {
@@ -130,6 +133,79 @@ describe('listOrderCalendar — the window', () => {
     // not drop its own predicates.
     assert.ok(undated.some((filter) => filter.method === 'is' && filter.args[0] === 'due_date'));
     assert.ok(undated.some((filter) => filter.method === 'is' && filter.args[0] === 'archived_at'));
+  });
+
+  /*
+   * The dashboard's three scheduling filters, on the calendar's copy of the board.
+   *
+   * The calendar is a second drawing of the same list, so these must mean exactly
+   * what they mean there — including that a date filter implies "open only".
+   */
+  describe('the scheduling filters', () => {
+    it('?open=true excludes the two finished phases and nothing about dates', async () => {
+      const fake = setup();
+      fake.queueTable('orders', { data: [row()] }, { data: [] });
+
+      await listOrderCalendar(fake.client, { ...WINDOW, openOnly: true }, BRANCH);
+
+      const filters = filtersOf(fake);
+      assert.ok(filters.some((f) => f.method === 'not' && f.args[0] === 'status'));
+      // "Open" says nothing about when the work is promised.
+      assert.deepEqual(
+        filters.filter((f) => f.method === 'eq' && f.args[0] === 'due_date'),
+        [],
+      );
+    });
+
+    it('?due=today compares against the shop day, and implies open-only', async () => {
+      const fake = setup();
+      fake.queueTable('orders', { data: [row()] }, { data: [] });
+
+      await listOrderCalendar(fake.client, { ...WINDOW, dueToday: true }, BRANCH);
+
+      const filters = filtersOf(fake);
+      // The tile counts `dueToday` over open work, so the calendar must too.
+      assert.ok(filters.some((f) => f.method === 'not' && f.args[0] === 'status'));
+      assert.ok(filters.some((f) => f.method === 'eq' && f.args[0] === 'due_date' && f.args[1] === shopToday(SHOP_TZ)));
+    });
+
+    it('?overdue=true compares strictly before the shop day', async () => {
+      const fake = setup();
+      fake.queueTable('orders', { data: [row()] }, { data: [] });
+
+      await listOrderCalendar(fake.client, { ...WINDOW, overdue: true }, BRANCH);
+
+      const filters = filtersOf(fake);
+      assert.ok(filters.some((f) => f.method === 'not' && f.args[0] === 'status'));
+      assert.ok(filters.some((f) => f.method === 'lt' && f.args[0] === 'due_date' && f.args[1] === shopToday(SHOP_TZ)));
+    });
+
+    it('applies no schedule predicate when none is asked for', async () => {
+      const fake = setup();
+      fake.queueTable('orders', { data: [row()] }, { data: [] });
+
+      await listOrderCalendar(fake.client, WINDOW, BRANCH);
+
+      const filters = filtersOf(fake);
+      assert.deepEqual(filters.filter((f) => f.method === 'not'), []);
+      assert.deepEqual(filters.filter((f) => f.method === 'lt' && f.args[0] === 'due_date'), []);
+    });
+
+    it('skips the undated preview entirely under a date filter', async () => {
+      /*
+       * A date filter excludes every job that has no date, by definition — so the
+       * preview that exists to surface exactly those jobs has nothing to show, and
+       * running it would report "12 undated" under a "Due today" heading.
+       */
+      const fake = setup();
+      fake.queueTable('orders', { data: [row()] });
+
+      const result = await listOrderCalendar(fake.client, { ...WINDOW, overdue: true }, BRANCH);
+
+      const ordersReads = fake.calls.filter((call) => call.target === 'orders');
+      assert.equal(ordersReads.length, 1, 'only the window query should run');
+      assert.deepEqual(result.undated, { count: 0, events: [] });
+    });
   });
 
   it('windows created_at in the SHOP zone, not UTC, when the anchor is the order date', async () => {
