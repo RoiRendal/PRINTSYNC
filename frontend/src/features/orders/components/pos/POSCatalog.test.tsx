@@ -66,6 +66,75 @@ function renderCatalog(props: Partial<React.ComponentProps<typeof POSCatalog>> =
 
 const categoryFilter = () => screen.getByRole('combobox', { name: 'Filter by category' });
 
+/*
+ * The tiles fill the panel they sit in.
+ *
+ * jsdom does not lay out, so the height itself is proven in the browser pass —
+ * what is pinned here is the contract that produces it, because every part of it
+ * is a class that looks harmless to delete:
+ *
+ *   - `auto-rows-fr` on the grid, or the rows keep their content height and the
+ *     panel shows dead space under the last row (measured: ~560px at a
+ *     3200×1800 viewport, which is a 1080-tall window at 60% zoom);
+ *   - `min-h-full` on the grid, or the rows have nothing to share when the
+ *     catalogue is shorter than the panel;
+ *   - `flex-1` on the photo box, or the spare height lands under the price
+ *     instead of in the picture, and the tile grows a gap rather than a photo.
+ *
+ * The tile also has a ceiling. Without it a shop with three items on a tall
+ * screen gets three 1500px tiles, because equal rows divide the panel by the
+ * number of rows and three is a very small number.
+ */
+describe('POSCatalog — the tiles fill the panel', () => {
+  const grid = () => screen.getByRole('button', { name: /material/i }).parentElement!;
+  const photoBox = () => screen.getByRole('button', { name: /material/i }).firstElementChild!;
+
+  it('gives the rows the panel\u2019s height instead of their own', () => {
+    renderCatalog();
+    expect(grid().className).toContain('auto-rows-fr');
+    expect(grid().className).toContain('min-h-full');
+  });
+
+  it('puts the spare height in the photo, not under the price', () => {
+    renderCatalog();
+    expect(photoBox().className).toContain('flex-1');
+    /* A fixed height here would defeat `flex-1`: the box would stop growing. */
+    expect(photoBox().className).toContain('min-h-[7rem]');
+    expect(photoBox().className).not.toMatch(/\bh-28\b/);
+  });
+
+  it('caps how far one row can stretch', () => {
+    renderCatalog();
+    expect(screen.getByRole('button', { name: /material/i }).className).toContain('max-h-[26rem]');
+  });
+
+  it('keeps the loading form on the same track and the same silhouette', () => {
+    const { unmount } = render(
+      <POSCatalog
+        inventory={[]}
+        filteredProducts={[]}
+        categories={[ALL_CATEGORIES]}
+        searchTerm=""
+        activeCategory={ALL_CATEGORIES}
+        currencySymbol="\u20b1"
+        posMode="retail"
+        view="image"
+        isLoading
+        onSearchChange={vi.fn()}
+        onCategoryChange={vi.fn()}
+        onAddToCart={vi.fn()}
+        onSelectMode={vi.fn()}
+        onViewChange={vi.fn()}
+      />,
+    );
+    const placeholderGrid = screen.getByRole('status', { name: 'Loading catalog items' });
+    expect(placeholderGrid.className).toContain('auto-rows-fr');
+    expect(placeholderGrid.className).toContain('min-h-full');
+    unmount();
+    cleanup();
+  });
+});
+
 describe('POSCatalog — the category dropdown', () => {
   it('lists every category the page passed, the sentinel first and worded', () => {
     renderCatalog();

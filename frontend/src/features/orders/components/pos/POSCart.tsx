@@ -302,8 +302,17 @@ export function POSCart({
            * to do and what the two modes are; the toolbar above already carries
            * Retail / Custom, and the totals below already read zero. A picture
            * of an empty tray said nothing the sentence does not.
+           *
+           * Centred in the list area rather than pinned under the header. The
+           * panel is as tall as the till, and the till is as tall as the window
+           * — on a tall screen that left the sentence alone at the top of
+           * ~1400px of nothing, which is what made the cart look "stretched"
+           * when zoomed out. The list itself is untouched: this only says where
+           * the message sits while there is no list.
            */
-          <EmptyState title="No items in cart." className="py-10" />
+          <div className="flex h-full items-center justify-center">
+            <EmptyState title="No items in cart." className="py-10" />
+          </div>
         ) : (
           cart.map((item, idx) => (
             <div key={`${item.id}-${idx}`} className="rounded-[var(--radius-card)] border p-2.5">

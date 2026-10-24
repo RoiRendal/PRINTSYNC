@@ -14,8 +14,25 @@ import type { RefObject } from 'react';
  * The tiles' track, named once so the loading form and the real grid cannot
  * drift into different column counts — a placeholder built from its own copy
  * of the breakpoints loads into a different grid the moment either one moves.
+ *
+ * `auto-rows-fr` is what stops the panel from showing dead space. The till fills
+ * whatever height the shell leaves it, but a tile is a fixed height, so a
+ * catalogue that fits the panel leaves the rest of the panel empty — measured at
+ * a 3200×1800 viewport (a 1080-tall window at 60% zoom): the panel is 1680px and
+ * the grid is still 1018px, i.e. ~560px of nothing under the last row. The till
+ * looked "stretched" when zoomed out, and that was why.
+ *
+ * Equal rows plus `min-h-full` on the grid make the rows share the panel's
+ * height instead, so the grid is never shorter than the space it sits in and
+ * never shorter than its own content. Because the panel is viewport-sized and
+ * the tiles now scale with it, the till renders at the same physical size at
+ * 100% and at 60% — which is the whole point.
+ *
+ * The extra height goes into each tile's PHOTO (`flex-1` on the image box), not
+ * into the gaps, so a taller panel means bigger product shots rather than more
+ * air between the same ones.
  */
-const CATALOG_GRID_CLASS = 'grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5';
+const CATALOG_GRID_CLASS = 'grid auto-rows-fr grid-cols-2 gap-3 min-h-full lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5';
 
 /** How many placeholder tiles the loading form shows — roughly one screenful. */
 const CATALOG_SKELETON_COUNT = 10;
@@ -51,8 +68,13 @@ function CatalogTilesSkeleton() {
   return (
     <div className={CATALOG_GRID_CLASS} role="status" aria-busy="true" aria-label="Loading catalog items">
       {Array.from({ length: CATALOG_SKELETON_COUNT }, (_, index) => (
-        <div key={index} className="flex flex-col rounded-[var(--radius-card)] border p-2">
-          <Skeleton className="mb-2 h-28 w-full rounded-[0.65rem] xl:h-32" />
+        <div key={index} className="flex max-h-[26rem] flex-col rounded-[var(--radius-card)] border p-2">
+          {/* Mirrors the real tile exactly: the photo box is the part that
+              grows (`flex-1` above the same floor), the two text bars sit at
+              the bottom, and the tile carries the same ceiling. A placeholder
+              that kept a fixed `h-28` here would sit in a stretched row with
+              the slack under it, and the real tiles would land elsewhere. */}
+          <Skeleton className="mb-2 min-h-[7rem] w-full flex-1 rounded-[0.65rem] xl:min-h-[8rem]" />
           <Skeleton className="h-3 w-3/4" />
           <Skeleton className="mt-2 h-3 w-1/3" />
         </div>
@@ -100,11 +122,22 @@ function CatalogTiles({ products, currencySymbol, onAddToCart }: CatalogShapePro
           onClick={() => onAddToCart(product)}
           disabled={product.stock <= 0}
           className={cn(
-            'group flex cursor-pointer flex-col rounded-[var(--radius-card)] border p-2 text-left hover:border-[var(--color-outline-gray-5)]',
+            /* The ceiling on how far a row may stretch. With a normal catalogue
+               the rows are ~300px and this never binds; it exists for the shop
+               that has three items and a tall screen, where equal rows would
+               otherwise make each tile 1500px tall. The floor is the row's own
+               content, so a tile is never shorter than it has always been. */
+            'group flex max-h-[26rem] cursor-pointer flex-col rounded-[var(--radius-card)] border p-2 text-left hover:border-[var(--color-outline-gray-5)]',
             product.stock <= 0 && 'cursor-not-allowed opacity-50 grayscale',
           )}
         >
-          <div className="relative mb-2 flex h-28 items-center justify-center overflow-hidden rounded-[0.65rem] border bg-[var(--color-surface-gray-2)] dark:bg-[var(--color-surface-gray-2)] xl:h-32">
+          {/*
+            `flex-1` is where the row's spare height goes — the photo grows and
+            the name and price stay put at the bottom. `min-h-[7rem]` (8rem at
+            xl) is the old fixed `h-28` / `h-32` kept as a FLOOR, so a tile is
+            never shorter than it has always been.
+          */}
+          <div className="relative mb-2 flex min-h-[7rem] flex-1 items-center justify-center overflow-hidden rounded-[0.65rem] border bg-[var(--color-surface-gray-2)] dark:bg-[var(--color-surface-gray-2)] xl:min-h-[8rem]">
             {product.imageUrl ? (
               <img src={product.imageUrl} alt={product.name} className="h-full w-full object-cover" />
             ) : (
