@@ -282,6 +282,92 @@ describe('OrdersCalendar — paging', () => {
   });
 });
 
+/*
+ * Jumping to a month that is not one arrow away.
+ *
+ * The arrows are right for reading forwards and useless for getting to a job
+ * promised in March: from October that was five presses and a good memory. The
+ * title is the trigger now, and what is pinned here is only what a reader would
+ * notice — that it opens, that picking a month moves the calendar there, that the
+ * year can be stepped without a second grid, and that the month already on screen
+ * says so.
+ *
+ * The picker is a dialog rather than a popover on the title (ERPNext hangs an
+ * air-datepicker there), because the app has no generic popover primitive and
+ * `Modal` already owns focus, Escape and the scrim. Its placement is the part
+ * jsdom cannot verify, which is one more reason not to hand-roll it.
+ */
+describe('OrdersCalendar — jumping to a month', () => {
+  /** The title, which is the picker's trigger. */
+  const trigger = () => screen.getByRole('button', { name: /jump to a month/i });
+
+  it('opens a picker from the title, listing a year of months', async () => {
+    vi.mocked(ordersApi.calendar).mockResolvedValue(answer());
+    renderCalendar();
+
+    fireEvent.click(trigger());
+
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('Jump to a month')).toBeInTheDocument();
+    // Twelve, not eleven or thirteen: the year stepper moves the set, it does not
+    // change its size.
+    expect(within(dialog).getAllByRole('button', { name: /^[A-Z][a-z]+ 2026$/ })).toHaveLength(12);
+  });
+
+  it('moves the calendar to the month that was picked, and closes', async () => {
+    vi.mocked(ordersApi.calendar).mockResolvedValue(answer());
+    const { props } = renderCalendar();
+
+    fireEvent.click(trigger());
+    fireEvent.click(screen.getByRole('button', { name: 'March 2026' }));
+
+    // The 1st, so the cursor names a day inside the month and the grid follows.
+    expect(props.onCursorChange).toHaveBeenCalledWith(new Date(2026, 2, 1));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('steps a year at a time rather than paging twelve months', async () => {
+    vi.mocked(ordersApi.calendar).mockResolvedValue(answer());
+    const { props } = renderCalendar();
+
+    fireEvent.click(trigger());
+    fireEvent.click(screen.getByRole('button', { name: 'Next year' }));
+    fireEvent.click(screen.getByRole('button', { name: 'March 2027' }));
+
+    expect(props.onCursorChange).toHaveBeenCalledWith(new Date(2027, 2, 1));
+  });
+
+  it('marks the month already on screen, and picking it moves nothing', async () => {
+    vi.mocked(ordersApi.calendar).mockResolvedValue(answer());
+    const { props } = renderCalendar();
+
+    fireEvent.click(trigger());
+
+    const current = screen.getByRole('button', { name: 'October 2026' });
+    expect(current).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByRole('button', { name: 'September 2026' })).not.toHaveAttribute(
+      'aria-current',
+    );
+
+    // The period on screen already — not a jump, and not worth a URL param.
+    fireEvent.click(current);
+    expect(props.onCursorChange).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('is offered on the week too', async () => {
+    // The same trigger, and the same landing: the week containing the 1st, which
+    // the week's own title then states outright.
+    vi.mocked(ordersApi.calendar).mockResolvedValue(answer());
+    const { props } = renderCalendar({ layout: 'week' });
+
+    fireEvent.click(trigger());
+    fireEvent.click(screen.getByRole('button', { name: 'March 2026' }));
+
+    expect(props.onCursorChange).toHaveBeenCalledWith(new Date(2026, 2, 1));
+  });
+});
+
 describe('OrdersCalendar — the undated tail', () => {
   it('says how many jobs the grid cannot place', async () => {
     vi.mocked(ordersApi.calendar).mockResolvedValue(
