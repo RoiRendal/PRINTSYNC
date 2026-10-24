@@ -2,7 +2,22 @@ import { forwardRef } from 'react';
 import type { HTMLAttributes } from 'react';
 import { cn } from '../../lib/cn';
 
-export type BadgeVariant = 'neutral' | 'accent' | 'green' | 'red' | 'orange' | 'purple' | 'gray';
+export type BadgeVariant =
+  | 'neutral'
+  | 'accent'
+  | 'green'
+  | 'red'
+  | 'orange'
+  | 'purple'
+  | 'gray'
+  /*
+   * `blue` and `teal` were added on 2026-10-24 for the orders calendar's
+   * phase-by-colour rule, which requires six phases in six distinct families. The
+   * existing five colour variants could not cover six, and inventing a hex at the
+   * call site is exactly what this vocabulary exists to prevent.
+   */
+  | 'blue'
+  | 'teal';
 export type BadgeSize = 'sm' | 'md';
 
 export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
@@ -25,6 +40,8 @@ const variantClasses: Record<BadgeVariant, string> = {
   red: 'border-[var(--color-outline-gray-1)] bg-[var(--color-surface-red-2)] text-ink-red-8',
   orange: 'border-[var(--color-outline-gray-1)] bg-[var(--color-surface-orange-2)] text-ink-orange-8',
   purple: 'border-[var(--color-outline-gray-1)] bg-[var(--color-surface-purple-2)] text-ink-purple-7',
+  blue: 'border-[var(--color-outline-gray-1)] bg-[var(--color-surface-blue-2)] text-ink-blue-8',
+  teal: 'border-[var(--color-outline-gray-1)] bg-[var(--color-surface-teal-2)] text-ink-teal-8',
   /* The dark text is a step lighter than the other gray text in the app: the old
      value measured 4.23:1 on this fill, under the floor for 9px type. */
   gray: 'border-[var(--color-outline-gray-1)] bg-[var(--app-tint-gray)] text-ink-gray-6',
@@ -60,17 +77,23 @@ export const Badge = forwardRef<HTMLSpanElement, BadgeProps>(({ className, varia
 Badge.displayName = 'Badge';
 
 /*
-  There is deliberately NO `getStatusBadgeVariant` any more.
+  There is still no `getStatusBadgeVariant` here — but the reason has changed, and
+  the old reason is worth keeping because it was reversed rather than forgotten.
 
-  It mapped an order's work phase to a colour — green for Ready / Completed /
-  Delivered, orange for Pending — and it fed every surface that showed a phase.
-  The manager's professor asked for those hues to go: "the text itself should be
-  enough to tell the user the work phase." Once that is the rule, the mapping has
-  ONE possible answer for every phase, so it was deleted rather than left as a
-  colour waiting to be used — the same reasoning that keeps a `tone` prop off
-  `StatTile`.
+  From 2026-10-04 this file carried a status-to-colour helper (green for Ready /
+  Completed / Delivered, orange for Pending) and it fed every surface that showed a
+  phase. The manager's professor asked for those hues to go — "the text itself
+  should be enough to tell the user the work phase" — so the helper was deleted and
+  a phase became a WORD.
 
-  A phase is a WORD. If a status ever genuinely needs a colour, that is a
-  decision to make explicitly at the call site, not one a helper makes on the
-  reader's behalf.
+  **On 2026-10-24 the manager retracted that rule** and asked for colour back, with a
+  condition that is stricter than the original: *every* phase gets a *different*
+  colour. That is a domain decision, so it does not live here. It lives in
+  `features/orders/utils/phaseTone.ts`, which maps all six phases to six distinct
+  families from this vocabulary and is the only place that may.
+
+  What this file still refuses is a helper that guesses: a phase's colour is a
+  product decision with six answers, not a fallback expression. If another entity
+  ever needs its own colour rule, it gets its own table beside its own domain — not
+  a `default:` branch here that quietly paints everything blue.
 */

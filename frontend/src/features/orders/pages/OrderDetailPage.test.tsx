@@ -229,24 +229,54 @@ describe('OrderDetailPage — the address is the record', () => {
   });
 });
 
-describe('OrderDetailPage — the phase carries no colour', () => {
-  const PHASES: Order['status'][] = [
-    'Pending',
-    'In Production',
-    'Designing',
-    'Ready for Pickup',
-    'Delivered',
-    'Completed',
+/*
+ * Every phase wears its own colour — retracted and re-decided on 2026-10-24.
+ *
+ * This suite used to pin the opposite: from 2026-10-04 a work phase carried no
+ * hue at all, because the manager's professor wanted the words alone to name it.
+ * The manager reversed that on 2026-10-24 and asked for colour back on a stricter
+ * condition — no two phases may share one — so the expectation is now the six
+ * pairs below. They are written out rather than imported from the mapping: a test
+ * that reads the table it is testing agrees with any table, including a wrong one.
+ */
+describe('OrderDetailPage — every phase wears its own colour', () => {
+  const EXPECTED: ReadonlyArray<[Order['status'], string]> = [
+    ['Pending', 'gray'],
+    ['In Production', 'orange'],
+    ['Designing', 'purple'],
+    ['Ready for Pickup', 'blue'],
+    ['Delivered', 'teal'],
+    ['Completed', 'green'],
   ];
-  const HUE = /green|red|orange|purple|amber|violet|yellow/;
 
-  it.each<Order['status']>(PHASES)('draws %s with no hue at all', async (status) => {
+  /**
+   * The family a badge actually wears.
+   *
+   * Not the first hue in the class string: every `Badge` carries
+   * `border-[var(--color-outline-gray-1)]`, so a naive match reads "gray" off the
+   * border of all six and the test passes while proving nothing.
+   */
+  const toneOf = (className: string): string | undefined => {
+    const match = /--color-surface-([a-z]+)-\d|text-ink-([a-z]+)-\d/.exec(className);
+    return match?.[1] ?? match?.[2];
+  };
+
+  it.each(EXPECTED)('draws %s in %s', async (status, family) => {
     h.refreshOrder.mockResolvedValue({ ...ORDER, status });
     renderPage();
 
     await screen.findByRole('heading', { name: 'Juan dela Cruz' });
-    for (const chip of screen.getAllByText(status)) {
-      expect(chip.className).not.toMatch(HUE);
+    /*
+     * Scoped to the phase pill, not every element carrying the word: the page also
+     * names phases in muted text (the card's own furniture), and those are not the
+     * coloured badge this suite is about.
+     */
+    const chips = screen
+      .getAllByText(status)
+      .filter((chip) => chip.className.includes('radius-pill'));
+    expect(chips.length).toBeGreaterThan(0);
+    for (const chip of chips) {
+      expect(toneOf(chip.className), `${status} should be ${family}`).toBe(family);
     }
   });
 });

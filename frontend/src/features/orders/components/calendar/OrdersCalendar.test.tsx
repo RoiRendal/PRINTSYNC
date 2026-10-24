@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import type { Order, OrderCalendar, OrderCalendarEvent } from '@printsync/shared-types';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { Order, OrderCalendar, OrderCalendarEvent, OrderStatus } from '@printsync/shared-types';
 import { ApiError } from '../../../../shared/api/errors';
+import { emitDataChange } from '../../../../shared/store/dataEvents';
 import { OrdersCalendar } from './OrdersCalendar';
 import { ordersApi } from '../../api/ordersApi';
 
@@ -150,19 +151,29 @@ describe('OrdersCalendar — the grid', () => {
 });
 
 describe('OrdersCalendar — the tone', () => {
-  it('marks a job whose promise date has passed', async () => {
+  it('marks a job whose promise date has passed, without repainting its phase', async () => {
     vi.mocked(ordersApi.calendar).mockResolvedValue(
       answer({ events: [event({ dueDate: '2026-10-20' })] }),
     );
     renderCalendar();
 
     const chip = (await screen.findByText('Acme Print Co')).closest('button');
-    expect(chip?.className).toContain('text-ink-red-8');
-    // Hue alone is not the signal: a 2px bar carries it too.
-    expect(chip?.querySelector('[aria-hidden="true"]')).not.toBeNull();
+    /*
+     * Two channels, and the fill is not one of them. A late job is still a job
+     * In Production, so the chip keeps its phase colour — "late AND still on the
+     * press" is the combination the shop needs to see, and painting the whole
+     * chip red would throw the second half away.
+     */
+    expect(chip?.className).toContain('text-ink-orange-8');
+    // Lateness is the bar: red, and only red.
+    const bar = chip?.querySelector('[aria-hidden="true"]');
+    expect(bar).not.toBeNull();
+    expect(bar?.className).toContain('bg-ink-red-8');
+    // And it is in words for anyone who cannot see the bar.
+    expect(chip).toHaveAttribute('aria-label', 'Acme Print Co, In Production, overdue');
   });
 
-  it('leaves a finished job quiet, however late it was', async () => {
+  it('does not call a finished job late, however old its promise', async () => {
     // The same rule the table's Due Date column applies: a Delivered job is not
     // overdue, it is done.
     vi.mocked(ordersApi.calendar).mockResolvedValue(
@@ -171,8 +182,73 @@ describe('OrdersCalendar — the tone', () => {
     renderCalendar();
 
     const chip = (await screen.findByText('Acme Print Co')).closest('button');
-    expect(chip?.className).not.toContain('text-ink-red-8');
     expect(chip?.querySelector('[aria-hidden="true"]')).toBeNull();
+    expect(chip).toHaveAttribute('aria-label', 'Acme Print Co, Delivered');
+  });
+});
+
+/*
+ * The phase colours, pinned as an ANSWER rather than read back off the mapping.
+ *
+ * Importing `PHASE_FAMILY` here would make the test tautological — it would agree
+ * with any table, including a wrong one. The six pairs below are the decision, so
+ * a colour can only change by changing this list too.
+ */
+const EXPECTED_PHASE_COLOURS: ReadonlyArray<[OrderStatus, string]> = [
+  ['Pending', 'gray'],
+  ['Designing', 'purple'],
+  ['In Production', 'orange'],
+  ['Ready for Pickup', 'blue'],
+  ['Completed', 'green'],
+  ['Delivered', 'teal'],
+];
+
+describe('OrdersCalendar — the phase colours', () => {
+  function renderOneOfEach() {
+    // One job per phase, on its own day, so each chip can be found by its name.
+    vi.mocked(ordersApi.calendar).mockResolvedValue(
+      answer({
+        events: EXPECTED_PHASE_COLOURS.map(([status], index) =>
+          event({
+            id: `order-${index}`,
+            customer: `Co ${status}`,
+            status,
+            dueDate: `2026-10-${String(5 + index).padStart(2, '0')}`,
+          }),
+        ),
+      }),
+    );
+    return renderCalendar();
+  }
+
+  it('gives every phase its own colour', async () => {
+    renderOneOfEach();
+
+    for (const [status, family] of EXPECTED_PHASE_COLOURS) {
+      const chip = (await screen.findByText(`Co ${status}`)).closest('button');
+      expect(chip?.className, `${status} should be ${family}`).toContain(`text-ink-${family}-`);
+    }
+  });
+
+  it('never paints a phase red, because red means late', async () => {
+    renderOneOfEach();
+
+    for (const [status] of EXPECTED_PHASE_COLOURS) {
+      const chip = (await screen.findByText(`Co ${status}`)).closest('button');
+      // No phase may borrow the lateness colour; a red chip would make the
+      // overdue bar meaningless the first time it appeared next to one.
+      expect(chip?.className, `${status} must not be red`).not.toContain('text-ink-red');
+    }
+  });
+
+  it('spells the colours out in a legend, so the grid is not colour-only', async () => {
+    vi.mocked(ordersApi.calendar).mockResolvedValue(answer());
+    renderCalendar();
+
+    const legend = await screen.findByRole('list', { name: 'Work phase colours' });
+    for (const [status] of EXPECTED_PHASE_COLOURS) {
+      expect(within(legend).getByText(status)).toBeInTheDocument();
+    }
   });
 });
 
@@ -225,6 +301,110 @@ describe('OrdersCalendar — the undated tail', () => {
     await waitFor(() => expect(ordersApi.calendar).toHaveBeenCalled());
     expect(screen.queryByText(/have no due date/)).not.toBeInTheDocument();
     expect(screen.queryByText(/has no due date/)).not.toBeInTheDocument();
+  });
+
+  /*
+   * The count and the list must be the same set.
+   *
+   * The server counts the tail under the status and payment filters but knows
+   * nothing about the search box, which narrows the loaded window in the browser.
+   * So the footnote could say "3 orders have no due date" while the dialog behind
+   * "Show them" listed the one the search kept — a footnote that overstates its
+   * own list, which is the same failure as a grid that hides rows.
+   */
+  it('narrows the tail by the search, and counts what it will actually list', async () => {
+    vi.mocked(ordersApi.calendar).mockResolvedValue(
+      answer({
+        undated: {
+          count: 3,
+          events: [
+            event({ id: 'u1', customer: 'Acme Print Co', dueDate: undefined }),
+            event({ id: 'u2', customer: 'Bayan Press', dueDate: undefined }),
+            event({ id: 'u3', customer: 'Cebu Signs', dueDate: undefined }),
+          ],
+        },
+      }),
+    );
+    renderCalendar({ searchTerm: 'acme' });
+
+    expect(
+      await screen.findByText('1 undated order matches “acme” (3 in total).'),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show them' }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('Acme Print Co')).toBeInTheDocument();
+    expect(within(dialog).queryByText('Bayan Press')).not.toBeInTheDocument();
+  });
+
+  it('does not offer a list it already knows will be empty', async () => {
+    vi.mocked(ordersApi.calendar).mockResolvedValue(
+      answer({
+        undated: {
+          count: 2,
+          events: [
+            event({ id: 'u2', customer: 'Bayan Press', dueDate: undefined }),
+            event({ id: 'u3', customer: 'Cebu Signs', dueDate: undefined }),
+          ],
+        },
+      }),
+    );
+    renderCalendar({ searchTerm: 'acme' });
+
+    expect(
+      await screen.findByText('No undated orders match “acme” (2 in total).'),
+    ).toBeInTheDocument();
+    // A button that opens an empty dialog is the same non-answer as a wrong count.
+    expect(screen.queryByRole('button', { name: 'Show them' })).not.toBeInTheDocument();
+  });
+
+  it('admits when it is only showing a page of the tail', async () => {
+    // The preview is capped at 100 rows, so a longer tail has to say so rather
+    // than letting the dialog look like the whole set.
+    const firstHundred = Array.from({ length: 100 }, (_, index) =>
+      event({ id: `u${index}`, customer: `Job ${index}`, dueDate: undefined }),
+    );
+    vi.mocked(ordersApi.calendar).mockResolvedValue(
+      answer({ undated: { count: 120, events: firstHundred } }),
+    );
+    renderCalendar();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Show them' }));
+    expect(
+      within(screen.getByRole('dialog')).getByText('Showing the first 100 of 120.'),
+    ).toBeInTheDocument();
+  });
+});
+
+/*
+ * A change made somewhere else.
+ *
+ * The calendar reads its own window rather than the orders store, so before this
+ * it had no way to hear that the board had moved: a colleague advancing a job to
+ * Delivered left the chip saying "In Production" until the reader paged or
+ * remounted. `dataEvents` is the bus that exists for exactly this reader.
+ */
+describe('OrdersCalendar — a change made elsewhere', () => {
+  it('re-reads the window when the board is announced as changed', async () => {
+    vi.mocked(ordersApi.calendar).mockResolvedValue(answer({ events: [event()] }));
+    renderCalendar();
+    await screen.findByText('Acme Print Co');
+    expect(ordersApi.calendar).toHaveBeenCalledTimes(1);
+
+    act(() => emitDataChange('orders'));
+
+    await waitFor(() => expect(ordersApi.calendar).toHaveBeenCalledTimes(2));
+  });
+
+  it('ignores a domain that cannot put a job on another day', async () => {
+    vi.mocked(ordersApi.calendar).mockResolvedValue(answer({ events: [event()] }));
+    renderCalendar();
+    await screen.findByText('Acme Print Co');
+
+    act(() => emitDataChange('inventory'));
+
+    // A stock level moving does not move a promise date.
+    expect(ordersApi.calendar).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -522,6 +702,25 @@ describe('OrdersCalendar — rescheduling by drag', () => {
     const chip = (await screen.findByText('Acme Print Co')).closest('button');
     expect(chip).not.toHaveAttribute('draggable', 'true');
   });
+
+  it('offers no drag on a job whose promise has already been kept', async () => {
+    /*
+     * The server would accept this write — since 2026-10-23 a due date is
+     * scheduling, not content, so a `{ dueDate }`-only PATCH passes the phase gate
+     * at every phase. That is exactly why the board has to refuse: a Delivered
+     * job's promise is in the past tense, and moving it would rewrite history
+     * rather than schedule anything.
+     */
+    vi.mocked(ordersApi.calendar).mockResolvedValue(
+      answer({ events: [event({ status: 'Delivered' })] }),
+    );
+    renderCalendar();
+
+    const chip = (await screen.findByText('Acme Print Co')).closest('button');
+    expect(chip).not.toHaveAttribute('draggable', 'true');
+    // The keyboard path is the same affordance, so it goes with it.
+    expect(chip).not.toHaveAttribute('aria-keyshortcuts');
+  });
 });
 
 /*
@@ -591,6 +790,20 @@ describe('OrdersCalendar — rescheduling from the keyboard', () => {
     if (!chip) throw new Error('no chip');
     fireEvent.keyDown(chip, { key: 'm', ctrlKey: true });
 
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('will not open the question for a job that is already finished', async () => {
+    vi.mocked(ordersApi.calendar).mockResolvedValue(
+      answer({ events: [event({ status: 'Completed' })] }),
+    );
+    renderCalendar();
+
+    const chip = (await screen.findByText('Acme Print Co')).closest('button');
+    if (!chip) throw new Error('no chip');
+    fireEvent.keyDown(chip, { key: 'm' });
+
+    // No drag, so no keyboard twin of it either — the same rule, one affordance.
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });

@@ -48,20 +48,38 @@ const PHASES: Order['status'][] = [
   'Completed',
 ];
 
-/** Any Tailwind hue utility, or one of the tinted `--app-tint-<hue>` fills. */
-const HUE = /green|red|orange|purple|amber|violet|yellow/;
+/**
+ * The colour family a badge actually wears.
+ *
+ * Not the first hue in the class string: every `Badge` carries
+ * `border-[var(--color-outline-gray-1)]`, so a naive match reads "gray" off the
+ * border of all six and the distinctness assertion passes while proving nothing.
+ * The tint or the ink is the only honest place to read it from.
+ */
+const TONE = /--color-surface-([a-z]+)-\d|text-ink-([a-z]+)-\d/;
+
+function toneOf(className: string): string | undefined {
+  const match = TONE.exec(className);
+  return match?.[1] ?? match?.[2];
+}
 
 /*
- * "A work phase carries no colour."
+ * "Every phase wears its own colour."
  *
- * The manager's professor asked for the phase hues to go — the words already say
- * which phase a job is in. The dialog draws the phase twice (the chip in the
- * header, and the one under the progress bar), so both are checked, and every
- * phase is: a colourless failure is invisible in review, because a green
- * "Delivered" looks perfectly reasonable on its own.
+ * The manager's professor asked for the phase hues to go on 2026-10-04 — the words
+ * already say which phase a job is in — and this suite pinned the absence. On
+ * 2026-10-24 the manager retracted that and asked for colour back, on the
+ * condition that no two phases share one.
+ *
+ * The dialog draws the phase twice (the chip in the header, and the one under the
+ * progress bar), so both are checked, and every phase is: this is the surface a
+ * reader lands on after clicking a coloured calendar chip, and a grey phase here
+ * would contradict the chip they just clicked.
  */
-describe('OrderDetailModal — the work phase carries no colour', () => {
-  it('draws the phase with no hue at all, whichever phase it is', async () => {
+describe('OrderDetailModal — every phase wears its own colour', () => {
+  it('draws the phase in its own hue, in both places it appears', async () => {
+    const tones: Array<string | undefined> = [];
+
     for (const status of PHASES) {
       const { unmount } = await renderModal({ status });
 
@@ -69,11 +87,20 @@ describe('OrderDetailModal — the work phase carries no colour', () => {
       // Two: the header chip and the one beside the progress bar.
       expect(chips).toHaveLength(2);
       for (const chip of chips) {
-        expect(chip.className).not.toMatch(HUE);
+        // `Badge` paints both its tint and its ink through classes on the chip
+        // itself, so the hue is readable from here — and a phase that somehow
+        // renders with neither is what this catches.
+        expect(toneOf(chip.className), `${status} renders with no colour at all`).toBeTruthy();
       }
+      tones.push(toneOf(chips[0]!.className));
 
       unmount();
     }
+
+    // Six phases, six colours — the manager's condition, not a matter of taste.
+    expect(new Set(tones).size).toBe(PHASES.length);
+    // Red is lateness on this board, and no phase may borrow it.
+    expect(tones).not.toContain('red');
   });
 });
 

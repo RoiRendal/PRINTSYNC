@@ -24,6 +24,7 @@ import {
 } from '../../../../shared/components/ui';
 import type { ViewShape } from '../../../../shared/components/ui';
 import { ORDER_VIEW_SHAPES } from './ordersView';
+import { phaseTone } from '../../utils/phaseTone';
 import { formatSelectedCount } from '../../../../shared/lib/selectionLabels';
 import { TOOLBAR_ROW_CLASS, TOOLBAR_SEARCH_WIDTH_CLASS } from '../../../../shared/lib/toolbar';
 import { useBusinessBranding } from '../../../../app/providers/BusinessBrandingProvider';
@@ -452,12 +453,16 @@ export function OrdersTable({
                         <div className="flex min-w-0 items-center gap-1.5">
                           <StatusLabel
                             /*
-                              `neutral` — and it is written out rather than left to
-                              the default, because "a work phase carries no colour"
-                              is a decision, not an omission. The words name the
-                              phase; see the note in `Badge.tsx`.
+                              The phase's own colour, from the one table that
+                              decides it (`utils/phaseTone.ts`) — the same table the
+                              calendar's chips read, so a job cannot be orange on
+                              the grid and grey in the row beside it.
+
+                              Red is never one of those colours: it means "late" on
+                              this board, and the Due Date cell in the next column
+                              already spends it on exactly that.
                             */
-                            tone="neutral"
+                            tone={phaseTone(order.status)}
                           >
                             {order.status}
                           </StatusLabel>

@@ -12,6 +12,7 @@ import type { Order } from '../../types';
 import { isCustomOrder } from '../../utils/orderType';
 import { getOrderLineItems } from '../../utils/orderLines';
 import { orderBalanceDue } from '../../utils/orderBalance';
+import { phaseTone } from '../../utils/phaseTone';
 import { OrderPhaseControl } from './OrderPhaseControl';
 import { OrderSpecificationsCard } from './OrderSpecificationsCard';
 
@@ -68,9 +69,9 @@ export function OrderDetailModal({ order, onClose, onSeeFull }: OrderDetailModal
         <div className="space-y-4">
           <div className="flex flex-col gap-4 border-b pb-4 sm:flex-row sm:items-start sm:justify-between">
             <div>
-              {/* `neutral`, explicitly: a work phase carries no colour — the
-                  words name it. See the note in `Badge.tsx`. */}
-              <Badge variant="neutral" size="md" className="mb-2">{order.status}</Badge>
+              {/* The phase's own colour, from the one table that decides it —
+                  the same one the table row and the calendar chip read. */}
+              <Badge variant={phaseTone(order.status)} size="md" className="mb-2">{order.status}</Badge>
               <h3 className="text-xl font-semibold text-ink-gray-8">{order.customer}</h3>
               <p className="tabular-nums text-xs text-ink-gray-6">#{order.id}</p>
             </div>

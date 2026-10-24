@@ -31,3 +31,32 @@ export function canEditOrder(order: Pick<Order, 'status'>): boolean {
  */
 export const ORDER_EDIT_LOCKED_REASON =
   'Only Pending orders can be edited. Once a job is in production its details are locked.';
+
+/**
+ * Whether a job's promise date can still be moved.
+ *
+ * ### Why this is not `canEditOrder`
+ *
+ * Since 2026-10-23 a due date is *scheduling*, not content: a `{ dueDate }`-only
+ * PATCH passes the API's phase gate at every phase, because pushing a pickup back
+ * is not the same act as changing what was ordered (see `SCHEDULING_FIELDS` in
+ * `orders.service.ts`). So `canEditOrder` — Pending only — is the wrong question
+ * for a drag.
+ *
+ * ### Why finished work is excluded anyway
+ *
+ * Because the promise has already been kept. A `Completed` job has left the press
+ * and a `Delivered` one is with the customer; moving either to a new day would
+ * rewrite history rather than schedule anything, and the server would accept the
+ * write because the gate it enforces is about *content*, not about sense. The
+ * board must therefore be the part that refuses — ERPNext draws the same line,
+ * disabling the drag on any document with `docstatus > 0`
+ * (`frappe/public/js/frappe/views/calendar/calendar.js:483-488`).
+ *
+ * The same pair of phases is what `isOverdue` exempts, for the same reason: a
+ * finished job cannot be late. One question — "is this work still open?" — asked
+ * in two places, so it is answered once.
+ */
+export function canReschedule(order: Pick<Order, 'status'>): boolean {
+  return order.status !== 'Completed' && order.status !== 'Delivered';
+}

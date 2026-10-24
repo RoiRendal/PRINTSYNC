@@ -10,6 +10,7 @@ import { canEditOrder, ORDER_EDIT_LOCKED_REASON } from '../utils/orderEditabilit
 import { getOrderLineItems } from '../utils/orderLines';
 import { orderBalanceDue } from '../utils/orderBalance';
 import { isCustomOrder } from '../utils/orderType';
+import { phaseTone } from '../utils/phaseTone';
 import { OrderJobTicketDialog } from '../components/orders/OrderJobTicketDialog';
 import { OrderPaymentPanel } from '../components/orders/OrderPaymentPanel';
 import { OrderPhaseControl } from '../components/orders/OrderPhaseControl';
@@ -170,9 +171,10 @@ export default function OrderDetailPage() {
 
       <div className="flex flex-col gap-4 border-b pb-4 md:flex-row md:items-start md:justify-between">
         <div className="min-w-0">
-          {/* `neutral`, explicitly: a work phase carries no colour — the words
-              name it. See the note in `Badge.tsx`. */}
-          <Badge variant="neutral" size="md" className="mb-2">{order.status}</Badge>
+          {/* The phase's own colour — the same table the row, the calendar chip
+              and the quick-look dialog read, so a job cannot change hue between
+              the list and the record it opens. */}
+          <Badge variant={phaseTone(order.status)} size="md" className="mb-2">{order.status}</Badge>
           <h2 className="text-xl font-semibold text-ink-gray-8">{order.customer}</h2>
           <p className="tabular-nums text-xs text-ink-gray-6">#{order.id}</p>
           <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-gray-6">
