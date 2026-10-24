@@ -1,4 +1,4 @@
-import { DropdownMenu, type DropdownOption } from '../../../shared/components/ui';
+import { DropdownMenu, type DropdownOption } from './ui';
 import type { Branch } from '@printsync/shared-types';
 
 /** The token the API reads as "every branch" — mirrored from the backend's `ALL_BRANCHES`. */

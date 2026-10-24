@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../../shared/components/ui';
 import { stockFigureClass } from '../../../shared/lib/stockLevel';
+import { ALL_BRANCHES } from '../../../shared/components/BranchSelect';
 import type { LowStockItem } from '../../orders/types';
 import { formatCount, formatMoney } from '../utils/dashboardFormat';
 
@@ -42,6 +43,17 @@ export interface StockWatchCardProps {
   /** `stock * price` summed — a valuation, not revenue. */
   totalValue: number;
   currencySymbol: string;
+  /**
+   * The scope the page is showing — `'all'` for the combined view, a branch id, or
+   * `undefined` for the caller's own branch.
+   *
+   * In the combined view each row names its shop, and the "+N more" line stops
+   * being a link: the inventory list has no branch column, so it cannot show two
+   * shops' shelves without them becoming indistinguishable. Saying "+4 more across
+   * both shops" without a door is the honest half of a door that would open onto
+   * something misleading.
+   */
+  branchScope?: string | undefined;
 }
 
 export function StockWatchCard({
@@ -50,7 +62,9 @@ export function StockWatchCard({
   totalStock,
   totalValue,
   currencySymbol,
+  branchScope,
 }: StockWatchCardProps) {
+  const showBranch = branchScope === ALL_BRANCHES;
   const shown = items.slice(0, NAMED);
   const remaining = Math.max(0, lowStock - shown.length);
 
@@ -70,8 +84,9 @@ export function StockWatchCard({
                 key={item.id}
                 className="flex items-baseline justify-between gap-3 border-b border-[var(--color-outline-gray-1)] py-1.5 text-xs last:border-b-0"
               >
-                <span className="min-w-0 truncate text-ink-gray-8" title={item.name}>
+                <span className="min-w-0 truncate text-ink-gray-8" title={showBranch ? `${item.name} — ${item.branchName}` : item.name}>
                   {item.name}
+                  {showBranch && <span className="ml-1 text-ink-gray-6">· {item.branchName}</span>}
                 </span>
                 {/*
                   The ratio, not just the figure: "4" says nothing without "of 10".
@@ -89,14 +104,19 @@ export function StockWatchCard({
             ))}
           </ul>
         )}
-        {remaining > 0 && (
-          <Link
-            to="/inventory?lowStock=1"
-            className="mt-2 inline-block text-2xs text-ink-gray-6 underline-offset-2 hover:underline"
-          >
-            +{formatCount(remaining)} more
-          </Link>
-        )}
+        {remaining > 0 &&
+          (showBranch ? (
+            <p className="mt-2 text-2xs text-ink-gray-6">
+              +{formatCount(remaining)} more across both shops
+            </p>
+          ) : (
+            <Link
+              to="/inventory?lowStock=1"
+              className="mt-2 inline-block text-2xs text-ink-gray-6 underline-offset-2 hover:underline"
+            >
+              +{formatCount(remaining)} more
+            </Link>
+          ))}
         <p className="mt-3 border-t border-[var(--color-outline-gray-1)] pt-2 text-2xs text-ink-gray-6">
           {formatCount(totalStock)} units on hand · {formatMoney(totalValue, currencySymbol)} valuation
         </p>

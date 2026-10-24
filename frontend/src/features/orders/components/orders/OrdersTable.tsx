@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import type { Branch } from '@printsync/shared-types';
+import { ALL_BRANCHES } from '../../../../shared/components/BranchSelect';
 import { Archive, Plus, RefreshCw, Trash2 } from '../../../../shared/components/ui/icons';
 import {
   Badge,
@@ -107,6 +109,22 @@ interface OrdersTableProps {
   scheduleFilter: ScheduleFilter;
   onScheduleFilterChange: (value: ScheduleFilter) => void;
   /**
+   * The branch scope control, or `undefined` when this account may not cross
+   * branches.
+   *
+   * The Workspace's tiles link here carrying `?branch=all`, so this list can open
+   * on two shops' work. Without a visible control the reader would see a longer
+   * list and no reason for it — the same argument the schedule dropdown makes, one
+   * dimension wider. `undefined` is the staff case and the only difference between
+   * the two renderings.
+   */
+  branchControl?: {
+    value: string | undefined;
+    onChange: (value: string | undefined) => void;
+    branches: readonly Branch[];
+    ownBranchId: string | null;
+  } | undefined;
+  /**
    * The date range the page is applying, and the way to change it.
    *
    * Like the status and payment filters, the page owns the values (`dateFrom` /
@@ -170,6 +188,7 @@ export function OrdersTable({
   onUnpaidOnlyChange,
   scheduleFilter,
   onScheduleFilterChange,
+  branchControl,
   dateFrom,
   onDateFromChange,
   dateTo,
@@ -241,6 +260,31 @@ export function OrdersTable({
             so the pair and its Clear control stay on one grouped line at every
             breakpoint rather than splitting apart on narrow screens.
           */}
+          {/*
+            The branch scope leads the narrowing controls, because it is the widest
+            one: it decides which shops' rows exist before any other filter has an
+            opinion. Rendered only for an account that may cross branches — the
+            server refuses the rest regardless, so this is a convenience, never the
+            guard.
+          */}
+          {branchControl && (
+            <Select
+              aria-label="Filter by branch"
+              className="w-full sm:w-40"
+              value={branchControl.value ?? ''}
+              onChange={(event) =>
+                branchControl.onChange(event.target.value === '' ? undefined : event.target.value)
+              }
+            >
+              <option value="">My branch</option>
+              <option value={ALL_BRANCHES}>All branches</option>
+              {branchControl.branches.map((branch) => (
+                <option key={branch.id} value={branch.id}>
+                  {branch.id === branchControl.ownBranchId ? `${branch.name} (mine)` : branch.name}
+                </option>
+              ))}
+            </Select>
+          )}
           <Select
             aria-label="Filter by status"
             className="w-full sm:w-44"

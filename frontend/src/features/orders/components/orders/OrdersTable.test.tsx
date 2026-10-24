@@ -5,6 +5,7 @@ import { useRowSelection } from '../../../../shared/hooks/useRowSelection';
 import type { ViewShape } from '../../../../shared/components/ui';
 import { makeOrder } from '../../../../test/fixtures';
 import type { Order, OrderStatus } from '../../types';
+import type { Branch } from '@printsync/shared-types';
 
 /*
  * Regression cover for "every phase wears its own colour, and no two agree".
@@ -77,6 +78,7 @@ function Harness({
   listView = 'custom',
   dateFrom = '',
   dateTo = '',
+  branchControl,
 }: {
   orders: Order[];
   onStatusFilterChange?: (value: OrderStatus | 'All') => void;
@@ -90,6 +92,12 @@ function Harness({
   listView?: 'custom' | 'retail' | 'archived';
   dateFrom?: string;
   dateTo?: string;
+  branchControl?: {
+    value: string | undefined;
+    onChange: (value: string | undefined) => void;
+    branches: readonly Branch[];
+    ownBranchId: string | null;
+  };
 }) {
   const selection = useRowSelection(orders.map((entry) => entry.id));
   return (
@@ -107,6 +115,7 @@ function Harness({
       onUnpaidOnlyChange={onUnpaidOnlyChange}
       scheduleFilter="all"
       onScheduleFilterChange={vi.fn()}
+      branchControl={branchControl}
       dateFrom={dateFrom}
       onDateFromChange={onDateFromChange}
       dateTo={dateTo}
@@ -330,5 +339,35 @@ describe('OrdersTable — the archive square takes the ticked orders off the boa
     // The two squares sit side by side and do different things — one destroys,
     // one moves nothing — so a click on one must not reach the other.
     expect(onDeleteSelected).not.toHaveBeenCalled();
+  });
+
+  it('offers the branch picker only to an account that may cross branches', () => {
+    // The Workspace's tiles link here with `?branch=all`, so this list can open on
+    // two shops' work. The control is how the reader sees why — and a staff account
+    // never gets one, because the server would refuse the parameter anyway.
+    const branches: Branch[] = [
+      { id: 'branch-balayan', code: 'BAL', name: 'Balayan', address: '', timeZone: 'Asia/Manila', isActive: true },
+      { id: 'branch-nasugbu', code: 'NAS', name: 'Nasugbu', address: '', timeZone: 'Asia/Manila', isActive: true },
+    ];
+
+    const { unmount } = render(
+      <Harness
+        orders={[makeOrder()]}
+        branchControl={{
+          value: 'all',
+          onChange: vi.fn(),
+          branches,
+          ownBranchId: 'branch-balayan',
+        }}
+      />,
+    );
+    const picker = screen.getByLabelText('Filter by branch') as HTMLSelectElement;
+    expect(picker.value).toBe('all');
+    expect(within(picker).getByRole('option', { name: 'All branches' })).toBeInTheDocument();
+    expect(within(picker).getByRole('option', { name: 'Balayan (mine)' })).toBeInTheDocument();
+    unmount();
+
+    render(<Harness orders={[makeOrder()]} />);
+    expect(screen.queryByLabelText('Filter by branch')).not.toBeInTheDocument();
   });
 });

@@ -50,6 +50,13 @@ export interface OrdersSummaryState {
  * paging and items), and a store for one object would add a cache with no second
  * reader.
  *
+ * ### The scope is part of the question
+ *
+ * `branch` is `undefined` for the caller's own branch, `'all'` for head office's
+ * combined view, or a branch id. It travels with the request rather than filtering
+ * a result afterwards, because the counts are computed per scope in the database —
+ * a combined `overdue` is not the sum of two pages, it is one query.
+ *
  * ### It never blanks what is already on screen
  *
  * A background reload replaces the numbers when it lands; it does not clear them
@@ -64,7 +71,7 @@ export interface OrdersSummaryState {
  * If the request fails there is no second implementation to fall back to. See the
  * note in `ordersSummaryApi.ts`.
  */
-export function useOrdersSummary(): OrdersSummaryState {
+export function useOrdersSummary(branch?: string): OrdersSummaryState {
   const [summary, setSummary] = useState<OrdersSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -95,10 +102,29 @@ export function useOrdersSummary(): OrdersSummaryState {
     };
   }, []);
 
+  /*
+   * A different branch is a different QUESTION, not a stale answer to the same one.
+   *
+   * This is the one case where the "never blank what is already on screen" rule is
+   * deliberately broken: switching from "My branch" to "All branches" and leaving
+   * Balayan's figures under the new label for half a second is not a stale number,
+   * it is the wrong number — and it is the number someone would screenshot. So the
+   * counts clear, the skeleton shows, and the new ones land.
+   *
+   * Declared BEFORE the fetch effect so it runs first on the same render; on a
+   * plain reload `branch` is unchanged and this does nothing, which is what keeps
+   * a background refresh from flickering the page.
+   */
+  useEffect(() => {
+    setSummary(null);
+    setError(null);
+    setIsLoading(true);
+  }, [branch]);
+
   useEffect(() => {
     let mounted = true;
     void ordersSummaryApi
-      .summary()
+      .summary(branch)
       .then((next) => {
         if (!mounted) return;
         setSummary(next);
@@ -116,7 +142,7 @@ export function useOrdersSummary(): OrdersSummaryState {
     return () => {
       mounted = false;
     };
-  }, [reloadToken]);
+  }, [reloadToken, branch]);
 
   /*
    * The user-facing retry, and the one path that *does* show a loading state. A

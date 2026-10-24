@@ -75,6 +75,8 @@ interface OrdersCalendarProps {
   onStatusFilterChange: (value: OrderStatus | 'All') => void;
   unpaidOnly: boolean;
   onUnpaidOnlyChange: (unpaidOnly: boolean) => void;
+  /** `'all'`, a branch id, or `undefined` for the caller's own branch. */
+  branchScope?: string | undefined;
   onOpenEvent: (event: OrderCalendarEvent) => void;
 }
 
@@ -116,6 +118,7 @@ export function OrdersCalendar({
   statusFilter,
   onStatusFilterChange,
   unpaidOnly,
+  branchScope,
   onUnpaidOnlyChange,
   onOpenEvent,
 }: OrdersCalendarProps) {
@@ -129,6 +132,12 @@ export function OrdersCalendar({
     anchor,
     status: statusFilter === 'All' ? undefined : statusFilter,
     unpaid: unpaidOnly,
+    /*
+     * The page's branch scope. A head-office reader who switched to "All branches"
+     * and then to the calendar must not be shown one shop's month — the calendar is
+     * a drawing of the same list, so it reads the same scope.
+     */
+    branch: branchScope,
   });
 
   /*

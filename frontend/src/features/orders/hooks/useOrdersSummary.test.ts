@@ -78,6 +78,35 @@ describe('useOrdersSummary', () => {
     expect(result.current.summary).toEqual(SUMMARY);
   });
 
+  it('asks the server for the scope it was given', async () => {
+    api.summary.mockResolvedValue(SUMMARY);
+    renderHook(() => useOrdersSummary('all'));
+    await waitFor(() => expect(api.summary).toHaveBeenCalledWith('all'));
+  });
+
+  it('asks for the caller\'s own branch when given no scope', async () => {
+    api.summary.mockResolvedValue(SUMMARY);
+    renderHook(() => useOrdersSummary());
+    // `undefined`, not `'all'`: the server defaults to the caller's own branch, and
+    // a page that opened on a two-shop total is a number someone screenshots.
+    await waitFor(() => expect(api.summary).toHaveBeenCalledWith(undefined));
+  });
+
+  it('clears the counts when the scope changes, rather than relabelling them', async () => {
+    api.summary.mockResolvedValue(SUMMARY);
+    const { result, rerender } = renderHook(({ scope }) => useOrdersSummary(scope), {
+      initialProps: { scope: undefined as string | undefined },
+    });
+    await waitFor(() => expect(result.current.summary).toEqual(SUMMARY));
+
+    // The one case where "never blank what is on screen" is deliberately broken:
+    // Balayan's figures sitting under "All branches" for half a second is not a
+    // stale number, it is the wrong number.
+    rerender({ scope: 'all' });
+    expect(result.current.summary).toBeNull();
+    await waitFor(() => expect(api.summary).toHaveBeenCalledWith('all'));
+  });
+
   it('reloads when the orders domain is announced', async () => {
     api.summary.mockResolvedValue(SUMMARY);
     renderHook(() => useOrdersSummary());

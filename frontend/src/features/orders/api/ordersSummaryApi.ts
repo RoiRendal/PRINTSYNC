@@ -28,7 +28,14 @@ import type { OrdersSummary } from '../../orders/types';
  */
 export function createOrdersSummaryApi(client: ApiClient = apiClient) {
   return {
-    summary: () => client.get<OrdersSummary>('/orders/summary'),
+    /**
+     * @param branch `undefined` for the caller's own branch, `'all'` for the
+     * head-office combined view, or a branch id. The server decides whether the
+     * caller may ask: anything but their own branch needs `canViewAllBranches`,
+     * and a refusal is a 403 rather than a quietly narrower answer.
+     */
+    summary: (branch?: string) =>
+      client.get<OrdersSummary>('/orders/summary', branch ? { branch } : undefined),
   };
 }
 

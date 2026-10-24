@@ -18,6 +18,8 @@ export interface UseOrderCalendarOptions {
   anchor?: OrderCalendarAnchor;
   status?: OrderStatus;
   unpaid?: boolean;
+  /** `'all'`, a branch id, or absent for the caller's own branch. */
+  branch?: string;
 }
 
 export interface OrderCalendarState {
@@ -56,6 +58,7 @@ export function useOrderCalendar({
   anchor = 'due',
   status,
   unpaid,
+  branch,
 }: UseOrderCalendarOptions): OrderCalendarState {
   const [events, setEvents] = useState<OrderCalendarEvent[]>([]);
   const [undated, setUndated] = useState<{ count: number; events: OrderCalendarEvent[] }>({
@@ -110,7 +113,7 @@ export function useOrderCalendar({
     setIsFetching(true);
 
     ordersApi
-      .calendar({ from, to, anchor, status, unpaid })
+      .calendar({ from, to, anchor, status, unpaid, branch })
       .then((result) => {
         if (cancelled || ticket !== latestTicket.current) return;
         setEvents(result.events);

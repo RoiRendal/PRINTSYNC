@@ -27,7 +27,7 @@ import { useRefocusOnChange } from '../../../shared/hooks/useRefocusOnChange';
 import { useUserContext } from '../../../app/stores/useUserStore';
 import { useRowSelection } from '../../../shared/hooks/useRowSelection';
 import type { RbacRole, UserSummary } from '../types';
-import { useBranches } from '../hooks/useBranches';
+import { useBranches } from '../../../shared/hooks/useBranches';
 import { isAdminTier, normalizeAccess } from '../utils/access';
 import { PROFILE_PHOTO_CONTENT_TYPES, profilePhotoFileProblem } from '../utils/profilePhoto';
 import {
