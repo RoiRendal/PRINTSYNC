@@ -17,10 +17,11 @@ import {
  *   - `Quick Pay`       — `POSCart.tsx`, the retail-mode checkout button
  *   - `Confirm & Pay`   — `POSCheckoutModal.tsx`, the confirm button
  *
- * NOT YET RUN. This file has never executed against a live target — it is
- * scaffolded, type-checked and discovered by the runner, and nothing more. Do not
- * treat a green `--list` as evidence that a sale works. The first real run needs a
- * target and credentials; see `.github/workflows/e2e.yml`.
+ * **Run against the live shop on 2026-10-24.** Before that it had never executed,
+ * and two things were wrong with it: `loginOtherBranch` still waited for an
+ * "Email address" label (the same rot as `login()`), and every response was read
+ * flat where the API wraps it in `{ data }` — which made the idempotency assertion
+ * `undefined === undefined`, a green tick over the one thing it exists to prove.
  */
 
 const reason = skipReason();
@@ -60,7 +61,9 @@ test('a retail sale completes, and replaying the attempt does not charge twice',
   const response = await saleResponse;
   expect(response.status(), 'the sale must be accepted').toBeLessThan(300);
 
-  const sold = (await response.json()) as { id: string };
+  // `{ data }` — every success from this API is wrapped; reading it flat made
+  // `id` undefined, which turns an identity assertion into `undefined === undefined`.
+  const sold = ((await response.json()) as { data: { id: string } }).data;
   const attempt = request.postDataJSON() as { idempotencyKey?: string };
   expect(attempt.idempotencyKey, 'a sale must carry an idempotency key').toBeTruthy();
 
@@ -75,7 +78,7 @@ test('a retail sale completes, and replaying the attempt does not charge twice',
   const replay = await page.request.post(`${API}/payments/transactions`, { data: attempt });
   expect(replay.ok(), `the replay was refused: HTTP ${replay.status()}`).toBe(true);
 
-  const replayed = (await replay.json()) as { id: string };
+  const replayed = ((await replay.json()) as { data: { id: string } }).data;
   expect(replayed.id, 'a replay must return the original sale, not a new one').toBe(sold.id);
 });
 
@@ -137,7 +140,7 @@ test('the same key on a different branch makes its own sale, and never returns t
   const response = await saleResponse;
   expect(response.status(), 'the first branch\'s sale must be accepted').toBeLessThan(300);
 
-  const soldA = (await response.json()) as { id: string };
+  const soldA = ((await response.json()) as { data: { id: string } }).data;
   const attempt = request.postDataJSON() as Record<string, unknown>;
   expect(attempt.idempotencyKey, 'the sale must carry an idempotency key').toBeTruthy();
 
@@ -150,10 +153,45 @@ test('the same key on a different branch makes its own sale, and never returns t
   try {
     await loginOtherBranch(pageB);
 
-    const crossBranch = await pageB.request.post(`${API}/payments/transactions`, { data: attempt });
-    expect(crossBranch.ok(), `the cross-branch sale was refused: HTTP ${crossBranch.status()}`).toBe(true);
+    /*
+     * The SAME idempotency key, rung up against branch B's OWN stock.
+     *
+     * The first version replayed branch A's body verbatim and was refused with a
+     * 400: `create_sale_with_items` looks the item up inside the caller's branch,
+     * so branch A's item does not exist for B. That refusal is correct — and it
+     * made this test unable to reach the property it exists to check, which is
+     * that a key is scoped to (branch, key) rather than to the key alone.
+     */
+    const otherProduct = await findSellableProduct(pageB);
+    test.skip(otherProduct === null, 'no in-stock product on the other branch');
+    if (otherProduct === null) return;
 
-    const soldB = (await crossBranch.json()) as { id: string };
+    const price = otherProduct.price ?? 0;
+    const crossBranchPayload = {
+      ...attempt,
+      items: [
+        {
+          itemId: otherProduct.id,
+          name: otherProduct.name,
+          quantity: 1,
+          unitPrice: price,
+          lineDiscount: 0,
+        },
+      ],
+      subtotal: price,
+      discount: 0,
+      tax: 0,
+      total: price,
+      paymentAmount: price,
+    };
+
+    const crossBranch = await pageB.request.post(`${API}/payments/transactions`, { data: crossBranchPayload });
+    expect(
+      crossBranch.ok(),
+      `the cross-branch sale was refused: HTTP ${crossBranch.status()} ${await crossBranch.text()}`,
+    ).toBe(true);
+
+    const soldB = ((await crossBranch.json()) as { data: { id: string } }).data;
 
     // The two assertions that fail on the old branch-blind code:
     //   1. it must be a NEW row, not branch A's row returned again, and
@@ -167,7 +205,7 @@ test('the same key on a different branch makes its own sale, and never returns t
     // move of the original.
     const readA = await page.request.get(`${API}/payments/transactions/${soldA.id}`);
     expect(readA.ok(), 'the first branch\'s sale must still be readable').toBe(true);
-    const stillA = (await readA.json()) as { id: string };
+    const stillA = ((await readA.json()) as { data: { id: string } }).data;
     expect(stillA.id, 'the first branch\'s sale must be unchanged by the replay').toBe(soldA.id);
   } finally {
     await contextB.close();
