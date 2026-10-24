@@ -36,6 +36,14 @@ test('a lost race is refused with both versions, not silently overwritten', asyn
 
     // Our own row, so the test never mutates an order the shop actually cares about.
     const stamp = Date.now();
+    /*
+     * ⚠ `dueDate` is REQUIRED on create since 2026-10-23 (PR #220), and this spec
+     * went four PRs without it: every run would have died on a 400 at the probe,
+     * which is indistinguishable from "the conflict test is broken" — and because
+     * this suite does not run in CI, nothing said so. A test that cannot reach its
+     * own premise is not a test.
+     */
+    const dueDate = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
     const created = await pageA.request.post(`${API}/orders`, {
       data: {
         customer: `E2E conflict ${stamp}`,
@@ -44,6 +52,7 @@ test('a lost race is refused with both versions, not silently overwritten', asyn
         status: 'Pending',
         amount: 0,
         isCustom: true,
+        dueDate,
         notes: 'created by e2e/order-edit-conflict.spec.ts',
       },
     });

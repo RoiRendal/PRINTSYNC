@@ -13,6 +13,15 @@ export interface CalendarDragProps {
   onDragStart: (event: OrderCalendarEvent) => void;
   onDragEnd: () => void;
   /**
+   * The same move, asked for from the keyboard.
+   *
+   * A drag is pointer-only, so without this the whole feature is unusable to
+   * anyone who cannot drag. `M` on a focused chip opens the same dialog with the
+   * current date in a field — which is also the only way to move a job by more
+   * than one screenful in a single action.
+   */
+  onMoveRequest: (event: OrderCalendarEvent) => void;
+  /**
    * A job was dropped on `dayKey` — the calendar asks before writing.
    *
    * `orderId` is read back off the drop itself rather than from `draggingId`, so

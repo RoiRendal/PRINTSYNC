@@ -140,6 +140,7 @@ export function WeekGrid({ cursor, events, todayKey, onOpen, drag }: WeekGridPro
                               isDragging: drag.draggingId === event.id,
                               onDragStart: drag.onDragStart,
                               onDragEnd: drag.onDragEnd,
+                              onMoveRequest: drag.onMoveRequest,
                             },
                           }
                         : {})}
