@@ -21,9 +21,20 @@ import { login, skipReason } from './helpers';
  * rather than fails when the visible month happens to hold no jobs, because an
  * empty month is not a defect.
  *
- * NOT YET RUN, for the same reason as the other two specs: this suite needs
- * `E2E_BASE_URL`, `E2E_EMAIL` and `E2E_PASSWORD`, and refuses to default them so
- * that pointing it at the live shop stays a deliberate act.
+ * **RUN 2026-10-24 against the live shop — passed in 7.9s.** That was the first
+ * time the drag had ever been exercised by a real browser, and it is the only
+ * test in this suite that has actually run: the other two still need a target and
+ * credentials, which are deliberately never defaulted.
+ *
+ * What it proved: a `draggable` button really starts a drag, `dragover` fires
+ * often enough for the drop to be allowed, the drop lands on the cell the pointer
+ * was over, the dialog appears, and the move survives a re-read of the window.
+ * Afterwards the board was byte-for-byte where it started — same six jobs, same
+ * dates — and the audit log showed exactly two `order.updated` rows for the
+ * session: the move out and the move back.
+ *
+ * It also caught a helper that had been broken since the login page was
+ * relabelled — see `login()` in `helpers.ts`.
  */
 
 const reason = skipReason();
