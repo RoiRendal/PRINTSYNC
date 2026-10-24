@@ -8,6 +8,7 @@ import {
   toDateKey,
 } from '../../../../shared/lib/calendar';
 import type { CalendarDragProps } from './drag';
+import { DayWorkload } from './DayWorkload';
 import { OrderEventChip } from './OrderEventChip';
 
 interface MonthGridProps {
@@ -132,7 +133,15 @@ export function MonthGrid({ cursor, events, todayKey, onOpen, onShowDay, drag }:
                     overKey === key && 'bg-[var(--app-state-hover)]',
                   )}
                 >
-                  <div className="flex justify-end">
+                  {/*
+                    The day's own line: what it holds on the left, the date on the
+                    right. The workload takes the space the number never used, so
+                    the cell gains a fact without gaining a row — which matters,
+                    because a row would move every chip below it and the grid is
+                    fixed at six of them.
+                  */}
+                  <div className="flex items-center justify-between gap-1">
+                    <DayWorkload events={dayEvents} muted={!inMonth} />
                     {/*
                       Today is marked with an outline, never a border: a border
                       resizes the cell and shifts its whole row — the rule
@@ -140,7 +149,7 @@ export function MonthGrid({ cursor, events, todayKey, onOpen, onShowDay, drag }:
                     */}
                     <span
                       className={cn(
-                        'flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-2xs tabular-nums',
+                        'flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1 text-2xs tabular-nums',
                         inMonth ? 'text-ink-gray-7' : 'text-ink-gray-4',
                         isToday && 'font-medium text-ink-gray-9 outline outline-1 outline-ink-gray-7',
                       )}

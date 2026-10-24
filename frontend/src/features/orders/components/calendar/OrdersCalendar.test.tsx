@@ -11,22 +11,28 @@ vi.mock('../../api/ordersApi', () => ({
 }));
 
 /*
- * The day dialog reads the shop's currency from branding, and it is only mounted
- * when opened. The stub keeps that read out of these tests — the dialog's own
- * contents are asserted where they matter, not here.
+ * The day dialog and the day cells read the shop's currency from branding.
+ *
+ * One stable object, not a fresh one per call: the hook now runs in every day cell
+ * — forty-two of them in a month grid — so a factory that rebuilt the object (and
+ * four new `vi.fn()`s) on each call cost this file about a second of its runtime.
+ * Nothing here changes, so neither should the reference. The setters are plain
+ * no-ops because no test in this file asserts on them.
  */
+const mockBranding = vi.hoisted(() => ({
+  businessDisplayName: 'PrintSync',
+  businessLogoUrl: '',
+  currencySymbol: '₱',
+  vatRate: 12,
+  brandingError: null,
+  setBusinessDisplayName: () => {},
+  uploadBusinessLogo: () => {},
+  setVatRate: () => {},
+  setCurrencySymbol: () => {},
+}));
+
 vi.mock('../../../../app/providers/BusinessBrandingProvider', () => ({
-  useBusinessBranding: () => ({
-    businessDisplayName: 'PrintSync',
-    businessLogoUrl: '',
-    currencySymbol: '₱',
-    vatRate: 12,
-    brandingError: null,
-    setBusinessDisplayName: vi.fn(),
-    uploadBusinessLogo: vi.fn(),
-    setVatRate: vi.fn(),
-    setCurrencySymbol: vi.fn(),
-  }),
+  useBusinessBranding: () => mockBranding,
 }));
 
 /*
@@ -381,6 +387,76 @@ describe('OrdersCalendar — jumping to a month', () => {
     fireEvent.click(screen.getByRole('button', { name: 'March 2026' }));
 
     expect(props.onCursorChange).toHaveBeenCalledWith(new Date(2026, 2, 1));
+  });
+});
+
+/*
+ * How much work a day holds.
+ *
+ * A cell used to answer "which jobs" and nothing else, so "is Thursday
+ * overloaded?" could only be answered by counting chips by eye across six rows.
+ * The total is already in the payload — `amount` was read by the day dialog alone
+ * — so this adds a fact without a request and without a row.
+ *
+ * Two things are pinned beyond the arithmetic: a day with no work says nothing
+ * (an empty cell keeps its exact shape), and the figure counts the search
+ * matches, because a filter that narrowed the chips but not the number beside
+ * them would make the two disagree on one screen.
+ */
+describe('OrdersCalendar — how much work a day holds', () => {
+  it('counts the day and adds up what it is worth', async () => {
+    vi.mocked(ordersApi.calendar).mockResolvedValue(
+      answer({
+        events: [
+          event({ id: 'a', customer: 'Acme Print Co', dueDate: '2026-10-28', amount: 1250.5 }),
+          event({ id: 'b', customer: 'Bayan Press', dueDate: '2026-10-28', amount: 744.5 }),
+        ],
+      }),
+    );
+    renderCalendar();
+
+    await screen.findByText('Acme Print Co');
+    // Count first, then the money — four jobs is four set-ups whatever they cost.
+    expect(within(dayCell('2026-10-28')).getByText('2 · ₱1,995')).toBeInTheDocument();
+  });
+
+  it('says nothing on a day with no work', async () => {
+    vi.mocked(ordersApi.calendar).mockResolvedValue(
+      answer({ events: [event({ dueDate: '2026-10-28' })] }),
+    );
+    renderCalendar();
+
+    await screen.findByText('Acme Print Co');
+    expect(within(dayCell('2026-10-27')).queryByText(/· ₱/)).not.toBeInTheDocument();
+  });
+
+  it('totals what the search kept, not the whole day', async () => {
+    vi.mocked(ordersApi.calendar).mockResolvedValue(
+      answer({
+        events: [
+          event({ id: 'a', customer: 'Acme Print Co', dueDate: '2026-10-28', amount: 1000 }),
+          event({ id: 'b', customer: 'Bayan Press', dueDate: '2026-10-28', amount: 500 }),
+        ],
+      }),
+    );
+    renderCalendar({ searchTerm: 'acme' });
+
+    await screen.findByText('Acme Print Co');
+    // The same rule `+N more` follows: what is drawn is what is counted.
+    expect(within(dayCell('2026-10-28')).getByText('1 · ₱1,000')).toBeInTheDocument();
+  });
+
+  it('totals each column of the week too, in its header', async () => {
+    // The header, not the body: a figure that scrolled with the chips would leave
+    // the reader unable to compare seven columns at once. The 22nd, because the
+    // week on screen around the 23rd runs from the 18th to the 24th.
+    vi.mocked(ordersApi.calendar).mockResolvedValue(
+      answer({ events: [event({ dueDate: '2026-10-22', amount: 1250.5 })] }),
+    );
+    renderCalendar({ layout: 'week' });
+
+    const header = await screen.findByRole('columnheader', { name: /Thu/ });
+    expect(header).toHaveTextContent('1 · ₱1,251');
   });
 });
 
