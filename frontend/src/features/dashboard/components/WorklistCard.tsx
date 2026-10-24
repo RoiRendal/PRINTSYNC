@@ -16,6 +16,7 @@ import {
 } from '../../../shared/components/ui';
 import { phaseTone } from '../../orders/utils/phaseTone';
 import type { WorklistOrder } from '../../orders/types';
+import { ALL_BRANCHES } from '../../../shared/components/BranchSelect';
 import { daysLate, formatAmount } from '../utils/dashboardFormat';
 
 /**
@@ -51,24 +52,45 @@ export interface WorklistCardProps {
   rows: WorklistOrder[];
   /** The shop's today, `YYYY-MM-DD`, from the summary payload. */
   shopDay: string | null;
+  /**
+   * The scope the page is showing — `'all'` for head office's combined view, a
+   * branch id, or `undefined` for the caller's own branch.
+   *
+   * It decides two things: whether a Shop column is drawn (in a single-branch list
+   * every row would repeat the same word), and what each row's link carries, so a
+   * job from the other shop still opens from here.
+   */
+  branchScope?: string | undefined;
 }
 
-export function WorklistCard({ rows, shopDay }: WorklistCardProps) {
+export function WorklistCard({ rows, shopDay, branchScope }: WorklistCardProps) {
   const navigate = useNavigate();
   const location = useLocation();
+  const showBranch = branchScope === ALL_BRANCHES;
   /*
    * Where the order page's back link should return to. Built from the current
    * location so the dashboard's own query string survives the round trip — the
    * same hand-off the calendar's chips use.
    */
   const from = `${location.pathname}${location.search}`;
+  /*
+   * The row link carries the scope, not the row's own branch: `all` means "no
+   * branch predicate", which is what lets head office open a job belonging to
+   * either shop. Sending the row's branch id would work today and break the day a
+   * third shop opens.
+   */
+  const orderHref = (id: string) =>
+    branchScope ? `/orders/${id}?branch=${encodeURIComponent(branchScope)}` : `/orders/${id}`;
 
   return (
     <Card padding="lg">
       <CardHeader>
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <CardTitle>Needs attention</CardTitle>
-          <Link to="/orders" className="text-2xs text-ink-gray-6 underline-offset-2 hover:underline">
+          <Link
+            to={branchScope ? `/orders?branch=${encodeURIComponent(branchScope)}` : '/orders'}
+            className="text-2xs text-ink-gray-6 underline-offset-2 hover:underline"
+          >
             All orders
           </Link>
         </div>
@@ -85,6 +107,7 @@ export function WorklistCard({ rows, shopDay }: WorklistCardProps) {
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   <TableHead>Order</TableHead>
+                  {showBranch && <TableHead>Shop</TableHead>}
                   <TableHead>Phase</TableHead>
                   <TableHead className="text-right">Due</TableHead>
                   <TableHead className="text-right">Balance</TableHead>
@@ -98,17 +121,27 @@ export function WorklistCard({ rows, shopDay }: WorklistCardProps) {
                     <TableRow
                       key={row.id}
                       className="cursor-pointer"
-                      onClick={() => navigate(`/orders/${row.id}`, { state: { from } })}
+                      onClick={() => navigate(orderHref(row.id), { state: { from } })}
                     >
                       <TableCell className="max-w-0 truncate" title={row.customer}>
                         <Link
-                          to={`/orders/${row.id}`}
+                          to={orderHref(row.id)}
                           state={{ from }}
                           className="text-ink-gray-8 underline-offset-2 hover:underline"
                         >
                           {row.customer}
                         </Link>
                       </TableCell>
+                      {/*
+                        The Shop column exists only in the combined view. In a
+                        single-branch list it would print the same word on every
+                        row, which is the noise this page keeps deleting.
+                      */}
+                      {showBranch && (
+                        <TableCell className="whitespace-nowrap text-ink-gray-6" title={row.branchName}>
+                          {row.branchName}
+                        </TableCell>
+                      )}
                       <TableCell>
                         <Badge variant={phaseTone(row.status)} className="max-w-full truncate">
                           {row.status}

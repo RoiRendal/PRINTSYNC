@@ -3,6 +3,9 @@ import { TileRowSkeleton } from '../../../shared/components/feedback/TileRowSkel
 import { InlineAlert } from '../../../shared/components/feedback/InlineAlert';
 import { Card, Skeleton, StatTile, StatTileRow } from '../../../shared/components/ui';
 import { useBusinessBranding } from '../../../app/providers/BusinessBrandingProvider';
+import { useAuth } from '../../../app/stores/useAuthStore';
+import { useBranches } from '../../../shared/hooks/useBranches';
+import { useUrlFilter } from '../../../shared/hooks/useUrlFilter';
 import { useOrdersSummary } from '../../orders/hooks/useOrdersSummary';
 import { DashboardContextLine } from '../components/DashboardContextLine';
 import { MoneyCard } from '../components/MoneyCard';
@@ -94,7 +97,28 @@ function DashboardSkeleton() {
 }
 
 export default function Dashboard() {
-  const { summary, error, isLoading, refresh } = useOrdersSummary();
+  /*
+   * The branch scope lives in the URL, like every other filter in this app — so a
+   * head-office reader can send "both shops" to a colleague, and the tiles' links
+   * carry it without the page having to remember anything.
+   *
+   * `''` is the clear value: it deletes the parameter, which the server reads as
+   * "the caller's own branch".
+   */
+  const [branchParam, setBranchParam] = useUrlFilter('branch', '');
+  const branchScope = branchParam || undefined;
+
+  const { currentUser } = useAuth();
+  const isHeadOffice = currentUser?.canViewAllBranches === true;
+  /*
+   * Loaded unconditionally, used only for head office — the same shape the
+   * Analytics layout uses. The list is small and cached by the browser, and
+   * branching the hook on a permission would make the component's hooks
+   * conditional.
+   */
+  const { branches } = useBranches();
+
+  const { summary, error, isLoading, refresh } = useOrdersSummary(branchScope);
   /*
    * The shop's own currency symbol, from the branch's branding row — the same
    * value the receipts and the inventory form print. Hardcoding `₱` here would be
@@ -121,15 +145,23 @@ export default function Dashboard() {
 
   const shopDay = shopDayOf(summary);
 
+  /*
+   * Every door this page opens carries the scope it is describing. A tile that
+   * counted two shops and opened one is the defect this page exists to prevent, so
+   * the scope is appended once, here, rather than remembered at each call site.
+   */
+  const withBranch = (path: string) =>
+    branchScope ? `${path}${path.includes('?') ? '&' : '?'}branch=${encodeURIComponent(branchScope)}` : path;
+
   const todayTiles: Array<{ label: string; value: number; to: string }> = [
-    { label: 'Due today', value: summary.dueToday, to: '/orders?due=today' },
-    { label: 'Overdue', value: summary.overdue, to: '/orders?overdue=true' },
+    { label: 'Due today', value: summary.dueToday, to: withBranch('/orders?due=today') },
+    { label: 'Overdue', value: summary.overdue, to: withBranch('/orders?overdue=true') },
     {
       label: 'Ready for pickup',
       value: countFor(summary, 'Ready for Pickup'),
-      to: `/orders?status=${encodeURIComponent('Ready for Pickup')}`,
+      to: withBranch(`/orders?status=${encodeURIComponent('Ready for Pickup')}`),
     },
-    { label: 'Open jobs', value: summary.open, to: '/orders?open=true' },
+    { label: 'Open jobs', value: summary.open, to: withBranch('/orders?open=true') },
   ];
 
   return (
@@ -138,7 +170,26 @@ export default function Dashboard() {
           keep them, and say they may be behind. */}
       {error && <InlineAlert message={`${error} Showing the last known counts.`} />}
 
-      <DashboardContextLine shopDay={shopDay} asOf={summary.asOf} onRefresh={refresh} />
+      <DashboardContextLine
+        shopDay={shopDay}
+        asOf={summary.asOf}
+        onRefresh={refresh}
+        /*
+         * Spread rather than passed as `undefined`: the repo runs with
+         * `exactOptionalPropertyTypes`, where an absent prop and an explicit
+         * `undefined` are different things.
+         */
+        {...(isHeadOffice
+          ? {
+              branchControl: {
+                value: branchScope,
+                onChange: (next: string | undefined) => setBranchParam(next ?? ''),
+                branches,
+                ownBranchId: currentUser?.branchId ?? null,
+              },
+            }
+          : {})}
+      />
 
       <StatTileRow columns={4}>
         {todayTiles.map((tile) => (
@@ -146,7 +197,7 @@ export default function Dashboard() {
         ))}
       </StatTileRow>
 
-      <WorklistCard rows={summary.worklist} shopDay={shopDay} />
+      <WorklistCard rows={summary.worklist} shopDay={shopDay} branchScope={branchScope} />
 
       <div className="grid gap-5 lg:grid-cols-2 xl:grid-cols-3">
         <MoneyCard
@@ -162,6 +213,7 @@ export default function Dashboard() {
           totalStock={summary.totalStock}
           totalValue={summary.totalValue}
           currencySymbol={currencySymbol}
+          branchScope={branchScope}
         />
       </div>
     </div>

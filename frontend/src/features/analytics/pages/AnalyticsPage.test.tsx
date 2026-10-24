@@ -46,7 +46,7 @@ vi.mock('../hooks/useAnalyticsData', () => ({
   useInventoryForecast: mocks.useInventoryForecast,
 }));
 
-vi.mock('../../users/hooks/useBranches', () => ({
+vi.mock('../../../shared/hooks/useBranches', () => ({
   useBranches: mocks.useBranches,
 }));
 

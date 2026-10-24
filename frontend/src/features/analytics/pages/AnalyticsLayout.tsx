@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import { Label, SurfaceCard } from '../../../shared/components/ui';
 import { useAuth } from '../../../app/stores/useAuthStore';
-import { useBranches } from '../../users/hooks/useBranches';
-import { BranchSelect } from '../components/BranchSelect';
+import { useBranches } from '../../../shared/hooks/useBranches';
+import { BranchSelect } from '../../../shared/components/BranchSelect';
 import type { AnalyticsScope } from '../hooks/useAnalyticsScope';
 
 /**

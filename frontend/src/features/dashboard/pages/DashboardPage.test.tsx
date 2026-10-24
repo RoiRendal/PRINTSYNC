@@ -8,6 +8,17 @@ import type { OrdersSummary } from '../../orders/types';
 
 const hook = vi.hoisted(() => ({ useOrdersSummary: vi.fn() }));
 /*
+ * The branch picker's two dependencies. `useBranches` is mocked because it fires a
+ * request on mount and jsdom has no server; `useAuth` because the selector's
+ * presence is a permission question and the test has to be able to answer it both
+ * ways.
+ */
+const branchesHook = vi.hoisted(() => ({ useBranches: vi.fn() }));
+const authHook = vi.hoisted(() => ({ useAuth: vi.fn() }));
+
+vi.mock('../../../shared/hooks/useBranches', () => ({ useBranches: branchesHook.useBranches }));
+vi.mock('../../../app/stores/useAuthStore', () => ({ useAuth: authHook.useAuth }));
+/*
  * Hoisted to ONE object on purpose: `useBusinessBranding` is read by the page on
  * every render, and a mock that built a fresh object per call would hand React a
  * new context value each time. The calendar learned this the expensive way with
@@ -130,9 +141,9 @@ function setState(state: Partial<StateShape>) {
  * against an empty container. It failed roughly one full-suite run in three and
  * never on its own, which is the signature of a race rather than a regression.
  */
-async function renderPage() {
+async function renderPage(path = '/dashboard') {
   const result = render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[path]}>
       <DashboardPage />
     </MemoryRouter>,
   );
@@ -145,7 +156,26 @@ const hrefFor = (name: RegExp) => screen.getByRole('link', { name }).getAttribut
 
 beforeEach(() => {
   branding.useBusinessBranding.mockReturnValue({ currencySymbol: '₱' });
+  branchesHook.useBranches.mockReturnValue({
+    branches: [
+      { id: 'branch-balayan', code: 'BAL', name: 'Balayan' },
+      { id: 'branch-nasugbu', code: 'NAS', name: 'Nasugbu' },
+    ],
+    isLoading: false,
+    error: null,
+  });
+  // Staff by default: no branch picker, which is the common case.
+  authHook.useAuth.mockReturnValue({
+    currentUser: { branchId: 'branch-balayan', canViewAllBranches: false },
+  });
 });
+
+/** Head office — the account that may look across shops. */
+function asHeadOffice(): void {
+  authHook.useAuth.mockReturnValue({
+    currentUser: { branchId: 'branch-balayan', canViewAllBranches: true },
+  });
+}
 
 describe('DashboardPage — the Workspace', () => {
   it('dates the page from the payload, and says when the figures were read', async () => {
@@ -307,5 +337,67 @@ describe('DashboardPage — the Workspace', () => {
     // The figures stay, and the page says they may be behind — it does not blank.
     expect(screen.getByText(/showing the last known counts/i)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /overdue/i })).toHaveTextContent('2');
+  });
+
+  /*
+   * The branch scope. A single-branch account is the common case and gets no
+   * picker; head office does, and when it chooses "All branches" every door the
+   * page opens has to carry that choice — a tile that counted two shops and opened
+   * one is the defect this page exists to prevent.
+   */
+  it('gives a single-branch account no branch picker', async () => {
+    setState({ summary: SUMMARY });
+    await renderPage();
+
+    expect(screen.queryByRole('button', { name: /branch to report on/i })).not.toBeInTheDocument();
+    // And the worklist has no Shop column, because every row would say the same.
+    expect(screen.queryByRole('columnheader', { name: 'Shop' })).not.toBeInTheDocument();
+  });
+
+  it('gives head office a branch picker', async () => {
+    asHeadOffice();
+    setState({ summary: SUMMARY });
+    await renderPage();
+
+    expect(screen.getByRole('button', { name: /branch to report on/i })).toBeInTheDocument();
+  });
+
+  it('carries the scope into every tile link', async () => {
+    asHeadOffice();
+    setState({ summary: SUMMARY });
+    await renderPage('/dashboard?branch=all');
+
+    expect(hrefFor(/due today/i)).toBe('/orders?due=today&branch=all');
+    expect(hrefFor(/overdue/i)).toBe('/orders?overdue=true&branch=all');
+    expect(hrefFor(/ready for pickup/i)).toContain('branch=all');
+    expect(hrefFor(/open jobs/i)).toBe('/orders?open=true&branch=all');
+    // The order page's back link must return here, scope and all.
+    expect(screen.getByRole('link', { name: 'Maria Santos' })).toHaveAttribute(
+      'href',
+      '/orders/order-late?branch=all',
+    );
+  });
+
+  it('names the shop on every row once the scope is combined', async () => {
+    asHeadOffice();
+    setState({ summary: SUMMARY });
+    await renderPage('/dashboard?branch=all');
+
+    expect(screen.getByRole('columnheader', { name: 'Shop' })).toBeInTheDocument();
+    // Both shops appear, from the payload's own `branchName`.
+    expect(screen.getAllByText('Balayan').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Nasugbu').length).toBeGreaterThan(0);
+    // The stock card names its shop too, and stops linking to a list that has no
+    // branch column to tell the two shelves apart.
+    expect(screen.queryByRole('link', { name: /\+2 more/ })).not.toBeInTheDocument();
+    expect(screen.getByText(/2 more across both shops/)).toBeInTheDocument();
+  });
+
+  it('asks the server for the scope it is showing', async () => {
+    asHeadOffice();
+    setState({ summary: SUMMARY });
+    await renderPage('/dashboard?branch=all');
+
+    expect(hook.useOrdersSummary).toHaveBeenCalledWith('all');
   });
 });

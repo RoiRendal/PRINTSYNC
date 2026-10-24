@@ -17,6 +17,8 @@ import { useUrlFilter } from '../../../shared/hooks/useUrlFilter';
 import { parseDateKey, toDateKey, today } from '../../../shared/lib/calendar';
 import type { Order, OrderStatus } from '../types';
 import type { ScheduleFilter } from '../components/orders/orderFilterOptions';
+import { useAuth } from '../../../app/stores/useAuthStore';
+import { useBranches } from '../../../shared/hooks/useBranches';
 import type { OrderCalendarAnchor, OrderCalendarEvent } from '@printsync/shared-types';
 
 export default function Orders() {
@@ -51,6 +53,17 @@ export default function Orders() {
   const [dueParam, setDueParam] = useUrlFilter('due', '');
   const [overdueParam, setOverdueParam] = useUrlFilter('overdue', '');
   const [openParam, setOpenParam] = useUrlFilter('open', '');
+  /*
+   * The branch scope. It arrives from the Workspace's tiles (`?branch=all`) and is
+   * changeable here for an account that may cross branches, because a list that is
+   * longer than the reader expects and says nothing about why reads as a broken
+   * list. Absent means "the caller's own branch", which is what the server assumes.
+   */
+  const [branchParam, setBranchParam] = useUrlFilter('branch', '');
+  const branchScope = branchParam || undefined;
+  const { currentUser } = useAuth();
+  const isHeadOffice = currentUser?.canViewAllBranches === true;
+  const { branches } = useBranches();
   const scheduleFilter: ScheduleFilter =
     dueParam === 'today' ? 'due' : overdueParam === 'true' ? 'overdue' : openParam === 'true' ? 'open' : 'all';
   const setScheduleFilter = (next: ScheduleFilter) => {
@@ -88,8 +101,9 @@ export default function Orders() {
       dueToday: dueParam === 'today' ? true : undefined,
       overdue: overdueParam === 'true' ? true : undefined,
       openOnly: openParam === 'true' ? true : undefined,
+      branch: branchScope,
     });
-  }, [statusParam, unpaidParam, dueParam, overdueParam, openParam, setFilters]);
+  }, [statusParam, unpaidParam, dueParam, overdueParam, openParam, branchScope, setFilters]);
 
   const filteredOrders = useOrderFilters(orders, {
     searchTerm,
@@ -398,6 +412,7 @@ export default function Orders() {
               onStatusFilterChange={setStatusParam}
               unpaidOnly={isUnpaidFilter}
               onUnpaidOnlyChange={(unpaidOnly) => setUnpaidParam(unpaidOnly ? 'true' : '')}
+              branchScope={branchScope}
               onOpenEvent={handleOpenCalendarEvent}
             />
           ) : /* 6 data columns — Order ID through Balance — plus the select column. */
@@ -438,6 +453,16 @@ export default function Orders() {
                 // and clearable.
                 scheduleFilter={scheduleFilter}
                 onScheduleFilterChange={setScheduleFilter}
+                {...(isHeadOffice
+                  ? {
+                      branchControl: {
+                        value: branchScope,
+                        onChange: (next: string | undefined) => setBranchParam(next ?? ''),
+                        branches,
+                        ownBranchId: currentUser?.branchId ?? null,
+                      },
+                    }
+                  : {})}
                 // The date range's values stay on the page — they feed
                 // `useOrderFilters` below alongside the search term — but the
                 // controls now live in the table's toolbar, beside the search

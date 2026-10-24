@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Branch } from '@printsync/shared-types';
 import { branchesApi } from '../api/branchesApi';
-import { describeApiError } from '../../../shared/api/errors';
+import { describeApiError } from '../api/errors';
 
 /**
  * The branch list, loaded once per mount.

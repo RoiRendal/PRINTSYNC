@@ -1,4 +1,4 @@
-import { apiClient, type ApiClient } from '../../../shared/api/client';
+import { apiClient, type ApiClient } from './client';
 import type { Branch } from '@printsync/shared-types';
 
 export function createBranchesApi(client: ApiClient = apiClient) {

@@ -62,6 +62,14 @@ export type OrderListFilters = {
   dueToday?: boolean;
   overdue?: boolean;
   openOnly?: boolean;
+  /**
+   * `'all'`, a branch id, or absent for the caller's own branch.
+   *
+   * Unlike the three flags above this one is a STRING on the wire already, so it
+   * travels with `...rest` rather than needing a translation — there is no
+   * `"false"` trap for a value that is never a boolean.
+   */
+  branch?: string;
 };
 
 /**
@@ -121,6 +129,8 @@ export function createOrdersApi(client: ApiClient = apiClient) {
       anchor?: OrderCalendarAnchor;
       status?: OrderStatus;
       unpaid?: boolean;
+      /** `'all'`, a branch id, or absent for the caller's own branch. */
+      branch?: string;
     }) => {
       const { unpaid, ...rest } = query;
       const params: Record<string, string | number | undefined> = { ...rest };
