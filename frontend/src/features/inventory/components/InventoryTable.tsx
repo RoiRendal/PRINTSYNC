@@ -27,7 +27,7 @@ import { formatSelectedCount } from '../../../shared/lib/selectionLabels';
 import { TOOLBAR_ROW_CLASS, TOOLBAR_SEARCH_WIDTH_CLASS } from '../../../shared/lib/toolbar';
 import type { RowSelection } from '../../../shared/hooks/useRowSelection';
 import type { InventoryItem } from '../types';
-import { stockPillClass } from '../utils/stockLevel';
+import { stockPillClass } from '../../../shared/lib/stockLevel';
 import { LOW_STOCK_FILTER_OPTIONS } from '../utils/lowStockFilter';
 import { InventorySurfaceSwitch, type InventorySurface } from './InventorySurfaceSwitch';
 

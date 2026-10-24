@@ -1,5 +1,3 @@
-import type { InventoryItem } from '../types';
-
 /**
  * How an item's stock sits against its reorder level.
  *
@@ -8,11 +6,25 @@ import type { InventoryItem } from '../types';
  * sold today but needs reordering. Treating them the same — which is what a
  * single `stock <= reorderLevel` test does — spends the loudest colour in the
  * palette on the less urgent of the two.
+ *
+ * ### Why this lives in `shared/lib` (2026-10-24)
+ *
+ * It was `features/inventory/utils/stockLevel.ts`, and by then three surfaces in
+ * two features read it — the inventory table, the gallery, and the POS catalogue,
+ * which was already importing across a feature boundary to reach it. The
+ * Workspace's stock card is the fourth. R18d forbids features importing each
+ * other's internals, so the moment a second feature needed the rule it stopped
+ * belonging to the first.
+ *
+ * The move also removed its last dependency: `StockThresholds` used to be
+ * `Pick<InventoryItem, …>`, which tied a pure threshold rule to one feature's type
+ * file. It is now the two fields it actually reads, so anything shaped like a
+ * shelf item — a `CartItem`, a `LowStockItem` off the summary payload — qualifies.
  */
 export type StockLevel = 'out' | 'low' | 'ok';
 
 /** Just the two fields the threshold reads. A `CartItem` qualifies as well. */
-export type StockThresholds = Pick<InventoryItem, 'stock' | 'reorderLevel'>;
+export type StockThresholds = { stock: number; reorderLevel: number };
 
 /**
  * The one place the stock threshold is decided.

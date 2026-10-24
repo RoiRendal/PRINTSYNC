@@ -16,6 +16,7 @@ import { useOrders } from '../../../app/stores/useOrderStore';
 import { useUrlFilter } from '../../../shared/hooks/useUrlFilter';
 import { parseDateKey, toDateKey, today } from '../../../shared/lib/calendar';
 import type { Order, OrderStatus } from '../types';
+import type { ScheduleFilter } from '../components/orders/orderFilterOptions';
 import type { OrderCalendarAnchor, OrderCalendarEvent } from '@printsync/shared-types';
 
 export default function Orders() {
@@ -37,6 +38,26 @@ export default function Orders() {
    */
   const [unpaidParam, setUnpaidParam] = useUrlFilter('unpaid', '');
   const isUnpaidFilter = unpaidParam === 'true';
+  /*
+   * The three scheduling filters the Workspace's tiles link through
+   * (`?due=today`, `?overdue=true`, `?open=true`). Three params rather than one,
+   * because that is the shape the server reads — the toolbar's single dropdown is
+   * a view onto them, not a fourth vocabulary, and picking an option clears the
+   * other two so the URL never carries a combination the server refuses.
+   *
+   * Without this, a tile would open a list that silently ignored the filter and
+   * showed every order — the exact lie the tile's count was meant to end.
+   */
+  const [dueParam, setDueParam] = useUrlFilter('due', '');
+  const [overdueParam, setOverdueParam] = useUrlFilter('overdue', '');
+  const [openParam, setOpenParam] = useUrlFilter('open', '');
+  const scheduleFilter: ScheduleFilter =
+    dueParam === 'today' ? 'due' : overdueParam === 'true' ? 'overdue' : openParam === 'true' ? 'open' : 'all';
+  const setScheduleFilter = (next: ScheduleFilter) => {
+    setDueParam(next === 'due' ? 'today' : '');
+    setOverdueParam(next === 'overdue' ? 'true' : '');
+    setOpenParam(next === 'open' ? 'true' : '');
+  };
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
@@ -64,8 +85,11 @@ export default function Orders() {
     setFilters({
       status: statusParam ? (statusParam as OrderStatus) : undefined,
       unpaid: unpaidParam === 'true' ? true : undefined,
+      dueToday: dueParam === 'today' ? true : undefined,
+      overdue: overdueParam === 'true' ? true : undefined,
+      openOnly: openParam === 'true' ? true : undefined,
     });
-  }, [statusParam, unpaidParam, setFilters]);
+  }, [statusParam, unpaidParam, dueParam, overdueParam, openParam, setFilters]);
 
   const filteredOrders = useOrderFilters(orders, {
     searchTerm,
@@ -409,6 +433,11 @@ export default function Orders() {
                 onStatusFilterChange={setStatusParam}
                 unpaidOnly={isUnpaidFilter}
                 onUnpaidOnlyChange={(unpaidOnly) => setUnpaidParam(unpaidOnly ? 'true' : '')}
+                // The three scheduling parameters the Workspace's tiles carry,
+                // shown as one dropdown so the reason a list is short is visible
+                // and clearable.
+                scheduleFilter={scheduleFilter}
+                onScheduleFilterChange={setScheduleFilter}
                 // The date range's values stay on the page — they feed
                 // `useOrderFilters` below alongside the search term — but the
                 // controls now live in the table's toolbar, beside the search

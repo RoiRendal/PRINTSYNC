@@ -42,8 +42,27 @@ export function readOrderConflict(error: unknown): OrderConflictDetails | null {
  * rather than the whole table, and pagination cannot lie about how many match.
  * An absent `status` means "every status"; there is deliberately no `'All'`
  * member, because the server would reject it as an unknown status.
+ *
+ * ### The three scheduling filters (2026-10-24)
+ *
+ * `dueToday`, `overdue` and `openOnly` are **booleans here and literal tokens on
+ * the wire** — `?due=today`, `?overdue=true`, `?open=true` — for the same reason
+ * `archived` and `unpaid` are: a boolean `false` would serialize as the string
+ * `"false"`, which the server rejects, and `list()` spreads this type straight
+ * into the query string. They are translated below, never spread.
+ *
+ * They exist because the Workspace's three new tiles are links: a count is only
+ * worth showing if the list behind it can reproduce it. `dueToday` and `overdue`
+ * also imply "open only" on the server, so the two never disagree with the tile
+ * about finished work.
  */
-export type OrderListFilters = { status?: OrderStatus; unpaid?: boolean };
+export type OrderListFilters = {
+  status?: OrderStatus;
+  unpaid?: boolean;
+  dueToday?: boolean;
+  overdue?: boolean;
+  openOnly?: boolean;
+};
 
 /**
  * The server's own ceiling for `limit` — the shared `paginationQuerySchema`
@@ -71,13 +90,16 @@ export function createOrdersApi(client: ApiClient = apiClient) {
      * a value it accepts. Translating here means a store filter can never carry it.
      */
     list: (query?: { page?: number; limit?: number } & OrderListFilters & { archived?: boolean }) => {
-      const { archived, unpaid, ...rest } = query ?? {};
+      const { archived, unpaid, dueToday, overdue, openOnly, ...rest } = query ?? {};
       const params: Record<string, string | number | undefined> = { ...rest };
-      // Both flags translate to the literal the server accepts, for the same
+      // Every flag translates to the literal the server accepts, for the same
       // reason `archived` does: a boolean `false` serializes as the string
       // `"false"`, which the server rejects.
       if (archived) params.archived = 'true';
       if (unpaid) params.unpaid = 'true';
+      if (dueToday) params.due = 'today';
+      if (overdue) params.overdue = 'true';
+      if (openOnly) params.open = 'true';
       return client.get<PaginatedResponse<Order>>('/orders', params);
     },
     get: (id: string) => client.get<Order>(`/orders/${id}`),
