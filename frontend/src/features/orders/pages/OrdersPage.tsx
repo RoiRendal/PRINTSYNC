@@ -14,7 +14,6 @@ import { RetailSalesTable } from '../components/orders/RetailSalesTable';
 import { useOrderFilters } from '../hooks/useOrderFilters';
 import { useOrders } from '../../../app/stores/useOrderStore';
 import { useUrlFilter } from '../../../shared/hooks/useUrlFilter';
-import { ordersApi } from '../api/ordersApi';
 import { parseDateKey, toDateKey, today } from '../../../shared/lib/calendar';
 import type { Order, OrderStatus } from '../types';
 import type { OrderCalendarAnchor, OrderCalendarEvent } from '@printsync/shared-types';
@@ -214,19 +213,23 @@ export default function Orders() {
   };
 
   /**
-   * Opening a job from the calendar.
+   * Opening a job from the calendar — a chip, or a row inside a busy day's list.
    *
-   * The calendar carries a slim projection — only the columns a grid draws — so
-   * the dialog's record has to be read before it can open. That is one request
-   * per click, which is the price of not fetching line items and payment sums for
-   * every cell on the screen.
+   * It goes to the order's own page, exactly as "See Full Details" does, and for
+   * the same reason: the page IS the record. The calendar used to fetch the order
+   * first and open the quick-look dialog over the grid, which meant a second way
+   * in that stopped where the page starts, a network round trip the grid had no
+   * business making, and its own failure line ("That order could not be opened")
+   * on a screen whose job is to show days.
+   *
+   * The calendar's own URL travels with it — cursor, layout, filters and all — so
+   * the order page's "Back to Orders" lands on the grid the reader was reading
+   * rather than on a bare list.
    */
-  const handleOpenCalendarEvent = async (event: OrderCalendarEvent) => {
-    try {
-      setSelectedOrder(await ordersApi.get(event.id));
-    } catch {
-      setStatusError('That order could not be opened. Please try again.');
-    }
+  const handleOpenCalendarEvent = (event: OrderCalendarEvent) => {
+    navigate(`/orders/${event.id}`, {
+      state: { from: `${location.pathname}${location.search}` },
+    });
   };
 
   /*
