@@ -61,6 +61,16 @@ export const Calendar = ({ className, ...props }: SVGProps<SVGSVGElement>) => (
   </svg>
 );
 
+/* The single tick. `CheckCheck` beside it is the double, which means "all of
+   them" — wrong for a menu item that reports one setting's state. Same 512
+   viewBox, same 32 stroke, same round caps as its neighbour, so the two read as
+   the same family. */
+export const Check = ({ className, ...props }: SVGProps<SVGSVGElement>) => (
+  <svg viewBox="0 0 512 512" width="24" height="24" fill="currentColor" className={className} {...props}>
+    <path d="M448 128 224 352l-96-96" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="32px"/>
+  </svg>
+);
+
 export const CheckCheck = ({ className, ...props }: SVGProps<SVGSVGElement>) => (
   <svg viewBox="0 0 512 512" width="24" height="24" fill="currentColor" className={className} {...props}>
     <path d="M464 128 240 384l-96-96M144 384l-96-96M368 128 232 284" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="32px"/>

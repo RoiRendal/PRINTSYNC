@@ -312,6 +312,30 @@
   --app-selection-bg: rgb(110 110 115 / 0.16);
   --app-selection-text: #3a3a3c;
 
+  /* How wide the page is allowed to get before the surplus becomes margin.
+
+     This is ERPNext's `--page-max-width` (`scss/common/css_variables.scss:20`),
+     but NOT its value. ERPNext caps its desk at 900px because the desk is
+     form-centric — two columns of fields, which turn into a 1600px-wide input
+     when stretched. This app is table-centric, and a table has a floor: its
+     `colgroup` sum is the width below which it starts scrolling horizontally
+     inside its own card. Orders is the widest at 1084px (Audit 1060, Customers
+     1024), and the card plus section chrome above it is another 64px — so
+     **anything under 1148 puts a permanent scrollbar under the Orders table on
+     every screen**. 1280 clears that floor by 132px and is the same number
+     `SettingsPage` already caps itself at.
+
+     ⚠ It is in `px`, and that is the mechanism, not an oversight. A cap that
+     scaled with the viewport (`vw`, `%`) would grow when you zoom out and the
+     whole point would disappear: zooming out widens the layout viewport, the cap
+     holds at 1280, and the surplus turns into margin.
+
+     ⚠ It does nothing on a 1366 or 1440 laptop — the content there is already
+     ~1142px. It first bites around 1530, and is fully in effect at 1920 and up.
+     That is deliberate: a wide monitor now renders the same page a laptop does.
+     `AppLayout`'s "Full width" item in the account menu lifts it. */
+  --app-page-max-width: 1280px;
+
   /* The checkbox is DRAWN, not borrowed from the OS — see `.app-checkbox` in the
      utilities layer. A background image cannot inherit `currentColor`, so the
      tick has to be a different colour per theme rather than one asset that
