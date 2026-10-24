@@ -1,21 +1,36 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { cloneElement, type ReactElement } from 'react';
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import DashboardPage from './DashboardPage';
 import type { OrdersSummary } from '../../orders/types';
 
 const hook = vi.hoisted(() => ({ useOrdersSummary: vi.fn() }));
+/*
+ * Hoisted to ONE object on purpose: `useBusinessBranding` is read by the page on
+ * every render, and a mock that built a fresh object per call would hand React a
+ * new context value each time. The calendar learned this the expensive way with
+ * 42 day cells; here it is one call, but the shape is the same and the fix is one
+ * line.
+ */
+const branding = vi.hoisted(() => ({
+  useBusinessBranding: vi.fn(() => ({ currencySymbol: '₱' })),
+}));
 
 vi.mock('../../orders/hooks/useOrdersSummary', () => ({
   useOrdersSummary: hook.useOrdersSummary,
+}));
+
+vi.mock('../../../app/providers/BusinessBrandingProvider', () => ({
+  useBusinessBranding: branding.useBusinessBranding,
 }));
 
 /*
  * jsdom has no layout, so `ResponsiveContainer` measures 0×0 and recharts prints
  * a "width(-1) and height(-1)" warning on every render — the same mock the
  * analytics tests carry. Handing the chart a fixed size keeps the assertions
- * below about the cards' *content*.
+ * about the cards' *content*.
  */
 vi.mock('recharts', async (importOriginal) => {
   const original = await importOriginal<typeof import('recharts')>();
@@ -27,6 +42,14 @@ vi.mock('recharts', async (importOriginal) => {
   };
 });
 
+/**
+ * A summary with one job of every shape the page has to draw: a late one with a
+ * balance, an undated one already settled, and three low shelves with two more
+ * behind them.
+ *
+ * `intake14` ends on 2026-10-24, which is how the page learns the shop's today —
+ * so `order-late` (due the 22nd) is exactly two days late.
+ */
 const SUMMARY: OrdersSummary = {
   total: 73,
   open: 14,
@@ -36,7 +59,7 @@ const SUMMARY: OrdersSummary = {
     { status: 'In Production', count: 4 },
     { status: 'Ready for Pickup', count: 5 },
     { status: 'Completed', count: 40 },
-    { status: 'Delivered', count: 19 },
+    { status: 'Delivered', count: 21 },
   ],
   lowStock: 5,
   totalStock: 148,
@@ -44,20 +67,16 @@ const SUMMARY: OrdersSummary = {
   unpaidCount: 7,
   totalReceivable: 4125.5,
   intake14: Array.from({ length: 14 }, (_, index) => {
-    const day = new Date(Date.UTC(2026, 9, 12, 0, 0, 0));
+    const day = new Date(Date.UTC(2026, 9, 24, 0, 0, 0));
     day.setUTCDate(day.getUTCDate() - (13 - index));
     return { date: day.toISOString().slice(0, 10), count: index };
   }),
-  /*
-   * The 20261024000100 keys. Phase C/D reads them; they are here from Phase A so
-   * the contract has one fixture shape rather than a second one arriving later.
-   */
   dueToday: 3,
   overdue: 2,
   collectedToday: 8450,
   worklist: [
     {
-      id: 'order-1',
+      id: 'order-late',
       customer: 'Maria Santos',
       status: 'In Production',
       dueDate: '2026-10-22',
@@ -65,8 +84,21 @@ const SUMMARY: OrdersSummary = {
       paid: 1000,
       isCustom: true,
     },
+    {
+      id: 'order-undated',
+      customer: 'Batch 2026 Alumni',
+      status: 'Pending',
+      dueDate: null,
+      amount: 4000,
+      paid: 4000,
+      isCustom: false,
+    },
   ],
-  lowStockItems: [{ id: 'item-1', name: 'Sublimation Paper A4', stock: 1, reorderLevel: 5 }],
+  lowStockItems: [
+    { id: 'item-1', name: 'Sublimation Paper A4', stock: 1, reorderLevel: 5 },
+    { id: 'item-2', name: 'White Tee — Large', stock: 2, reorderLevel: 12 },
+    { id: 'item-3', name: 'Vinyl Roll — Gloss', stock: 4, reorderLevel: 10 },
+  ],
   asOf: '2026-10-24T14:03:00',
 };
 
@@ -74,6 +106,7 @@ interface StateShape {
   summary: OrdersSummary | null;
   error: string | null;
   isLoading: boolean;
+  refresh: () => void;
 }
 
 function setState(state: Partial<StateShape>) {
@@ -94,7 +127,6 @@ function setState(state: Partial<StateShape>) {
  * AFTER `render()` returns — React 19 time-slices — so the first assertion ran
  * against an empty container. It failed roughly one full-suite run in three and
  * never on its own, which is the signature of a race rather than a regression.
- * Flushing once, here, is what makes the `getBy`s below mean what they say.
  */
 async function renderPage() {
   const result = render(
@@ -106,102 +138,156 @@ async function renderPage() {
   return result;
 }
 
-/** The link a queue card points at. */
+/** The link a tile points at. */
 const hrefFor = (name: RegExp) => screen.getByRole('link', { name }).getAttribute('href') ?? '';
 
+beforeEach(() => {
+  branding.useBusinessBranding.mockReturnValue({ currencySymbol: '₱' });
+});
+
 describe('DashboardPage — the Workspace', () => {
-  it('links every work-waiting queue to its filtered list', async () => {
+  it('dates the page from the payload, and says when the figures were read', async () => {
     setState({ summary: SUMMARY });
     await renderPage();
 
-    expect(hrefFor(/pending/i)).toBe('/orders?status=Pending');
-    expect(hrefFor(/designing/i)).toBe('/orders?status=Designing');
-    expect(hrefFor(/in production/i)).toContain('status=In');
+    // The day comes from `intake14`'s last entry — the server's own "today", not
+    // the browser's — and is spelled out because the weekday is what a promise is
+    // made in.
+    expect(screen.getByText('Saturday, 24 October 2026')).toBeInTheDocument();
+    expect(screen.getByText('Updated 14:03')).toBeInTheDocument();
+  });
+
+  it('refreshes on demand', async () => {
+    const refresh = vi.fn();
+    setState({ summary: SUMMARY, refresh });
+    await renderPage();
+
+    await userEvent.click(screen.getByRole('button', { name: /refresh/i }));
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('points each of the four tiles at the filter that reproduces its count', async () => {
+    setState({ summary: SUMMARY });
+    await renderPage();
+
+    expect(hrefFor(/due today/i)).toBe('/orders?due=today');
+    expect(hrefFor(/overdue/i)).toBe('/orders?overdue=true');
     expect(hrefFor(/ready for pickup/i)).toContain('status=Ready');
+    expect(hrefFor(/open jobs/i)).toBe('/orders?open=true');
   });
 
-  it('shows the counts from the summary, zero-filling an empty status', async () => {
+  it('shows the four counts, formatted', async () => {
+    setState({ summary: { ...SUMMARY, open: 1234 } });
+    await renderPage();
+
+    expect(screen.getByRole('link', { name: /due today/i })).toHaveTextContent('3');
+    expect(screen.getByRole('link', { name: /overdue/i })).toHaveTextContent('2');
+    expect(screen.getByRole('link', { name: /ready for pickup/i })).toHaveTextContent('5');
+    // Grouped, so a four-digit figure stays readable.
+    expect(screen.getByRole('link', { name: /open jobs/i })).toHaveTextContent('1,234');
+  });
+
+  it('lists the jobs to act on, in the order the payload gave them', async () => {
     setState({ summary: SUMMARY });
     await renderPage();
 
-    expect(screen.getByRole('link', { name: /pending/i })).toHaveTextContent('3');
-    // Designing has no orders — the card still renders a 0, it does not vanish.
-    expect(screen.getByRole('link', { name: /designing/i })).toHaveTextContent('0');
+    const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1);
+    expect(rows).toHaveLength(2);
+    // The server sorts late → today → soonest → undated; the page must not re-sort.
+    expect(within(rows[0]!).getByText('Maria Santos')).toBeInTheDocument();
+    expect(within(rows[1]!).getByText('Batch 2026 Alumni')).toBeInTheDocument();
   });
 
-  it("shows Inventory's three figures in the stock row, with Low Stock linked", async () => {
+  it('says how late a row is, and leaves an undated job undated', async () => {
     setState({ summary: SUMMARY });
     await renderPage();
 
-    expect(screen.getByText('Total Stock')).toBeInTheDocument();
-    expect(screen.getByText('148')).toBeInTheDocument();
-    expect(screen.getByText('Stock Value')).toBeInTheDocument();
-    expect(screen.getByText('₱52340.50')).toBeInTheDocument();
-
-    // The low-stock figure appears exactly once on the page — the queue row no
-    // longer carries a second copy — and it still opens the filtered list.
-    expect(screen.getAllByRole('link', { name: /low stock/i })).toHaveLength(1);
-    expect(hrefFor(/low stock/i)).toBe('/inventory?lowStock=1');
-    expect(screen.getByRole('link', { name: /low stock/i })).toHaveTextContent('5');
+    const [late, undated] = within(screen.getByRole('table')).getAllByRole('row').slice(1);
+    // Two days before the payload's own today.
+    expect(within(late!).getByText(/2d late/)).toBeInTheDocument();
+    // A job that predates the due-date rule says so rather than showing a blank.
+    expect(within(undated!).getByText('No due date')).toBeInTheDocument();
   });
 
-  it('shows the unpaid figures in the money-and-stock row, both linked to the unpaid list', async () => {
+  it('shows the balance owed, and an em dash when nothing is', async () => {
     setState({ summary: SUMMARY });
     await renderPage();
 
-    expect(screen.getByText('Unpaid orders')).toBeInTheDocument();
-    expect(screen.getByText('7')).toBeInTheDocument();
-    expect(screen.getByText('Receivables')).toBeInTheDocument();
-    expect(screen.getByText('₱4125.50')).toBeInTheDocument();
-
-    // Both tiles open the same board list, which is the list both figures are
-    // counted from — a number the reader cannot walk behind is a number they
-    // cannot trust.
-    expect(hrefFor(/unpaid orders/i)).toBe('/orders?unpaid=true');
-    expect(hrefFor(/receivables/i)).toBe('/orders?unpaid=true');
+    const [late, settled] = within(screen.getByRole('table')).getAllByRole('row').slice(1);
+    // 1850 - 1000, formatted without a symbol: the column header names it.
+    expect(within(late!).getByText('850.00')).toBeInTheDocument();
+    expect(within(settled!).getByText('—')).toBeInTheDocument();
   });
 
-  it('renders both charts from the summary payload, with no dated money anywhere', async () => {
+  it('opens the order from a row, and remembers where it came from', async () => {
+    setState({ summary: SUMMARY });
+    await renderPage();
+
+    const link = screen.getByRole('link', { name: 'Maria Santos' });
+    expect(link).toHaveAttribute('href', '/orders/order-late');
+  });
+
+  it('says the board is clear instead of drawing an empty table', async () => {
+    setState({ summary: { ...SUMMARY, worklist: [] } });
+    await renderPage();
+
+    expect(screen.getByText(/board is clear/i)).toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  });
+
+  it('reports the day’s takings and what is still owed', async () => {
+    setState({ summary: SUMMARY });
+    await renderPage();
+
+    expect(screen.getByText('₱8,450.00')).toBeInTheDocument();
+    // The owed figure is the one that has a list behind it.
+    expect(screen.getByRole('link', { name: /4,125\.50 owed/i })).toHaveAttribute(
+      'href',
+      '/orders?unpaid=true',
+    );
+    expect(screen.getByText(/7 orders/)).toBeInTheDocument();
+  });
+
+  it('names the shelves that are running out, and the ones behind them', async () => {
+    setState({ summary: SUMMARY });
+    await renderPage();
+
+    expect(screen.getByText('Sublimation Paper A4')).toBeInTheDocument();
+    expect(screen.getByText('1 / 5')).toBeInTheDocument();
+    // Three named of five low: the rest are one link away.
+    expect(screen.getByRole('link', { name: '+2 more' })).toHaveAttribute('href', '/inventory?lowStock=1');
+  });
+
+  it('keeps the two stock totals as a caption, not as tiles', async () => {
+    setState({ summary: SUMMARY });
+    await renderPage();
+
+    expect(screen.getByText(/148 units on hand/)).toBeInTheDocument();
+    expect(screen.getByText(/52,340\.50 valuation/)).toBeInTheDocument();
+    // They used to be two of five money-and-stock tiles. The figure survives; the
+    // headline does not.
+    expect(screen.queryByText('Total Stock')).not.toBeInTheDocument();
+    expect(screen.queryByText('Stock Value')).not.toBeInTheDocument();
+  });
+
+  it('draws the intake chart and no status chart', async () => {
     setState({ summary: SUMMARY });
     await renderPage();
 
     expect(screen.getByText('Order intake')).toBeInTheDocument();
-    expect(screen.getByText('Orders by status')).toBeInTheDocument();
-    // Every phase appears — the zero-filled statuses must not vanish from the
-    // axis, or "no bar" would read as "no such phase".
-    expect(screen.getByText('Designing')).toBeInTheDocument();
-
-    // The page's money figures are snapshots. A dated revenue figure belongs to
-    // Analytics, and its absence here is the rule, not an oversight.
+    // The status chart printed four of the four queue tiles' numbers again; the
+    // tiles carry those now, and the chart is gone.
+    expect(screen.queryByText('Orders by status')).not.toBeInTheDocument();
+    // Money with a date range still belongs to Analytics.
     expect(screen.queryByText(/revenue/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/sales/i)).not.toBeInTheDocument();
-  });
-
-  it('counts unpaid orders as work waiting in the all-clear note', async () => {
-    setState({
-      summary: {
-        ...SUMMARY,
-        unpaidCount: 3,
-        lowStock: 0,
-        byStatus: SUMMARY.byStatus.map((entry) => ({ ...entry, count: 0 })),
-      },
-    });
-    await renderPage();
-
-    // The queues are clear but three orders are owed money — the note must not
-    // claim the shop has nothing to do.
-    expect(screen.queryByText(/nothing is waiting/i)).not.toBeInTheDocument();
   });
 
   it('shows a loading state on first load, before any count exists', async () => {
     setState({ summary: null, isLoading: true });
     await renderPage();
 
-    // The Workspace's placeholder is a row of figure boxes, not a spinner and
-    // not a card grid — and still not five real tiles, because a screen of zeros
-    // would look like a quiet morning.
     expect(screen.getByRole('status', { name: /loading figures/i })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /pending/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /due today/i })).not.toBeInTheDocument();
   });
 
   it('says so on failure and renders no zero cards', async () => {
@@ -209,22 +295,15 @@ describe('DashboardPage — the Workspace', () => {
     await renderPage();
 
     expect(screen.getByText(/workspace unavailable/i)).toBeInTheDocument();
-    expect(screen.getByText(/could not be loaded/i)).toBeInTheDocument();
-    // Crucially, no tiles: a screen of zeros would look like a quiet morning.
-    expect(screen.queryByRole('link', { name: /pending/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /due today/i })).not.toBeInTheDocument();
   });
 
-  it('notes when nothing is waiting', async () => {
-    setState({
-      summary: {
-        ...SUMMARY,
-        unpaidCount: 0,
-        lowStock: 0,
-        byStatus: SUMMARY.byStatus.map((entry) => ({ ...entry, count: 0 })),
-      },
-    });
+  it('keeps the last good counts on screen when a background reload fails', async () => {
+    setState({ summary: SUMMARY, error: 'The network is down.' });
     await renderPage();
 
-    expect(screen.getByText(/nothing is waiting/i)).toBeInTheDocument();
+    // The figures stay, and the page says they may be behind — it does not blank.
+    expect(screen.getByText(/showing the last known counts/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /overdue/i })).toHaveTextContent('2');
   });
 });

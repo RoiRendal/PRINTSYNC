@@ -1,6 +1,6 @@
 import { ShoppingBag } from '../../../../shared/components/ui/icons';
 import type { InventoryItem } from '../../../inventory/types';
-import { stockFigureClass } from '../../../inventory/utils/stockLevel';
+import { stockFigureClass } from '../../../../shared/lib/stockLevel';
 import { CardContent, CardHeader, SearchInput, SegmentedControl, Select, SurfaceCard, Skeleton, ViewSelect } from '../../../../shared/components/ui';
 import type { ViewShape } from '../../../../shared/components/ui';
 import { EmptyState } from '../../../../shared/components/feedback/EmptyState';

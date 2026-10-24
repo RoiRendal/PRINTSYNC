@@ -1,72 +1,68 @@
 import { ErrorState } from '../../../shared/components/feedback/ErrorState';
 import { TileRowSkeleton } from '../../../shared/components/feedback/TileRowSkeleton';
 import { InlineAlert } from '../../../shared/components/feedback/InlineAlert';
-import { Skeleton, StatTile, StatTileRow, SurfaceCard } from '../../../shared/components/ui';
+import { Card, Skeleton, StatTile, StatTileRow } from '../../../shared/components/ui';
+import { useBusinessBranding } from '../../../app/providers/BusinessBrandingProvider';
 import { useOrdersSummary } from '../../orders/hooks/useOrdersSummary';
+import { DashboardContextLine } from '../components/DashboardContextLine';
+import { MoneyCard } from '../components/MoneyCard';
 import { OrderIntakeCard } from '../components/OrderIntakeCard';
-import { OrdersByStatusCard } from '../components/OrdersByStatusCard';
+import { StockWatchCard } from '../components/StockWatchCard';
+import { WorklistCard } from '../components/WorklistCard';
+import { formatCount, shopDayOf } from '../utils/dashboardFormat';
 import type { OrderStatus, OrdersSummary } from '../../orders/types';
 
 /**
- * The Workspace: how much work is waiting, and where to act on it.
+ * The Workspace: what to do today, what is stuck, and whether the shop is healthy.
  *
- * Three bands, after ERPNext's dashboard arrangement — number cards that answer
- * "what needs attention" above charts that show the shape behind them:
+ * ### What this page is for
  *
- *   - **The queue row** is work in flight — Pending, Designing, In Production
- *     and Ready for Pickup. Each tile *is* the filter: clicking "Ready for
- *     Pickup" opens `/orders` already narrowed to those orders, because Phases
- *     4/4b/6 made the lists honour a query parameter server-side. One click from
- *     "what needs attention" to the list that answers it.
- *   - **The money-and-stock row** is five snapshots, none carrying a date range:
- *     the two unpaid figures (how many board orders are owed money, and what the
- *     owed total is — both linking to the `?unpaid=true` list that answers them)
- *     and Inventory's three figures. Revenue is still deliberately absent: it is
- *     a money figure with a date range and belongs on Analytics. A balance and a
- *     valuation are snapshots, which is why they are allowed here.
- *   - **The charts** are counts only — orders taken per day over the last 14
- *     days, and how the board is spread across its phases. The moment a chart
- *     axis starts reading pesos it has crossed into Analytics' territory.
+ * It is not a report about the shop. It is the first five minutes of somebody's
+ * shift — so every element answers one of three questions, in this order, and a
+ * figure that answers none of them belongs on Analytics instead:
  *
- * **Low stock appears once.** The queue row used to carry it as a fifth tile, and
- * moving Inventory's own "Low Stock" card up would have printed the same number
- * twice on one screen, so the tile lives in the money-and-stock row. It still
- * links to `/inventory?lowStock=1`, the filtered list that labels it.
+ *   1. **What must I do today?** The four tiles, and the worklist beneath them.
+ *   2. **What is stuck or owed?** The money card, and the late rows in the worklist.
+ *   3. **Is the shop healthy enough to keep taking work?** Intake and stock.
  *
- * Every figure comes from `GET /orders/summary`, computed in the database over
- * the whole table and scoped to the caller's branch. There is no client-side tally
- * here, by design — a number derived from page 1 of a 20-row list is the defect
- * this page used to carry, and it is exactly the defect the Inventory page's
- * totals had before they moved here.
- */
-
-/**
- * The Workspace tile is the app's one `StatTile`, and two things about the old
- * one are worth recording because neither is obvious from the result.
+ * ### The four bands
  *
- * **The unit word moved into the label.** "Pending" plus a small "orders" beside
- * the figure was the only tile in the app with three lines of content, so it
- * stood taller than the Orders, Inventory and Customers rows — which is exactly
- * the inconsistency this round exists to remove. The label is a noun phrase now
- * ("Pending orders"), which is what `StatTile` documents it as.
+ *   - **Context** — the shop's day, when the figures were read, and Refresh. The
+ *     page is the only screen whose numbers are all "right now", and it used to
+ *     say neither what day they described nor how old they were.
+ *   - **Today** — due today, overdue, ready for pickup, open jobs. Each tile is a
+ *     link, and each link carries the filter that reproduces the count
+ *     (`?due=today`, `?overdue=true`, `?status=…`, `?open=true`). A tile whose
+ *     count cannot be reproduced by the list it opens is the defect this page
+ *     exists to prevent, so the predicates were built server-side in Phase B
+ *     before the tiles were drawn here.
+ *   - **Needs attention** — at most eight open jobs, late first. The page's
+ *     centrepiece: the one element that answers "what do I do first" with names
+ *     instead of counts.
+ *   - **Shop health** — money, intake, stock. Three cards, none of them a chart of
+ *     pesos.
  *
- * **The hint sentence is gone.** "New jobs not yet started." was orientation
- * text, and dropping it costs that — but it was also the reason the Dashboard
- * row was three lines while every other page is two, and the same information
- * is one click away in the list the tile opens.
+ * ### What was removed, and why
  *
- * **The red low-stock figure is gone too.** ERPNext never colours a number,
- * and a red "5" said with colour what the label already says with words. Low
- * stock above zero is still visible: the tile names it, and it links straight
- * to the filtered inventory view that labels it.
+ * - **The status chart.** It drew six bars for the six phases, four of which were
+ *   already tiles directly above it, with the same numbers. Printing the same
+ *   figure twice on one screen is the duplication this page's own notes forbid.
+ * - **The `Total Stock` and `Stock Value` tiles.** A census and a valuation: they
+ *   changed nobody's next action, and neither had a destination. They are not
+ *   deleted — the Inventory page still cannot compute them over one page of a list
+ *   — they are the stock card's caption now.
+ * - **The "every queue is clear" footer.** The worklist's own empty state says it,
+ *   more precisely, in the place the reader is already looking.
  *
- * **The header is gone as well.** `DashboardHeader` printed an `h1` reading
- * "Dashboard" and a subtitle sentence inside the page, immediately under a
- * toolbar that already named the page. Both were removed in the same pass as
- * every other page's header (the toolbar carries the name now), which also
- * takes the sentence — the last piece of orientation text on this screen. The
- * counts are one click from the lists they count, so the tiles speak for
- * themselves.
+ * ### Every figure is still the server's
+ *
+ * One `GET /orders/summary`, computed in the database over the whole table and
+ * scoped to the caller's branch. There is no client-side tally here by design, and
+ * no fallback: a count derived from page 1 of a 20-row list is the defect this
+ * page used to carry.
+ *
+ * The *day* is the server's too — `shopDayOf` reads it out of the payload. A tablet
+ * with a wrong clock cannot change what the page thinks today is.
  */
 
 /** Reads one status's count from the zero-filled `byStatus` array. */
@@ -74,84 +70,67 @@ function countFor(summary: OrdersSummary, status: OrderStatus): number {
   return summary.byStatus.find((entry) => entry.status === status)?.count ?? 0;
 }
 
-/** The loading form of the charts band: two cards where the charts will land. */
-function ChartSkeleton() {
+/** The loading form: the same bands, in the same rhythm, with nothing in them. */
+function DashboardSkeleton() {
   return (
-    <div className="grid gap-5 lg:grid-cols-2">
-      {[0, 1].map((card) => (
-        <SurfaceCard key={card} className="p-5">
-          <Skeleton className="h-4 w-28" />
-          <Skeleton className="mt-2 h-3 w-44" />
-          <Skeleton className="mt-4 h-[240px] w-full" />
-        </SurfaceCard>
-      ))}
+    <div className="space-y-5">
+      <TileRowSkeleton columns={4} />
+      <Card padding="lg">
+        <Skeleton className="h-4 w-32" />
+        <Skeleton className="mt-2 h-3 w-56" />
+        <Skeleton className="mt-4 h-[180px] w-full" />
+      </Card>
+      <div className="grid gap-5 lg:grid-cols-2 xl:grid-cols-3">
+        {[0, 1, 2].map((card) => (
+          <Card key={card} padding="lg">
+            <Skeleton className="h-4 w-24" />
+            <Skeleton className="mt-2 h-3 w-40" />
+            <Skeleton className="mt-4 h-[120px] w-full" />
+          </Card>
+        ))}
+      </div>
     </div>
   );
 }
 
 export default function Dashboard() {
   const { summary, error, isLoading, refresh } = useOrdersSummary();
+  /*
+   * The shop's own currency symbol, from the branch's branding row — the same
+   * value the receipts and the inventory form print. Hardcoding `₱` here would be
+   * a second answer to a question the settings already answer.
+   */
+  const { currencySymbol } = useBusinessBranding();
 
-  // First load: nothing to show yet. The Workspace is three bands — four order
-  // queues, five money-and-stock figures, then the two charts — so the
-  // placeholder is the same three bands, spaced the same way. No `min-h-64`: it
-  // would reserve 256px for rows that are 84px tall.
-  if (isLoading && !summary) {
-    return (
-      <div className="space-y-5">
-        <TileRowSkeleton columns={[4, 5]} />
-        <ChartSkeleton />
-      </div>
-    );
-  }
-
-  // No data at all — say so plainly. Deliberately no zeros: a screen of zeros
-  // looks like a quiet morning, not a failed request.
-  if (!summary) {
-    return (
-      <div className="space-y-5">
-        <ErrorState
-          title="Workspace unavailable"
-          message={error ?? 'The workspace counts could not be loaded.'}
-          onRetry={refresh}
-          className="min-h-64"
-        />
-      </div>
-    );
-  }
-
-  const queueCards: Array<{ label: string; count: number; to: string }> = [
-    {
-      label: 'Pending orders',
-      count: countFor(summary, 'Pending'),
-      to: '/orders?status=Pending',
-    },
-    {
-      label: 'Designing orders',
-      count: countFor(summary, 'Designing'),
-      to: '/orders?status=Designing',
-    },
-    {
-      label: 'In Production orders',
-      count: countFor(summary, 'In Production'),
-      to: `/orders?status=${encodeURIComponent('In Production')}`,
-    },
-    {
-      label: 'Ready for Pickup orders',
-      count: countFor(summary, 'Ready for Pickup'),
-      to: `/orders?status=${encodeURIComponent('Ready for Pickup')}`,
-    },
-  ];
+  if (isLoading && !summary) return <DashboardSkeleton />;
 
   /*
-   * "Waiting" is the four queues plus unpaid orders, and unpaid orders still
-   * count even though the tile sits in the row below — an order with money owed
-   * is work somebody has to do (collect it). Keeping it in the sum is what stops
-   * the note reading "every queue is clear" while an unpaid figure sits on
-   * screen beside it: the note only appears when the sum is zero, which means
-   * unpaid is zero too.
+   * No data at all — say so plainly. Deliberately no zeros: a screen of zeros looks
+   * like a quiet morning, not a failed request.
    */
-  const workWaiting = queueCards.reduce((total, card) => total + card.count, 0) + summary.unpaidCount;
+  if (!summary) {
+    return (
+      <ErrorState
+        title="Workspace unavailable"
+        message={error ?? 'The workspace counts could not be loaded.'}
+        onRetry={refresh}
+        className="min-h-64"
+      />
+    );
+  }
+
+  const shopDay = shopDayOf(summary);
+
+  const todayTiles: Array<{ label: string; value: number; to: string }> = [
+    { label: 'Due today', value: summary.dueToday, to: '/orders?due=today' },
+    { label: 'Overdue', value: summary.overdue, to: '/orders?overdue=true' },
+    {
+      label: 'Ready for pickup',
+      value: countFor(summary, 'Ready for Pickup'),
+      to: `/orders?status=${encodeURIComponent('Ready for Pickup')}`,
+    },
+    { label: 'Open jobs', value: summary.open, to: '/orders?open=true' },
+  ];
 
   return (
     <div className="space-y-5">
@@ -159,45 +138,32 @@ export default function Dashboard() {
           keep them, and say they may be behind. */}
       {error && <InlineAlert message={`${error} Showing the last known counts.`} />}
 
+      <DashboardContextLine shopDay={shopDay} asOf={summary.asOf} onRefresh={refresh} />
+
       <StatTileRow columns={4}>
-        {queueCards.map((card) => (
-          <StatTile key={card.label} label={card.label} value={card.count} to={card.to} />
+        {todayTiles.map((tile) => (
+          <StatTile key={tile.label} label={tile.label} value={formatCount(tile.value)} to={tile.to} />
         ))}
       </StatTileRow>
 
-      {/*
-        The money-and-stock row: five snapshots with no date range. Both unpaid
-        tiles link to the same board list the count comes from — the list the
-        `?unpaid=true` chip labels — because a number the reader cannot walk
-        behind is a number they cannot trust.
-      */}
-      <StatTileRow columns={5}>
-        <StatTile label="Unpaid orders" value={summary.unpaidCount.toLocaleString()} to="/orders?unpaid=true" />
-        <StatTile label="Receivables" value={`₱${summary.totalReceivable.toFixed(2)}`} to="/orders?unpaid=true" />
-        <StatTile label="Total Stock" value={summary.totalStock.toLocaleString()} />
-        <StatTile label="Stock Value" value={`₱${summary.totalValue.toFixed(2)}`} />
-        <StatTile label="Low Stock" value={summary.lowStock.toLocaleString()} to="/inventory?lowStock=1" />
-      </StatTileRow>
+      <WorklistCard rows={summary.worklist} shopDay={shopDay} />
 
-      {/*
-        The charts band, after ERPNext's Full-then-Half grid: the intake trend
-        spans the width (fourteen day-columns need it), the status spread sits
-        beside room for what may join it later. Both charts read figures the
-        summary payload already carried — no second request, so the bands on
-        screen can never disagree with each other.
-      */}
-      <div className="grid gap-5 lg:grid-cols-2">
-        <div className="lg:col-span-2">
-          <OrderIntakeCard series={summary.intake14} />
-        </div>
-        <OrdersByStatusCard byStatus={summary.byStatus} />
+      <div className="grid gap-5 lg:grid-cols-2 xl:grid-cols-3">
+        <MoneyCard
+          collectedToday={summary.collectedToday}
+          totalReceivable={summary.totalReceivable}
+          unpaidCount={summary.unpaidCount}
+          currencySymbol={currencySymbol}
+        />
+        <OrderIntakeCard series={summary.intake14} />
+        <StockWatchCard
+          items={summary.lowStockItems}
+          lowStock={summary.lowStock}
+          totalStock={summary.totalStock}
+          totalValue={summary.totalValue}
+          currencySymbol={currencySymbol}
+        />
       </div>
-
-      {workWaiting === 0 && (
-        <p className="text-xs text-ink-gray-6">
-          Nothing is waiting right now — every queue is clear.
-        </p>
-      )}
     </div>
   );
 }

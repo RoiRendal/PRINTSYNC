@@ -105,6 +105,8 @@ function Harness({
       onStatusFilterChange={onStatusFilterChange}
       unpaidOnly={false}
       onUnpaidOnlyChange={onUnpaidOnlyChange}
+      scheduleFilter="all"
+      onScheduleFilterChange={vi.fn()}
       dateFrom={dateFrom}
       onDateFromChange={onDateFromChange}
       dateTo={dateTo}

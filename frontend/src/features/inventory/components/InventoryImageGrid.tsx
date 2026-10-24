@@ -20,7 +20,7 @@ import { thumbnailUrl } from '../../../shared/lib/thumbnail';
 import type { RowSelection } from '../../../shared/hooks/useRowSelection';
 import type { InventoryItem } from '../types';
 import { LOW_STOCK_FILTER_OPTIONS } from '../utils/lowStockFilter';
-import { stockFigureClass } from '../utils/stockLevel';
+import { stockFigureClass } from '../../../shared/lib/stockLevel';
 import { InventorySurfaceSwitch, type InventorySurface } from './InventorySurfaceSwitch';
 
 interface InventoryImageGridProps {

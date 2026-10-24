@@ -48,7 +48,7 @@ export function OrderIntakeCard({ series }: { series: Array<{ date: string; coun
         {isQuiet ? (
           <p className="text-xs text-ink-gray-6">No orders taken in the last 14 days.</p>
         ) : (
-          <div className="h-[240px] w-full min-w-0">
+          <div className="h-[200px] w-full min-w-0">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                 <CartesianGrid stroke="rgba(142,142,147,0.24)" strokeDasharray="4 4" vertical={false} />

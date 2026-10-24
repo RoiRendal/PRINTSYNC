@@ -36,7 +36,12 @@ import { formatOrderRef } from '../../../../shared/lib/orderRef';
 import type { Order, OrderStatus } from '../../types';
 import { isCustomOrder } from '../../utils/orderType';
 import { OrderListSwitch, type OrderListView } from './OrderListSwitch';
-import { STATUS_FILTER_OPTIONS, UNPAID_FILTER_OPTIONS } from './orderFilterOptions';
+import {
+  SCHEDULE_FILTER_OPTIONS,
+  STATUS_FILTER_OPTIONS,
+  UNPAID_FILTER_OPTIONS,
+  type ScheduleFilter,
+} from './orderFilterOptions';
 
 /**
  * The status and payment options live in `orderFilterOptions.ts`, because the
@@ -86,6 +91,21 @@ interface OrdersTableProps {
   /** Whether the list is narrowed to orders with a balance still due. */
   unpaidOnly: boolean;
   onUnpaidOnlyChange: (unpaidOnly: boolean) => void;
+  /**
+   * Which scheduling filter is on — `?due=today`, `?overdue=true`, `?open=true`.
+   *
+   * The Workspace's three tiles are links that carry one of those parameters, so
+   * this control exists to show WHY the list is shorter than the board and to give
+   * a way out. Without it, a reader who arrives from "Overdue 6" sees six rows, a
+   * toolbar reading "All statuses / All payments", and no explanation — which
+   * reads as a broken list rather than a filtered one.
+   *
+   * One dropdown for three parameters rather than three controls, because the
+   * server refuses `due` and `overdue` together: they are mutually exclusive, and
+   * a control that lets you pick both would only produce a 400.
+   */
+  scheduleFilter: ScheduleFilter;
+  onScheduleFilterChange: (value: ScheduleFilter) => void;
   /**
    * The date range the page is applying, and the way to change it.
    *
@@ -148,6 +168,8 @@ export function OrdersTable({
   onStatusFilterChange,
   unpaidOnly,
   onUnpaidOnlyChange,
+  scheduleFilter,
+  onScheduleFilterChange,
   dateFrom,
   onDateFromChange,
   dateTo,
@@ -236,6 +258,21 @@ export function OrdersTable({
             onChange={(e) => onUnpaidOnlyChange(e.target.value === 'unpaid')}
           >
             {UNPAID_FILTER_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>{option.label}</option>
+            ))}
+          </Select>
+          {/*
+            The scheduling filter, third in the row. It carries the three
+            parameters the Workspace's tiles link through, so a reader who arrives
+            from "Overdue 6" can see why the list is short and clear it here.
+          */}
+          <Select
+            aria-label="Filter by schedule"
+            className="w-full sm:w-36"
+            value={scheduleFilter}
+            onChange={(e) => onScheduleFilterChange(e.target.value as ScheduleFilter)}
+          >
+            {SCHEDULE_FILTER_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>{option.label}</option>
             ))}
           </Select>

@@ -35,3 +35,24 @@ export const UNPAID_FILTER_OPTIONS: ReadonlyArray<{ label: string; value: 'all' 
   { label: 'All orders', value: 'all' },
   { label: 'Unpaid only', value: 'unpaid' },
 ];
+
+/**
+ * Which scheduling filter is on. `all` is the off state and deletes every one of
+ * the three parameters.
+ *
+ * Three server parameters, one control, because `?due=today` and `?overdue=true`
+ * are refused together — they describe the same field in mutually exclusive ways,
+ * so offering them as independent toggles would only produce a 400.
+ *
+ * `open` is a different question (phase, not date) but shares the control because
+ * it shares the origin: it is the third of the Workspace's tile links, and a
+ * reader who arrives from one of those three should find the reason in one place.
+ */
+export type ScheduleFilter = 'all' | 'due' | 'overdue' | 'open';
+
+export const SCHEDULE_FILTER_OPTIONS: ReadonlyArray<{ label: string; value: ScheduleFilter }> = [
+  { label: 'Any due date', value: 'all' },
+  { label: 'Due today', value: 'due' },
+  { label: 'Overdue', value: 'overdue' },
+  { label: 'Open only', value: 'open' },
+];

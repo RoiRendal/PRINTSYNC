@@ -85,13 +85,18 @@ export default function OrderDetailPage() {
   }, [selectedLineItemIndex, lineItems.length]);
 
   /**
-   * Where "Back to Orders" goes.
+   * Where the back link goes, and what it calls itself.
    *
    * The list arrives here carrying its own URL — filters included — so the way
    * back lands on the list the reader came from. A deep link has no such memory,
    * so it falls back to the list itself.
+   *
+   * Since 2026-10-24 the Workspace's worklist opens orders too, so the label can
+   * no longer be a constant: a link that reads "Back to Orders" and lands on the
+   * dashboard is a small lie, and the reader has no reason to expect it.
    */
   const backTo = (location.state as { from?: string } | null)?.from ?? '/orders';
+  const backLabel = backTo.startsWith('/dashboard') ? 'Back to Dashboard' : 'Back to Orders';
 
   const handleAdvancePhase = async (target: Order, direction: -1 | 1) => {
     const fresh = await advance(target, direction);
@@ -123,7 +128,7 @@ export default function OrderDetailPage() {
   if (isLoading && !order) {
     return (
       <div className="space-y-3">
-        <BackLink to={backTo} label="Back to Orders" />
+        <BackLink to={backTo} label={backLabel} />
         <Skeleton className="h-9 w-64" />
         {/*
           The placeholder follows the page it stands in for — the #193 lesson,
@@ -144,7 +149,7 @@ export default function OrderDetailPage() {
   if (missing || !order) {
     return (
       <div className="space-y-3">
-        <BackLink to={backTo} label="Back to Orders" />
+        <BackLink to={backTo} label={backLabel} />
         <Card variant="raised" padding="md" className="space-y-2">
           <h2 className="text-sm font-semibold text-ink-gray-8">That order could not be found.</h2>
           <p className="text-xs text-ink-gray-6">
@@ -168,7 +173,7 @@ export default function OrderDetailPage() {
 
   return (
     <div className="space-y-4">
-      <BackLink to={backTo} label="Back to Orders" />
+      <BackLink to={backTo} label={backLabel} />
 
       <div className="flex flex-col gap-4 border-b pb-4 md:flex-row md:items-start md:justify-between">
         <div className="min-w-0">
