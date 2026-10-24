@@ -207,6 +207,23 @@ describe('OrdersCalendar — the tone', () => {
     expect(chip?.querySelector('[aria-hidden="true"]')).toBeNull();
     expect(chip).toHaveAttribute('aria-label', 'Acme Print Co, Delivered');
   });
+
+  it('names the due date in words, not as a key', async () => {
+    /*
+     * The tooltip is the last place the wire format reached a person: it said
+     * "due 2026-10-28", which is a key, not a date anyone reads back to a
+     * customer. The weekday is the part a promise is actually made in, and the
+     * raw form threw it away.
+     */
+    vi.mocked(ordersApi.calendar).mockResolvedValue(
+      answer({ events: [event({ dueDate: '2026-10-28' })] }),
+    );
+    renderCalendar();
+
+    const chip = (await screen.findByText('Acme Print Co')).closest('button');
+    expect(chip).toHaveAttribute('title', expect.stringContaining('due Wednesday, 28 October 2026'));
+    expect(chip).not.toHaveAttribute('title', expect.stringContaining('2026-10-28'));
+  });
 });
 
 /*
