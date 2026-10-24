@@ -130,6 +130,22 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
      till, and the two edges would no longer meet. */
   const capClass = isPosRoute || isFullWidth ? 'max-w-none' : 'mx-auto max-w-[var(--app-page-max-width)]';
 
+  /* The block the sidebar and the header live in, and therefore the one thing
+     that decides whether the application is a bounded column or the window.
+
+     It has to answer to `isFullWidth` as well, and that is not obvious: once the
+     block is capped at `--app-shell-max-width`, the room left for the page is
+     exactly `--app-page-max-width`, so the inner cap can never bind and "Full
+     width" would appear to do nothing at all. Measured at 2560 before this was
+     wired: the body was 1280 with the preference on and 1280 with it off.
+
+     `/pos` is NOT exempt here, unlike `capClass` below. The till is exempt from
+     the PAGE limit — it should fill whatever room it has — but the sidebar is
+     the anchor of this layout, and letting the block open up for the till would
+     slide it 528px sideways on a wide screen every time someone walked to the
+     till and back. */
+  const shellCapClass = isFullWidth ? 'max-w-none' : 'max-w-[var(--app-shell-max-width)]';
+
   useEffect(() => {
     const handleResize = () => {
       if (window.innerWidth < 1024) {
@@ -170,12 +186,25 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
      now, which is the one place that derives them — so the account menu and the
      staff list cannot render the same person two different ways. */
   return (
-    /* One row, two columns: the sidebar owns the entire left edge for the full
-       height of the window, and everything else stacks in the column to its
-       right. The flex default `align-items: stretch` is what makes the sidebar
-       reach from the top of the window to the bottom — it is never given a
-       height of its own. */
-    <div className="relative flex h-screen w-full overflow-hidden bg-[var(--color-surface-base)] text-[var(--color-ink-gray-8)] font-sans">
+    /* The window, and one block inside it.
+     *
+     * The block is what the width limit now applies to, so the sidebar and the
+     * header are bounded with the content instead of being stranded at the two
+     * far edges of a wide monitor. `justify-center` centres it; `w-full` lets it
+     * fill anything narrower than the ceiling, so below `--app-shell-max-width`
+     * this is the same full-bleed layout it has always been.
+     *
+     * `relative` is on the BLOCK, not just the window, because the sidebar's
+     * mobile drawer is absolutely positioned — it has to measure from the
+     * block's left edge, or on a wide screen the drawer would open 528px away
+     * from the column it belongs to.
+     *
+     * The block keeps no background of its own. The window behind it is already
+     * `--color-surface-base`, so the margin reads as the page rather than as a
+     * card floating on it; the only visible edge is the sidebar's own tint
+     * starting where it now starts. */
+    <div className="relative flex h-screen w-full justify-center overflow-hidden bg-[var(--color-surface-base)] text-[var(--color-ink-gray-8)] font-sans">
+      <div className={cn('relative flex h-full w-full', shellCapClass)}>
       {/* Left sidebar — full height, and the home of the business LOGO (the name
           now lives in the top header's left). On small screens it becomes an
           overlay drawer. It has to sit ABOVE the header (`z-[70]` vs the header's
@@ -208,7 +237,17 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
             business LOGO stays in the sidebar. The bar carries the name on the
             left and the global controls on the right, so it is a justified row
             rather than the old right-only one. */}
-        <header className="relative z-[60] flex h-12 shrink-0 items-center justify-between border-b border-[var(--color-outline-gray-2)] bg-[var(--color-surface-base)] px-3 lg:px-5 xl:px-6">
+        <header className="relative z-[60] flex h-12 shrink-0 items-center border-b border-[var(--color-outline-gray-2)] bg-[var(--color-surface-base)] px-3 lg:px-5 xl:px-6">
+          {/* The bar spans its column; the ROW inside it is what takes the cap,
+              so the business name and the controls land on the same two edges
+              as the page card below. Capping the bar itself would have cut the
+              rule short of the window, which reads as a broken border rather
+              than as a narrow page.
+
+              This is also what keeps the two aligned when the sidebar is
+              collapsed or minimized: both the header row and the page card are
+              1280px centred in the same column, so they move together. */}
+          <div className={cn('flex w-full items-center justify-between', capClass)}>
           <div className="flex min-w-0 items-center">
             <span
               className="truncate text-sm font-semibold text-ink-gray-8"
@@ -373,6 +412,7 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
               )}
             </div>
           </div>
+          </div>
         </header>
 
         {/* Page Toolbar. Inset from the column's edges and fully outlined — it
@@ -488,6 +528,7 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
             </div>
           )}
         </main>
+      </div>
       </div>
     </div>
   );
