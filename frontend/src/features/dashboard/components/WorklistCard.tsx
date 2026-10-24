@@ -109,7 +109,16 @@ export function WorklistCard({ rows, shopDay, branchScope }: WorklistCardProps) 
                   <TableHead>Order</TableHead>
                   {showBranch && <TableHead>Shop</TableHead>}
                   <TableHead>Phase</TableHead>
-                  <TableHead className="text-right">Due</TableHead>
+                  {/*
+                    The due date is LEFT-aligned, unlike the balance beside it.
+                    Every date is `YYYY-MM-DD` in `tabular-nums`, so a left edge puts
+                    all eight of them on one vertical line — which is what makes a
+                    column of dates scannable — and the days-late note then falls to
+                    the right of its own date instead of shoving it along. Aligning
+                    this column right aligned the *end* of each row instead, so the
+                    dates themselves sat ragged against their suffixes.
+                  */}
+                  <TableHead>Due</TableHead>
                   <TableHead className="text-right">Balance</TableHead>
                 </TableRow>
               </TableHeader>
@@ -147,7 +156,7 @@ export function WorklistCard({ rows, shopDay, branchScope }: WorklistCardProps) 
                           {row.status}
                         </Badge>
                       </TableCell>
-                      <TableCell className="whitespace-nowrap text-right tabular-nums">
+                      <TableCell className="whitespace-nowrap tabular-nums">
                         {row.dueDate ? (
                           <span className={late > 0 ? 'text-ink-red-8' : 'text-ink-gray-6'}>
                             {row.dueDate}
