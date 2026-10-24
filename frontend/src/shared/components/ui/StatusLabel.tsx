@@ -34,6 +34,7 @@ const toneClasses: Record<BadgeVariant, string> = {
   purple: 'text-ink-purple-7',
   blue: 'text-ink-blue-8',
   teal: 'text-ink-teal-8',
+  yellow: 'text-ink-yellow-8',
 };
 
 export interface StatusLabelProps extends HTMLAttributes<HTMLSpanElement> {

@@ -48,7 +48,20 @@ const PHASES: OrderStatus[] = [
  * rather than only the six in use. A phase that quietly gained `red` would then
  * be caught rather than silently unmatched.
  */
-const HUE = /gray|green|red|orange|purple|blue|teal|amber|violet|yellow/;
+/**
+ * The colour family a pill actually wears.
+ *
+ * Not the first hue in the class string: every `Badge` carries
+ * `border-[var(--color-outline-gray-1)]`, so a naive match reads "gray" off the
+ * border of all six and the distinctness assertion below passes while proving
+ * nothing. The tint or the ink is the only honest place to read it from.
+ */
+const TONE = /--color-surface-([a-z]+)-\d|text-ink-([a-z]+)-\d/;
+
+function toneOf(className: string): string | undefined {
+  const match = TONE.exec(className);
+  return match?.[1] ?? match?.[2];
+}
 
 /** Stands in for the page, which owns the tick state — as `OrdersPage` does. */
 function Harness({
@@ -106,7 +119,7 @@ function Harness({
   );
 }
 
-describe('OrdersTable — every phase wears its own colour', () => {
+describe('OrdersTable — every phase wears its own colour, as a pill', () => {
   it('gives the six phases six different tones, none of them red', () => {
     render(<Harness orders={PHASES.map((phase) => makeOrder({ id: `ORD-${phase}`, status: phase }))} />);
 
@@ -119,8 +132,8 @@ describe('OrdersTable — every phase wears its own colour', () => {
     const rows = within(screen.getByRole('table')).getAllByRole('row');
 
     const tones = PHASES.map((phase, index) => {
-      const label = within(rows[index + 1]!).getByText(phase);
-      const tone = HUE.exec(label.className)?.[0];
+      const pill = within(rows[index + 1]!).getByText(phase);
+      const tone = toneOf(pill.className);
       // Named in the failure: "expected undefined to be truthy" would not say
       // which phase lost its colour.
       expect(tone, `${phase} renders with no colour at all`).toBeTruthy();
@@ -131,6 +144,24 @@ describe('OrdersTable — every phase wears its own colour', () => {
     expect(new Set(tones).size).toBe(PHASES.length);
     // Red is lateness on this board, and no phase may borrow it.
     expect(tones).not.toContain('red');
+  });
+
+  it('draws the phase as a pill, the way the production detail does', () => {
+    /*
+      The manager's ask of 2026-10-24: the table's phase should look like the one
+      on the order's own record. So the shape is pinned as well as the colour — a
+      regression to plain coloured text would still pass the distinctness check
+      above, because text can be six distinct hues too.
+    */
+    render(<Harness orders={[makeOrder({ id: 'ORD-1', status: 'In Production' })]} />);
+
+    // Scoped to the table: the status dropdown carries the same words as an
+    // `<option>`, which the stylesheet never reaches.
+    const pill = within(screen.getByRole('table')).getByText('In Production');
+    expect(pill.className).toContain('rounded-[var(--radius-pill)]');
+    // And the phase's own family, which the manager set on the same day:
+    // `In Production` is yellow, and `Pending` took over its orange.
+    expect(pill.className).toContain('--color-surface-yellow-2');
   });
 });
 

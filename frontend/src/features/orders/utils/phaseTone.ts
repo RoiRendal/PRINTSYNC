@@ -32,21 +32,34 @@ import type { OrderStatus } from '../types';
  * make "this job is late" and "this job is Designing" the same colour, and the
  * colour would stop meaning either. So no phase is red, and red keeps one meaning.
  */
-export type PhaseFamily = 'gray' | 'purple' | 'orange' | 'blue' | 'green' | 'teal';
+export type PhaseFamily = 'orange' | 'purple' | 'yellow' | 'blue' | 'green' | 'teal';
 
 /**
  * Six phases, six families.
  *
- * The order of the values is the work's own order — quiet, pre-press, on the press,
- * waiting on the customer, done, gone — so the grid reads as a progression rather
- * than as six unrelated hues. `gray` is `Pending` because it is both the quietest
- * phase and the most common one, and a board where every untaken job shouts is a
- * board nobody scans.
+ * The order of the values is the work's own order — untaken, pre-press, on the
+ * press, waiting on the customer, done, gone — so the grid reads as a progression
+ * rather than as six unrelated hues.
+ *
+ * ### Why `Pending` is orange and `In Production` is yellow (manager, 2026-10-24)
+ *
+ * `Pending` wore `gray` for its first few hours, on the theory that the quietest
+ * phase should be the quietest colour, since it is also the most common one. The
+ * manager read it in light mode and said the grey "doesn't read well" — a grey pill
+ * beside a grey table is a pill you stop seeing, which defeats the point of having
+ * coloured phases at all. `Pending` took `orange`, which `In Production` had been
+ * wearing, so `In Production` moved to `yellow`.
+ *
+ * `gray` is therefore gone from this table rather than kept as an unused seventh
+ * family: a family no phase wears is a colour someone will reach for by accident.
+ * The two warm hues now sit on adjacent phases, which is the one cost of this
+ * change — the words, the legend and the accessible name still carry the phase, so
+ * a reader who cannot separate orange from yellow loses speed, not information.
  */
 export const PHASE_FAMILY: Record<OrderStatus, PhaseFamily> = {
-  Pending: 'gray',
+  Pending: 'orange',
   Designing: 'purple',
-  'In Production': 'orange',
+  'In Production': 'yellow',
   'Ready for Pickup': 'blue',
   Completed: 'green',
   Delivered: 'teal',
@@ -94,11 +107,12 @@ export function phaseTone(status: OrderStatus): BadgeVariant {
  * so hovering does not invent a seventh colour.
  */
 const CHIP_CLASSES: Record<PhaseFamily, string> = {
-  gray: 'bg-[var(--app-tint-gray)] text-ink-gray-8 hover:bg-[var(--color-surface-gray-3)]',
   purple:
     'bg-[var(--color-surface-purple-2)] text-ink-purple-8 hover:bg-[var(--color-surface-purple-3)]',
   orange:
     'bg-[var(--color-surface-orange-2)] text-ink-orange-8 hover:bg-[var(--color-surface-orange-3)]',
+  yellow:
+    'bg-[var(--color-surface-yellow-2)] text-ink-yellow-8 hover:bg-[var(--color-surface-yellow-3)]',
   blue: 'bg-[var(--color-surface-blue-2)] text-ink-blue-8 hover:bg-[var(--color-surface-blue-3)]',
   green: 'bg-[var(--color-surface-green-2)] text-ink-green-8 hover:bg-[var(--color-surface-green-3)]',
   teal: 'bg-[var(--color-surface-teal-2)] text-ink-teal-8 hover:bg-[var(--color-surface-teal-3)]',
@@ -118,9 +132,9 @@ export function phaseChipClass(status: OrderStatus): string {
  * and the chip cannot disagree about what a phase looks like.
  */
 const DOT_CLASSES: Record<PhaseFamily, string> = {
-  gray: 'bg-ink-gray-6',
   purple: 'bg-ink-purple-8',
   orange: 'bg-ink-orange-8',
+  yellow: 'bg-ink-yellow-8',
   blue: 'bg-ink-blue-8',
   green: 'bg-ink-green-8',
   teal: 'bg-ink-teal-8',
