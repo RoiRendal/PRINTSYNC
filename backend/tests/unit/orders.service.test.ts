@@ -1154,6 +1154,7 @@ describe('orders.service', () => {
           amount: '1850.00',
           paid: 1000,
           isCustom: true,
+          branchName: 'Balayan',
         },
         {
           id: 'order-undated',
@@ -1163,6 +1164,7 @@ describe('orders.service', () => {
           amount: 4000,
           paid: 0,
           isCustom: false,
+          branchName: 'Nasugbu',
         },
         {
           id: 'order-seventh-status',
@@ -1172,9 +1174,12 @@ describe('orders.service', () => {
           amount: 10,
           paid: 0,
           isCustom: false,
+          branchName: 'Balayan',
         },
       ],
-      lowStockItems: [{ id: 'item-1', name: 'Sublimation Paper A4', stock: '1', reorderLevel: 5 }],
+      lowStockItems: [
+        { id: 'item-1', name: 'Sublimation Paper A4', stock: '1', reorderLevel: 5, branchName: 'Balayan' },
+      ],
       asOf: '2026-10-24T14:03:00',
     };
 
@@ -1246,13 +1251,17 @@ describe('orders.service', () => {
         amount: 1850,
         paid: 1000,
         isCustom: true,
+        branchName: 'Balayan',
       });
       // An undated job survives as `null` — not an empty string, not a guess.
       const undated = summary.worklist[1];
       assert.ok(undated);
       assert.equal(undated.dueDate, null);
+      // The shop travels with the row: the combined view cannot draw a Branch
+      // column without it, and the payload cannot know which view asked.
+      assert.equal(undated.branchName, 'Nasugbu');
       assert.deepEqual(summary.lowStockItems, [
-        { id: 'item-1', name: 'Sublimation Paper A4', stock: 1, reorderLevel: 5 },
+        { id: 'item-1', name: 'Sublimation Paper A4', stock: 1, reorderLevel: 5, branchName: 'Balayan' },
       ]);
       assert.equal(summary.asOf, '2026-10-24T14:03:00');
     });
@@ -1376,6 +1385,59 @@ describe('orders.service', () => {
       assert.deepEqual(dueDateEquals(db), []);
       assert.deepEqual(FakeSupabase.filtersOf(listCall(db), 'lt'), []);
       assert.deepEqual(FakeSupabase.filtersOf(listCall(db), 'not'), []);
+    });
+  });
+
+  /*
+   * The combined view. `null` reaches these functions only from
+   * `resolveBranchScope`, which has already refused anyone without
+   * `canViewAllBranches` — so what is left to prove here is that the service
+   * actually drops the predicate instead of quietly scoping to something else.
+   */
+  describe('the combined view — null means no branch predicate', () => {
+    it('listOrders applies no branch filter', async () => {
+      const db = createFakeSupabase();
+      queueOrderList(db, [ORDER_ROW]);
+      queueShopTimeZone(db);
+
+      await listOrders(db.client, { page: 1, limit: 20 }, null);
+
+      const call = db.callsFor('orders')[0];
+      const branchFilters = FakeSupabase.filtersOf(call, 'eq').filter((args) => args[0] === 'branch_id');
+      assert.deepEqual(branchFilters, []);
+      // The archive predicate is still applied — dropping the branch must not
+      // drop the rest of the query with it.
+      assert.ok(FakeSupabase.hasFilter(call, 'is', ['archived_at', null]));
+    });
+
+    it('the unpaid board passes null through to the RPC', async () => {
+      const db = createFakeSupabase();
+      db.queueRpc('list_unpaid_orders', { data: { total: 0, orders: [] }, error: null });
+      queueShopTimeZone(db);
+
+      await listOrders(db.client, { page: 1, limit: 20 }, null, { unpaid: true });
+
+      const [call] = db.callsFor('list_unpaid_orders', 'rpc');
+      assert.ok(call);
+      assert.deepEqual(call.payload, {
+        p_branch_id: null,
+        p_limit: 20,
+        p_offset: 0,
+        p_status: null,
+      });
+    });
+
+    it('getOrdersSummary asks the RPC for every branch', async () => {
+      const db = createFakeSupabase();
+      db.queueRpc('get_orders_summary', { data: { total: 0, open: 0, byStatus: [], lowStock: 0, totalStock: 0, totalValue: 0, unpaidCount: 0, totalReceivable: 0, intake14: [] }, error: null });
+
+      await getOrdersSummary(db.client, null);
+
+      const [call] = db.callsFor('get_orders_summary', 'rpc');
+      assert.ok(call);
+      // Null is a real argument here, not an omission: the RPC reads "no branch
+      // predicate" from it.
+      assert.deepEqual(call.payload, { p_branch_id: null });
     });
   });
 

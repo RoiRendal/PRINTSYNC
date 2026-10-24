@@ -115,6 +115,23 @@ describe('inventory.service', () => {
       assert.ok(FakeSupabase.hasFilter(db.callsFor('inventory_items')[0], 'eq', ['branch_id', BRANCH]));
     });
 
+    it('drops the branch predicate for the combined view, keeping the low-stock filter', async () => {
+      // `null` is head office's combined view; the route has already refused
+      // anyone without `canViewAllBranches`. What must not happen is a quiet
+      // fallback to one shop's shelf.
+      const db = createFakeSupabase();
+      db.queueTable('inventory_items', { data: [ITEM_ROW], error: null, count: 1 });
+
+      await listInventory(db.client, { page: 1, limit: 20 }, null, true);
+
+      const call = db.callsFor('inventory_items')[0];
+      assert.deepEqual(
+        FakeSupabase.filtersOf(call, 'eq').filter((args) => args[0] === 'branch_id'),
+        [],
+      );
+      assert.ok(FakeSupabase.hasFilter(call, 'eq', ['is_low_stock', true]));
+    });
+
     it('filters to low-stock items when asked', async () => {
       const db = createFakeSupabase();
       db.queueTable('inventory_items', { data: [ITEM_ROW], error: null, count: 1 });

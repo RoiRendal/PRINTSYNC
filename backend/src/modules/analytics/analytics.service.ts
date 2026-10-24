@@ -250,7 +250,7 @@ function normalizeRange(range: AnalyticsRange, timeZone: string): AnalyticsRange
 
 /**
  * `branchId` is now the effective branch, resolved by
- * `resolveAnalyticsBranchFilter` — the caller's own branch for staff, an explicitly
+ * `resolveBranchScope` — the caller's own branch for staff, an explicitly
  * chosen one (or `null`, meaning "all branches") for a head-office account.
  *
  * `null` therefore reaches this function only from a head-office combined view,

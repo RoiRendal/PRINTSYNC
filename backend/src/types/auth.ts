@@ -33,7 +33,7 @@ export interface AuthenticatedRequestContext {
      * True for every `admin` and false for every `staff` account since the `owner`
      * role was merged into `admin` (`20261009000100_merge_owner_into_admin.sql`).
      * It is still carried as a field rather than replaced by a role comparison,
-     * because `requireHeadOffice` and `resolveAnalyticsBranchFilter` both read it
+     * because `requireHeadOffice` and `resolveBranchScope` both read it
      * and keeping the grant explicit is what makes it auditable.
      */
     canViewAllBranches: boolean;

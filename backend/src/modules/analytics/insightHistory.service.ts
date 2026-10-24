@@ -116,7 +116,7 @@ async function resolveCreatorNames(
  * ### The scope is applied as an equality predicate, never dropped
  *
  * `branchScope` arrives already resolved — the route has run
- * `resolveAnalyticsBranchFilter`, which refuses a caller with no branch and no
+ * `resolveBranchScope`, which refuses a caller with no branch and no
  * permission, and which answers "all branches" only for head office. So this
  * function's whole job is to apply it: `branch_id = <scope>`, or
  * `branch_id is null` for the combined view. The tempting shortcut when the

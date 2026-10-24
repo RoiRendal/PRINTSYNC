@@ -21,9 +21,9 @@ import {
 } from '../modules/analytics/insightHistory.service.js';import { AppError } from '../shared/errors.js';
 import {
   ALL_BRANCHES,
-  resolveAnalyticsBranchFilter,
-  type AnalyticsBranchFilter,
-} from '../shared/analyticsBranchFilter.js';
+  resolveBranchScope,
+  type BranchScope,
+} from '../shared/branchScope.js';
 import { sendSuccess } from '../shared/apiResponse.js';
 
 export const analyticsRouter = Router();
@@ -36,7 +36,7 @@ export const analyticsRouter = Router();
  *
  *   1. It is **read-only.** No write path consults it; writes take their branch from
  *      `getCallerBranch` and give head office the same 403 a staff member gets.
- *   2. It is **gated by permission.** `resolveAnalyticsBranchFilter` refuses any
+ *   2. It is **gated by permission.** `resolveBranchScope` refuses any
  *      account without `canViewAllBranches` with a 403, so the parameter is
  *      reachable by exactly the accounts the plan intends.
  *   3. It is **analytics-only.** Only this router reads it.
@@ -60,12 +60,12 @@ const branchQuerySchema = z.object({
 function effectiveBranch(request: {
   auth?: { profile: { canViewAllBranches: boolean; branchId: string | null } };
   query: Record<string, unknown>;
-}): AnalyticsBranchFilter {
+}): BranchScope {
   const parsed = branchQuerySchema.safeParse(request.query);
   if (!parsed.success) {
     throw new AppError(400, 'INVALID_ANALYTICS_QUERY', 'The branch filter is not valid.');
   }
-  return resolveAnalyticsBranchFilter({
+  return resolveBranchScope({
     canViewAllBranches: request.auth?.profile.canViewAllBranches === true,
     ownBranchId: request.auth?.profile.branchId ?? null,
     requestedBranchId: parsed.data.branch,

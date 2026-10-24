@@ -298,7 +298,10 @@ async function mapOrders(
  * make the definition of "due today" depend on whichever tablet happened to be on
  * the counter.
  */
-export async function getOrdersSummary(supabase: SupabaseClient, branchId: string): Promise<OrdersSummary> {
+export async function getOrdersSummary(
+  supabase: SupabaseClient,
+  branchId: string | null,
+): Promise<OrdersSummary> {
   const { data, error } = await supabase.rpc('get_orders_summary', { p_branch_id: branchId });
 
   if (error || !data) {
@@ -333,12 +336,14 @@ export async function getOrdersSummary(supabase: SupabaseClient, branchId: strin
       amount: number;
       paid: number;
       isCustom: boolean;
+      branchName?: string | null;
     }> | null;
     lowStockItems?: Array<{
       id: string;
       name: string;
       stock: number;
       reorderLevel: number;
+      branchName?: string | null;
     }> | null;
     asOf?: string | null;
   };
@@ -441,6 +446,13 @@ export async function getOrdersSummary(supabase: SupabaseClient, branchId: strin
         amount: Number(entry.amount ?? 0),
         paid: Number(entry.paid ?? 0),
         isCustom: entry.isCustom === true,
+        /*
+         * Always present from migration 20261024000200. A database older than it
+         * reads `''`, and the page draws the column only in the combined view —
+         * where an empty name would be visible, so it is better to be blank than
+         * to print a guess.
+         */
+        branchName: typeof entry.branchName === 'string' ? entry.branchName : '',
       })),
     /* Same rule: coerce, drop what cannot be drawn, never re-order. */
     lowStockItems: (raw.lowStockItems ?? [])
@@ -450,6 +462,7 @@ export async function getOrdersSummary(supabase: SupabaseClient, branchId: strin
         name: entry.name,
         stock: Number(entry.stock ?? 0),
         reorderLevel: Number(entry.reorderLevel ?? 0),
+        branchName: typeof entry.branchName === 'string' ? entry.branchName : '',
       })),
     /*
      * The shop's wall clock, shape-checked. An empty string is the "the payload did
@@ -502,7 +515,7 @@ export interface OrderListFilters {
 export async function listOrders(
   supabase: SupabaseClient,
   params: PaginationParams,
-  branchId: string,
+  branchId: string | null,
   filters: OrderListFilters = {},
 ): Promise<PaginatedResponse<OrderRecord>> {
   const { status, archived = false, unpaid = false } = filters;
@@ -531,7 +544,7 @@ export async function listOrders(
       throw new AppError(503, 'ORDERS_LOOKUP_FAILED', 'Orders could not be loaded.');
     }
     const payload = data as { total: number; orders: Record<string, unknown>[] | null };
-    const orders = await mapOrders(supabase, payload.orders ?? [], branchId);
+    const orders = await mapOrders(supabase, payload.orders ?? [], branchId ?? undefined);
     return createPaginatedResponse(orders, Number(payload.total ?? 0), params.page, params.limit);
   }
 
@@ -559,10 +572,14 @@ export async function listOrders(
    * job is either on the board or in the archive. `count: 'exact'` keeps `total`
    * the filtered count, so the pager never offers pages that are not shown.
    */
-  let query = supabase
-    .from('orders')
-    .select(orderSelect, { count: 'exact' })
-    .eq('branch_id', branchId);
+  let query = supabase.from('orders').select(orderSelect, { count: 'exact' });
+  /*
+   * `null` is the head-office combined view. The decision to allow it lives in
+   * `resolveBranchScope`, not here — this function only has to answer "narrow or
+   * don't", and a route cannot hand it a falsy id by accident: `getCallerBranch`
+   * throws when there is no branch, and the resolver returns an id or null.
+   */
+  if (branchId) query = query.eq('branch_id', branchId);
   query = archived ? query.not('archived_at', 'is', null) : query.is('archived_at', null);
   if (status) query = query.eq('status', status);
   /*
@@ -582,7 +599,7 @@ export async function listOrders(
     query = query.not('status', 'in', '("Completed","Delivered")');
   }
   if (filters.dueToday === true || filters.overdue === true) {
-    const today = shopToday(await getShopTimeZone(supabase, branchId));
+    const today = shopToday(await getShopTimeZone(supabase, branchId ?? undefined));
     if (filters.dueToday === true) query = query.eq('due_date', today);
     if (filters.overdue === true) query = query.lt('due_date', today);
   }
@@ -590,7 +607,7 @@ export async function listOrders(
     .order('created_at', { ascending: false })
     .range(start, end);
   if (error) throw new AppError(503, 'ORDERS_LOOKUP_FAILED', 'Orders could not be loaded.');
-  const orders = await mapOrders(supabase, data, branchId);
+  const orders = await mapOrders(supabase, data, branchId ?? undefined);
   return createPaginatedResponse(orders, count ?? 0, params.page, params.limit);
 }
 
@@ -705,19 +722,18 @@ export interface OrderCalendarQuery {
 export async function listOrderCalendar(
   supabase: SupabaseClient,
   query: OrderCalendarQuery,
-  branchId: string,
+  branchId: string | null,
 ): Promise<OrderCalendar> {
-  const timeZone = await getShopTimeZone(supabase, branchId);
+  const timeZone = await getShopTimeZone(supabase, branchId ?? undefined);
 
   /*
    * The window predicate. Both branches are inclusive: the caller sends the first
    * and last day of the grid, and a job due on the last day is on screen.
    */
-  let windowQuery = supabase
-    .from('orders')
-    .select(calendarSelect)
-    .eq('branch_id', branchId)
-    .is('archived_at', null);
+  let windowQuery = supabase.from('orders').select(calendarSelect);
+  /* `null` is the combined view — see `listOrders`. */
+  if (branchId) windowQuery = windowQuery.eq('branch_id', branchId);
+  windowQuery = windowQuery.is('archived_at', null);
   if (query.status) windowQuery = windowQuery.eq('status', query.status);
   windowQuery =
     query.anchor === 'due'
@@ -767,9 +783,17 @@ export async function listOrderCalendar(
   let undatedQuery = supabase
     .from('orders')
     .select(calendarSelect)
-    .eq('branch_id', branchId)
     .is('archived_at', null)
     .is('due_date', null);
+  /*
+   * ⚠ The SAME conditional as the window query above, and it is not optional.
+   * `.eq('branch_id', null)` does not mean "no filter" — it serialises as
+   * `branch_id=eq.null`, and PostgREST answers `invalid input syntax for type
+   * uuid`. The combined view would fail the whole calendar on this one line, which
+   * is exactly what a live probe caught after the unit test had gone green: the
+   * test pinned the window query's filters and never saw this one.
+   */
+  if (branchId) undatedQuery = undatedQuery.eq('branch_id', branchId);
   if (query.status) undatedQuery = undatedQuery.eq('status', query.status);
 
   const undatedRows = await readEveryPage(

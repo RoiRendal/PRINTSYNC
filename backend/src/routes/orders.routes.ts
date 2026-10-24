@@ -10,6 +10,7 @@ import { resolveCustomerForSale } from '../modules/customers/customers.service.j
 import { AppError } from '../shared/errors.js';
 import { sendSuccess } from '../shared/apiResponse.js';
 import { getCallerBranch } from '../shared/branchContext.js';
+import { scopeFromRequest } from '../shared/branchScope.js';
 import { writeAuditLog } from '../services/auditLogService.js';
 import { publishDataChange } from '../services/domainEventBus.js';
 import { paginationQuerySchema } from '../shared/pagination.js';
@@ -109,6 +110,38 @@ export const orderSchema = z.object({
    * behaviour — which is the right outcome: the lines are the authority.
    */
 });
+/**
+ * The `?branch=` fragment, declared ONCE for this file's five read routes.
+ *
+ * ### This is the security exception, written down
+ *
+ * Every write in this file takes its branch from `getCallerBranch`. These reads are
+ * the documented exception: a head-office account may ask for another shop, or for
+ * both, and `resolveBranchScope` refuses anyone without `canViewAllBranches` with a
+ * 403. `scripts/check-branch-source.mjs` scans for exactly this shape, so the
+ * declaration below is a **line-scoped `ALLOWED` entry** in that gate — widening the
+ * exception is a visible edit to a security gate, which is the whole point of
+ * listing it there.
+ *
+ * ### Why one fragment and not five literals
+ *
+ * Five copies of `branch: z.string().optional()` would be five entries in the gate
+ * and five chances for one route to accept a shape the others reject. One named
+ * fragment means the wire is described once; the gate pins the one line that
+ * describes it.
+ *
+ * `z.string()` and not a uuid: `all` is a legal value, and an id that is not a uuid
+ * is refused by the database anyway. Refusing a malformed id here would be a second
+ * opinion about what a branch id looks like.
+ */
+const branchQuery = { branch: z.string().optional() };
+
+/** The summary takes nothing but the branch. */
+const summaryQuerySchema = z.object(branchQuery);
+
+/** The order's own page takes nothing but the branch. */
+const orderDetailQuerySchema = z.object(branchQuery);
+
 /*
  * The list's query string: pagination, plus an optional status.
  *
@@ -119,6 +152,7 @@ export const orderSchema = z.object({
  * filtering without saying so leaves the page looking like it worked.
  */
 export const listOrdersQuerySchema = paginationQuerySchema.extend({
+  ...branchQuery,
   status: z.enum(ORDER_STATUSES).optional(),
   /**
    * Reads the archive instead of the board.
@@ -179,6 +213,7 @@ export const listOrdersQuerySchema = paginationQuerySchema.extend({
  * beside it — a control this screen does not have and should not grow.
  */
 export const calendarQuerySchema = z.object({
+  ...branchQuery,
   from: z.string().date(),
   to: z.string().date(),
   /**
@@ -219,10 +254,10 @@ ordersRouter.get('/', authenticate, requirePermission('orders.read'), async (req
   if (!parsed.success) {
     throw new AppError(400, 'INVALID_ORDER_QUERY', 'The order filters are invalid.');
   }
-  const { status, archived, unpaid, due, overdue, open, ...pagination } = parsed.data;
+  const { status, archived, unpaid, due, overdue, open, branch, ...pagination } = parsed.data;
   sendSuccess(
     response,
-    await listOrders(getSupabase(), pagination, getCallerBranch(request), {
+    await listOrders(getSupabase(), pagination, scopeFromRequest(request, branch).branchId, {
       status,
       archived: archived === 'true',
       unpaid: unpaid === 'true',
@@ -246,10 +281,17 @@ ordersRouter.get('/', authenticate, requirePermission('orders.read'), async (req
  * have made the page admin-only again through the back door.
  */
 ordersRouter.get('/summary', authenticate, requirePermission('orders.read'), async (request, response) => {
-  // The count is the caller's branch. The RPC takes `p_branch_id` as of migration
-  // 20261002000500; this route was already passing the branch since Phase 1, so
-  // only the service changed.
-  sendSuccess(response, await getOrdersSummary(getSupabase(), getCallerBranch(request)));
+  /*
+   * The counts are the caller's branch by default, or the branch they asked for —
+   * `?branch=all` gives head office both shops in one payload. The permission check
+   * is inside `resolveBranchScope`: a staff account that sends the parameter gets a
+   * 403 rather than a quietly narrower answer.
+   */
+  const parsed = summaryQuerySchema.safeParse(request.query);
+  if (!parsed.success) {
+    throw new AppError(400, 'INVALID_ORDER_QUERY', 'The branch filter is invalid.');
+  }
+  sendSuccess(response, await getOrdersSummary(getSupabase(), scopeFromRequest(request, parsed.data.branch).branchId));
 });
 
 /**
@@ -277,7 +319,7 @@ ordersRouter.get('/calendar', authenticate, requirePermission('orders.read'), as
       'The calendar needs a "from" and a "to" date, each as YYYY-MM-DD.',
     );
   }
-  const { from, to, anchor, status, unpaid } = parsed.data;
+  const { from, to, anchor, status, unpaid, branch } = parsed.data;
 
   // Backwards, or wider than the calendar will read. Both are 400s with a
   // sentence — see `assertCalendarWindow`.
@@ -288,13 +330,27 @@ ordersRouter.get('/calendar', authenticate, requirePermission('orders.read'), as
     await listOrderCalendar(
       getSupabase(),
       { from, to, anchor: anchor ?? 'due', status, unpaid: unpaid === 'true' },
-      getCallerBranch(request),
+      scopeFromRequest(request, branch).branchId,
     ),
   );
 });
 
+/**
+ * One order by id.
+ *
+ * `?branch=` matters here more than anywhere else: the Workspace's worklist can
+ * show a job from the other shop, and its row opens this route. Without the scope,
+ * every such row would 404 from a head-office account — a row that cannot be
+ * opened is worse than a row that is not shown. `getOrder` already takes an
+ * optional branch, so the combined view simply omits the predicate.
+ */
 ordersRouter.get('/:id', authenticate, requirePermission('orders.read'), async (request, response) => {
-  sendSuccess(response, await getOrder(getSupabase(), getOrderId(request), getCallerBranch(request)));
+  const parsed = orderDetailQuerySchema.safeParse(request.query);
+  if (!parsed.success) {
+    throw new AppError(400, 'INVALID_ORDER_QUERY', 'The branch filter is invalid.');
+  }
+  const scope = scopeFromRequest(request, parsed.data.branch);
+  sendSuccess(response, await getOrder(getSupabase(), getOrderId(request), scope.branchId ?? undefined));
 });
 ordersRouter.post('/', authenticate, requirePermission('orders.create'), async (request, response) => {
   const parsed = orderSchema.safeParse(request.body);

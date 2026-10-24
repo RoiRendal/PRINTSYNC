@@ -67,16 +67,21 @@ const SKIP_DIRECTORIES = new Set(['node_modules', 'dist', 'coverage']);
  * Places a branch may legitimately be read from. Each entry names a file and a
  * LINE, so an exemption cannot be widened by accident.
  *
- * ### The one entry, and exactly what it covers
+ * ### The entries, and exactly what each covers
  *
- * Phase 4's head-office analytics selector is the single place a caller may *ask
- * for* a branch. It is read-only (no write path consults it — writes call
- * `getCallerBranch` and refuse head office the same as staff) and analytics-only.
+ * A head-office account may *ask for* a branch on **read** routes. It is read-only
+ * (no write path consults it — writes call `getCallerBranch` and refuse head office
+ * the same as staff), and every one of these is gated by
+ * `resolveBranchScope`, which refuses any account without `canViewAllBranches`
+ * with a 403.
  *
- * The exemption is **line-scoped on purpose**. `{ file, line }` rather than a bare
- * filename means a second branch read added anywhere else in the same file still
- * fails the gate, and moving the sanctioned read to a different line fails it too —
- * so the entry has to be re-affirmed rather than silently inherited.
+ * There were two readers when this list was written and four when it was last
+ * amended (2026-10-24, when the Workspace's combined view arrived): analytics, user
+ * administration, and the orders and inventory read routes. The exemption is
+ * **line-scoped on purpose**. `{ file, line }` rather than a bare filename means a
+ * second branch read added anywhere else in the same file still fails the gate, and
+ * moving the sanctioned read to a different line fails it too — so the entry has to
+ * be re-affirmed rather than silently inherited.
  */
 const ALLOWED = [
   {
@@ -85,7 +90,7 @@ const ALLOWED = [
     reason:
       'Head-office analytics selector: the `branch` field of the query schema that ' +
       '`effectiveBranch()` parses from `request.query`. Read-only and analytics-only — ' +
-      '`resolveAnalyticsBranchFilter` refuses every account without `canViewAllBranches` ' +
+      '`resolveBranchScope` refuses every account without `canViewAllBranches` ' +
       'with a 403, and no write path consults it.',
   },
   {
@@ -97,6 +102,26 @@ const ALLOWED = [
       'new hire belongs to; the caller’s own branch is irrelevant to that and must not ' +
       'silently override it. Already gated by the `users.manage` permission, and it ' +
       'grants no read of any branch’s operational data.',
+  },
+  {
+    file: 'src/routes/orders.routes.ts',
+    line: 137,
+    reason:
+      'The Workspace’s branch selector: one `branchQuery` fragment shared by this file’s ' +
+      'five READ routes (list, summary, calendar, one order by id). Read-only — every ' +
+      'write in this file still calls `getCallerBranch` — and each handler resolves it ' +
+      'through `scopeFromRequest`, which is `resolveBranchScope`: no `canViewAllBranches`, ' +
+      'no cross-branch answer, 403 instead. The id form is needed so a combined-view ' +
+      'worklist row can open an order belonging to the other shop.',
+  },
+  {
+    file: 'src/routes/inventory.routes.ts',
+    line: 98,
+    reason:
+      'The same selector on the inventory LIST, so the Workspace’s stock card can link ' +
+      'to a combined low-stock list. Read-only: create/update/adjust/delete in this file ' +
+      'all call `getCallerBranch`, so a shelf a head-office account may SEE across ' +
+      'branches is never a shelf it can CHANGE. Gated by `resolveBranchScope` like the rest.',
   },
 ];
 
