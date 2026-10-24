@@ -20,6 +20,14 @@ import { chartTooltipItemStyle, chartTooltipStyle, getChartColors } from '../../
  * as a gap-height bar — never a missing column that would quietly rescale the
  * axis.
  *
+ * ### Why it has a row to itself
+ *
+ * It used to sit in a three-up grid beside Money and Stock, at about a third of
+ * the page. Fourteen day labels do not fit in that width, so recharts thinned them
+ * — and a thinned axis on a *daily* series is worse than a crowded one, because the
+ * gaps it leaves look like missing days. Full width, every day is labelled, and the
+ * card keeps its neighbours above rather than beside it.
+ *
  * The card is shared `Card`, not a bespoke surface: the flat-style rounds left
  * exactly one card treatment, and a chart has no business inventing another.
  * Chart colours come from `getChartColors()` — the one place a chart colour is
@@ -31,7 +39,12 @@ export function OrderIntakeCard({ series }: { series: Array<{ date: string; coun
   const colors = getChartColors();
   const data = series.map((entry) => ({
     ...entry,
-    label: new Date(`${entry.date}T00:00:00`).toLocaleDateString(undefined, {
+    /*
+     * `en-PH`, not the machine's locale. Same argument `dashboardFormat` makes for
+     * the figures: a chart labelled one way on the counter tablet and another way
+     * on the office laptop is a support call about a missing day.
+     */
+    label: new Date(`${entry.date}T00:00:00`).toLocaleDateString('en-PH', {
       month: 'short',
       day: 'numeric',
     }),
@@ -52,7 +65,24 @@ export function OrderIntakeCard({ series }: { series: Array<{ date: string; coun
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                 <CartesianGrid stroke="rgba(142,142,147,0.24)" strokeDasharray="4 4" vertical={false} />
-                <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: colors.axis }} />
+                {/*
+                  `interval={0}` forces every one of the 14 ticks. Left to itself
+                  recharts drops labels it thinks will collide, which is how the axis
+                  came to read "Oct 11" and then "Oct 14" — the three days between
+                  them were there, unlabelled, and a reader counting bars could not
+                  tell which was which.
+
+                  It only works because the card is now full width (see the page):
+                  at a third of the row, 14 labels cannot fit at any font size that
+                  is still readable. The two changes are one change.
+                */}
+                <XAxis
+                  dataKey="label"
+                  interval={0}
+                  axisLine={false}
+                  tickLine={false}
+                  tick={{ fontSize: 11, fill: colors.axis }}
+                />
                 <YAxis allowDecimals={false} axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: colors.axis }} width={32} />
                 <RechartsTooltip
                   formatter={(value) => [Number(value ?? 0).toLocaleString(), 'Orders']}

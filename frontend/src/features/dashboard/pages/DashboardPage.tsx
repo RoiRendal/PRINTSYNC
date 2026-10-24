@@ -42,8 +42,10 @@ import type { OrderStatus, OrdersSummary } from '../../orders/types';
  *   - **Needs attention** — at most eight open jobs, late first. The page's
  *     centrepiece: the one element that answers "what do I do first" with names
  *     instead of counts.
- *   - **Shop health** — money, intake, stock. Three cards, none of them a chart of
- *     pesos.
+ *   - **Shop health** — money and stock side by side, then intake across the full
+ *     width beneath them. Not three equal cards: fourteen day labels do not fit in
+ *     a third of the page, and a thinned axis on a daily series reads as missing
+ *     days.
  *
  * ### What was removed, and why
  *
@@ -83,8 +85,10 @@ function DashboardSkeleton() {
         <Skeleton className="mt-2 h-3 w-56" />
         <Skeleton className="mt-4 h-[180px] w-full" />
       </Card>
-      <div className="grid gap-5 lg:grid-cols-2 xl:grid-cols-3">
-        {[0, 1, 2].map((card) => (
+      {/* Two cards, then the chart's own full-width row — the same shape the
+          figures land in, so nothing jumps when they arrive. */}
+      <div className="grid gap-5 lg:grid-cols-2">
+        {[0, 1].map((card) => (
           <Card key={card} padding="lg">
             <Skeleton className="h-4 w-24" />
             <Skeleton className="mt-2 h-3 w-40" />
@@ -92,6 +96,11 @@ function DashboardSkeleton() {
           </Card>
         ))}
       </div>
+      <Card padding="lg">
+        <Skeleton className="h-4 w-28" />
+        <Skeleton className="mt-2 h-3 w-44" />
+        <Skeleton className="mt-4 h-[200px] w-full" />
+      </Card>
     </div>
   );
 }
@@ -199,14 +208,13 @@ export default function Dashboard() {
 
       <WorklistCard rows={summary.worklist} shopDay={shopDay} branchScope={branchScope} />
 
-      <div className="grid gap-5 lg:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-5 lg:grid-cols-2">
         <MoneyCard
           collectedToday={summary.collectedToday}
           totalReceivable={summary.totalReceivable}
           unpaidCount={summary.unpaidCount}
           currencySymbol={currencySymbol}
         />
-        <OrderIntakeCard series={summary.intake14} />
         <StockWatchCard
           items={summary.lowStockItems}
           lowStock={summary.lowStock}
@@ -216,6 +224,14 @@ export default function Dashboard() {
           branchScope={branchScope}
         />
       </div>
+
+      {/*
+        The intake chart gets a row of its own, below the two cards rather than
+        beside them. Fourteen day labels do not fit in a third of the page, and
+        recharts' answer to that is to thin them — which on a daily series reads as
+        missing days rather than a tighter axis. Full width, every day is labelled.
+      */}
+      <OrderIntakeCard series={summary.intake14} />
     </div>
   );
 }

@@ -77,14 +77,23 @@ export function DashboardContextLine({ shopDay, asOf, onRefresh, branchControl }
           />
         )}
         {updated && <span className="tabular-nums">Updated {updated}</span>}
+        {/*
+          The same control the table toolbars use — secondary, `size="icon"`, a bare
+          15px glyph — so a refresh looks like a refresh wherever it appears. The
+          word "Refresh" is gone on purpose: the icon is the affordance everywhere
+          else in this app, and the `aria-label` and `title` keep it named for anyone
+          who is not reading it with a mouse.
+        */}
         <Button
           type="button"
-          variant="ghost"
+          variant="secondary"
+          size="icon"
           onClick={onRefresh}
-          className="text-2xs text-ink-gray-6"
+          aria-label="Refresh"
+          title="Refresh"
+          className="shrink-0"
         >
-          <RefreshCw className="mr-1 h-3 w-3" aria-hidden="true" />
-          Refresh
+          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
         </Button>
       </span>
     </div>
