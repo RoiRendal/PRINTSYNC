@@ -41,6 +41,7 @@ import { CalendarDayDialog } from './CalendarDayDialog';
 import type { CalendarDragProps } from './drag';
 import { OrderDueDateConfirmDialog } from './OrderDueDateConfirmDialog';
 import { MonthGrid } from './MonthGrid';
+import { PhaseLegend } from './PhaseLegend';
 import { WeekGrid } from './WeekGrid';
 
 /** Which date places a job on the grid. */
@@ -186,13 +187,21 @@ export function OrdersCalendar({
       return;
     }
     setPendingMove(null);
-    refresh();
+    /*
+     * No `refresh()` here. `useOrderReschedule` writes through the store's
+     * `updateOrder`, which emits `orders` on the data-change bus, and the calendar
+     * now subscribes to that bus — so the window re-reads itself. Asking again
+     * here as well would fetch the same month twice for one drop, and the second
+     * answer could land after the first and paint a staler grid.
+     */
   };
 
   /** The day whose overflow was opened, or the undated list. */
   const [dayDialog, setDayDialog] = useState<{
     title: string;
     events: OrderCalendarEvent[];
+    /** A line under the list, when the list is a page of a larger set. */
+    note?: string;
   } | null>(null);
 
   /*
@@ -216,6 +225,35 @@ export function OrdersCalendar({
   /** The events of one day, as the cell shows them — filtered, so "+N" cannot lie. */
   const eventsForDay = (dayKey: string) =>
     visibleEvents.filter((event) => (event.dueDate ?? event.date) === dayKey);
+
+  /*
+   * The undated tail, as the footnote AND its dialog must both read it.
+   *
+   * The server counts the tail under the status and payment filters, but it knows
+   * nothing about the search box — that one narrows the loaded window in the
+   * browser. So `undated.count` and the list behind "Show them" used to answer two
+   * different questions: search for a customer, and the sentence said "12 orders
+   * have no due date" while the dialog listed the 3 the search kept. A footnote
+   * that overstates its own list is the same lie as a grid that hides rows.
+   *
+   * One set now feeds both. When a search is active the sentence says so and
+   * quotes the term, and the total travels beside it in parentheses so narrowing
+   * the tail never hides how big the tail is.
+   *
+   * `UNDATED_PREVIEW_LIMIT` caps the carried rows at 100, so the dialog also has to
+   * admit when it is showing a page of a longer tail.
+   */
+  const undatedShown = query ? undated.events.filter(matchesQuery(query)) : undated.events;
+  const undatedTruncated = undated.count > undated.events.length;
+  const undatedSentence = !query
+    ? undated.count === 1
+      ? '1 order has no due date and is not shown here.'
+      : `${undated.count} orders have no due date and are not shown here.`
+    : undatedShown.length === 0
+      ? `No undated orders match “${searchTerm.trim()}” (${undated.count} in total).`
+      : `${undatedShown.length} undated ${
+          undatedShown.length === 1 ? 'order matches' : 'orders match'
+        } “${searchTerm.trim()}” (${undated.count} in total).`;
 
   const openDay = (dayKey: string) => {
     const date = parseDateKey(dayKey);
@@ -376,46 +414,68 @@ export function OrdersCalendar({
       </CardContent>
 
       {/*
-        An empty grid and a quiet period look identical, and the difference
-        matters — so the period says which one it is. The grid stays: its dates
-        are the structure the reader is navigating, and replacing them with a
-        message would take away the only thing on screen that says which week
-        they are looking at.
-      */}
-      {!isLoading && !error && visibleEvents.length === 0 && (
-        <div className="border-t px-4 py-2 text-2xs text-ink-gray-6">
-          {query
-            ? `No orders match “${searchTerm.trim()}” in this period.`
-            : anchor === 'due'
-              ? 'No orders are due in this period.'
-              : 'No orders were taken in this period.'}
-        </div>
-      )}
+        The foot of the card, in one band rather than three.
 
-      {/*
-        The honest tail. A job with no promise date falls in no window, so without
-        this line it would be missing from a screen that looks complete. Only a
-        due-date calendar has one: plotted by order date, every job has a day.
+        It carries three things that are all "what the grid cannot say by itself":
+        what the chip colours mean, whether an empty period is quiet or filtered,
+        and the jobs a due-date calendar cannot place at all. They used to be two
+        separate blocks with their own top borders; a legend arriving as a third
+        hairline would have read as three unrelated notices instead of one
+        explanation of the grid above them.
+
+        The grid itself always stays. Its dates are the structure the reader is
+        navigating, and replacing them with a message would take away the only
+        thing on screen that says which week they are looking at.
       */}
-      {anchor === 'due' && undated.count > 0 && (
-        <div className="flex items-center gap-2 border-t px-4 py-2 text-2xs text-ink-gray-6">
-          <span>
-            {undated.count === 1
-              ? '1 order has no due date and is not shown here.'
-              : `${undated.count} orders have no due date and are not shown here.`}
-          </span>
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={() =>
-              setDayDialog({
-                title: 'No due date',
-                events: query ? undated.events.filter(matchesQuery(query)) : undated.events,
-              })
-            }
-          >
-            Show them
-          </Button>
+      {!isLoading && !error && (
+        <div className="space-y-1 border-t px-4 py-2 text-2xs text-ink-gray-6">
+          <PhaseLegend />
+
+          {visibleEvents.length === 0 && (
+            <p>
+              {query
+                ? `No orders match “${searchTerm.trim()}” in this period.`
+                : anchor === 'due'
+                  ? 'No orders are due in this period.'
+                  : 'No orders were taken in this period.'}
+            </p>
+          )}
+
+          {/*
+            The honest tail. A job with no promise date falls in no window, so
+            without this line it would be missing from a screen that looks
+            complete. Only a due-date calendar has one: plotted by order date,
+            every job has a day.
+          */}
+          {anchor === 'due' && undated.count > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span>{undatedSentence}</span>
+              {/*
+                Offered only when the search kept something. "Show them" opening
+                an empty dialog is the same non-answer as a count that does not
+                match its list.
+              */}
+              {undatedShown.length > 0 && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() =>
+                    setDayDialog({
+                      title: 'No due date',
+                      events: undatedShown,
+                      ...(undatedTruncated
+                        ? {
+                            note: `Showing the first ${undated.events.length} of ${undated.count}.`,
+                          }
+                        : {}),
+                    })
+                  }
+                >
+                  Show them
+                </Button>
+              )}
+            </div>
+          )}
         </div>
       )}
 
@@ -453,6 +513,7 @@ export function OrdersCalendar({
           events={dayDialog.events}
           todayKey={todayKey}
           onOpen={onOpenEvent}
+          {...(dayDialog.note ? { note: dayDialog.note } : {})}
         />
       )}
     </Card>

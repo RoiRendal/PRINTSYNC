@@ -1,8 +1,9 @@
 import type { OrderCalendarEvent } from '@printsync/shared-types';
-import { Modal } from '../../../../shared/components/ui';
+import { Modal, StatusLabel } from '../../../../shared/components/ui';
 import { useBusinessBranding } from '../../../../app/providers/BusinessBrandingProvider';
 import { cn } from '../../../../shared/lib/cn';
 import { formatOrderRef } from '../../../../shared/lib/orderRef';
+import { phaseTone } from '../../utils/phaseTone';
 import { isOverdue } from './OrderEventChip';
 
 interface CalendarDayDialogProps {
@@ -14,6 +15,14 @@ interface CalendarDayDialogProps {
   /** Today, as `YYYY-MM-DD`, so a late job reads as late here too. */
   todayKey: string;
   onOpen: (event: OrderCalendarEvent) => void;
+  /**
+   * A line under the list, for a set that is larger than the list.
+   *
+   * The undated tail is read whole but only carried back 100 rows, so this is
+   * where the dialog admits it is showing a page of it. Absent for a day's
+   * overflow, which is never truncated — every job in the window is in hand.
+   */
+  note?: string;
 }
 
 /**
@@ -35,6 +44,7 @@ export function CalendarDayDialog({
   events,
   todayKey,
   onOpen,
+  note,
 }: CalendarDayDialogProps) {
   const { currencySymbol } = useBusinessBranding();
 
@@ -63,7 +73,14 @@ export function CalendarDayDialog({
                       {event.customer}
                     </span>
                     <span className="block truncate text-2xs text-ink-gray-6">
-                      {formatOrderRef(event.id)} · {event.status}
+                      {formatOrderRef(event.id)} ·{' '}
+                      {/*
+                        The phase keeps its own colour here, so the chip a reader
+                        just clicked and the row they land on are the same colour.
+                        The word is beside it either way — this dialog is where a
+                        colour-only chip becomes readable.
+                      */}
+                      <StatusLabel tone={phaseTone(event.status)}>{event.status}</StatusLabel>
                     </span>
                   </span>
                   <span className="shrink-0 text-xs tabular-nums text-ink-gray-7">
@@ -76,6 +93,7 @@ export function CalendarDayDialog({
           })}
         </ul>
       )}
+      {note && <p className="pt-2 text-2xs text-ink-gray-6">{note}</p>}
     </Modal>
   );
 }

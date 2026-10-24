@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight } from '../../../../shared/components/ui/icon
 import { Badge, Button, Card } from '../../../../shared/components/ui';
 import { workPhases, PhaseProgress } from './PhaseProgress';
 import { OrderPhaseConfirmDialog } from './OrderPhaseConfirmDialog';
+import { phaseTone } from '../../utils/phaseTone';
 import type { Order } from '../../types';
 
 interface OrderPhaseControlProps {
@@ -68,7 +69,14 @@ export function OrderPhaseControl({ order, onAdvancePhase }: OrderPhaseControlPr
         )}
         <div className="flex-1 space-y-2">
           <PhaseProgress status={order.status} />
-          <Badge variant="neutral" size="md">{order.status}</Badge>
+          {/*
+            The phase wears its own colour here too. The progress bar above stays
+            neutral on purpose: it answers "how far along", which is a quantity,
+            while the badge answers "which phase", which is the thing that has a
+            colour. Tinting the bar as well would make two things say the same
+            thing twice and neither say the other.
+          */}
+          <Badge variant={phaseTone(order.status)} size="md">{order.status}</Badge>
         </div>
         {onAdvancePhase && (
           <Button

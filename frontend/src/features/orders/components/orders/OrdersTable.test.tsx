@@ -7,16 +7,24 @@ import { makeOrder } from '../../../../test/fixtures';
 import type { Order, OrderStatus } from '../../types';
 
 /*
- * Regression cover for "a work phase carries no colour".
+ * Regression cover for "every phase wears its own colour, and no two agree".
  *
- * The manager's professor reported the phases were colour-coded — green for
- * Ready / Completed / Delivered, orange for Pending — and asked for the hues to
- * go, on the grounds that the words already say which phase a job is in. The
- * status-to-colour helper was deleted, so nothing can colour a phase by
- * accident; this test is the guard against someone writing one back in by hand.
+ * This file has now pinned the opposite of what it pins, so the history is worth
+ * keeping. From 2026-10-04 to 2026-10-24 a work phase deliberately carried **no**
+ * colour: the manager's professor had asked for the words alone to name the
+ * phase, the status-to-colour helper was deleted, and this test existed to catch
+ * someone writing a hue back in by hand.
  *
- * A colourless failure would be invisible in review: a green "Delivered" looks
- * perfectly reasonable on its own.
+ * On 2026-10-24 the manager retracted that rule and asked for colour back — with
+ * a condition stricter than the original: *every* phase gets a *different*
+ * colour, and no two may share one. So the guard changed with the rule. It no
+ * longer asserts "no hue"; it asserts six phases resolve to six distinct hues,
+ * which is a stronger claim and the one the decision actually makes.
+ *
+ * Red is excluded on purpose: it is the board's lateness signal, and the Due Date
+ * cell in the very next column spends it on that. A phase painted red would make
+ * "late" and "Designing" the same colour, and the colour would stop meaning
+ * either.
  */
 
 // The table reads the currency symbol from branding context.
@@ -34,7 +42,13 @@ const PHASES: OrderStatus[] = [
 ];
 
 /** Any Tailwind hue utility, or one of the tinted `--app-tint-<hue>` fills. */
-const HUE = /green|red|orange|purple|amber|violet|yellow/;
+/*
+ * Every family a phase may wear, plus the ones it may not — the pattern is used
+ * to read a tone back off a class name, so it has to cover the whole vocabulary
+ * rather than only the six in use. A phase that quietly gained `red` would then
+ * be caught rather than silently unmatched.
+ */
+const HUE = /gray|green|red|orange|purple|blue|teal|amber|violet|yellow/;
 
 /** Stands in for the page, which owns the tick state — as `OrdersPage` does. */
 function Harness({
@@ -92,8 +106,8 @@ function Harness({
   );
 }
 
-describe('OrdersTable — the work phase carries no colour', () => {
-  it('renders every phase as plain uncoloured text', () => {
+describe('OrdersTable — every phase wears its own colour', () => {
+  it('gives the six phases six different tones, none of them red', () => {
     render(<Harness orders={PHASES.map((phase) => makeOrder({ id: `ORD-${phase}`, status: phase }))} />);
 
     /*
@@ -103,10 +117,20 @@ describe('OrdersTable — the work phase carries no colour', () => {
       the stylesheet never reaches. The row's cell is what is being pinned.
     */
     const rows = within(screen.getByRole('table')).getAllByRole('row');
-    for (const [index, phase] of PHASES.entries()) {
-      // The phase appears once per row: the Work Phase cell's own text node.
-      expect(within(rows[index + 1]!).getByText(phase).className).not.toMatch(HUE);
-    }
+
+    const tones = PHASES.map((phase, index) => {
+      const label = within(rows[index + 1]!).getByText(phase);
+      const tone = HUE.exec(label.className)?.[0];
+      // Named in the failure: "expected undefined to be truthy" would not say
+      // which phase lost its colour.
+      expect(tone, `${phase} renders with no colour at all`).toBeTruthy();
+      return tone;
+    });
+
+    // The manager's condition, not a matter of taste: six phases, six colours.
+    expect(new Set(tones).size).toBe(PHASES.length);
+    // Red is lateness on this board, and no phase may borrow it.
+    expect(tones).not.toContain('red');
   });
 });
 

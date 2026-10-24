@@ -8,15 +8,21 @@ import type { BadgeVariant } from './Badge';
  * mapping across the app, whether it is drawn as a pill, a dot or plain text, so
  * the two can never drift apart.
  *
- * There is no status-to-tone helper any more. An order's work phase is
- * deliberately `neutral` — the wording names the phase, so the colour mapping
- * had one possible answer and was deleted (see the note in `Badge.tsx`). Every
- * remaining caller names its own tone.
+ * This file still holds no status-to-tone helper. A work phase's colour is a
+ * product decision, and it lives with the domain that owns it
+ * (`features/orders/utils/phaseTone.ts`) rather than inside a shared primitive
+ * that has never seen an order. Every caller names its own tone.
+ *
+ * The history matters, because it was reversed once. Between 2026-10-04 and
+ * 2026-10-24 an order's phase was deliberately `neutral` — the words alone named
+ * the phase — and this comment said so. The manager retracted that on 2026-10-24
+ * and asked for six phases in six distinct colours; the mapping was written then,
+ * in the domain, with the "no two phases alike" condition pinned by a test.
  *
  * Red is the app's inline alert red (`text-ink-red-8`) rather than Badge's
  * darker `text-red-700`, so a row cannot show two different reds side by side —
  * the Orders table places this label next to the overdue date, which is that
- * same red.
+ * same red. No phase uses it: red means late, everywhere.
  */
 const toneClasses: Record<BadgeVariant, string> = {
   neutral: 'text-ink-gray-6',
@@ -26,6 +32,8 @@ const toneClasses: Record<BadgeVariant, string> = {
   red: 'text-ink-red-8',
   orange: 'text-ink-orange-8',
   purple: 'text-ink-purple-7',
+  blue: 'text-ink-blue-8',
+  teal: 'text-ink-teal-8',
 };
 
 export interface StatusLabelProps extends HTMLAttributes<HTMLSpanElement> {

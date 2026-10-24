@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { OrderCalendarAnchor, OrderCalendarEvent } from '@printsync/shared-types';
 import { ApiError } from '../../../shared/api/errors';
+import { subscribeToDataChanges } from '../../../shared/store/dataEvents';
 import { ordersApi } from '../api/ordersApi';
 import type { OrderStatus } from '../types';
 
@@ -70,6 +71,36 @@ export function useOrderCalendar({
   const latestTicket = useRef(0);
 
   const refresh = useCallback(() => setReloadToken((token) => token + 1), []);
+
+  /*
+   * Staying fresh without owning a store.
+   *
+   * The window read is deliberately not the orders store (see above), which used
+   * to leave this hook with no way to hear that the board had moved: another
+   * workstation advancing a job to Delivered, or a reschedule confirmed in this
+   * tab, changed the data underneath a grid that had already read it. The chips
+   * then disagreed with the table until the reader happened to page or remount.
+   *
+   * `dataEvents` exists for exactly this case — its own doc names "ad-hoc hooks
+   * subscribe in order to refetch their own endpoints" as one of the three reasons
+   * the bus exists — and `useDataRevalidation` only ever revalidated the *stores*,
+   * so nothing was watching for this reader.
+   *
+   * `orders` is the only domain that can change this answer. `inventory` and
+   * `payments` ride along on some writes, but neither moves a job to a different
+   * day, and refetching a window because a stock level changed would be noise.
+   *
+   * This also replaces the manual `refresh()` that used to follow a successful
+   * reschedule: `updateOrder` emits `orders` itself, so the grid re-reads once,
+   * from the same path as every other change, instead of twice.
+   */
+  useEffect(
+    () =>
+      subscribeToDataChanges((domains) => {
+        if (domains.includes('orders')) setReloadToken((token) => token + 1);
+      }),
+    [],
+  );
 
   useEffect(() => {
     const ticket = latestTicket.current + 1;
