@@ -15,6 +15,7 @@ import {
 } from '../../src/modules/orders/orders.service.js';
 import { createFakeSupabase, FakeSupabase } from './helpers/fakeSupabase.js';
 import { assertAppError } from './helpers/assertAppError.js';
+import { shopToday } from '../../src/shared/shopClock.js';
 import { runWithRequestContext } from '../../src/shared/requestContext.js';
 
 /**
@@ -215,7 +216,7 @@ describe('orders.service', () => {
       queueOrderList(db, [ORDER_ROW]);
       queueShopTimeZone(db);
 
-      await listOrders(db.client, { page: 1, limit: 20 }, BRANCH, 'Ready for Pickup');
+      await listOrders(db.client, { page: 1, limit: 20 }, BRANCH, { status: 'Ready for Pickup' });
 
       const call = db.callsFor('orders')[0];
       assert.deepEqual(FakeSupabase.filtersOf(call, 'eq'), [
@@ -245,7 +246,7 @@ describe('orders.service', () => {
       queueOrderList(db, [ORDER_ROW], 7);
       queueShopTimeZone(db);
 
-      const response = await listOrders(db.client, { page: 1, limit: 20 }, BRANCH, 'Ready for Pickup');
+      const response = await listOrders(db.client, { page: 1, limit: 20 }, BRANCH, { status: 'Ready for Pickup' });
 
       assert.equal(response.total, 7);
       assert.equal(response.data.length, 1);
@@ -258,7 +259,7 @@ describe('orders.service', () => {
       queueOrderList(db, [ORDER_ROW]);
       queueShopTimeZone(db);
 
-      await listOrders(db.client, { page: 2, limit: 5 }, BRANCH, 'Pending');
+      await listOrders(db.client, { page: 2, limit: 5 }, BRANCH, { status: 'Pending' });
 
       const call = db.callsFor('orders')[0];
       assert.ok(FakeSupabase.hasFilter(call, 'eq', ['status', 'Pending']));
@@ -321,7 +322,7 @@ describe('orders.service', () => {
       queueOrderList(db, [{ ...ORDER_ROW, archived_at: '2026-10-08T00:00:00.000Z' }]);
       queueShopTimeZone(db);
 
-      await listOrders(db.client, { page: 1, limit: 20 }, BRANCH, undefined, true);
+      await listOrders(db.client, { page: 1, limit: 20 }, BRANCH, { archived: true });
 
       const call = db.callsFor('orders')[0];
       assert.ok(FakeSupabase.hasFilter(call, 'not', ['archived_at', 'is', null]));
@@ -1297,6 +1298,87 @@ describe('orders.service', () => {
     });
   });
 
+  /*
+   * The three filters the rebuilt Workspace's tiles link through. Each one exists
+   * so that a tile's count can be reproduced by the list it opens, which means the
+   * thing worth asserting is the PREDICATE — the part that has to agree with
+   * `get_orders_summary`'s own counts.
+   */
+  describe('listOrders — the dashboard filters', () => {
+    /** The one query a bare list call issues. */
+    function listCall(db: FakeSupabase) {
+      return db.callsFor('orders')[0];
+    }
+
+    /** Every `eq` filter on `due_date`, in the order applied. */
+    function dueDateEquals(db: FakeSupabase): readonly (readonly unknown[])[] {
+      return FakeSupabase.filtersOf(listCall(db), 'eq').filter((args) => args[0] === 'due_date');
+    }
+
+    it('?open=true excludes the two finished phases and says nothing about dates', async () => {
+      const db = createFakeSupabase();
+      queueOrderList(db, [ORDER_ROW]);
+      queueShopTimeZone(db);
+
+      await listOrders(db.client, { page: 1, limit: 20 }, BRANCH, { openOnly: true });
+
+      const call = listCall(db);
+      assert.ok(FakeSupabase.hasFilter(call, 'not', ['status', 'in', '("Completed","Delivered")']));
+      // "Open" is a phase fact, not a scheduling one: no date predicate at all.
+      assert.deepEqual(dueDateEquals(db), []);
+      assert.deepEqual(FakeSupabase.filtersOf(call, 'lt'), []);
+    });
+
+    it('?due=today compares against the SHOP day, and implies open-only', async () => {
+      const db = createFakeSupabase();
+      queueOrderList(db, [ORDER_ROW]);
+      queueShopTimeZone(db);
+
+      await listOrders(db.client, { page: 1, limit: 20 }, BRANCH, { dueToday: true });
+
+      const call = listCall(db);
+      // The summary RPC counts `dueToday` over open work only; a list that counted
+      // finished jobs too would show more rows than the tile promised.
+      assert.ok(FakeSupabase.hasFilter(call, 'not', ['status', 'in', '("Completed","Delivered")']));
+      const due = dueDateEquals(db);
+      assert.equal(due.length, 1);
+      /*
+       * Compared with `shopToday()` rather than a literal: a hardcoded date would
+       * rot tomorrow, and the point of the assertion is that the service asks the
+       * shop's clock instead of slicing the browser's ISO string. The fixture's
+       * settings row resolves to the default zone, so `shopToday()` is that clock.
+       */
+      assert.equal(due[0]?.[1], shopToday());
+    });
+
+    it('?overdue=true compares strictly before the shop day, and implies open-only', async () => {
+      const db = createFakeSupabase();
+      queueOrderList(db, [ORDER_ROW]);
+      queueShopTimeZone(db);
+
+      await listOrders(db.client, { page: 1, limit: 20 }, BRANCH, { overdue: true });
+
+      const call = listCall(db);
+      assert.ok(FakeSupabase.hasFilter(call, 'not', ['status', 'in', '("Completed","Delivered")']));
+      const lt = FakeSupabase.filtersOf(call, 'lt');
+      assert.deepEqual(lt, [['due_date', shopToday()]]);
+      // Strictly before, so a job promised today is not also called late.
+      assert.deepEqual(dueDateEquals(db), []);
+    });
+
+    it('applies no date predicate when neither flag is set', async () => {
+      const db = createFakeSupabase();
+      queueOrderList(db, [ORDER_ROW]);
+      queueShopTimeZone(db);
+
+      await listOrders(db.client, { page: 1, limit: 20 }, BRANCH);
+
+      assert.deepEqual(dueDateEquals(db), []);
+      assert.deepEqual(FakeSupabase.filtersOf(listCall(db), 'lt'), []);
+      assert.deepEqual(FakeSupabase.filtersOf(listCall(db), 'not'), []);
+    });
+  });
+
   describe('listOrders — the unpaid board', () => {
     /** Queues the RPC page plus the child reads the hydration performs. */
     function queueUnpaidPage(db: FakeSupabase, rows: Record<string, unknown>[], total = rows.length): void {
@@ -1309,7 +1391,7 @@ describe('orders.service', () => {
       const db = createFakeSupabase();
       queueUnpaidPage(db, [ORDER_ROW]);
 
-      await listOrders(db.client, { page: 2, limit: 20 }, BRANCH, 'Pending', false, true);
+      await listOrders(db.client, { page: 2, limit: 20 }, BRANCH, { status: 'Pending', unpaid: true });
 
       const [call] = db.callsFor('list_unpaid_orders', 'rpc');
       assert.ok(call);
@@ -1328,7 +1410,7 @@ describe('orders.service', () => {
       const db = createFakeSupabase();
       queueUnpaidPage(db, [ORDER_ROW]);
 
-      const [order] = (await listOrders(db.client, { page: 1, limit: 20 }, BRANCH, undefined, false, true)).data;
+      const [order] = (await listOrders(db.client, { page: 1, limit: 20 }, BRANCH, { unpaid: true })).data;
 
       assert.ok(order);
       assert.equal(order.id, 'order-1');
@@ -1343,7 +1425,7 @@ describe('orders.service', () => {
       const db = createFakeSupabase();
       queueUnpaidPage(db, [ORDER_ROW], 41);
 
-      const page = await listOrders(db.client, { page: 1, limit: 20 }, BRANCH, undefined, false, true);
+      const page = await listOrders(db.client, { page: 1, limit: 20 }, BRANCH, { unpaid: true });
 
       assert.equal(page.total, 41);
     });
@@ -1353,7 +1435,7 @@ describe('orders.service', () => {
       db.queueRpc('list_unpaid_orders', { data: null, error: { message: 'down' } });
 
       await assertAppError(
-        () => listOrders(db.client, { page: 1, limit: 20 }, BRANCH, undefined, false, true),
+        () => listOrders(db.client, { page: 1, limit: 20 }, BRANCH, { unpaid: true }),
         503,
         'ORDERS_LOOKUP_FAILED',
       );

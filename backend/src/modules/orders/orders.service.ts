@@ -14,7 +14,7 @@ import { AppError } from '../../shared/errors.js';
 import { loadInChunks } from '../../shared/chunkedQuery.js';
 import { logger } from '../../shared/logger.js';
 import { calculateRange, createPaginatedResponse, fetchAllPages } from '../../shared/pagination.js';
-import { getShopTimeZone, shopDayEnd, shopDayStart, toShopDateKey, type ShopDayWindow } from '../../shared/shopClock.js';
+import { getShopTimeZone, shopDayEnd, shopDayStart, shopToday, toShopDateKey, type ShopDayWindow } from '../../shared/shopClock.js';
 import { balanceFromTotals, sumPaymentsByOrder } from '../../shared/orderTotals.js';
 import { auditRpcArguments } from '../../shared/requestContext.js';
 import { ORDER_STATUSES } from './orderStatuses.js';
@@ -463,16 +463,49 @@ export async function getOrdersSummary(supabase: SupabaseClient, branchId: strin
   };
 }
 
+/**
+ * How a board read is narrowed.
+ *
+ * One object rather than a tail of positional booleans, and the reason is
+ * `?overdue=true` — the third filter of this kind. A call site reading
+ * `listOrders(db, page, branch, undefined, false, false, true)` is not reviewable:
+ * every argument is `false` except one, and nothing on the line says which. The
+ * compiler is no help either, because all three have the same type.
+ *
+ * ### `dueToday` and `overdue` imply "open only"
+ *
+ * Both are properties of work that is *not finished*. A job promised yesterday and
+ * collected yesterday is not overdue — the shop kept its word — so a date filter
+ * always carries the `open` predicate with it. The database's summary RPC reads the
+ * same rule (`open_work` excludes `Completed` and `Delivered`), and the two must
+ * agree or a tile's count will not match the list it opens.
+ *
+ * ### `openOnly` is the same predicate without a date
+ *
+ * It exists so the "Open jobs" tile has a destination. It is the one filter here
+ * that does not need the shop's clock.
+ */
+export interface OrderListFilters {
+  status?: OrderStatus | undefined;
+  /** Reads the archive instead of the live board. */
+  archived?: boolean | undefined;
+  /** Narrows the board to orders with money still owed. */
+  unpaid?: boolean | undefined;
+  /** The promise date is the shop's today. */
+  dueToday?: boolean | undefined;
+  /** The promise date has passed. */
+  overdue?: boolean | undefined;
+  /** Everything not `Completed` and not `Delivered`. */
+  openOnly?: boolean | undefined;
+}
+
 export async function listOrders(
   supabase: SupabaseClient,
   params: PaginationParams,
   branchId: string,
-  status?: OrderStatus,
-  /** `true` reads the archive instead of the live board. */
-  archived = false,
-  /** `true` narrows the board to orders with money still owed. */
-  unpaid = false,
+  filters: OrderListFilters = {},
 ): Promise<PaginatedResponse<OrderRecord>> {
+  const { status, archived = false, unpaid = false } = filters;
   const { start, end } = calculateRange(params.page, params.limit);
 
   /*
@@ -532,6 +565,27 @@ export async function listOrders(
     .eq('branch_id', branchId);
   query = archived ? query.not('archived_at', 'is', null) : query.is('archived_at', null);
   if (status) query = query.eq('status', status);
+  /*
+   * The dashboard's three narrowing filters.
+   *
+   * The shop's own date is resolved here rather than by the caller. A route that
+   * had to fetch a time zone before it could call a list function would be doing
+   * the service's job, and `getShopTimeZone` is cached per branch, so the second
+   * read `mapOrders` makes for the rows costs nothing.
+   *
+   * The `open` predicate rides along with either date filter: overdue is a
+   * property of unfinished work. Both flags set is impossible through the route
+   * (it refuses the pair), and if a direct caller does it the two predicates
+   * intersect to nothing rather than one silently winning.
+   */
+  if (filters.openOnly === true || filters.dueToday === true || filters.overdue === true) {
+    query = query.not('status', 'in', '("Completed","Delivered")');
+  }
+  if (filters.dueToday === true || filters.overdue === true) {
+    const today = shopToday(await getShopTimeZone(supabase, branchId));
+    if (filters.dueToday === true) query = query.eq('due_date', today);
+    if (filters.overdue === true) query = query.lt('due_date', today);
+  }
   const { data, error, count } = await query
     .order('created_at', { ascending: false })
     .range(start, end);
