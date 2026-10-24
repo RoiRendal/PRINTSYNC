@@ -241,8 +241,8 @@ describe('OrderDetailPage — the address is the record', () => {
  */
 describe('OrderDetailPage — every phase wears its own colour', () => {
   const EXPECTED: ReadonlyArray<[Order['status'], string]> = [
-    ['Pending', 'gray'],
-    ['In Production', 'orange'],
+    ['Pending', 'orange'],
+    ['In Production', 'yellow'],
     ['Designing', 'purple'],
     ['Ready for Pickup', 'blue'],
     ['Delivered', 'teal'],

@@ -186,7 +186,7 @@ describe('OrdersCalendar — the tone', () => {
      * press" is the combination the shop needs to see, and painting the whole
      * chip red would throw the second half away.
      */
-    expect(chip?.className).toContain('text-ink-orange-8');
+    expect(chip?.className).toContain('text-ink-yellow-8');
     // Lateness is the bar: red, and only red.
     const bar = chip?.querySelector('[aria-hidden="true"]');
     expect(bar).not.toBeNull();
@@ -234,9 +234,9 @@ describe('OrdersCalendar — the tone', () => {
  * a colour can only change by changing this list too.
  */
 const EXPECTED_PHASE_COLOURS: ReadonlyArray<[OrderStatus, string]> = [
-  ['Pending', 'gray'],
+  ['Pending', 'orange'],
   ['Designing', 'purple'],
-  ['In Production', 'orange'],
+  ['In Production', 'yellow'],
   ['Ready for Pickup', 'blue'],
   ['Completed', 'green'],
   ['Delivered', 'teal'],

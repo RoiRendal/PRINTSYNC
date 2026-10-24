@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Archive, Plus, RefreshCw, Trash2 } from '../../../../shared/components/ui/icons';
 import {
+  Badge,
   Button,
   Card,
   CardContent,
@@ -448,24 +449,29 @@ export function OrdersTable({
                         <span className="text-ink-gray-8">{order.customer}</span>
                       </TableCell>
                       <TableCell title={cellTitle('Work Phase', order.status)}>
-                        {/* `min-w-0`: a flex child refuses to shrink below its
-                            content, so without it the row is cut with no ellipsis. */}
-                        <div className="flex min-w-0 items-center gap-1.5">
-                          <StatusLabel
-                            /*
-                              The phase's own colour, from the one table that
-                              decides it (`utils/phaseTone.ts`) — the same table the
-                              calendar's chips read, so a job cannot be orange on
-                              the grid and grey in the row beside it.
+                        {/*
+                          A pill, not coloured text — the manager's ask of
+                          2026-10-24: "put the work phases in a pill the same way
+                          it is seen in the order production detail". The same
+                          `Badge` the dialog draws, so the row and the record it
+                          opens show a phase the same way as well as in the same
+                          colour.
 
-                              Red is never one of those colours: it means "late" on
-                              this board, and the Due Date cell in the next column
-                              already spends it on exactly that.
-                            */
-                            tone={phaseTone(order.status)}
-                          >
+                          `min-w-0` and `truncate` are the pill's part of the
+                          cell's contract: a flex child refuses to shrink below
+                          its content, so a long phase would widen the column
+                          instead of being cut.
+
+                          The colour comes from the one table that decides it
+                          (`utils/phaseTone.ts`), which the calendar's chips read
+                          too. Red is never one of those colours: it means "late"
+                          on this board, and the Due Date cell in the next column
+                          already spends it on exactly that.
+                        */}
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <Badge variant={phaseTone(order.status)} className="max-w-full truncate">
                             {order.status}
-                          </StatusLabel>
+                          </Badge>
                         </div>
                       </TableCell>
                     <TableCell className="text-right tabular-nums" title={cellTitle('Due Date', order.dueDate)}>

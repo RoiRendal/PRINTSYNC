@@ -15,9 +15,14 @@ export type BadgeVariant =
    * phase-by-colour rule, which requires six phases in six distinct families. The
    * existing five colour variants could not cover six, and inventing a hex at the
    * call site is exactly what this vocabulary exists to prevent.
+   *
+   * `yellow` followed the same day, when the manager moved `In Production` off
+   * orange and `Pending` onto it. It is a real family in the token set
+   * (`surface-yellow-2` / `ink-yellow-8`), so it costs a row rather than a hex.
    */
   | 'blue'
-  | 'teal';
+  | 'teal'
+  | 'yellow';
 export type BadgeSize = 'sm' | 'md';
 
 export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
@@ -42,6 +47,8 @@ const variantClasses: Record<BadgeVariant, string> = {
   purple: 'border-[var(--color-outline-gray-1)] bg-[var(--color-surface-purple-2)] text-ink-purple-7',
   blue: 'border-[var(--color-outline-gray-1)] bg-[var(--color-surface-blue-2)] text-ink-blue-8',
   teal: 'border-[var(--color-outline-gray-1)] bg-[var(--color-surface-teal-2)] text-ink-teal-8',
+  yellow:
+    'border-[var(--color-outline-gray-1)] bg-[var(--color-surface-yellow-2)] text-ink-yellow-8',
   /* The dark text is a step lighter than the other gray text in the app: the old
      value measured 4.23:1 on this fill, under the floor for 9px type. */
   gray: 'border-[var(--color-outline-gray-1)] bg-[var(--app-tint-gray)] text-ink-gray-6',
