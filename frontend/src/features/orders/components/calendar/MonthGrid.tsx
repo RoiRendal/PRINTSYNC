@@ -126,11 +126,34 @@ export function MonthGrid({ cursor, events, todayKey, onOpen, onShowDay, drag }:
                         }
                       : undefined
                   }
+                  /*
+                   * Tapping a day opens its list — which is the touch path to
+                   * rescheduling, because a finger cannot carry a chip and
+                   * drag-and-drop never fires for one. The list's rows carry a
+                   * Move action.
+                   *
+                   * A pointer convenience, not a control: the cell is not
+                   * focusable and claims no role, so a 42-cell grid gains no tab
+                   * stops. Every job in the cell is still reachable by keyboard
+                   * through its own chip (Enter opens, M moves), which is the part
+                   * a cell can never be.
+                   *
+                   * A click that started on a chip or the overflow link is left
+                   * alone — those have their own jobs to do.
+                   */
+                  onClick={(clicked) => {
+                    if (dayEvents.length === 0) return;
+                    if ((clicked.target as HTMLElement).closest('button')) return;
+                    onShowDay(key);
+                  }}
                   className={cn(
                     'h-[104px] border-b border-r p-1 align-top last:border-r-0',
                     // The cell under the pointer, so the drop has a destination
                     // the eye can see before it happens.
                     overKey === key && 'bg-[var(--app-state-hover)]',
+                    // Only a day with work opens anything, so the cursor is the
+                    // promise the click keeps.
+                    dayEvents.length > 0 && 'cursor-pointer',
                   )}
                 >
                   {/*

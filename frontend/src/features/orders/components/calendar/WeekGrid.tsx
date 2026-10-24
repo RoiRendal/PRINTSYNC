@@ -13,6 +13,8 @@ interface WeekGridProps {
   /** Today, as `YYYY-MM-DD`. */
   todayKey: string;
   onOpen: (event: OrderCalendarEvent) => void;
+  /** The column was tapped — open its list, which carries the Move action. */
+  onShowDay: (dayKey: string) => void;
   /** Absent when the grid is plotted by order date — there is nothing to move. */
   drag?: CalendarDragProps;
 }
@@ -33,7 +35,7 @@ interface WeekGridProps {
  * Monday is this?", and the title above it only names the range once. The number
  * under each name is the cheapest way to make the column unambiguous.
  */
-export function WeekGrid({ cursor, events, todayKey, onOpen, drag }: WeekGridProps) {
+export function WeekGrid({ cursor, events, todayKey, onOpen, onShowDay, drag }: WeekGridProps) {
   const days = weekDays(cursor);
   /** The column under the pointer while a job is being carried. */
   const [overKey, setOverKey] = useState<string | null>(null);
@@ -132,9 +134,22 @@ export function WeekGrid({ cursor, events, todayKey, onOpen, drag }: WeekGridPro
                       }
                     : undefined
                 }
+                /*
+                 * Tapping a column opens its list, which is the touch path to
+                 * rescheduling — a finger cannot carry a chip, and drag-and-drop
+                 * never fires for one. Same rule as the month grid: the cell is a
+                 * pointer convenience, not a control, so it takes no tab stop and
+                 * leaves a click that started on a chip alone.
+                 */
+                onClick={(clicked) => {
+                  if (dayEvents.length === 0) return;
+                  if ((clicked.target as HTMLElement).closest('button')) return;
+                  onShowDay(key);
+                }}
                 className={cn(
                   'h-[420px] border-b border-r p-1 align-top last:border-r-0',
                   overKey === key && 'bg-[var(--app-state-hover)]',
+                  dayEvents.length > 0 && 'cursor-pointer',
                 )}
               >
                 <div className="scrollbar-thin flex h-full flex-col gap-0.5 overflow-y-auto">

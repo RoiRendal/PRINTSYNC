@@ -1000,6 +1000,110 @@ describe('OrdersCalendar — rescheduling from the keyboard', () => {
   });
 });
 
+/*
+ * Moving a job without dragging it.
+ *
+ * HTML5 drag-and-drop does not fire on touch at all, so on a tablet a chip could be
+ * tapped but never carried — and the keyboard's `M` needs a keyboard, which a
+ * tablet does not have. The tap path is: tap a day to open its list, tap Move on
+ * the row, pick the date. Same `OrderDueDateConfirmDialog`, same write, one tap
+ * more than a drag.
+ *
+ * A cell is a pointer convenience, not a control: it is not focusable and claims
+ * no role, so the 42-cell grid gains no tab stops, and every job inside is still
+ * reachable by keyboard through its own chip. What is pinned here is that the tap
+ * lands on the right thing (a chip still opens the job, not the day), that the
+ * row's action goes through the one gate a move has to pass, and that it is not
+ * offered where a move would be dishonest.
+ */
+describe('OrdersCalendar — moving without a drag', () => {
+  const job = event({ id: 'order-1', customer: 'Acme Print Co', dueDate: '2026-10-28' });
+  const moveButton = (name = 'Acme Print Co') =>
+    screen.queryByRole('button', { name: `Move ${name} to another day` });
+
+  it('opens the day when its cell is tapped, with a Move on the row', async () => {
+    vi.mocked(ordersApi.calendar).mockResolvedValue(answer({ events: [job] }));
+    renderCalendar();
+
+    await screen.findByText('Acme Print Co');
+    fireEvent.click(dayCell('2026-10-28'));
+
+    const dialog = screen.getByRole('dialog');
+    // The day, spelled out — the reader has to know which day they tapped.
+    expect(within(dialog).getByText('Wednesday, 28 October 2026')).toBeInTheDocument();
+    expect(moveButton()).toBeInTheDocument();
+  });
+
+  it('opens the job when the tap lands on a chip, not the day', async () => {
+    vi.mocked(ordersApi.calendar).mockResolvedValue(answer({ events: [job] }));
+    const { props } = renderCalendar();
+
+    const chip = (await screen.findByText('Acme Print Co')).closest('button');
+    if (!chip) throw new Error('no chip');
+    fireEvent.click(chip);
+
+    expect(props.onOpenEvent).toHaveBeenCalledWith(expect.objectContaining({ id: 'order-1' }));
+    // The click bubbled to the cell, and the cell left it alone.
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('moves the job from the day list, through the same question a drag asks', async () => {
+    vi.mocked(ordersApi.calendar).mockResolvedValue(answer({ events: [job] }));
+    renderCalendar();
+
+    await screen.findByText('Acme Print Co');
+    fireEvent.click(dayCell('2026-10-28'));
+    fireEvent.click(moveButton() as HTMLElement);
+
+    // The list closed and the confirm dialog took over, on the date the job has —
+    // so the tap path and the drag path cannot drift apart.
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText(/Currently due Wednesday, 28 October 2026/)).toBeInTheDocument();
+    expect(ordersApi.update).not.toHaveBeenCalled();
+  });
+
+  it('does the same from a week column', async () => {
+    // The week around the 23rd runs from the 18th to the 24th.
+    vi.mocked(ordersApi.calendar).mockResolvedValue(
+      answer({ events: [event({ customer: 'Bayan Press', dueDate: '2026-10-22' })] }),
+    );
+    renderCalendar({ layout: 'week' });
+
+    await screen.findByText('Bayan Press');
+    fireEvent.click(dayCell('2026-10-22'));
+
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(moveButton('Bayan Press')).toBeInTheDocument();
+  });
+
+  it('offers no move on a board plotted by order date', async () => {
+    vi.mocked(ordersApi.calendar).mockResolvedValue(answer({ anchor: 'created', events: [job] }));
+    renderCalendar({ anchor: 'created' });
+
+    await screen.findByText('Acme Print Co');
+    fireEvent.click(dayCell('2026-10-28'));
+
+    // The day still opens — knowing what is in a day is always worth a tap.
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(moveButton()).not.toBeInTheDocument();
+  });
+
+  it('offers no move on a job whose promise has been kept', async () => {
+    // The same gate the chip applies. A second surface onto an action is exactly
+    // where its gate gets forgotten, so this one asks `canReschedule` itself.
+    vi.mocked(ordersApi.calendar).mockResolvedValue(
+      answer({ events: [event({ status: 'Delivered', dueDate: '2026-10-28' })] }),
+    );
+    renderCalendar();
+
+    await screen.findByText('Acme Print Co');
+    fireEvent.click(dayCell('2026-10-28'));
+
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(moveButton()).not.toBeInTheDocument();
+  });
+});
+
 describe('OrdersCalendar — a period with nothing in it', () => {
   it('says the period is empty rather than leaving the grid to imply it', async () => {
     vi.mocked(ordersApi.calendar).mockResolvedValue(answer());

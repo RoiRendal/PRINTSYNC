@@ -1,9 +1,10 @@
 import type { OrderCalendarEvent } from '@printsync/shared-types';
-import { Modal, StatusLabel } from '../../../../shared/components/ui';
+import { Button, Modal, StatusLabel } from '../../../../shared/components/ui';
 import { useBusinessBranding } from '../../../../app/providers/BusinessBrandingProvider';
 import { cn } from '../../../../shared/lib/cn';
 import { formatOrderRef } from '../../../../shared/lib/orderRef';
 import { phaseTone } from '../../utils/phaseTone';
+import { canReschedule } from '../../utils/orderEditability';
 import { isOverdue } from './OrderEventChip';
 
 interface CalendarDayDialogProps {
@@ -23,6 +24,18 @@ interface CalendarDayDialogProps {
    * overflow, which is never truncated — every job in the window is in hand.
    */
   note?: string;
+  /**
+   * Moves one job to another day, when the board can be rescheduled.
+   *
+   * This is the touch path. HTML5 drag-and-drop does not fire on touch at all, so
+   * on a tablet a chip could be tapped but never carried — the only way to move a
+   * promise date was a hardware keyboard's `M`. A row-level action gives the same
+   * outcome with taps: open the day, pick the job, pick a date.
+   *
+   * Absent when the board is plotted by order date, where there is nothing a drop
+   * could honestly change.
+   */
+  onMove?: (event: OrderCalendarEvent) => void;
 }
 
 /**
@@ -45,6 +58,7 @@ export function CalendarDayDialog({
   todayKey,
   onOpen,
   note,
+  onMove,
 }: CalendarDayDialogProps) {
   const { currencySymbol } = useBusinessBranding();
 
@@ -57,11 +71,18 @@ export function CalendarDayDialog({
           {events.map((event) => {
             const overdue = isOverdue(event, todayKey);
             return (
-              <li key={event.id}>
+              /*
+                The row is a container of TWO controls, not one button with a
+                second inside it: a button inside a button is invalid HTML and the
+                browser's parser decides what to do with it, which is not a thing
+                to leave to chance. The open target keeps the whole row's width
+                minus the action, so the row still reads as one row.
+              */
+              <li key={event.id} className="flex items-center gap-1">
                 <button
                   type="button"
                   onClick={() => onOpen(event)}
-                  className="flex w-full items-center gap-3 rounded-[var(--radius-button)] px-2 py-1.5 text-left hover:bg-[var(--app-state-hover)]"
+                  className="flex min-w-0 flex-1 items-center gap-3 rounded-[var(--radius-button)] px-2 py-1.5 text-left hover:bg-[var(--app-state-hover)]"
                 >
                   <span className="min-w-0 flex-1">
                     <span
@@ -88,6 +109,26 @@ export function CalendarDayDialog({
                     {event.amount.toFixed(2)}
                   </span>
                 </button>
+
+                {/*
+                  Gated by the SAME predicate the chip uses, not by `onMove`
+                  alone: a finished job's promise has already been kept, and this
+                  is a second surface onto the same action — the exact place a
+                  gate gets forgotten and a Delivered job quietly becomes
+                  reschedulable again.
+                */}
+                {onMove && canReschedule(event) && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={() => onMove(event)}
+                    aria-label={`Move ${event.customer} to another day`}
+                    title="Move to another day"
+                    className="shrink-0"
+                  >
+                    Move
+                  </Button>
+                )}
               </li>
             );
           })}

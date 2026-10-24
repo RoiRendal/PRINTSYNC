@@ -440,6 +440,7 @@ export function OrdersCalendar({
               events={visibleEvents}
               todayKey={todayKey}
               onOpen={onOpenEvent}
+              onShowDay={openDay}
               {...(drag ? { drag } : {})}
             />
           )}
@@ -540,6 +541,15 @@ export function OrdersCalendar({
         />
       )}
 
+      {/*
+        The day's list is also the touch path into the same question the drag asks.
+        `onMoveRequest` is the keyboard's entry too, so all three gestures — drag,
+        `M`, and a tap on a row — land on one dialog and one write.
+
+        `onMove` is only handed over where a move is honest (not on the order-date
+        view), and the dialog re-checks `canReschedule` per row, because a second
+        surface onto an action is exactly where its gate gets forgotten.
+      */}
       {dayDialog && (
         <CalendarDayDialog
           isOpen
@@ -549,6 +559,14 @@ export function OrdersCalendar({
           todayKey={todayKey}
           onOpen={onOpenEvent}
           {...(dayDialog.note ? { note: dayDialog.note } : {})}
+          {...(drag
+            ? {
+                onMove: (event: OrderCalendarEvent) => {
+                  setDayDialog(null);
+                  drag.onMoveRequest(event);
+                },
+              }
+            : {})}
         />
       )}
     </Card>
