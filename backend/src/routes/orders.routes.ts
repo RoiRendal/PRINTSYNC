@@ -118,7 +118,7 @@ export const orderSchema = z.object({
  * with a message, not a quiet fall back to the unfiltered list: a filter that stops
  * filtering without saying so leaves the page looking like it worked.
  */
-const listOrdersQuerySchema = paginationQuerySchema.extend({
+export const listOrdersQuerySchema = paginationQuerySchema.extend({
   status: z.enum(ORDER_STATUSES).optional(),
   /**
    * Reads the archive instead of the board.
@@ -139,9 +139,36 @@ const listOrdersQuerySchema = paginationQuerySchema.extend({
    * like it worked.
    */
   unpaid: z.literal('true').optional(),
+  /*
+   * The dashboard's three narrowing filters. Same string rule as `archived`:
+   * only the literal token means the filter, so a stray `?due=yesterday` is a 400
+   * rather than a silently ignored parameter.
+   *
+   * `due` is a literal `'today'` rather than a date the client supplies, and that
+   * is the whole point: "today" is the SHOP's today, resolved on the server from
+   * `business_settings.time_zone`. A client that could send its own date could
+   * make the list disagree with the count above it by opening the page at 23:59 on
+   * a tablet whose clock is wrong.
+   */
+  due: z.literal('today').optional(),
+  overdue: z.literal('true').optional(),
+  open: z.literal('true').optional(),
 })
   .refine(({ archived, unpaid }) => !(archived && unpaid), {
     message: 'An unpaid list is a board view and cannot be combined with the archive.',
+  })
+  /*
+   * The date and open filters are board views for the same reason unpaid is: the
+   * archive holds finished jobs, and "due today" or "still open" is not a property
+   * of a finished job. Refused rather than silently dropped — a filter that stops
+   * filtering without saying so leaves the page looking like it worked.
+   */
+  .refine(({ archived, due, overdue, open }) => !(archived && (due || overdue || open)), {
+    message: 'A date or open filter is a board view and cannot be combined with the archive.',
+  })
+  /* A promise date cannot be both today and in the past. */
+  .refine(({ due, overdue }) => !(due && overdue), {
+    message: 'An order cannot be due both today and before today.',
   });
 
 /**
@@ -192,8 +219,18 @@ ordersRouter.get('/', authenticate, requirePermission('orders.read'), async (req
   if (!parsed.success) {
     throw new AppError(400, 'INVALID_ORDER_QUERY', 'The order filters are invalid.');
   }
-  const { status, archived, unpaid, ...pagination } = parsed.data;
-  sendSuccess(response, await listOrders(getSupabase(), pagination, getCallerBranch(request), status, archived === 'true', unpaid === 'true'));
+  const { status, archived, unpaid, due, overdue, open, ...pagination } = parsed.data;
+  sendSuccess(
+    response,
+    await listOrders(getSupabase(), pagination, getCallerBranch(request), {
+      status,
+      archived: archived === 'true',
+      unpaid: unpaid === 'true',
+      dueToday: due === 'today',
+      overdue: overdue === 'true',
+      openOnly: open === 'true',
+    }),
+  );
 });
 
 /*

@@ -14,11 +14,11 @@ repository, and every command can be run in front of the panel.
 
 | Suite | Files | Tests | Runtime | Runs |
 | --- | --- | --- | --- | --- |
-| Backend unit | 36 | **774** | ~25–35s | every push (CI) |
+| Backend unit | 37 | **783** | ~30s | every push (CI) |
 | Backend integration | 3 | **65** | ~70s | by hand, against a local Docker stack |
 | Frontend unit | 96 | **1,435** | ~60s | every push (CI) |
 | End-to-end (Playwright, chromium) | 3 | **4** | ~1 min | separate workflow (CI) |
-| **Total** | **138** | **2,278** | ~4 min for the two fast tiers | |
+| **Total** | **139** | **2,287** | ~4 min for the two fast tiers | |
 
 ```bash
 npm run test:fast          # types + unit + static gates, both workspaces
