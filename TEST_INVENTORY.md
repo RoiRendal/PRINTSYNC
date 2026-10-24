@@ -114,7 +114,7 @@ Stated here rather than left for the panel to find.
 - **Only three end-to-end paths.** A sale, a lost edit race, and one idempotency
   case across branches — chosen because each is a money path. The rest of the UI is
   covered by unit tests over its logic, not by a browser.
-- **The drag is not verified in a real browser.** jsdom has no `DataTransfer`, so the unit tests drive it with a stand-in: they prove the wiring and the guards, not whether a `draggable` button actually starts a drag. `e2e/order-calendar-drag.spec.ts` is the only thing that would answer that, and like the other two specs it is **not yet run** — `playwright test --list` confirms it loads, which is not the same as passing.
+- **The other two e2e specs have still never run.** `e2e/order-calendar-drag.spec.ts` ran against the live shop on 2026-10-24 (green in 7.9s, board restored — see the spec's header); `pos-sale.spec.ts` and `order-edit-conflict.spec.ts` have not, and both had already rotted: the conflict spec sent an order without the `dueDate` that became required in #220, and `login()` waited for an "Email address" label the page had renamed to "Email". Both were found by running the one spec, which is the argument for running the other two.
 - **No visual assertions.** Appearance is protected by a static gate over class
   usage, not by screenshots.
 - **The AI insight reports are not tested end to end** — without a key the endpoint

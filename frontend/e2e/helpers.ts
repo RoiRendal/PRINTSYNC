@@ -37,11 +37,17 @@ export function skipReason(): string | null {
  * `LoginPage` renders its error banner instead of navigating when the credentials
  * are wrong, so waiting on the URL is what turns "bad password" into a clear
  * failure here rather than a confusing one three assertions later.
+ *
+ * ⚠ The label is **"Email"**, not "Email address". It was renamed in the page at
+ * some point and this helper kept the old text, so every spec in this suite died
+ * on its first line — and because the suite does not run in CI, nothing said so.
+ * Found the first time it was actually run (2026-10-24). When a form label moves,
+ * grep `e2e/` too.
  */
 export async function login(page: Page): Promise<void> {
   await page.goto('/login');
-  await page.getByLabel('Email address').fill(E2E_EMAIL);
-  await page.getByLabel('Password').fill(E2E_PASSWORD);
+  await page.getByLabel('Email', { exact: true }).fill(E2E_EMAIL);
+  await page.getByLabel('Password', { exact: true }).fill(E2E_PASSWORD);
   await page.getByRole('button', { name: 'Login' }).click();
   await expect(page).not.toHaveURL(/\/login/, { timeout: 30_000 });
 }
