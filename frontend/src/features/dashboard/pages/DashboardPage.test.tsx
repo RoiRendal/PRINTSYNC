@@ -83,6 +83,7 @@ const SUMMARY: OrdersSummary = {
       amount: 1850,
       paid: 1000,
       isCustom: true,
+      branchName: 'Balayan',
     },
     {
       id: 'order-undated',
@@ -92,12 +93,13 @@ const SUMMARY: OrdersSummary = {
       amount: 4000,
       paid: 4000,
       isCustom: false,
+      branchName: 'Nasugbu',
     },
   ],
   lowStockItems: [
-    { id: 'item-1', name: 'Sublimation Paper A4', stock: 1, reorderLevel: 5 },
-    { id: 'item-2', name: 'White Tee — Large', stock: 2, reorderLevel: 12 },
-    { id: 'item-3', name: 'Vinyl Roll — Gloss', stock: 4, reorderLevel: 10 },
+    { id: 'item-1', name: 'Sublimation Paper A4', stock: 1, reorderLevel: 5, branchName: 'Balayan' },
+    { id: 'item-2', name: 'White Tee — Large', stock: 2, reorderLevel: 12, branchName: 'Balayan' },
+    { id: 'item-3', name: 'Vinyl Roll — Gloss', stock: 4, reorderLevel: 10, branchName: 'Nasugbu' },
   ],
   asOf: '2026-10-24T14:03:00',
 };

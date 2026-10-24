@@ -2,24 +2,31 @@ import { AppError } from './errors.js';
 import { logger } from './logger.js';
 
 /**
- * The branch an analytics read is *about* — which is not always the caller's own.
+ * The branch a READ is *about* — which is not always the caller's own.
  *
- * ### Why analytics is allowed to ask, when nothing else is
+ * ### Why a read may ask, when nothing else may
  *
- * Every other surface in this system takes its branch from
- * `request.auth.profile.branchId` via `getCallerBranch`, and a client-supplied
- * branch is refused (`scripts/check-branch-source.mjs` enforces that at the source
- * level). Analytics is the **one** documented exception, and the plan states its
- * limits: it is *read-only* and it is *analytics-only*. The owner needs to see
- * Balayan's numbers from head office; nobody needs to *edit* Balayan's stock from
- * Nasugbu.
+ * Every write in this system takes its branch from `request.auth.profile.branchId`
+ * via `getCallerBranch`, and a client-supplied branch is refused
+ * (`scripts/check-branch-source.mjs` enforces that at the source level). Reads are
+ * the one documented exception, and the plan states its limits: it is *read-only*
+ * and it is gated by `canViewAllBranches`. The owner needs to see Balayan's board
+ * from head office; nobody needs to *edit* Balayan's stock from Nasugbu.
  *
  * That exception is dangerous precisely because it looks small. A single function
- * that answers "which branch is this request about?" and returns whatever the
+ * that answered "which branch is this request about?" by returning whatever the
  * client asked for would hand every staff member the other shop's revenue. So the
  * widening is not allowed to happen quietly inside a handler: it happens **here**,
  * once, where it can be read, tested and argued with — and it is **withheld from
  * anyone without `canViewAllBranches`**.
+ *
+ * ### Renamed 2026-10-24, when the second reader arrived
+ *
+ * It was `resolveAnalyticsBranchFilter`, in `analyticsBranchFilter.ts`, and it said
+ * so in its refusals ("may not read analytics"). The Workspace's combined view is
+ * the second reader: the same rule, the same permission, the same 403 — so the
+ * analytics name stopped being true, and an error message naming one screen would
+ * have been wrong on the other. The rule did not change; the name caught up.
  *
  * ### What this deliberately does NOT do
  *
@@ -29,16 +36,16 @@ import { logger } from './logger.js';
  * cross-branch capability. The two concerns stay in two functions: `getCallerBranch`
  * answers "where am I", and this answers "what may I look at".
  *
- * It also does **not** widen writes. Nothing in the write path calls this — the
- * write path calls `getCallerBranch`, so head office editing a branch they are not
- * sitting in gets the same 403 a staff member would. That is the plan's
- * requirement, and it is structural rather than a rule someone has to remember.
+ * It also does **not** widen writes. Nothing in a write path calls this — writes
+ * call `getCallerBranch`, so head office editing a branch they are not sitting in
+ * gets the same 403 a staff member would. That is the plan's requirement, and it is
+ * structural rather than a rule someone has to remember.
  */
 
 /** The token a caller sends to mean "every branch" — the head-office combined view. */
 export const ALL_BRANCHES = 'all';
 
-export interface AnalyticsBranchFilter {
+export interface BranchScope {
   /**
    * The branch to scope the query to, or `null` for the combined view. This is the
    * value that ends up in `p_branch_id` and in every service call.
@@ -48,7 +55,7 @@ export interface AnalyticsBranchFilter {
   isCombined: boolean;
 }
 
-export interface AnalyticsBranchRequest {
+export interface BranchScopeRequest {
   /** `request.auth.profile.canViewAllBranches`. */
   canViewAllBranches: boolean;
   /** `request.auth.profile.branchId` — the branch the caller is *sitting in*. */
@@ -66,7 +73,7 @@ export interface AnalyticsBranchRequest {
 }
 
 /**
- * Decide which branch an analytics read may cover, or refuse.
+ * Decide which branch a read may cover, or refuse.
  *
  * The rules, in order:
  *
@@ -89,7 +96,7 @@ export interface AnalyticsBranchRequest {
  * here is also the clearer support answer ("the account is not allowed across
  * branches") rather than a confusing "not found".
  */
-export function resolveAnalyticsBranchFilter(request: AnalyticsBranchRequest): AnalyticsBranchFilter {
+export function resolveBranchScope(request: BranchScopeRequest): BranchScope {
   const { canViewAllBranches, ownBranchId, requestedBranchId } = request;
 
   // 1. No choice made — everyone defaults to their own branch.
@@ -105,7 +112,7 @@ export function resolveAnalyticsBranchFilter(request: AnalyticsBranchRequest): A
     throw new AppError(
       403,
       'BRANCH_NOT_ASSIGNED',
-      'This account is not assigned to a branch and may not read analytics.',
+      'This account is not assigned to a branch and may not read across branches.',
     );
   }
 
@@ -117,17 +124,37 @@ export function resolveAnalyticsBranchFilter(request: AnalyticsBranchRequest): A
      * boundary, and both deserve to be visible. The branch the caller asked for is
      * theirs to know — they typed it — so naming it here leaks nothing.
      */
-    logger.warn('Cross-branch analytics refused', {
+    logger.warn('Cross-branch read refused', {
       callerBranch: ownBranchId,
       requestedBranch: requestedBranchId === ALL_BRANCHES ? 'all' : requestedBranchId,
     });
     throw new AppError(
       403,
       'BRANCH_SELECTION_FORBIDDEN',
-      'This account may only view analytics for its own branch.',
+      'This account may only view its own branch.',
     );
   }
 
   if (requestedBranchId === ALL_BRANCHES) return { branchId: null, isCombined: true };
   return { branchId: requestedBranchId, isCombined: false };
+}
+
+/**
+ * The one-line form a route calls, so the permission fields are read the same way
+ * everywhere.
+ *
+ * `request.auth` is optional in the type for the same reason `getCallerBranch`
+ * writes it that way: these functions are unit-tested against a plain object, and
+ * a missing auth block must read as "no permission, no branch" — which the resolver
+ * then refuses — rather than throwing a TypeError somewhere less obvious.
+ */
+export function scopeFromRequest(
+  request: { auth?: { profile: { canViewAllBranches: boolean; branchId: string | null } } },
+  requestedBranchId: string | undefined,
+): BranchScope {
+  return resolveBranchScope({
+    canViewAllBranches: request.auth?.profile.canViewAllBranches === true,
+    ownBranchId: request.auth?.profile.branchId ?? null,
+    requestedBranchId,
+  });
 }

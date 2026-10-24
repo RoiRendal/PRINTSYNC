@@ -86,6 +86,52 @@ describe('listOrderCalendar — the window', () => {
     ]);
   });
 
+  it('drops the branch predicate for the combined view, and keeps the window', async () => {
+    const fake = setup();
+    fake.queueTable('orders', { data: [row()] }, { data: [] });
+
+    await listOrderCalendar(fake.client, { from: '2026-10-25', to: '2026-12-05', anchor: 'due' }, null);
+
+    const filters = filtersOf(fake);
+    // `null` is head office's combined view — the route refuses anyone else before
+    // it gets here. What must not happen is a silent fallback to some branch.
+    assert.deepEqual(
+      filters.filter((filter) => filter.method === 'eq' && filter.args[0] === 'branch_id'),
+      [],
+    );
+    // And the rest of the query survives: dropping the branch must not drop the
+    // board predicate or the window with it.
+    assert.ok(filters.some((filter) => filter.method === 'is' && filter.args[0] === 'archived_at'));
+    assert.ok(filters.some((filter) => filter.method === 'gte' && filter.args[0] === 'due_date'));
+    assert.ok(filters.some((filter) => filter.method === 'lte' && filter.args[0] === 'due_date'));
+  });
+
+  /*
+   * The calendar issues TWO orders queries — the window, and the undated preview
+   * under it. The first version of the combined view guarded only the window, and
+   * `.eq('branch_id', null)` serialised as `branch_id=eq.null`, which PostgREST
+   * answers with `invalid input syntax for type uuid` — the whole calendar 503'd
+   * for head office. The unit test above was green throughout, because it pinned
+   * the window query and never looked at this one. A live probe found it; this
+   * test is what keeps it found.
+   */
+  it('applies the same branch guard to the undated preview', async () => {
+    const fake = setup();
+    fake.queueTable('orders', { data: [row()] }, { data: [row({ due_date: null })] });
+
+    await listOrderCalendar(fake.client, { from: '2026-10-25', to: '2026-12-05', anchor: 'due' }, null);
+
+    const undated = filtersOf(fake, 1);
+    assert.deepEqual(
+      undated.filter((filter) => filter.method === 'eq' && filter.args[0] === 'branch_id'),
+      [],
+    );
+    // The preview is still "undated and on the board" — dropping the branch must
+    // not drop its own predicates.
+    assert.ok(undated.some((filter) => filter.method === 'is' && filter.args[0] === 'due_date'));
+    assert.ok(undated.some((filter) => filter.method === 'is' && filter.args[0] === 'archived_at'));
+  });
+
   it('windows created_at in the SHOP zone, not UTC, when the anchor is the order date', async () => {
     const fake = setup();
     fake.queueTable('orders', { data: [] });

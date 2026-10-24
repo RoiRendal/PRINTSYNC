@@ -10,7 +10,7 @@ import {
   getSalesTimeline,
 } from '../../src/modules/analytics/analytics.service.js';
 import { analyticsRouter } from '../../src/routes/analytics.routes.js';
-import { ALL_BRANCHES, resolveAnalyticsBranchFilter } from '../../src/shared/analyticsBranchFilter.js';
+import { ALL_BRANCHES, resolveBranchScope } from '../../src/shared/branchScope.js';
 import { AppError } from '../../src/shared/errors.js';
 import { EXPORT_PAGE_SIZE } from '../../src/shared/pagination.js';
 import { resetShopTimeZoneCache } from '../../src/shared/shopClock.js';
@@ -24,7 +24,7 @@ import { FakeSupabase, createFakeSupabase } from './helpers/fakeSupabase.js';
  *
  * These were seven files — `analytics.service`, `analyticsBuckets`,
  * `analyticsPaging`, `analyticsForecast`, `analyticsBranchScoping`,
- * `analyticsBranchFilter` and `analyticsRouteBranch` — and each one paid the
+ * `branchScope` and `analyticsRouteBranch` — and each one paid the
  * full cost of starting a Node process and loading this backend's module graph
  * before its first assertion ran. Measured on 2026-10-16: a 22-test file cost
  * 5.3 s wall, of which 0.7 s was the tests. The startup is per *file*, not per
@@ -1239,11 +1239,11 @@ describe('getInventoryForecast — demand and stock from the same branch', () =>
 });
 
 /* ─────────────────────────────────────────────────────────────────────────────
- * From analyticsBranchFilter.test.ts
+ * From branchScope.test.ts
  * ──────────────────────────────────────────────────────────────────────────── */
 
 /*
- * `resolveAnalyticsBranchFilter` is the single place in this backend where a
+ * `resolveBranchScope` is the single place in this backend where a
  * **client-supplied** branch is honoured. Everywhere else the branch comes from
  * `request.auth.profile.branchId`, and `scripts/check-branch-source.mjs` fails at
  * the source level if that stops being true.
@@ -1268,10 +1268,10 @@ function expectForbidden(run: () => unknown, code: string): void {
   assert.equal(caught.code, code);
 }
 
-describe('resolveAnalyticsBranchFilter — staff', () => {
+describe('resolveBranchScope — staff', () => {
   it('defaults to the caller’s own branch when no selector is sent', () => {
     assert.deepEqual(
-      resolveAnalyticsBranchFilter({ canViewAllBranches: false, ownBranchId: BALAYAN }),
+      resolveBranchScope({ canViewAllBranches: false, ownBranchId: BALAYAN }),
       { branchId: BALAYAN, isCombined: false },
     );
   });
@@ -1279,7 +1279,7 @@ describe('resolveAnalyticsBranchFilter — staff', () => {
   it('treats an empty string exactly like "not sent", not like "all branches"', () => {
     // `?branch=` yields `''`. Read as "combined", a stray ampersand would be a
     // leak; it must fall back to the caller's own branch like any absent choice.
-    const filter = resolveAnalyticsBranchFilter({
+    const filter = resolveBranchScope({
       canViewAllBranches: false,
       ownBranchId: BALAYAN,
       requestedBranchId: '',
@@ -1290,7 +1290,7 @@ describe('resolveAnalyticsBranchFilter — staff', () => {
 
   it('may name its own branch explicitly', () => {
     assert.deepEqual(
-      resolveAnalyticsBranchFilter({ canViewAllBranches: false, ownBranchId: BALAYAN, requestedBranchId: BALAYAN }),
+      resolveBranchScope({ canViewAllBranches: false, ownBranchId: BALAYAN, requestedBranchId: BALAYAN }),
       { branchId: BALAYAN, isCombined: false },
     );
   });
@@ -1298,7 +1298,7 @@ describe('resolveAnalyticsBranchFilter — staff', () => {
   it('is refused the other branch’s analytics', () => {
     expectForbidden(
       () =>
-        resolveAnalyticsBranchFilter({
+        resolveBranchScope({
           canViewAllBranches: false,
           ownBranchId: BALAYAN,
           requestedBranchId: NASUGBU,
@@ -1310,7 +1310,7 @@ describe('resolveAnalyticsBranchFilter — staff', () => {
   it('is refused the combined view — "all" is not a branch staff may ask for', () => {
     expectForbidden(
       () =>
-        resolveAnalyticsBranchFilter({
+        resolveBranchScope({
           canViewAllBranches: false,
           ownBranchId: BALAYAN,
           requestedBranchId: ALL_BRANCHES,
@@ -1323,7 +1323,7 @@ describe('resolveAnalyticsBranchFilter — staff', () => {
     // The dangerous alternative is to return `null` and aggregate every branch —
     // a leak that presents as a success.
     expectForbidden(
-      () => resolveAnalyticsBranchFilter({ canViewAllBranches: false, ownBranchId: null }),
+      () => resolveBranchScope({ canViewAllBranches: false, ownBranchId: null }),
       'BRANCH_NOT_ASSIGNED',
     );
   });
@@ -1331,7 +1331,7 @@ describe('resolveAnalyticsBranchFilter — staff', () => {
   it('is refused a cross-branch read even when it has no branch of its own', () => {
     expectForbidden(
       () =>
-        resolveAnalyticsBranchFilter({
+        resolveBranchScope({
           canViewAllBranches: false,
           ownBranchId: null,
           requestedBranchId: NASUGBU,
@@ -1341,26 +1341,26 @@ describe('resolveAnalyticsBranchFilter — staff', () => {
   });
 });
 
-describe('resolveAnalyticsBranchFilter — head office', () => {
+describe('resolveBranchScope — head office', () => {
   it('defaults to its own branch, NOT the combined view', () => {
     // A dashboard that opens on a two-shop total is a number someone screenshots
     // as "this month". The combined view has to be a deliberate pick.
     assert.deepEqual(
-      resolveAnalyticsBranchFilter({ canViewAllBranches: true, ownBranchId: BALAYAN }),
+      resolveBranchScope({ canViewAllBranches: true, ownBranchId: BALAYAN }),
       { branchId: BALAYAN, isCombined: false },
     );
   });
 
   it('may read another branch', () => {
     assert.deepEqual(
-      resolveAnalyticsBranchFilter({ canViewAllBranches: true, ownBranchId: BALAYAN, requestedBranchId: NASUGBU }),
+      resolveBranchScope({ canViewAllBranches: true, ownBranchId: BALAYAN, requestedBranchId: NASUGBU }),
       { branchId: NASUGBU, isCombined: false },
     );
   });
 
   it('may read the combined view', () => {
     assert.deepEqual(
-      resolveAnalyticsBranchFilter({
+      resolveBranchScope({
         canViewAllBranches: true,
         ownBranchId: BALAYAN,
         requestedBranchId: ALL_BRANCHES,
@@ -1372,7 +1372,7 @@ describe('resolveAnalyticsBranchFilter — head office', () => {
   it('may read the combined view with no home branch of its own', () => {
     // The plan’s head-office shape: `branch_id` null + `can_view_all_branches`.
     assert.deepEqual(
-      resolveAnalyticsBranchFilter({
+      resolveBranchScope({
         canViewAllBranches: true,
         ownBranchId: null,
         requestedBranchId: ALL_BRANCHES,
@@ -1383,14 +1383,14 @@ describe('resolveAnalyticsBranchFilter — head office', () => {
 
   it('falls back to the combined view when it has no home branch and no choice', () => {
     assert.deepEqual(
-      resolveAnalyticsBranchFilter({ canViewAllBranches: true, ownBranchId: null }),
+      resolveBranchScope({ canViewAllBranches: true, ownBranchId: null }),
       { branchId: null, isCombined: true },
     );
   });
 
   it('treats an empty string as "no choice", never as a branch id of ""', () => {
     assert.deepEqual(
-      resolveAnalyticsBranchFilter({ canViewAllBranches: true, ownBranchId: BALAYAN, requestedBranchId: '' }),
+      resolveBranchScope({ canViewAllBranches: true, ownBranchId: BALAYAN, requestedBranchId: '' }),
       { branchId: BALAYAN, isCombined: false },
     );
   });
@@ -1401,11 +1401,11 @@ describe('resolveAnalyticsBranchFilter — head office', () => {
  * cross-branch read (or it does nothing) and must NOT change it for the caller's
  * own branch (or it is doing something other than what it claims).
  */
-describe('resolveAnalyticsBranchFilter — the permission is load-bearing', () => {
+describe('resolveBranchScope — the permission is load-bearing', () => {
   it('gives the two account kinds different answers for the other branch', () => {
     let staff: unknown = 'refused';
     try {
-      staff = resolveAnalyticsBranchFilter({
+      staff = resolveBranchScope({
         canViewAllBranches: false,
         ownBranchId: BALAYAN,
         requestedBranchId: NASUGBU,
@@ -1413,7 +1413,7 @@ describe('resolveAnalyticsBranchFilter — the permission is load-bearing', () =
     } catch {
       staff = 'refused';
     }
-    const headOffice = resolveAnalyticsBranchFilter({
+    const headOffice = resolveBranchScope({
       canViewAllBranches: true,
       ownBranchId: BALAYAN,
       requestedBranchId: NASUGBU,
@@ -1425,8 +1425,8 @@ describe('resolveAnalyticsBranchFilter — the permission is load-bearing', () =
 
   it('gives the two account kinds the same answer for their own branch', () => {
     assert.deepEqual(
-      resolveAnalyticsBranchFilter({ canViewAllBranches: false, ownBranchId: BALAYAN }),
-      resolveAnalyticsBranchFilter({ canViewAllBranches: true, ownBranchId: BALAYAN }),
+      resolveBranchScope({ canViewAllBranches: false, ownBranchId: BALAYAN }),
+      resolveBranchScope({ canViewAllBranches: true, ownBranchId: BALAYAN }),
     );
   });
 });

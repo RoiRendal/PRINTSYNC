@@ -53,7 +53,7 @@ function toItem(row: Record<string, unknown>): InventoryItem {
 export async function listInventory(
   supabase: SupabaseClient,
   params: PaginationParams,
-  branchId: string,
+  branchId: string | null,
   lowStock = false,
 ): Promise<PaginatedResponse<InventoryItem>> {
   const { start, end } = calculateRange(params.page, params.limit);
@@ -79,8 +79,14 @@ export async function listInventory(
   let query = supabase
     .from('inventory_items')
     .select('id, sku, name, category, stock, reorder_level, price, cost_price, uom, image_url, created_at, updated_at', { count: 'exact' })
-    .eq('branch_id', branchId)
     .order('name');
+  /*
+   * `null` is the head-office combined view, allowed only through
+   * `resolveBranchScope`. Writes never reach this function — they take
+   * `getCallerBranch`, so the shelf a caller may *see* across branches is never a
+   * shelf they can *change*.
+   */
+  if (branchId) query = query.eq('branch_id', branchId);
   if (lowStock) query = query.eq('is_low_stock', true);
   const { data, error, count } = await query.range(start, end);
   if (error) throw new AppError(503, 'INVENTORY_LOOKUP_FAILED', 'Inventory could not be loaded.');

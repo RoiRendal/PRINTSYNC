@@ -13,6 +13,7 @@ import {
 import { AppError } from '../shared/errors.js';
 import { sendSuccess } from '../shared/apiResponse.js';
 import { getCallerBranch } from '../shared/branchContext.js';
+import { scopeFromRequest } from '../shared/branchScope.js';
 import { isAllowedStoredImageUrl } from '../shared/imageUrlPolicy.js';
 import { env } from '../config/env.js';
 import { writeAuditLog } from '../services/auditLogService.js';
@@ -84,6 +85,17 @@ const listInventoryQuerySchema = paginationQuerySchema.extend({
     .string()
     .optional()
     .transform((value) => value === '1' || value === 'true'),
+  /*
+   * The Workspace's stock card can show both shelves at once, and its rows link
+   * here — so this list has to be able to answer for the same scope. It is the
+   * read-only exception, checked by `resolveBranchScope`: without
+   * `canViewAllBranches` a caller who sends it gets a 403, never a wider answer.
+   *
+   * Declared here rather than shared with the orders routes because the gate in
+   * `scripts/check-branch-source.mjs` pins exemptions per FILE and LINE — one
+   * visible entry per route file is the point.
+   */
+  branch: z.string().optional(),
 });
 
 inventoryRouter.get('/', authenticate, requirePermission('inventory.read'), async (request, response) => {
@@ -91,8 +103,11 @@ inventoryRouter.get('/', authenticate, requirePermission('inventory.read'), asyn
   if (!parsed.success) {
     throw new AppError(400, 'INVALID_INVENTORY_QUERY', 'The inventory filters are invalid.');
   }
-  const { lowStock, ...pagination } = parsed.data;
-  sendSuccess(response, await listInventory(getSupabase(), pagination, getCallerBranch(request), lowStock));
+  const { lowStock, branch, ...pagination } = parsed.data;
+  sendSuccess(
+    response,
+    await listInventory(getSupabase(), pagination, scopeFromRequest(request, branch).branchId, lowStock),
+  );
 });
 
 inventoryRouter.post('/', authenticate, requirePermission('inventory.manage'), async (request, response) => {

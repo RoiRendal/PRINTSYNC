@@ -257,6 +257,14 @@ export interface WorklistOrder {
    */
   paid: number;
   isCustom: boolean;
+  /**
+   * The shop this job belongs to.
+   *
+   * Always returned, because the summary cannot know whether the caller asked for
+   * one branch or for all of them. The page draws it only in the combined view: in
+   * a single-branch list every row would repeat the same word.
+   */
+  branchName: string;
 }
 
 /**
@@ -270,6 +278,8 @@ export interface LowStockItem {
   name: string;
   stock: number;
   reorderLevel: number;
+  /** The shop whose shelf this is — see `WorklistOrder.branchName`. */
+  branchName: string;
 }
 
 /**
