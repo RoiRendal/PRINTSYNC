@@ -92,8 +92,10 @@ export function otherBranchSkipReason(): string | null {
 /** Signs in as the second account. Same wait-on-URL contract as `login`. */
 export async function loginOtherBranch(page: Page): Promise<void> {
   await page.goto('/login');
-  await page.getByLabel('Email address').fill(E2E_OTHER_EMAIL);
-  await page.getByLabel('Password').fill(E2E_OTHER_PASSWORD);
+  // Same label as `login()` — "Email", not "Email address". Both copies of this
+  // stale selector are why the suite died on its first line for four PRs.
+  await page.getByLabel('Email', { exact: true }).fill(E2E_OTHER_EMAIL);
+  await page.getByLabel('Password', { exact: true }).fill(E2E_OTHER_PASSWORD);
   await page.getByRole('button', { name: 'Login' }).click();
   await expect(page).not.toHaveURL(/\/login/, { timeout: 30_000 });
 }
@@ -102,6 +104,8 @@ export interface InventoryRow {
   id: string;
   name: string;
   stock: number;
+  /** Present on the wire; used when a test rings up a sale by API rather than by hand. */
+  price?: number;
 }
 
 /**
@@ -122,9 +126,24 @@ export async function findSellableProduct(page: Page): Promise<InventoryRow | nu
   }
 
   const body = (await response.json()) as unknown;
-  const rows: InventoryRow[] = Array.isArray(body)
-    ? (body as InventoryRow[])
-    : (((body as { data?: InventoryRow[] }).data ?? []) as InventoryRow[]);
+
+  /*
+   * The list endpoints wrap TWICE, and that is not a typo:
+   * `sendSuccess` puts a `{ data }` envelope around a `PaginatedResponse`, which
+   * is itself `{ data, total, page, limit }`. So `/inventory` answers
+   * `{ data: { data: [...] } }`. This helper assumed one layer and blew up on
+   * `rows.find is not a function` — the first time it was ever called.
+   *
+   * Handled as three shapes rather than one, because a bare array is what a
+   * future endpoint is most likely to return and this should not care.
+   */
+  const unwrap = (value: unknown): InventoryRow[] => {
+    if (Array.isArray(value)) return value as InventoryRow[];
+    const inner = (value as { data?: unknown } | null)?.data;
+    return Array.isArray(inner) ? (inner as InventoryRow[]) : [];
+  };
+  const once = unwrap(body);
+  const rows = once.length > 0 ? once : unwrap((body as { data?: unknown } | null)?.data);
 
   return rows.find((row) => Number(row.stock) > 0) ?? null;
 }
