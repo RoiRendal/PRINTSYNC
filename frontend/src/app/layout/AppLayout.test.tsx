@@ -42,6 +42,7 @@ vi.mock('../stores/useAuthStore', () => ({
 import { Layout } from './AppLayout';
 
 const CAP = 'max-w-[var(--app-page-max-width)]';
+const SHELL = 'max-w-[var(--app-shell-max-width)]';
 
 function renderAt(path: string) {
   const view = render(
@@ -56,8 +57,14 @@ function renderAt(path: string) {
      card at all — so the section is legitimately absent there. */
   const body = main?.querySelector('section') ?? null;
   const bar = screen.getByTestId('connection-status').parentElement;
-  if (!main || !bar) throw new Error('the shell did not render a main area and a toolbar bar');
-  return { ...view, main, body, bar };
+  /* The block the whole shell lives in — reached by structure, not by class,
+     because the class is what some of these cases are asserting about. */
+  const shell = view.container.firstElementChild?.firstElementChild;
+  const headerRow = view.container.querySelector('header > div');
+  if (!main || !bar || !shell || !headerRow) {
+    throw new Error('the shell did not render a block, a main area, a header row and a toolbar bar');
+  }
+  return { ...view, main, body, bar, shell, headerRow };
 }
 
 /** Any element inside the content area that carries the cap. */
@@ -74,28 +81,43 @@ afterEach(() => {
 });
 
 describe('content width cap', () => {
-  it('caps the body and the toolbar bar by default', () => {
-    const { body, bar } = renderAt('/dashboard');
+  it('caps the body, the toolbar bar and the header row by default', () => {
+    const { body, bar, headerRow } = renderAt('/dashboard');
     if (!body) throw new Error('/dashboard must render a page card');
 
     expect(body.className).toContain(CAP);
     expect(bar.className).toContain(CAP);
+    expect(headerRow.className).toContain(CAP);
   });
 
-  it('does not cap anything when the stored preference is full width', () => {
+  it('keeps the sidebar inside the shell block, which is capped on every route', () => {
+    for (const path of ['/dashboard', '/pos']) {
+      const { shell, unmount } = renderAt(path);
+      expect(shell.className).toContain(SHELL);
+      unmount();
+    }
+  });
+
+  it('does not cap the page or the header row when the stored preference is full width', () => {
     localStorage.setItem('content-full-width', 'true');
-    const { body, bar } = renderAt('/dashboard');
+    const { body, bar, headerRow, shell } = renderAt('/dashboard');
     if (!body) throw new Error('/dashboard must render a page card');
 
     expect(body.className).not.toContain(CAP);
     expect(bar.className).not.toContain(CAP);
+    expect(headerRow.className).not.toContain(CAP);
+    /* The block has to open up as well. Capped, it leaves exactly the page's own
+       limit of room inside it, so the inner cap could never bind and the
+       preference would change nothing at all. */
+    expect(shell.className).not.toContain(SHELL);
   });
 
-  it('leaves the till alone, and its toolbar with it', () => {
-    const { main, bar } = renderAt('/pos');
+  it('leaves the till alone, and its toolbar and header with it', () => {
+    const { main, bar, headerRow } = renderAt('/pos');
 
     expect(cappedInside(main)).toBeNull();
     expect(bar.className).not.toContain(CAP);
+    expect(headerRow.className).not.toContain(CAP);
   });
 
   it('is reachable from the account menu, writes the flag, and closes the menu', () => {

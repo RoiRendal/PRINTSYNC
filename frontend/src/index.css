@@ -336,6 +336,25 @@
      `AppLayout`'s "Full width" item in the account menu lifts it. */
   --app-page-max-width: 1280px;
 
+  /* The ceiling for the whole shell — the page limit PLUS the chrome to its
+     left, so the sidebar and the header are bounded by the same block the
+     content is.
+
+     224px is the expanded sidebar (176) plus the xl gutter on both sides
+     (24 × 2). It is deliberately a FIXED number rather than the live sidebar
+     width: pinning it means collapsing or minimizing the sidebar moves the
+     sidebar alone, and nothing else on screen shifts. A live value would slide
+     the entire application sideways every time someone toggled it — the sidebar
+     is the anchor of this layout, so it is the one thing that should not move.
+
+     ⚠ 176 now lives in THREE places: `EXPANDED_WIDTH` and the `min-w-[176px]`
+     literal in `AppSidebar.tsx`, and here. Change all three together.
+
+     Below this width the block is simply the window and nothing changes. Above
+     it, the surplus becomes margin on BOTH sides of the sidebar rather than
+     only around the content. */
+  --app-shell-max-width: calc(var(--app-page-max-width) + 224px);
+
   /* The checkbox is DRAWN, not borrowed from the OS — see `.app-checkbox` in the
      utilities layer. A background image cannot inherit `currentColor`, so the
      tick has to be a different colour per theme rather than one asset that
