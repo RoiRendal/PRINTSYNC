@@ -13,6 +13,7 @@ import { isCustomOrder } from '../../utils/orderType';
 import { getOrderLineItems } from '../../utils/orderLines';
 import { orderBalanceDue } from '../../utils/orderBalance';
 import { phaseTone } from '../../utils/phaseTone';
+import { overdueNotice } from '../../utils/overdueNotice';
 import { OrderPhaseControl } from './OrderPhaseControl';
 import { OrderSpecificationsCard } from './OrderSpecificationsCard';
 
@@ -105,7 +106,7 @@ export function OrderDetailModal({ order, onClose, onSeeFull }: OrderDetailModal
           {order.dueDate && new Date(order.dueDate) < new Date(new Date().toISOString().slice(0, 10)) && order.status !== 'Completed' && order.status !== 'Delivered' && (
             <InlineAlert
               className="text-2xs"
-              message={`This order is overdue (due ${order.dueDate}). Prioritize completion or update the customer.`}
+              message={overdueNotice(order)}
             />
           )}
 

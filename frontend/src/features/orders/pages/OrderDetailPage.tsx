@@ -11,6 +11,7 @@ import { getOrderLineItems } from '../utils/orderLines';
 import { orderBalanceDue } from '../utils/orderBalance';
 import { isCustomOrder } from '../utils/orderType';
 import { phaseTone } from '../utils/phaseTone';
+import { overdueNotice } from '../utils/overdueNotice';
 import { OrderJobTicketDialog } from '../components/orders/OrderJobTicketDialog';
 import { OrderPaymentPanel } from '../components/orders/OrderPaymentPanel';
 import { OrderPhaseControl } from '../components/orders/OrderPhaseControl';
@@ -216,7 +217,7 @@ export default function OrderDetailPage() {
       {isOverdue && (
         <InlineAlert
           className="text-2xs"
-          message={`This order is overdue (due ${order.dueDate}). Prioritize completion or update the customer.`}
+          message={overdueNotice(order)}
         />
       )}
 
