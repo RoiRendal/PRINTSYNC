@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { OrderCalendarAnchor, OrderCalendarEvent } from '@printsync/shared-types';
-import { ChevronLeft, ChevronRight } from '../../../../shared/components/ui/icons';
+import { ChevronDown, ChevronLeft, ChevronRight } from '../../../../shared/components/ui/icons';
 import {
   Button,
   Card,
@@ -41,6 +41,7 @@ import { CalendarDayDialog } from './CalendarDayDialog';
 import type { CalendarDragProps } from './drag';
 import { OrderDueDateConfirmDialog } from './OrderDueDateConfirmDialog';
 import { MonthGrid } from './MonthGrid';
+import { MonthJumpDialog } from './MonthJumpDialog';
 import { PhaseLegend } from './PhaseLegend';
 import { WeekGrid } from './WeekGrid';
 
@@ -196,6 +197,15 @@ export function OrdersCalendar({
      */
   };
 
+  /**
+   * Whether the month picker behind the title is open.
+   *
+   * Only the open/closed flag lives here. The year the picker is browsing lives in
+   * the dialog, which is unmounted while closed — so it always opens on the month
+   * on screen and cannot remember a year the reader abandoned last time.
+   */
+  const [isJumpOpen, setIsJumpOpen] = useState(false);
+
   /** The day whose overflow was opened, or the undated list. */
   const [dayDialog, setDayDialog] = useState<{
     title: string;
@@ -329,11 +339,26 @@ export function OrdersCalendar({
               <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
             {/*
-              The title is a plain label, not a button: a jump-to-period picker is
-              a control with no caller yet, and a trigger that opens nothing is
-              worse than no trigger.
+              The title is the picker's trigger, as ERPNext's is. It used to be a
+              plain label, on the grounds that a jump-to-period picker had no
+              caller — the caller is the reader who is in October and needs a job
+              promised in March, which was five presses and a good memory.
+
+              The visible text stays the period's name, so the button still
+              answers "where am I?" as the label did; the chevron and the label's
+              second half answer "what does pressing it do?".
             */}
-            <span className="min-w-40 text-center text-sm font-medium text-ink-gray-8">{title}</span>
+            <button
+              type="button"
+              onClick={() => setIsJumpOpen(true)}
+              aria-haspopup="dialog"
+              aria-label={`${title} — jump to a month`}
+              title="Jump to a month"
+              className="flex min-w-40 items-center justify-center gap-1 rounded-[var(--radius-button)] px-2 py-1 text-center text-sm font-medium text-ink-gray-8 hover:bg-[var(--app-state-hover)]"
+            >
+              {title}
+              <ChevronDown className="h-3 w-3 shrink-0 text-ink-gray-6" aria-hidden="true" />
+            </button>
             <Button
               type="button"
               variant="secondary"
@@ -504,6 +529,28 @@ export function OrdersCalendar({
         error={moveError}
         onConfirm={confirmMove}
       />
+
+      {/*
+        Picking a month moves the cursor and closes, in that order — the same
+        write path the arrows and Today already use, so the URL stays the one
+        source of truth for which period is on screen and Back walks the jumps.
+
+        Picking the month already on screen is not a move: it closes and writes
+        nothing, the same courtesy a chip dropped on its own day gets. Without the
+        guard the cursor would silently become the 1st and the URL would carry a
+        `?cursor=` for a period the reader never left.
+      */}
+      {isJumpOpen && (
+        <MonthJumpDialog
+          isOpen
+          onClose={() => setIsJumpOpen(false)}
+          cursor={cursor}
+          onPick={(date) => {
+            setIsJumpOpen(false);
+            if (!isSameMonth(date, cursor)) onCursorChange(date);
+          }}
+        />
+      )}
 
       {dayDialog && (
         <CalendarDayDialog
