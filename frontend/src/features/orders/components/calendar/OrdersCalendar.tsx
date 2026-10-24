@@ -36,7 +36,12 @@ import { useOrderReschedule } from '../../hooks/useOrderReschedule';
 import type { OrderStatus } from '../../types';
 import { OrderListSwitch, type OrderListView } from '../orders/OrderListSwitch';
 import { ORDER_VIEW_SHAPES } from '../orders/ordersView';
-import { STATUS_FILTER_OPTIONS, UNPAID_FILTER_OPTIONS } from '../orders/orderFilterOptions';
+import {
+  SCHEDULE_FILTER_OPTIONS,
+  STATUS_FILTER_OPTIONS,
+  UNPAID_FILTER_OPTIONS,
+  type ScheduleFilter,
+} from '../orders/orderFilterOptions';
 import { CalendarDayDialog } from './CalendarDayDialog';
 import type { CalendarDragProps } from './drag';
 import { OrderDueDateConfirmDialog } from './OrderDueDateConfirmDialog';
@@ -77,6 +82,9 @@ interface OrdersCalendarProps {
   onUnpaidOnlyChange: (unpaidOnly: boolean) => void;
   /** `'all'`, a branch id, or `undefined` for the caller's own branch. */
   branchScope?: string | undefined;
+  /** The scheduling filter, shared with the list view. */
+  scheduleFilter: ScheduleFilter;
+  onScheduleFilterChange: (value: ScheduleFilter) => void;
   onOpenEvent: (event: OrderCalendarEvent) => void;
 }
 
@@ -119,6 +127,8 @@ export function OrdersCalendar({
   onStatusFilterChange,
   unpaidOnly,
   branchScope,
+  scheduleFilter,
+  onScheduleFilterChange,
   onUnpaidOnlyChange,
   onOpenEvent,
 }: OrdersCalendarProps) {
@@ -138,6 +148,14 @@ export function OrdersCalendar({
      * a drawing of the same list, so it reads the same scope.
      */
     branch: branchScope,
+    /*
+     * One dropdown, three parameters — the same mapping the list uses. `due` and
+     * `overdue` also carry "open only" server-side, so the calendar cannot show a
+     * finished job under a heading that says "Overdue".
+     */
+    dueToday: scheduleFilter === 'due',
+    overdue: scheduleFilter === 'overdue',
+    openOnly: scheduleFilter === 'open',
   });
 
   /*
@@ -329,6 +347,24 @@ export function OrdersCalendar({
             onChange={(event) => onUnpaidOnlyChange(event.target.value === 'unpaid')}
           >
             {UNPAID_FILTER_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </Select>
+          {/*
+            The same scheduling filter the list carries. It has to be HERE as well
+            as in the list: a calendar that quietly filtered on a parameter set in
+            the other view — or quietly ignored one — would be the very thing this
+            control exists to prevent.
+          */}
+          <Select
+            aria-label="Filter by schedule"
+            className="w-full sm:w-36"
+            value={scheduleFilter}
+            onChange={(event) => onScheduleFilterChange(event.target.value as ScheduleFilter)}
+          >
+            {SCHEDULE_FILTER_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
               </option>

@@ -20,6 +20,10 @@ export interface UseOrderCalendarOptions {
   unpaid?: boolean;
   /** `'all'`, a branch id, or absent for the caller's own branch. */
   branch?: string;
+  /** The dashboard's scheduling filters — the same three the list takes. */
+  dueToday?: boolean;
+  overdue?: boolean;
+  openOnly?: boolean;
 }
 
 export interface OrderCalendarState {
@@ -59,6 +63,9 @@ export function useOrderCalendar({
   status,
   unpaid,
   branch,
+  dueToday,
+  overdue,
+  openOnly,
 }: UseOrderCalendarOptions): OrderCalendarState {
   const [events, setEvents] = useState<OrderCalendarEvent[]>([]);
   const [undated, setUndated] = useState<{ count: number; events: OrderCalendarEvent[] }>({
@@ -113,7 +120,7 @@ export function useOrderCalendar({
     setIsFetching(true);
 
     ordersApi
-      .calendar({ from, to, anchor, status, unpaid, branch })
+      .calendar({ from, to, anchor, status, unpaid, branch, dueToday, overdue, openOnly })
       .then((result) => {
         if (cancelled || ticket !== latestTicket.current) return;
         setEvents(result.events);

@@ -131,10 +131,22 @@ export function createOrdersApi(client: ApiClient = apiClient) {
       unpaid?: boolean;
       /** `'all'`, a branch id, or absent for the caller's own branch. */
       branch?: string;
+      /*
+       * The three scheduling filters, in the same shape the list takes them —
+       * booleans here, literal tokens on the wire, for the reason `archived`
+       * documents: a boolean `false` would serialise as `"false"`, which the server
+       * rejects. Translated below rather than spread.
+       */
+      dueToday?: boolean;
+      overdue?: boolean;
+      openOnly?: boolean;
     }) => {
-      const { unpaid, ...rest } = query;
+      const { unpaid, dueToday, overdue, openOnly, ...rest } = query;
       const params: Record<string, string | number | undefined> = { ...rest };
       if (unpaid) params.unpaid = 'true';
+      if (dueToday) params.due = 'today';
+      if (overdue) params.overdue = 'true';
+      if (openOnly) params.open = 'true';
       return client.get<OrderCalendar>('/orders/calendar', params);
     },
     /**

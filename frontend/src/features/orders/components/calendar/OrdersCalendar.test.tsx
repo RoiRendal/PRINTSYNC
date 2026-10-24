@@ -90,6 +90,8 @@ function renderCalendar(overrides: Partial<Parameters<typeof OrdersCalendar>[0]>
     onStatusFilterChange: vi.fn(),
     unpaidOnly: false,
     onUnpaidOnlyChange: vi.fn(),
+    scheduleFilter: 'all' as const,
+    onScheduleFilterChange: vi.fn(),
     onOpenEvent: vi.fn(),
     ...overrides,
   };
@@ -156,6 +158,33 @@ describe('OrdersCalendar — the grid', () => {
     // and a job due that week is on screen, so it has to be in the read.
     expect(ordersApi.calendar).toHaveBeenCalledWith(
       expect.objectContaining({ from: '2026-09-27', to: '2026-11-07', anchor: 'due' }),
+    );
+  });
+
+  /*
+   * The schedule control is shared with the list view, and the calendar is a second
+   * drawing of the same board — so it has to send the filter the page is on, not
+   * merely show the dropdown.
+   */
+  it('sends the scheduling filter the page is on', async () => {
+    vi.mocked(ordersApi.calendar).mockResolvedValue(answer());
+    renderCalendar({ scheduleFilter: 'overdue' });
+
+    await waitFor(() => expect(ordersApi.calendar).toHaveBeenCalled());
+    expect(ordersApi.calendar).toHaveBeenCalledWith(
+      expect.objectContaining({ dueToday: false, overdue: true, openOnly: false }),
+    );
+  });
+
+  it('sends no scheduling filter when the control is off', async () => {
+    vi.mocked(ordersApi.calendar).mockResolvedValue(answer());
+    renderCalendar();
+
+    await waitFor(() => expect(ordersApi.calendar).toHaveBeenCalled());
+    // All three false, never `undefined` — `ordersApi.calendar` translates these
+    // into literal tokens, and the shape has to be complete for that to be safe.
+    expect(ordersApi.calendar).toHaveBeenCalledWith(
+      expect.objectContaining({ dueToday: false, overdue: false, openOnly: false }),
     );
   });
 

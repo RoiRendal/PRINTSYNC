@@ -413,6 +413,11 @@ export default function Orders() {
               unpaidOnly={isUnpaidFilter}
               onUnpaidOnlyChange={(unpaidOnly) => setUnpaidParam(unpaidOnly ? 'true' : '')}
               branchScope={branchScope}
+              // The calendar reads the same filters as the list, from the same URL
+              // parameters. A view that ignored one of them would show a different
+              // board under the same controls.
+              scheduleFilter={scheduleFilter}
+              onScheduleFilterChange={setScheduleFilter}
               onOpenEvent={handleOpenCalendarEvent}
             />
           ) : /* 6 data columns — Order ID through Balance — plus the select column. */

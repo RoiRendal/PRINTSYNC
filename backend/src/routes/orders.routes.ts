@@ -142,6 +142,35 @@ const summaryQuerySchema = z.object(branchQuery);
 /** The order's own page takes nothing but the branch. */
 const orderDetailQuerySchema = z.object(branchQuery);
 
+/**
+ * The dashboard's three scheduling filters, declared once for both views.
+ *
+ * The list and the calendar are two drawings of one board, so a filter set on one
+ * has to mean the same thing on the other — a parameter accepted by one and
+ * ignored by the other is the defect this whole shape exists to prevent.
+ *
+ * Same string rule as `archived`: only the literal token means the filter, so a
+ * stray `?due=yesterday` is a 400 rather than a silently ignored parameter. And
+ * `due` is the token `today`, never a date the client supplies: "today" is the
+ * SHOP's today, resolved server-side from `business_settings.time_zone`.
+ */
+const scheduleQuery = {
+  due: z.literal('today').optional(),
+  overdue: z.literal('true').optional(),
+  open: z.literal('true').optional(),
+};
+
+/**
+ * The one contradictory combination, refused on both views: a promise date cannot
+ * be both today and in the past.
+ *
+ * Shared as a predicate rather than written twice, so the sentence a caller reads
+ * is the same one whichever view they were on.
+ */
+const datesAreNotContradictory = (value: { due?: string | undefined; overdue?: string | undefined }) =>
+  !(value.due && value.overdue);
+const CONTRADICTORY_DATES = { message: 'An order cannot be due both today and before today.' };
+
 /*
  * The list's query string: pagination, plus an optional status.
  *
@@ -173,20 +202,7 @@ export const listOrdersQuerySchema = paginationQuerySchema.extend({
    * like it worked.
    */
   unpaid: z.literal('true').optional(),
-  /*
-   * The dashboard's three narrowing filters. Same string rule as `archived`:
-   * only the literal token means the filter, so a stray `?due=yesterday` is a 400
-   * rather than a silently ignored parameter.
-   *
-   * `due` is a literal `'today'` rather than a date the client supplies, and that
-   * is the whole point: "today" is the SHOP's today, resolved on the server from
-   * `business_settings.time_zone`. A client that could send its own date could
-   * make the list disagree with the count above it by opening the page at 23:59 on
-   * a tablet whose clock is wrong.
-   */
-  due: z.literal('today').optional(),
-  overdue: z.literal('true').optional(),
-  open: z.literal('true').optional(),
+  ...scheduleQuery,
 })
   .refine(({ archived, unpaid }) => !(archived && unpaid), {
     message: 'An unpaid list is a board view and cannot be combined with the archive.',
@@ -200,17 +216,18 @@ export const listOrdersQuerySchema = paginationQuerySchema.extend({
   .refine(({ archived, due, overdue, open }) => !(archived && (due || overdue || open)), {
     message: 'A date or open filter is a board view and cannot be combined with the archive.',
   })
-  /* A promise date cannot be both today and in the past. */
-  .refine(({ due, overdue }) => !(due && overdue), {
-    message: 'An order cannot be due both today and before today.',
-  });
+  .refine(datesAreNotContradictory, CONTRADICTORY_DATES);
 
 /**
- * The calendar's query string: a window, an anchor, and the two board filters.
+ * The calendar's query string: a window, an anchor, and the board filters.
  *
  * No `archived`: the calendar draws the board. An archived job is off the board
  * by definition, and a calendar that could show it would need the archive switch
  * beside it — a control this screen does not have and should not grow.
+ *
+ * It DOES take the dashboard's three scheduling filters (`scheduleQuery`), because
+ * the calendar and the list are two drawings of one board: a filter set on one and
+ * silently ignored by the other is the defect the Workspace was rebuilt to remove.
  */
 export const calendarQuerySchema = z.object({
   ...branchQuery,
@@ -225,7 +242,13 @@ export const calendarQuerySchema = z.object({
   status: z.enum(ORDER_STATUSES).optional(),
   /** Same string rule as the list's: only the literal `"true"` means unpaid. */
   unpaid: z.literal('true').optional(),
-});
+  ...scheduleQuery,
+})
+  /*
+   * The same contradiction the list refuses. Shared predicate and message, so the
+   * two views cannot end up explaining the same mistake differently.
+   */
+  .refine(datesAreNotContradictory, CONTRADICTORY_DATES);
 
 export const updateSchema = orderSchema.partial().extend({
   /**
@@ -319,7 +342,7 @@ ordersRouter.get('/calendar', authenticate, requirePermission('orders.read'), as
       'The calendar needs a "from" and a "to" date, each as YYYY-MM-DD.',
     );
   }
-  const { from, to, anchor, status, unpaid, branch } = parsed.data;
+  const { from, to, anchor, status, unpaid, due, overdue, open, branch } = parsed.data;
 
   // Backwards, or wider than the calendar will read. Both are 400s with a
   // sentence — see `assertCalendarWindow`.
@@ -329,7 +352,16 @@ ordersRouter.get('/calendar', authenticate, requirePermission('orders.read'), as
     response,
     await listOrderCalendar(
       getSupabase(),
-      { from, to, anchor: anchor ?? 'due', status, unpaid: unpaid === 'true' },
+      {
+        from,
+        to,
+        anchor: anchor ?? 'due',
+        status,
+        unpaid: unpaid === 'true',
+        dueToday: due === 'today',
+        overdue: overdue === 'true',
+        openOnly: open === 'true',
+      },
       scopeFromRequest(request, branch).branchId,
     ),
   );
