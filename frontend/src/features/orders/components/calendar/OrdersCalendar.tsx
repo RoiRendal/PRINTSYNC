@@ -32,11 +32,14 @@ import {
   weekDays,
 } from '../../../../shared/lib/calendar';
 import { useOrderCalendar } from '../../hooks/useOrderCalendar';
+import { useOrderReschedule } from '../../hooks/useOrderReschedule';
 import type { OrderStatus } from '../../types';
 import { OrderListSwitch, type OrderListView } from '../orders/OrderListSwitch';
 import { ORDER_VIEW_SHAPES } from '../orders/ordersView';
 import { STATUS_FILTER_OPTIONS, UNPAID_FILTER_OPTIONS } from '../orders/orderFilterOptions';
 import { CalendarDayDialog } from './CalendarDayDialog';
+import type { CalendarDragProps } from './drag';
+import { OrderDueDateConfirmDialog } from './OrderDueDateConfirmDialog';
 import { MonthGrid } from './MonthGrid';
 import { WeekGrid } from './WeekGrid';
 
@@ -124,6 +127,58 @@ export function OrdersCalendar({
     status: statusFilter === 'All' ? undefined : statusFilter,
     unpaid: unpaidOnly,
   });
+
+  /*
+   * Rescheduling. The drag itself only ever *proposes* a move: `pendingMove` is
+   * what the confirm dialog is asking about, and nothing is written until it is
+   * answered. `refresh()` after a successful move is what re-reads the window,
+   * because the calendar's rows come from its own read rather than the store.
+   */
+  const { reschedule, isSaving } = useOrderReschedule();
+  const [dragging, setDragging] = useState<OrderCalendarEvent | null>(null);
+  const [pendingMove, setPendingMove] = useState<{
+    event: OrderCalendarEvent;
+    dueDate: string;
+  } | null>(null);
+  const [moveError, setMoveError] = useState<string | null>(null);
+
+  /*
+   * Only a calendar plotted by PROMISE DATE can be rescheduled. Dropping a job on
+   * a day in the order-date view would claim it was taken then, and the one field
+   * a drop can honestly change is the due date — so the affordance is absent
+   * rather than present-and-wrong.
+   */
+  const drag: CalendarDragProps | undefined =
+    anchor === 'due'
+      ? {
+          draggingId: dragging?.id ?? null,
+          onDragStart: (event) => setDragging(event),
+          onDragEnd: () => setDragging(null),
+          onDropDay: (dayKey, orderId) => {
+            const carried =
+              (orderId ? events.find((candidate) => candidate.id === orderId) : undefined) ?? dragging;
+            setDragging(null);
+            if (!carried) return;
+            // Dropped back where it came from — not a move, and not worth a question.
+            if (carried.dueDate === dayKey) return;
+            setMoveError(null);
+            setPendingMove({ event: carried, dueDate: dayKey });
+          },
+        }
+      : undefined;
+
+  const confirmMove = async () => {
+    if (!pendingMove) return;
+    const refusal = await reschedule(pendingMove.event, pendingMove.dueDate);
+    if (refusal) {
+      // The dialog stays open with the server's own words: a lost race and a
+      // refusal both name what to do next, and closing would lose it.
+      setMoveError(refusal);
+      return;
+    }
+    setPendingMove(null);
+    refresh();
+  };
 
   /** The day whose overflow was opened, or the undated list. */
   const [dayDialog, setDayDialog] = useState<{
@@ -297,6 +352,7 @@ export function OrdersCalendar({
               todayKey={todayKey}
               onOpen={onOpenEvent}
               onShowDay={openDay}
+              {...(drag ? { drag } : {})}
             />
           ) : (
             <WeekGrid
@@ -304,6 +360,7 @@ export function OrdersCalendar({
               events={visibleEvents}
               todayKey={todayKey}
               onOpen={onOpenEvent}
+              {...(drag ? { drag } : {})}
             />
           )}
         </div>
@@ -341,6 +398,24 @@ export function OrdersCalendar({
         its order prop: there is no half-open dialog to keep in step, and the
         branding it reads is only asked for when there is something to show.
       */}
+      {/*
+        Asked before the write, like every other write on this board: a drag is the
+        easiest gesture on a calendar to make by accident, and a promise date is a
+        promise to a customer.
+      */}
+      <OrderDueDateConfirmDialog
+        isOpen={pendingMove !== null}
+        onClose={() => {
+          setPendingMove(null);
+          setMoveError(null);
+        }}
+        event={pendingMove?.event ?? null}
+        nextDate={pendingMove?.dueDate ?? ''}
+        isSaving={isSaving}
+        error={moveError}
+        onConfirm={confirmMove}
+      />
+
       {dayDialog && (
         <CalendarDayDialog
           isOpen
