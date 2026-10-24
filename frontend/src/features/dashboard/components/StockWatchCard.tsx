@@ -1,12 +1,19 @@
-import { Link } from 'react-router-dom';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../../shared/components/ui';
 import { stockFigureClass } from '../../../shared/lib/stockLevel';
 import { ALL_BRANCHES } from '../../../shared/components/BranchSelect';
 import type { LowStockItem } from '../../orders/types';
 import { formatCount, formatMoney } from '../utils/dashboardFormat';
 
-/** How many shelves the card names before it stops and offers the list. */
-const NAMED = 3;
+/**
+ * The tallest the list gets before it scrolls.
+ *
+ * Six rows of this height. The card sits beside Money in a two-up row, so its
+ * height has to be bounded by something other than how many shelves happen to be
+ * low — otherwise a bad week stretches one card and leaves the other floating.
+ * Six is the number that shows there is a list without turning the card into the
+ * tallest thing on the page.
+ */
+const LIST_MAX_HEIGHT_CLASS = 'max-h-[174px]';
 
 /**
  * The Workspace's stock card: which shelves are running out.
@@ -34,10 +41,14 @@ const NAMED = 3;
  * that is red here is red there.
  */
 export interface StockWatchCardProps {
-  /** At most five shelves, worst ratio first. */
+  /**
+   * Every shelf at or below its reorder level, out of stock first.
+   *
+   * The payload carries the whole set — the card scrolls rather than truncating —
+   * so there is no count to reconcile here. `OrdersSummary.lowStock` is the same
+   * predicate, and the live probe asserts the two agree.
+   */
   items: LowStockItem[];
-  /** How many shelves are at or below their reorder level — may exceed `items`. */
-  lowStock: number;
   /** Units across the whole branch. */
   totalStock: number;
   /** `stock * price` summed — a valuation, not revenue. */
@@ -58,28 +69,33 @@ export interface StockWatchCardProps {
 
 export function StockWatchCard({
   items,
-  lowStock,
   totalStock,
   totalValue,
   currencySymbol,
   branchScope,
 }: StockWatchCardProps) {
   const showBranch = branchScope === ALL_BRANCHES;
-  const shown = items.slice(0, NAMED);
-  const remaining = Math.max(0, lowStock - shown.length);
 
   return (
     <Card padding="lg">
       <CardHeader>
         <CardTitle>Stock watch</CardTitle>
-        <CardDescription>At or below reorder level.</CardDescription>
+        <CardDescription>Out of stock first, then closest to the reorder level.</CardDescription>
       </CardHeader>
       <CardContent>
-        {shown.length === 0 ? (
+        {items.length === 0 ? (
           <p className="text-xs text-ink-gray-6">Every shelf is above its reorder level.</p>
         ) : (
-          <ul>
-            {shown.map((item) => (
+          /*
+           * Every row, not the first three and a "+N more". The card scrolls
+           * instead: a watch list that hides its own tail is not a watch list, and
+           * the count in the payload is the same predicate as the rows, so there is
+           * nothing left over to summarise.
+           *
+           * `pr-1` keeps the last digit off the scrollbar.
+           */
+          <ul className={`${LIST_MAX_HEIGHT_CLASS} overflow-y-auto pr-1`}>
+            {items.map((item) => (
               <li
                 key={item.id}
                 className="flex items-baseline justify-between gap-3 border-b border-[var(--color-outline-gray-1)] py-1.5 text-xs last:border-b-0"
@@ -104,19 +120,6 @@ export function StockWatchCard({
             ))}
           </ul>
         )}
-        {remaining > 0 &&
-          (showBranch ? (
-            <p className="mt-2 text-2xs text-ink-gray-6">
-              +{formatCount(remaining)} more across both shops
-            </p>
-          ) : (
-            <Link
-              to="/inventory?lowStock=1"
-              className="mt-2 inline-block text-2xs text-ink-gray-6 underline-offset-2 hover:underline"
-            >
-              +{formatCount(remaining)} more
-            </Link>
-          ))}
         <p className="mt-3 border-t border-[var(--color-outline-gray-1)] pt-2 text-2xs text-ink-gray-6">
           {formatCount(totalStock)} units on hand · {formatMoney(totalValue, currencySymbol)} valuation
         </p>
