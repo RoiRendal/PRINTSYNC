@@ -48,6 +48,26 @@ const SUMMARY: OrdersSummary = {
     day.setUTCDate(day.getUTCDate() - (13 - index));
     return { date: day.toISOString().slice(0, 10), count: index };
   }),
+  /*
+   * The 20261024000100 keys. Phase C/D reads them; they are here from Phase A so
+   * the contract has one fixture shape rather than a second one arriving later.
+   */
+  dueToday: 3,
+  overdue: 2,
+  collectedToday: 8450,
+  worklist: [
+    {
+      id: 'order-1',
+      customer: 'Maria Santos',
+      status: 'In Production',
+      dueDate: '2026-10-22',
+      amount: 1850,
+      paid: 1000,
+      isCustom: true,
+    },
+  ],
+  lowStockItems: [{ id: 'item-1', name: 'Sublimation Paper A4', stock: 1, reorderLevel: 5 }],
+  asOf: '2026-10-24T14:03:00',
 };
 
 interface StateShape {

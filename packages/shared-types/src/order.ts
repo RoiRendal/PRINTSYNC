@@ -233,6 +233,46 @@ export interface OrderStatusCount {
 }
 
 /**
+ * One row of `OrdersSummary.worklist` — an open job, ready to draw.
+ *
+ * Every field is display-ready on purpose: the row is a table cell, not an id that
+ * the page re-fetches. That is the `list_unpaid_orders` precedent, and it is what
+ * keeps the dashboard at one request.
+ *
+ * `dueDate` is `null` for the jobs that predate the required-due-date rule
+ * (2026-10-23). The RPC sorts those last and still returns them; a row with no date
+ * renders "No due date" rather than being hidden.
+ */
+export interface WorklistOrder {
+  id: string;
+  customer: string;
+  status: OrderStatus;
+  /** `YYYY-MM-DD`, or `null` when the job carries no promise date. */
+  dueDate: string | null;
+  /** The order's total, as rung up at the till. */
+  amount: number;
+  /**
+   * What has been paid against it. The balance is `max(0, amount - paid)` — the
+   * ledger's own rule, computed here so the page never derives a second one.
+   */
+  paid: number;
+  isCustom: boolean;
+}
+
+/**
+ * One row of `OrdersSummary.lowStockItems` — a shelf at or below its reorder level.
+ *
+ * `stock` and `reorderLevel` travel together because the row reads "4 / reorder 10":
+ * either figure alone is not a decision.
+ */
+export interface LowStockItem {
+  id: string;
+  name: string;
+  stock: number;
+  reorderLevel: number;
+}
+
+/**
  * The Workspace summary: **how much work is waiting**, computed in the database.
  *
  * It exists because the Dashboard used to derive these numbers in the browser from
@@ -271,6 +311,34 @@ export interface OrderStatusCount {
  *     is `balanceFromTotals`' own rule read in SQL (`amount > paid`), so the
  *     card, the `?unpaid=true` list behind it and the payment ceiling cannot
  *     disagree.
+ *
+ * ### The day-scoped figures and the worklist (2026-10-24)
+ *
+ * `dueToday`, `overdue` and `collectedToday` are **day-scoped in the shop's clock**
+ * — resolved from `business_settings.time_zone` inside the RPC, never from the
+ * browser. They are a day, not a range: the page prints a day and does not chart
+ * one. That is exactly what lets `collectedToday` sit on the Workspace when
+ * `revenue` may not, and there is no money chart anywhere on that page.
+ *
+ * `collectedToday` follows Analytics' revenue rule to the letter — completed till
+ * transactions plus order payments, each at its own `created_at` — so the two
+ * screens cannot disagree about a day.
+ *
+ * `worklist` is the page's centrepiece: at most eight open orders, already sorted
+ * late → due today → soonest → undated, already carrying the customer, phase, due
+ * date and paid total the table draws. **The cap lives in SQL**; the client never
+ * receives the board to slice. An undated job is included and sorts **last**: three
+ * rows predate the required-due-date rule and a date cannot be invented for them,
+ * but a job the shop still owes work on must not be invisible on the one screen
+ * that exists to surface work.
+ *
+ * `lowStockItems` is the top of the list `lowStock` counts — the same
+ * `is_low_stock` generated column the `/inventory?lowStock=1` filter reads, worst
+ * ratio first, at most five.
+ *
+ * `asOf` is the shop's **wall clock**, `YYYY-MM-DDTHH:MM:SS`, not an instant. The
+ * page prints "Updated 14:03" and must never re-zone it, which is why it is not
+ * handed an ISO instant it could parse into a `Date`.
  */
 export interface OrdersSummary {
   /** Every order on the board — archived jobs excluded. */
@@ -295,6 +363,35 @@ export interface OrdersSummary {
    * included) — see the class doc.
    */
   intake14: Array<{ date: string; count: number }>;
+
+  /*
+   * ── the day-scoped figures (2026-10-24) ────────────────────────────────────
+   *
+   * All three resolve "today" from the shop's own clock inside the RPC. A device
+   * with a wrong clock, or a browser in another zone, cannot move the day.
+   */
+
+  /** Open jobs whose promise date is the shop's today. */
+  dueToday: number;
+  /** Open jobs whose promise date has passed. Should be 0, and rarely is. */
+  overdue: number;
+  /**
+   * Money received today: completed till transactions plus order payments, each
+   * at its own `created_at` — Analytics' revenue rule, over one day.
+   */
+  collectedToday: number;
+
+  /** At most 8 open jobs, sorted by urgency. See the class doc. */
+  worklist: WorklistOrder[];
+  /** At most 5 low shelves, worst ratio first. */
+  lowStockItems: LowStockItem[];
+
+  /**
+   * The shop's wall clock when these figures were computed,
+   * `YYYY-MM-DDTHH:MM:SS`. **Not an instant** — the page prints "Updated 14:03"
+   * and never parses it into a `Date`.
+   */
+  asOf: string;
 }
 
 /**

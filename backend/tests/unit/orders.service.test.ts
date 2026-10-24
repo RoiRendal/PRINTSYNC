@@ -1135,6 +1135,46 @@ describe('orders.service', () => {
         { date: '2026-09-30', count: 2 },
         { date: 'bogus', count: 9 },
       ],
+      /*
+       * The 20261024000100 keys, shaped as PostgREST actually returns them: a
+       * numeric sum arrives as a string, counts as bigints. The third worklist row
+       * carries a status the contract has no phase for, which is the boundary case
+       * the mapper has to survive.
+       */
+      dueToday: '3',
+      overdue: 2,
+      collectedToday: '8450.00',
+      worklist: [
+        {
+          id: 'order-late',
+          customer: 'Maria Santos',
+          status: 'In Production',
+          dueDate: '2026-10-22',
+          amount: '1850.00',
+          paid: 1000,
+          isCustom: true,
+        },
+        {
+          id: 'order-undated',
+          customer: 'Batch 2026 Alumni',
+          status: 'Pending',
+          dueDate: null,
+          amount: 4000,
+          paid: 0,
+          isCustom: false,
+        },
+        {
+          id: 'order-seventh-status',
+          customer: 'Ghost',
+          status: 'Archived',
+          dueDate: '2026-10-30',
+          amount: 10,
+          paid: 0,
+          isCustom: false,
+        },
+      ],
+      lowStockItems: [{ id: 'item-1', name: 'Sublimation Paper A4', stock: '1', reorderLevel: 5 }],
+      asOf: '2026-10-24T14:03:00',
     };
 
     function queueSummary(db: FakeSupabase, data: unknown = RAW_SUMMARY, error: unknown = null): void {
@@ -1179,6 +1219,74 @@ describe('orders.service', () => {
 
       const summary = await getOrdersSummary(db.client, BRANCH);
       assert.deepEqual(summary.intake14, []);
+    });
+
+    it('coerces the day figures and the worklist, and drops a row it cannot draw', async () => {
+      const db = createFakeSupabase();
+      queueSummary(db);
+
+      const summary = await getOrdersSummary(db.client, BRANCH);
+
+      // Numeric sums and bigints both arrive as strings; the contract types `number`.
+      assert.equal(summary.dueToday, 3);
+      assert.equal(summary.overdue, 2);
+      assert.equal(summary.collectedToday, 8450);
+      // The seventh status is dropped rather than handed to `phaseTone`, which has
+      // no answer for it. The RPC's own ordering is preserved — nothing re-sorts.
+      assert.deepEqual(
+        summary.worklist.map((row) => row.id),
+        ['order-late', 'order-undated'],
+      );
+      assert.deepEqual(summary.worklist[0], {
+        id: 'order-late',
+        customer: 'Maria Santos',
+        status: 'In Production',
+        dueDate: '2026-10-22',
+        amount: 1850,
+        paid: 1000,
+        isCustom: true,
+      });
+      // An undated job survives as `null` — not an empty string, not a guess.
+      const undated = summary.worklist[1];
+      assert.ok(undated);
+      assert.equal(undated.dueDate, null);
+      assert.deepEqual(summary.lowStockItems, [
+        { id: 'item-1', name: 'Sublimation Paper A4', stock: 1, reorderLevel: 5 },
+      ]);
+      assert.equal(summary.asOf, '2026-10-24T14:03:00');
+    });
+
+    it('degrades every new key when the database predates the migration', async () => {
+      const db = createFakeSupabase();
+      queueSummary(db, {
+        total: 0,
+        open: 0,
+        byStatus: [],
+        lowStock: 0,
+        totalStock: 0,
+        totalValue: 0,
+        unpaidCount: 0,
+        totalReceivable: 0,
+        intake14: [],
+      });
+
+      const summary = await getOrdersSummary(db.client, BRANCH);
+
+      assert.equal(summary.dueToday, 0);
+      assert.equal(summary.overdue, 0);
+      assert.equal(summary.collectedToday, 0);
+      assert.deepEqual(summary.worklist, []);
+      assert.deepEqual(summary.lowStockItems, []);
+      // Empty, so the page omits the stamp rather than printing a made-up time.
+      assert.equal(summary.asOf, '');
+    });
+
+    it('rejects a malformed asOf instead of passing it to the page', async () => {
+      const db = createFakeSupabase();
+      queueSummary(db, { ...RAW_SUMMARY, asOf: '2026-10-24 14:03' });
+
+      const summary = await getOrdersSummary(db.client, BRANCH);
+      assert.equal(summary.asOf, '');
     });
 
     it('maps an RPC failure to a 503 with no fallback', async () => {

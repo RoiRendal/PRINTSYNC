@@ -289,6 +289,14 @@ async function mapOrders(
  * when the Inventory page's two totals moved to the Workspace. They are summed in
  * the database for the same reason the order counts are: the page used to derive
  * them from page 1 of a 20-row list and under-report.
+ *
+ * The day-scoped figures and the worklist joined in 20261024000100, when the page
+ * was rebuilt around three questions instead of a census. They are computed here
+ * rather than in the browser for the reason above — and because "today" has to be
+ * the **shop's** today: `business_settings.time_zone` is read inside the RPC, which
+ * is the only place that can be trusted to know it. A `new Date()` in the page would
+ * make the definition of "due today" depend on whichever tablet happened to be on
+ * the counter.
  */
 export async function getOrdersSummary(supabase: SupabaseClient, branchId: string): Promise<OrdersSummary> {
   const { data, error } = await supabase.rpc('get_orders_summary', { p_branch_id: branchId });
@@ -308,6 +316,31 @@ export async function getOrdersSummary(supabase: SupabaseClient, branchId: strin
     unpaidCount: number;
     totalReceivable: number;
     intake14: Array<{ date: string; count: number }> | null;
+    /*
+     * Optional on the type, not just nullable: a database older than migration
+     * 20261024000100 has none of these keys, and the page must still render —
+     * "no worklist yet" rather than a crash. That is the same rule `intake14`
+     * follows, and the reason every one of them is defaulted below.
+     */
+    dueToday?: number;
+    overdue?: number;
+    collectedToday?: number;
+    worklist?: Array<{
+      id: string;
+      customer: string;
+      status: string;
+      dueDate: string | null;
+      amount: number;
+      paid: number;
+      isCustom: boolean;
+    }> | null;
+    lowStockItems?: Array<{
+      id: string;
+      name: string;
+      stock: number;
+      reorderLevel: number;
+    }> | null;
+    asOf?: string | null;
   };
 
   /*
@@ -368,6 +401,65 @@ export async function getOrdersSummary(supabase: SupabaseClient, branchId: strin
     intake14: (raw.intake14 ?? [])
       .filter((entry) => entry && typeof entry.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(entry.date))
       .map((entry) => ({ date: entry.date, count: Number(entry.count ?? 0) })),
+    /*
+     * The three day-scoped figures. `Number` on all of them because `collectedToday`
+     * is a numeric sum, which PostgREST hands back as a string; the two counts are
+     * bigints. A database without the keys reads 0 — and 0 is the honest answer for
+     * "this payload did not say", not a fabricated figure: the page's whole contract
+     * is that a number it prints came from the database.
+     */
+    dueToday: Number(raw.dueToday ?? 0),
+    overdue: Number(raw.overdue ?? 0),
+    collectedToday: Number(raw.collectedToday ?? 0),
+    /*
+     * The worklist is a display-ready table, so the boundary does two jobs: it
+     * coerces the numerics, and it drops rows it cannot draw. A row carrying a
+     * seventh status would reach `phaseTone`, which indexes a six-entry table by
+     * status and has no answer for it — one missing row is a smaller failure than a
+     * page that renders a colourless pill or throws. The RPC already caps the array
+     * at 8 and orders it; nothing here re-slices or re-sorts it, because a second
+     * opinion about urgency is a second thing to keep in step.
+     */
+    worklist: (raw.worklist ?? [])
+      .filter(
+        (entry) =>
+          entry &&
+          typeof entry.id === 'string' &&
+          typeof entry.customer === 'string' &&
+          ORDER_STATUSES.includes(entry.status as OrderStatus),
+      )
+      .map((entry) => ({
+        id: entry.id,
+        customer: entry.customer,
+        status: entry.status as OrderStatus,
+        // A malformed date degrades to "no due date" rather than to "undefined" in
+        // a cell. The row is still work; it just cannot say when it is promised.
+        dueDate:
+          typeof entry.dueDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(entry.dueDate)
+            ? entry.dueDate
+            : null,
+        amount: Number(entry.amount ?? 0),
+        paid: Number(entry.paid ?? 0),
+        isCustom: entry.isCustom === true,
+      })),
+    /* Same rule: coerce, drop what cannot be drawn, never re-order. */
+    lowStockItems: (raw.lowStockItems ?? [])
+      .filter((entry) => entry && typeof entry.id === 'string' && typeof entry.name === 'string')
+      .map((entry) => ({
+        id: entry.id,
+        name: entry.name,
+        stock: Number(entry.stock ?? 0),
+        reorderLevel: Number(entry.reorderLevel ?? 0),
+      })),
+    /*
+     * The shop's wall clock, shape-checked. An empty string is the "the payload did
+     * not say" state and the page omits the stamp — printing `Invalid Date` or a
+     * plausible-looking 00:00 would both be worse than saying nothing.
+     */
+    asOf:
+      typeof raw.asOf === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(raw.asOf)
+        ? raw.asOf
+        : '',
   };
 }
 
