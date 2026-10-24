@@ -31,6 +31,7 @@ interface OrderEventChipProps {
     isDragging: boolean;
     onDragStart: (event: OrderCalendarEvent) => void;
     onDragEnd: () => void;
+    onMoveRequest: (event: OrderCalendarEvent) => void;
   };
 }
 
@@ -83,9 +84,26 @@ export function OrderEventChip({ event, todayKey, onOpen, drag }: OrderEventChip
           : undefined
       }
       onDragEnd={drag?.onDragEnd}
+      /*
+       * `M` for "move" — the keyboard's way into the same dialog. Deliberately not
+       * a per-day shortcut: `Alt+←` collides with the browser's history keys, and
+       * moving one day at a time is not how a job gets pushed back a week.
+       */
+      onKeyDown={
+        drag
+          ? (pressed) => {
+              const isPlainKey = !pressed.metaKey && !pressed.ctrlKey && !pressed.altKey;
+              if (isPlainKey && pressed.key.toLowerCase() === 'm') {
+                pressed.preventDefault();
+                drag.onMoveRequest(event);
+              }
+            }
+          : undefined
+      }
+      aria-keyshortcuts={drag ? 'm' : undefined}
       title={`${formatOrderRef(event.id)} · ${event.customer} · ${event.status}${
         event.dueDate ? ` · due ${event.dueDate}` : ''
-      }`}
+      }${drag ? ' · press M to move' : ''}`}
       className={cn(
         'flex w-full min-w-0 items-center gap-1 rounded-[var(--radius-button)] px-1 py-0.5 text-left text-xs leading-4',
         'hover:bg-[var(--app-state-hover)]',

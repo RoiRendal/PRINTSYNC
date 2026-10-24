@@ -154,6 +154,15 @@ export function OrdersCalendar({
           draggingId: dragging?.id ?? null,
           onDragStart: (event) => setDragging(event),
           onDragEnd: () => setDragging(null),
+          /*
+           * The keyboard's entry into the same dialog. It starts from the date the
+           * job already has, so the field opens on something true rather than
+           * today — the reader is moving a promise, not setting one from scratch.
+           */
+          onMoveRequest: (event) => {
+            setMoveError(null);
+            setPendingMove({ event, dueDate: event.dueDate ?? todayKey });
+          },
           onDropDay: (dayKey, orderId) => {
             const carried =
               (orderId ? events.find((candidate) => candidate.id === orderId) : undefined) ?? dragging;
@@ -367,6 +376,23 @@ export function OrdersCalendar({
       </CardContent>
 
       {/*
+        An empty grid and a quiet period look identical, and the difference
+        matters — so the period says which one it is. The grid stays: its dates
+        are the structure the reader is navigating, and replacing them with a
+        message would take away the only thing on screen that says which week
+        they are looking at.
+      */}
+      {!isLoading && !error && visibleEvents.length === 0 && (
+        <div className="border-t px-4 py-2 text-2xs text-ink-gray-6">
+          {query
+            ? `No orders match “${searchTerm.trim()}” in this period.`
+            : anchor === 'due'
+              ? 'No orders are due in this period.'
+              : 'No orders were taken in this period.'}
+        </div>
+      )}
+
+      {/*
         The honest tail. A job with no promise date falls in no window, so without
         this line it would be missing from a screen that looks complete. Only a
         due-date calendar has one: plotted by order date, every job has a day.
@@ -411,6 +437,9 @@ export function OrdersCalendar({
         }}
         event={pendingMove?.event ?? null}
         nextDate={pendingMove?.dueDate ?? ''}
+        onDateChange={(dueDate) =>
+          setPendingMove((current) => (current ? { ...current, dueDate } : current))
+        }
         isSaving={isSaving}
         error={moveError}
         onConfirm={confirmMove}

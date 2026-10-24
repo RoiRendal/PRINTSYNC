@@ -167,6 +167,7 @@ export function MonthGrid({ cursor, events, todayKey, onOpen, onShowDay, drag }:
                                 isDragging: drag.draggingId === event.id,
                                 onDragStart: drag.onDragStart,
                                 onDragEnd: drag.onDragEnd,
+                                onMoveRequest: drag.onMoveRequest,
                               },
                             }
                           : {})}

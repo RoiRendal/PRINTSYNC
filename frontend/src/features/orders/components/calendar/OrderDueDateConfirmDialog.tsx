@@ -1,5 +1,5 @@
 import type { OrderCalendarEvent } from '@printsync/shared-types';
-import { Button, Modal } from '../../../../shared/components/ui';
+import { Button, DateField, Modal } from '../../../../shared/components/ui';
 import { InlineAlert } from '../../../../shared/components/feedback/InlineAlert';
 import { formatDayTitle, parseDateKey } from '../../../../shared/lib/calendar';
 import { formatOrderRef } from '../../../../shared/lib/orderRef';
@@ -7,10 +7,11 @@ import { formatOrderRef } from '../../../../shared/lib/orderRef';
 interface OrderDueDateConfirmDialogProps {
   isOpen: boolean;
   onClose: () => void;
-  /** The job being moved. Its `dueDate` is the "from" side of the sentence. */
+  /** The job being moved. Its `dueDate` is the "currently" side of the sentence. */
   event: OrderCalendarEvent | null;
-  /** The day it is being dropped on, `YYYY-MM-DD`. */
+  /** The chosen day, `YYYY-MM-DD` — dropped on, or typed. */
   nextDate: string;
+  onDateChange: (value: string) => void;
   isSaving: boolean;
   /** What the server said when the move was refused, if it was. */
   error: string | null;
@@ -18,8 +19,8 @@ interface OrderDueDateConfirmDialogProps {
 }
 
 /**
- * "Move this job from here to there?" — asked before the write, like every other
- * write on this board.
+ * "Move this job to a new date?" — asked before the write, like every other write
+ * on this board.
  *
  * A drag is the easiest gesture on a calendar to make by accident: a chip under
  * the pointer, a slip of the hand, and a promise date has moved with nothing
@@ -29,18 +30,29 @@ interface OrderDueDateConfirmDialogProps {
  * It is a `Modal`, not `window.confirm` — the app removed its last native confirm
  * on purpose, because a native dialog cannot name what is being changed or show
  * the server's refusal in place.
+ *
+ * ### The date is editable, and that is the accessibility story
+ *
+ * A drag has no keyboard equivalent, and inventing a per-day shortcut
+ * (`Alt+←` to move a day back) collides with the browser's own history keys and
+ * only ever moves one day at a time. So the dialog carries a real `DateField`:
+ * dropped into, it confirms what the pointer chose; opened from the keyboard (the
+ * chip's `M`), it is the whole interaction. One write path either way.
  */
 export function OrderDueDateConfirmDialog({
   isOpen,
   onClose,
   event,
   nextDate,
+  onDateChange,
   isSaving,
   error,
   onConfirm,
 }: OrderDueDateConfirmDialogProps) {
-  const from = event?.dueDate ? parseDateKey(event.dueDate) : null;
-  const to = parseDateKey(nextDate);
+  const current = event?.dueDate ? parseDateKey(event.dueDate) : null;
+  // Moving a job to the day it is already due is not a move, and the server would
+  // be asked to write the same value back.
+  const unchanged = Boolean(event?.dueDate) && nextDate === event?.dueDate;
 
   return (
     <Modal
@@ -58,7 +70,12 @@ export function OrderDueDateConfirmDialog({
           <Button type="button" variant="secondary" onClick={onClose} disabled={isSaving}>
             Cancel
           </Button>
-          <Button type="button" variant="primary" onClick={onConfirm} disabled={isSaving}>
+          <Button
+            type="button"
+            variant="primary"
+            onClick={onConfirm}
+            disabled={isSaving || !nextDate || unchanged}
+          >
             {isSaving ? 'Moving…' : 'Move job'}
           </Button>
         </>
@@ -75,16 +92,20 @@ export function OrderDueDateConfirmDialog({
           ) : null}
         </p>
 
-        {/*
-          Both dates spelled out in full, not as two bare keys: "2026-10-28" asks
-          the reader to work out which weekday that is, and the weekday is the
-          thing they are actually checking.
-        */}
+        {/* Spelled out, not a bare key: the weekday is what the reader checks. */}
         <p className="text-sm text-ink-gray-8">
-          {from ? `From ${formatDayTitle(from)}` : 'From no promise date'}
-          <span className="mx-1 text-ink-gray-5">→</span>
-          <span className="font-medium">{to ? formatDayTitle(to) : nextDate}</span>
+          {current ? `Currently due ${formatDayTitle(current)}` : 'No promise date on this job yet'}
         </p>
+
+        <div className="space-y-1">
+          <span className="block text-2xs font-medium text-ink-gray-6">New promise date</span>
+          <DateField
+            value={nextDate}
+            onChange={onDateChange}
+            disabled={isSaving}
+            ariaLabel="New promise date"
+          />
+        </div>
 
         {error && <InlineAlert message={error} />}
       </div>

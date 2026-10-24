@@ -464,9 +464,10 @@ describe('OrdersCalendar — rescheduling by drag', () => {
     await dragTo('2026-11-02');
 
     const dialog = screen.getByRole('dialog');
-    // Spelled out, not two bare keys: the weekday is what the reader is checking.
-    expect(within(dialog).getByText(/From Wednesday, 28 October 2026/)).toBeInTheDocument();
-    expect(within(dialog).getByText('Monday, 2 November 2026')).toBeInTheDocument();
+    // Spelled out, not a bare key: the weekday is what the reader is checking.
+    expect(within(dialog).getByText(/Currently due Wednesday, 28 October 2026/)).toBeInTheDocument();
+    // The dropped day arrives in the field, so it can be corrected before writing.
+    expect(within(dialog).getByLabelText('New promise date')).toHaveValue('2026-11-02');
     expect(ordersApi.update).not.toHaveBeenCalled();
   });
 
@@ -520,5 +521,100 @@ describe('OrdersCalendar — rescheduling by drag', () => {
 
     const chip = (await screen.findByText('Acme Print Co')).closest('button');
     expect(chip).not.toHaveAttribute('draggable', 'true');
+  });
+});
+
+/*
+ * The keyboard path.
+ *
+ * A drag is pointer-only, so without this the feature is unusable to anyone who
+ * cannot drag — and the dialog is the same one, with the date in a field, so
+ * there is no second write path to keep in step.
+ */
+describe('OrdersCalendar — rescheduling from the keyboard', () => {
+  const job = event({ id: 'order-1', customer: 'Acme Print Co', dueDate: '2026-10-28' });
+
+  it('opens the same question on M, on the date the job already has', async () => {
+    vi.mocked(ordersApi.calendar).mockResolvedValue(answer({ events: [job] }));
+    renderCalendar();
+
+    const chip = (await screen.findByText('Acme Print Co')).closest('button');
+    if (!chip) throw new Error('no chip');
+    fireEvent.keyDown(chip, { key: 'm' });
+
+    const dialog = screen.getByRole('dialog');
+    // Opens on the CURRENT date, not today: the reader is moving a promise, not
+    // setting one from scratch.
+    expect(within(dialog).getByLabelText('New promise date')).toHaveValue('2026-10-28');
+    expect(ordersApi.update).not.toHaveBeenCalled();
+  });
+
+  it('writes the date that was typed', async () => {
+    vi.mocked(ordersApi.calendar).mockResolvedValue(answer({ events: [job] }));
+    vi.mocked(ordersApi.update).mockResolvedValue({ id: 'order-1' } as Order);
+    renderCalendar();
+
+    const chip = (await screen.findByText('Acme Print Co')).closest('button');
+    if (!chip) throw new Error('no chip');
+    fireEvent.keyDown(chip, { key: 'm' });
+
+    const field = within(screen.getByRole('dialog')).getByLabelText('New promise date');
+    fireEvent.change(field, { target: { value: '2026-11-09' } });
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Move job' }));
+
+    await waitFor(() => expect(ordersApi.update).toHaveBeenCalled());
+    expect(ordersApi.update).toHaveBeenCalledWith(
+      'order-1',
+      { dueDate: '2026-11-09' },
+      '2026-10-24T05:00:00.000Z',
+    );
+  });
+
+  it('will not write a date the job already has', async () => {
+    vi.mocked(ordersApi.calendar).mockResolvedValue(answer({ events: [job] }));
+    renderCalendar();
+
+    const chip = (await screen.findByText('Acme Print Co')).closest('button');
+    if (!chip) throw new Error('no chip');
+    fireEvent.keyDown(chip, { key: 'm' });
+
+    // The field opens on the current date, so the primary action starts dead —
+    // there is nothing to confirm until something changes.
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Move job' })).toBeDisabled();
+  });
+
+  it('ignores M with a modifier held, so browser shortcuts still work', async () => {
+    vi.mocked(ordersApi.calendar).mockResolvedValue(answer({ events: [job] }));
+    renderCalendar();
+
+    const chip = (await screen.findByText('Acme Print Co')).closest('button');
+    if (!chip) throw new Error('no chip');
+    fireEvent.keyDown(chip, { key: 'm', ctrlKey: true });
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});
+
+describe('OrdersCalendar — a period with nothing in it', () => {
+  it('says the period is empty rather than leaving the grid to imply it', async () => {
+    vi.mocked(ordersApi.calendar).mockResolvedValue(answer());
+    renderCalendar();
+
+    expect(await screen.findByText('No orders are due in this period.')).toBeInTheDocument();
+  });
+
+  it('says the search found nothing, and quotes what was searched for', async () => {
+    vi.mocked(ordersApi.calendar).mockResolvedValue(answer());
+    renderCalendar({ searchTerm: 'acme' });
+
+    expect(await screen.findByText(/No orders match “acme” in this period\./)).toBeInTheDocument();
+  });
+
+  it('says nothing of the sort while there is still work on screen', async () => {
+    vi.mocked(ordersApi.calendar).mockResolvedValue(answer({ events: [event()] }));
+    renderCalendar();
+
+    await screen.findByText('Acme Print Co');
+    expect(screen.queryByText(/in this period/)).not.toBeInTheDocument();
   });
 });
