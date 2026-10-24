@@ -17,6 +17,21 @@ export function isOverdue(event: OrderCalendarEvent, todayKey: string): boolean 
   return event.dueDate < todayKey;
 }
 
+/**
+ * What a chip needs in order to be carried, and to be moved from the keyboard.
+ *
+ * Named and exported because a chip is no longer only drawn in a grid cell: the
+ * undated rail draws the same chip, and it needs exactly these four things and
+ * none of a grid's drop-target wiring. One shape, two places, so the rail cannot
+ * offer a drag the grid does not.
+ */
+export interface ChipDragProps {
+  isDragging: boolean;
+  onDragStart: (event: OrderCalendarEvent) => void;
+  onDragEnd: () => void;
+  onMoveRequest: (event: OrderCalendarEvent) => void;
+}
+
 interface OrderEventChipProps {
   event: OrderCalendarEvent;
   /** Today, as `YYYY-MM-DD`, so the tone is decided once per render pass. */
@@ -29,12 +44,7 @@ interface OrderEventChipProps {
    * claim it was taken that day, and the only field a drop can honestly change is
    * the promise date. So the affordance is absent rather than present-and-wrong.
    */
-  drag?: {
-    isDragging: boolean;
-    onDragStart: (event: OrderCalendarEvent) => void;
-    onDragEnd: () => void;
-    onMoveRequest: (event: OrderCalendarEvent) => void;
-  };
+  drag?: ChipDragProps;
 }
 
 /**

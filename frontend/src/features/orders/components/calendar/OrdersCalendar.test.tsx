@@ -103,6 +103,22 @@ function dayCell(key: string): HTMLElement {
   return cell;
 }
 
+/**
+ * jsdom has no `DataTransfer`, so a drag carries a stand-in that really stores.
+ *
+ * Module-level because two drag sources use it now — a chip in a cell and a chip in
+ * the undated rail — and a second copy is a second thing to keep in step.
+ */
+function dataTransfer() {
+  const held = new Map<string, string>();
+  return {
+    setData: (key: string, value: string) => held.set(key, value),
+    getData: (key: string) => held.get(key) ?? '',
+    dropEffect: 'none',
+    effectAllowed: 'none',
+  };
+}
+
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(2026, 9, 23, 10, 0, 0));
@@ -444,16 +460,44 @@ describe('OrdersCalendar — how much work a day holds', () => {
   });
 });
 
+/*
+ * The jobs a due-date calendar cannot place — the rail.
+ *
+ * This used to be one sentence and a "Show them" button that opened a dialog:
+ * honest, and a dead end. The reader could see that three jobs had no promise date
+ * and still had no way to give them one from this screen. The rail is that tail as
+ * real chips, so the shop's actual move — "this one is due Thursday" — is a drag,
+ * and it reuses the confirm dialog the grid already asks with.
+ *
+ * What is pinned: the chips are there and are the same chip a cell draws, a drop
+ * resolves the job from the TAIL (which is in no window, so it is the one kind of
+ * chip that arrives from outside `events`), clicking one opens it, and the count
+ * still cannot contradict the list when the search narrows it.
+ */
 describe('OrdersCalendar — the undated tail', () => {
-  it('says how many jobs the grid cannot place', async () => {
-    vi.mocked(ordersApi.calendar).mockResolvedValue(
-      answer({ undated: { count: 3, events: [event({ id: 'u1', dueDate: undefined })] } }),
-    );
+  /** Three undated jobs, as the server sends them. */
+  function tail() {
+    return {
+      count: 3,
+      events: [
+        event({ id: 'u1', customer: 'Acme Print Co', dueDate: undefined }),
+        event({ id: 'u2', customer: 'Bayan Press', dueDate: undefined }),
+        event({ id: 'u3', customer: 'Cebu Signs', dueDate: undefined }),
+      ],
+    };
+  }
+
+  it('lists the jobs the grid cannot place, as chips', async () => {
+    vi.mocked(ordersApi.calendar).mockResolvedValue(answer({ undated: tail() }));
     renderCalendar();
 
-    expect(
-      await screen.findByText('3 orders have no due date and are not shown here.'),
-    ).toBeInTheDocument();
+    // All three, not a count of them: the rail IS the tail.
+    expect(await screen.findByText('Acme Print Co')).toBeInTheDocument();
+    expect(screen.getByText('Bayan Press')).toBeInTheDocument();
+    expect(screen.getByText('Cebu Signs')).toBeInTheDocument();
+    expect(screen.getByText(/^3 orders · drag one onto a day/)).toBeInTheDocument();
+    // The old sentence said they were missing. They are not.
+    expect(screen.queryByText(/not shown here/)).not.toBeInTheDocument();
   });
 
   it('says nothing when there is nothing to say', async () => {
@@ -461,63 +505,74 @@ describe('OrdersCalendar — the undated tail', () => {
     renderCalendar();
 
     await waitFor(() => expect(ordersApi.calendar).toHaveBeenCalled());
-    expect(screen.queryByText(/have no due date/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/has no due date/)).not.toBeInTheDocument();
+    expect(screen.queryByText('No due date')).not.toBeInTheDocument();
   });
 
-  /*
-   * The count and the list must be the same set.
-   *
-   * The server counts the tail under the status and payment filters but knows
-   * nothing about the search box, which narrows the loaded window in the browser.
-   * So the footnote could say "3 orders have no due date" while the dialog behind
-   * "Show them" listed the one the search kept — a footnote that overstates its
-   * own list, which is the same failure as a grid that hides rows.
-   */
-  it('narrows the tail by the search, and counts what it will actually list', async () => {
-    vi.mocked(ordersApi.calendar).mockResolvedValue(
-      answer({
-        undated: {
-          count: 3,
-          events: [
-            event({ id: 'u1', customer: 'Acme Print Co', dueDate: undefined }),
-            event({ id: 'u2', customer: 'Bayan Press', dueDate: undefined }),
-            event({ id: 'u3', customer: 'Cebu Signs', dueDate: undefined }),
-          ],
-        },
-      }),
-    );
+  it('opens the job when its rail chip is pressed', async () => {
+    vi.mocked(ordersApi.calendar).mockResolvedValue(answer({ undated: tail() }));
+    const { props } = renderCalendar();
+
+    const chip = (await screen.findByText('Acme Print Co')).closest('button');
+    if (!chip) throw new Error('no chip');
+    fireEvent.click(chip);
+
+    expect(props.onOpenEvent).toHaveBeenCalledWith(expect.objectContaining({ id: 'u1' }));
+  });
+
+  it('schedules a job dragged from the rail onto a day', async () => {
+    vi.mocked(ordersApi.calendar).mockResolvedValue(answer({ undated: tail() }));
+    renderCalendar();
+
+    const chip = (await screen.findByText('Bayan Press')).closest('button');
+    if (!chip) throw new Error('no chip');
+    const carried = dataTransfer();
+    fireEvent.dragStart(chip, { dataTransfer: carried });
+    fireEvent.dragOver(dayCell('2026-11-02'), { dataTransfer: carried });
+    fireEvent.drop(dayCell('2026-11-02'), { dataTransfer: carried });
+
+    // The same question the grid asks — the job is resolved from the TAIL, which
+    // is the part that would silently fail if the drop only searched the window.
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText(/Bayan Press/)).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('New promise date')).toHaveValue('2026-11-02');
+    expect(ordersApi.update).not.toHaveBeenCalled();
+  });
+
+  it('narrows the rail by the search, and counts what it actually lists', async () => {
+    vi.mocked(ordersApi.calendar).mockResolvedValue(answer({ undated: tail() }));
     renderCalendar({ searchTerm: 'acme' });
 
-    expect(
-      await screen.findByText('1 undated order matches “acme” (3 in total).'),
-    ).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Show them' }));
-    const dialog = screen.getByRole('dialog');
-    expect(within(dialog).getByText('Acme Print Co')).toBeInTheDocument();
-    expect(within(dialog).queryByText('Bayan Press')).not.toBeInTheDocument();
+    // The total stays visible; the matching figure is what is in the rail.
+    expect(await screen.findByText(/3 orders · 1 matching “acme”/)).toBeInTheDocument();
+    expect(screen.getByText('Acme Print Co')).toBeInTheDocument();
+    expect(screen.queryByText('Bayan Press')).not.toBeInTheDocument();
   });
 
   it('does not offer a list it already knows will be empty', async () => {
-    vi.mocked(ordersApi.calendar).mockResolvedValue(
-      answer({
-        undated: {
-          count: 2,
-          events: [
-            event({ id: 'u2', customer: 'Bayan Press', dueDate: undefined }),
-            event({ id: 'u3', customer: 'Cebu Signs', dueDate: undefined }),
-          ],
-        },
-      }),
-    );
-    renderCalendar({ searchTerm: 'acme' });
+    vi.mocked(ordersApi.calendar).mockResolvedValue(answer({ undated: tail() }));
+    renderCalendar({ searchTerm: 'nothing matches this' });
 
-    expect(
-      await screen.findByText('No undated orders match “acme” (2 in total).'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/3 orders · none matching “nothing matches this”/)).toBeInTheDocument();
     // A button that opens an empty dialog is the same non-answer as a wrong count.
-    expect(screen.queryByRole('button', { name: 'Show them' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Show all/ })).not.toBeInTheDocument();
+  });
+
+  it('shows the first few, and a way to see the rest', async () => {
+    const many = Array.from({ length: 10 }, (_, index) =>
+      event({ id: `u${index}`, customer: `Job ${index}`, dueDate: undefined }),
+    );
+    vi.mocked(ordersApi.calendar).mockResolvedValue(
+      answer({ undated: { count: 10, events: many } }),
+    );
+    renderCalendar();
+
+    // Eight fit; the rail is a work surface, not a list, so it does not grow to the
+    // length of the tail and push the grid off the screen.
+    await screen.findByText('Job 0');
+    expect(screen.queryByText('Job 8')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 10' }));
+    expect(within(screen.getByRole('dialog')).getByText('Job 9')).toBeInTheDocument();
   });
 
   it('admits when it is only showing a page of the tail', async () => {
@@ -531,7 +586,7 @@ describe('OrdersCalendar — the undated tail', () => {
     );
     renderCalendar();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Show them' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Show all 100' }));
     expect(
       within(screen.getByRole('dialog')).getByText('Showing the first 100 of 120.'),
     ).toBeInTheDocument();
@@ -650,17 +705,16 @@ describe('OrdersCalendar — the anchor', () => {
     expect(ordersApi.calendar).toHaveBeenCalledWith(expect.objectContaining({ anchor: 'created' }));
   });
 
-  it('drops the undated footnote when jobs are placed by order date', async () => {
-    // Every order has the day it was taken, so there is no invisible tail to
-    // report — and a footnote saying otherwise would invent a problem.
+  it('shows no undated rail when jobs are placed by order date', async () => {
+    // Every order has the day it was taken, so there is no invisible tail to show
+    // — and a rail claiming otherwise would invent a problem.
     vi.mocked(ordersApi.calendar).mockResolvedValue(
       answer({ anchor: 'created', undated: { count: 3, events: [] } }),
     );
     renderCalendar({ anchor: 'created' });
 
     await waitFor(() => expect(ordersApi.calendar).toHaveBeenCalled());
-    expect(screen.queryByText(/have no due date/)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Show them' })).not.toBeInTheDocument();
+    expect(screen.queryByText('No due date')).not.toBeInTheDocument();
   });
 });
 
@@ -692,26 +746,13 @@ describe('OrdersCalendar — a day with more than a cell can hold', () => {
     expect(within(dialog).getByText('Customer d')).toBeInTheDocument();
   });
 
-  it('lists the undated jobs when the footnote offers to', async () => {
-    vi.mocked(ordersApi.calendar).mockResolvedValue(
-      answer({
-        undated: {
-          count: 2,
-          events: [
-            event({ id: 'u1', customer: 'No Date Co', dueDate: undefined }),
-            event({ id: 'u2', customer: 'Also Undated', dueDate: undefined }),
-          ],
-        },
-      }),
-    );
-    renderCalendar();
-
-    fireEvent.click(await screen.findByRole('button', { name: 'Show them' }));
-
-    const dialog = screen.getByRole('dialog');
-    expect(within(dialog).getByText('No due date')).toBeInTheDocument();
-    expect(within(dialog).getByText('Also Undated')).toBeInTheDocument();
-  });
+  /*
+   * This used to pin "the footnote offers a way to see the undated jobs". The
+   * footnote is gone: the rail lists them outright, and the tail's own suite
+   * (`the undated tail`, below) pins that more strongly — the chips are visible,
+   * draggable, and the dialog is still reachable when the tail is longer than the
+   * rail. A second copy here would only re-test the same wiring.
+   */
 });
 
 describe('OrdersCalendar — narrowing the list', () => {
@@ -778,17 +819,6 @@ describe('OrdersCalendar — narrowing the list', () => {
  */
 describe('OrdersCalendar — rescheduling by drag', () => {
   const job = event({ id: 'order-1', customer: 'Acme Print Co', dueDate: '2026-10-28' });
-
-  /** jsdom has no DataTransfer, so the drag carries a stand-in that really stores. */
-  function dataTransfer() {
-    const held = new Map<string, string>();
-    return {
-      setData: (key: string, value: string) => held.set(key, value),
-      getData: (key: string) => held.get(key) ?? '',
-      dropEffect: 'none',
-      effectAllowed: 'none',
-    };
-  }
 
   async function dragTo(dayKey: string) {
     const chip = (await screen.findByText('Acme Print Co')).closest('button');
