@@ -1,4 +1,5 @@
 import type { OrderCalendarEvent } from '@printsync/shared-types';
+import { formatDayTitle, parseDateKey } from '../../../../shared/lib/calendar';
 import { cn } from '../../../../shared/lib/cn';
 import { formatOrderRef } from '../../../../shared/lib/orderRef';
 import { canReschedule } from '../../utils/orderEditability';
@@ -84,6 +85,16 @@ interface OrderEventChipProps {
 export function OrderEventChip({ event, todayKey, onOpen, drag }: OrderEventChipProps) {
   const overdue = isOverdue(event, todayKey);
   /*
+   * The tooltip is the last place the wire format leaked to a person: a chip said
+   * "due 2026-10-28", which is a key, not a date anyone reads back to a customer.
+   *
+   * It goes through the same formatter the confirm dialog uses, so the tooltip and
+   * the question it leads to name the same day in the same words — and the weekday
+   * is the part a promise is actually made in ("Thursday"), which the raw key
+   * threw away. A malformed key is dropped rather than printed.
+   */
+  const dueLabel = event.dueDate ? parseDateKey(event.dueDate) : null;
+  /*
    * Both halves have to agree before the chip can be carried: the grid must be
    * reschedulable at all (`drag` exists) AND the job must still be open. A
    * finished job's promise has already been kept, and the server would accept the
@@ -144,7 +155,7 @@ export function OrderEventChip({ event, todayKey, onOpen, drag }: OrderEventChip
       aria-label={`${event.customer}, ${event.status}${overdue ? ', overdue' : ''}`}
       title={`${formatOrderRef(event.id)} · ${event.customer} · ${event.status}${
         overdue ? ' · overdue' : ''
-      }${event.dueDate ? ` · due ${event.dueDate}` : ''}${movableDrag ? ' · press M to move' : ''}`}
+      }${dueLabel ? ` · due ${formatDayTitle(dueLabel)}` : ''}${movableDrag ? ' · press M to move' : ''}`}
       className={cn(
         'flex w-full min-w-0 items-center gap-1 rounded-[var(--radius-button)] px-1 py-0.5 text-left text-xs leading-4',
         // Fill, ink and hover all come from the phase, so a chip cannot show one
