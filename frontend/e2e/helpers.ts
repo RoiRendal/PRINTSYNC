@@ -16,6 +16,21 @@ export const E2E_PASSWORD = process.env.E2E_PASSWORD ?? '';
 export const API = '/api/v1';
 
 /**
+ * How long a spec is allowed, and it is generous on purpose.
+ *
+ * The 60s in `playwright.config.ts` assumes a warm app. These specs run against a
+ * hosted deployment, and Render spins the service down when it is idle: the
+ * conflict spec took **45.8s** on one run and **8.9s** on the next, with the audit
+ * log showing the whole lifecycle still took five seconds. The other forty were
+ * the instance waking up.
+ *
+ * A timeout that a cold start can trip is a timeout that reports "flaky" instead
+ * of what broke, so both numbers are raised rather than the test being made to
+ * retry — a retry would hide the same cold start behind a green tick.
+ */
+export const E2E_TIMEOUT = 120_000;
+
+/**
  * Why this suite cannot run, or `null` when it can.
  *
  * Returning a reason rather than throwing is what lets every spec skip cleanly

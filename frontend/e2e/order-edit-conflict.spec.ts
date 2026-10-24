@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { API, login, skipReason } from './helpers';
+import { API, E2E_TIMEOUT, login, skipReason } from './helpers';
 
 /**
  * Two staff editing the same order.
@@ -17,8 +17,15 @@ import { API, login, skipReason } from './helpers';
  *
  * Writes only an order it created itself, and deletes it afterwards.
  *
- * NOT YET RUN. See the note in `pos-sale.spec.ts` — same caveat, same reason.
+ * **Run against the live shop on 2026-10-24.** It had never executed, and three
+ * things had rotted in the meantime — the required `dueDate` (#220), the required
+ * `lineItems` (it still sent the legacy `item`/`quantity` pair), and the `{ data }`
+ * envelope every success has carried since Phase 1. All three would have failed
+ * this spec on its own premise, and none of them was the behaviour it exists to
+ * check. That is what an unrun suite buys you.
  */
+
+test.setTimeout(E2E_TIMEOUT);
 
 const reason = skipReason();
 test.skip(reason !== null, reason ?? '');
@@ -47,8 +54,12 @@ test('a lost race is refused with both versions, not silently overwritten', asyn
     const created = await pageA.request.post(`${API}/orders`, {
       data: {
         customer: `E2E conflict ${stamp}`,
-        item: 'E2E conflict probe',
-        quantity: 1,
+        /*
+         * `lineItems`, not the legacy `item`/`quantity` pair this spec was written
+         * with: `orderSchema` requires at least one line and strips the old fields,
+         * so the probe was refused with a 400 before it could test anything.
+         */
+        lineItems: [{ name: 'E2E conflict probe', quantity: 1, unitPrice: 0 }],
         status: 'Pending',
         amount: 0,
         isCustom: true,
@@ -58,7 +69,14 @@ test('a lost race is refused with both versions, not silently overwritten', asyn
     });
     expect(created.status(), 'the probe order must be created').toBeLessThan(300);
 
-    const order = (await created.json()) as { id: string; updatedAt: string };
+    /*
+     * Every success is wrapped in `{ data }` — `sendSuccess` has done that since
+     * Phase 1, and this spec read the body flat. Nothing caught it because the
+     * suite had never run.
+     */
+    const order = (
+      (await created.json()) as { data: { id: string; updatedAt: string; customerId?: string } }
+    ).data;
     expect(order.updatedAt, 'a created order must carry its version token').toBeTruthy();
 
     // Both sessions are now working from the same version — the ordinary state of
@@ -69,7 +87,7 @@ test('a lost race is refused with both versions, not silently overwritten', asyn
       data: { status: 'Designing', expectedUpdatedAt: sharedVersion },
     });
     expect(firstSave.status(), 'the first save must succeed').toBeLessThan(300);
-    const afterFirst = (await firstSave.json()) as { updatedAt: string };
+    const afterFirst = ((await firstSave.json()) as { data: { updatedAt: string } }).data;
     expect(afterFirst.updatedAt, 'a save must move the version token').not.toBe(sharedVersion);
 
     // The second save still believes it is on `sharedVersion`, which no longer exists.
@@ -78,26 +96,44 @@ test('a lost race is refused with both versions, not silently overwritten', asyn
     });
 
     expect(lostRace.status(), 'a stale save must be refused with 409').toBe(409);
-    const body = (await lostRace.json()) as {
-      code?: string;
-      details?: { orderId?: string; expectedUpdatedAt?: string; currentUpdatedAt?: string };
-    };
-    expect(body.code, 'the refusal must be identifiable as a conflict').toBe('ORDER_CONFLICT');
+    // A failure is wrapped in `{ error: { code, message, details } }`.
+    const body = (
+      (await lostRace.json()) as {
+        error?: {
+          code?: string;
+          details?: { orderId?: string; expectedUpdatedAt?: string; currentUpdatedAt?: string };
+        };
+      }
+    ).error;
+    expect(body?.code, 'the refusal must be identifiable as a conflict').toBe('ORDER_CONFLICT');
 
     // Both versions, so the UI can say what happened and pull the other edit.
-    expect(body.details?.orderId).toBe(order.id);
-    expect(body.details?.expectedUpdatedAt).toBe(sharedVersion);
-    expect(body.details?.currentUpdatedAt).toBe(afterFirst.updatedAt);
+    expect(body?.details?.orderId).toBe(order.id);
+    expect(body?.details?.expectedUpdatedAt).toBe(sharedVersion);
+    expect(body?.details?.currentUpdatedAt).toBe(afterFirst.updatedAt);
 
     // The assertion that matters: the refused save changed nothing. A 409 that
     // still wrote would pass every check above and lose the first person's work.
     const reread = await pageA.request.get(`${API}/orders/${order.id}`);
-    const current = (await reread.json()) as { status: string };
+    const current = ((await reread.json()) as { data: { status: string } }).data;
     expect(current.status, 'the refused save must not have written anything').toBe('Designing');
 
-    // Leave the database as we found it.
+    /*
+     * Leave the database as we found it — BOTH rows.
+     *
+     * Typing a customer name on an order resolves it to a real customer record
+     * server-side (`resolveCustomerForSale`), so the probe creates two rows, not
+     * one. Deleting only the order left a customer behind on every run; two had
+     * accumulated before anyone looked. The order goes first, because the customer
+     * is its parent.
+     */
     const cleanup = await pageA.request.delete(`${API}/orders/${order.id}`);
     expect(cleanup.status(), 'the probe order must be removed').toBeLessThan(300);
+
+    if (order.customerId) {
+      const customerCleanup = await pageA.request.delete(`${API}/customers/${order.customerId}`);
+      expect(customerCleanup.status(), 'the probe customer must be removed').toBeLessThan(300);
+    }
   } finally {
     await sessionA.close();
     await sessionB.close();

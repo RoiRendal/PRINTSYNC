@@ -114,7 +114,7 @@ Stated here rather than left for the panel to find.
 - **Only three end-to-end paths.** A sale, a lost edit race, and one idempotency
   case across branches — chosen because each is a money path. The rest of the UI is
   covered by unit tests over its logic, not by a browser.
-- **The other two e2e specs have still never run.** `e2e/order-calendar-drag.spec.ts` ran against the live shop on 2026-10-24 (green in 7.9s, board restored — see the spec's header); `pos-sale.spec.ts` and `order-edit-conflict.spec.ts` have not, and both had already rotted: the conflict spec sent an order without the `dueDate` that became required in #220, and `login()` waited for an "Email address" label the page had renamed to "Email". Both were found by running the one spec, which is the argument for running the other two.
+- **`pos-sale.spec.ts` has still never run.** The other two ran against the live shop on 2026-10-24 — the drag in 7.9s with the board restored, the lost-race conflict in 9.2s with both its probe rows deleted afterwards. Both had rotted while unrun: the conflict spec sent an order without the `dueDate` (#220) or `lineItems` the API requires, and read flat bodies where the API wraps them in `{ data }` / `{ error }`; `login()` waited for an "Email address" label the page had renamed to "Email". Running one spec found four dead things in the other, which is the whole argument for running the last one.
 - **No visual assertions.** Appearance is protected by a static gate over class
   usage, not by screenshots.
 - **The AI insight reports are not tested end to end** — without a key the endpoint
