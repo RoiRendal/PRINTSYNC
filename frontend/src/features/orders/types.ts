@@ -17,6 +17,8 @@ export type {
   Order,
   OrderStatusCount,
   OrdersSummary,
+  WorklistOrder,
+  LowStockItem,
   CreateOrder,
   UpdateOrder,
   PaymentMethod,

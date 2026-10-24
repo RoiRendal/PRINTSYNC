@@ -31,6 +31,12 @@ const SUMMARY: OrdersSummary = {
     { date: '2026-09-30', count: 2 },
     { date: '2026-10-01', count: 5 },
   ],
+  dueToday: 3,
+  overdue: 2,
+  collectedToday: 8450,
+  worklist: [],
+  lowStockItems: [],
+  asOf: '2026-10-24T14:03:00',
 };
 
 describe('useOrdersSummary', () => {
