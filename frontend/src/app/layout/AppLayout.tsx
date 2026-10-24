@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Sidebar } from './AppSidebar';
 import { useLocation } from 'react-router-dom';
-import { Bell, ChevronLeft, Monitor, Moon, PanelLeft, Sun } from '../../shared/components/ui/icons';
+import { Bell, Check, ChevronLeft, Monitor, Moon, PanelLeft, Sun } from '../../shared/components/ui/icons';
 import { useTheme } from '../providers/ThemeProvider';
 import { useNotifications } from '../providers/NotificationProvider';
 import { NotificationPanel } from '../components/NotificationPanel';
@@ -88,6 +88,47 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
   useEffect(() => {
     localStorage.setItem('sidebar-minimized', String(isMinimized));
   }, [isMinimized]);
+
+  /* Whether the page is allowed to fill the window, or is held at
+     `--app-page-max-width` and centred.
+
+     This is the one preference here whose DEFAULT is the constrained state, so
+     the initialiser reads for `'true'` rather than defaulting to true the way a
+     "collapse" flag would. Read inside the initialiser, not in an effect: an
+     effect would paint one frame at the wrong width and then jump, and the jump
+     is the whole window re-laying out. Same reason `isCollapsed` is written this
+     way. Persisted per browser, like `theme` and the two sidebar flags.
+
+     ERPNext keeps the equivalent in `localStorage.container_fullwidth` and
+     mirrors it as a `full-width` class on `<body>` (`ui/toolbar/toolbar.js:229`).
+     It needs the class because its cap is declared in SCSS across eight files
+     with a `body:not(.full-width)` guard. Here there is exactly one consumer, in
+     this component, so a piece of state is the whole mechanism — no document
+     class, no context, nothing to keep in sync. */
+  const [isFullWidth, setIsFullWidth] = useState(() => {
+    return localStorage.getItem('content-full-width') === 'true';
+  });
+
+  useEffect(() => {
+    localStorage.setItem('content-full-width', String(isFullWidth));
+  }, [isFullWidth]);
+
+  /* The cap is applied to the toolbar and the page body as a PAIR. Those two are
+     documented to share one left and right edge (the 12/20/24 gutter), and the
+     toolbar is a bordered bar whose ends are supposed to land on the body card's
+     ends — capping one without the other separates them.
+
+     The header above is deliberately NOT capped: it carries the business name on
+     the left, anchored to the sidebar, and centring it would float that name into
+     the middle of the window, detached from the nav it belongs to. ERPNext leaves
+     its navbar full width for the same reason.
+
+     `/pos` is exempt. It is a till that fills whatever is left of the window and
+     never scrolls as a page; a cap there only shrinks the catalogue. `isPosRoute`
+     is read here rather than inside `<main>` because the toolbar sits ABOVE the
+     branch — guarding only the body would leave the bar capped over a full-bleed
+     till, and the two edges would no longer meet. */
+  const capClass = isPosRoute || isFullWidth ? 'max-w-none' : 'mx-auto max-w-[var(--app-page-max-width)]';
 
   useEffect(() => {
     const handleResize = () => {
@@ -288,6 +329,34 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
                         </p>
                       )}
                     </div>
+                    {/* The width control, where ERPNext puts it too (its
+                        "Toggle Full Width" is a standard Navbar Item in this
+                        same dropdown).
+
+                        Labelled with the STATE, not an imperative. ERPNext says
+                        "Toggle Full Width", which names the verb and never says
+                        which way it is set — you have to click it to find out,
+                        and clicking is also what changes it. Here the row reads
+                        "Full width" and carries a tick when it is on, so it can
+                        be read without being used. `aria-pressed` is what
+                        carries that state to a screen reader; the menu is not
+                        `role="menu"`, so the checkbox roles would be invalid
+                        without a larger refactor.
+
+                        Closes the menu on click. Nothing here did that before
+                        because the only item was Logout, which navigates away. */}
+                    <button
+                      type="button"
+                      aria-pressed={isFullWidth}
+                      onClick={() => {
+                        setIsFullWidth((full) => !full);
+                        setIsProfileOpen(false);
+                      }}
+                      className="flex w-full cursor-pointer items-center justify-between gap-2 px-4 py-2.5 text-left text-xs font-semibold text-ink-gray-8 hover:bg-[var(--color-surface-gray-2)]"
+                    >
+                      <span>Full width</span>
+                      {isFullWidth && <Check className="h-3.5 w-3.5 shrink-0" />}
+                    </button>
                     <button
                       type="button"
                       onClick={logout}
@@ -296,7 +365,7 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
                          3.37 in dark. This label is 12px, so it needs the full
                          4.5:1, not the 3:1 large-text allowance. red-700 / red-300
                          measure 6.42 / 5.45 and 7.26 / 6.24 (browser-resolved). */
-                      className="w-full cursor-pointer px-4 py-2.5 text-left text-xs font-semibold text-ink-red-8 hover:bg-[var(--color-surface-red-2)]"
+                      className="w-full cursor-pointer border-t px-4 py-2.5 text-left text-xs font-semibold text-ink-red-8 hover:bg-[var(--color-surface-red-2)]"
                     >
                       Logout
                     </button>
@@ -346,24 +415,31 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
             while the business name in the header's left carries the bold. The two
             are distinct on purpose — the bar names the page, the header names the
             business. */}
-        <div className="relative z-[40] mx-3 mt-2 flex h-8 shrink-0 items-center justify-between rounded-2xl border border-[var(--color-outline-gray-2)] bg-[var(--color-surface-base)] px-2 lg:mx-5 xl:mx-6">
-          <div className="flex min-w-0 items-center gap-3">
-            <Button
-              size="icon"
-              variant="ghost"
-              onClick={toggleCollapse}
-              title={isCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
-              aria-label={isCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
-              className="rounded-full text-ink-gray-6 hover:text-ink-gray-8"
-            >
-              {isCollapsed ? <PanelLeft className="h-3.5 w-3.5" /> : <ChevronLeft className="h-3.5 w-3.5" />}
-            </Button>
-            {/* No wrapper div: the span is the only child, so the flex row
-                already lays it out. The extra box was a leftover from the
-                two-line block (title + 10px sub-label) that used to sit here. */}
-            <span className="block min-w-0 truncate text-xl text-ink-gray-8">{currentLabel}</span>
+        <div className="mx-3 mt-2 shrink-0 lg:mx-5 xl:mx-6">
+          <div
+            className={cn(
+              'relative z-[40] flex h-8 items-center justify-between rounded-2xl border border-[var(--color-outline-gray-2)] bg-[var(--color-surface-base)] px-2',
+              capClass,
+            )}
+          >
+            <div className="flex min-w-0 items-center gap-3">
+              <Button
+                size="icon"
+                variant="ghost"
+                onClick={toggleCollapse}
+                title={isCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
+                aria-label={isCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
+                className="rounded-full text-ink-gray-6 hover:text-ink-gray-8"
+              >
+                {isCollapsed ? <PanelLeft className="h-3.5 w-3.5" /> : <ChevronLeft className="h-3.5 w-3.5" />}
+              </Button>
+              {/* No wrapper div: the span is the only child, so the flex row
+                  already lays it out. The extra box was a leftover from the
+                  two-line block (title + 10px sub-label) that used to sit here. */}
+              <span className="block min-w-0 truncate text-xl text-ink-gray-8">{currentLabel}</span>
+            </div>
+            <ConnectionStatus className="shrink-0" />
           </div>
-          <ConnectionStatus className="shrink-0" />
         </div>
 
         {/* Main Content Area. The body sits in the same 12 / 20 / 24 gutter as
@@ -387,7 +463,26 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
             </div>
           ) : (
             <div className="flex-1 overflow-y-auto p-3 pt-2 scrollbar-hide lg:p-5 lg:pt-2 xl:p-6 xl:pt-2">
-              <section className="min-h-full rounded-[1.5rem] bg-[var(--color-surface-base)] p-3 lg:p-4">
+              {/* The cap goes straight on the section here, with no wrapper —
+                  unlike the toolbar above. The difference is which side of the
+                  gutter the cap lands on: the body's inset is PADDING on this
+                  scroll container (`p-3 lg:p-5 xl:p-6`), so the section has no
+                  margin of its own for `mx-auto` to fight with. The toolbar's
+                  inset is MARGIN on the bar itself, which is why that one needed
+                  a wrapper. Both end up the same width, because the padding and
+                  the margin are the same three numbers.
+
+                  ⚠ Do not wrap this in a div to "match" the toolbar. `min-h-full`
+                  below is a percentage, and it resolves against the scroll
+                  container's definite height. An auto-height div in between
+                  would break the chain and the section would stop filling the
+                  viewport when the page is short. */}
+              <section
+                className={cn(
+                  'min-h-full rounded-[1.5rem] bg-[var(--color-surface-base)] p-3 lg:p-4',
+                  capClass,
+                )}
+              >
                 {children}
               </section>
             </div>
