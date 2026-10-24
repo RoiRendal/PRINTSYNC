@@ -341,10 +341,27 @@ export default function POS() {
 
 
   /*
-   * The till fills the height the shell leaves it — it does not grow a scrollbar
-   * of its own. `min-h-0` is the load-bearing half: without it a flex child
-   * refuses to shrink below its content, and a 40-line cart would push the page
-   * taller instead of scrolling inside its own panel.
+   * The till fills the height the shell leaves it, UP TO A CEILING — it does not
+   * grow a scrollbar of its own. `min-h-0` is the load-bearing half: without it
+   * a flex child refuses to shrink below its content, and a 40-line cart would
+   * push the page taller instead of scrolling inside its own panel.
+   *
+   * The ceiling is `xl:max-h-[960px]`, and 960 is not an arbitrary number: the
+   * till's content is 1280 wide (the page limit), and 960 is that in 4:3 — the
+   * shape it already has on a 1080-tall window, where 1080 minus the header, the
+   * page toolbar and the bottom inset leaves exactly 960. So this binds only
+   * where the window is taller than the till has any business being, and
+   * nothing changes at 1080 or below.
+   *
+   * Above it the till stops growing and the rest of the page stays empty. That
+   * is deliberate. Without a ceiling the panels stretch to whatever the viewport
+   * is — a 1080-tall window at 60% zoom is a 3200x1800 CSS viewport, which gave
+   * two 1680px panels holding 1018px of tiles, i.e. the catalogue ran out of
+   * product 40% of the way down and the cart was a 1400px well with a sentence
+   * at the top of it. A till is a landscape surface; this keeps it one.
+   *
+   * `xl:` only. Below that the two panels stack, and THIS container is the thing
+   * that scrolls — a ceiling there would cut the stack off mid-panel.
    */
   return (
     <div className="flex h-full min-h-0 flex-col gap-5">
@@ -362,7 +379,7 @@ export default function POS() {
        * to the Orders page, where records belong, and with it went the state
        * that only it read.
        */}
-      <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto xl:grid xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:grid-rows-1 xl:overflow-hidden">
+      <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto xl:grid xl:max-h-[960px] xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:grid-rows-1 xl:overflow-hidden">
         {/*
           A first read of the catalogue that failed leaves the till with
           nothing to sell, so the catalog column says so and offers the retry —
