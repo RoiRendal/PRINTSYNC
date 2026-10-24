@@ -165,6 +165,85 @@ describe('OrdersPage — See Full Details opens the order\'s own address', () =>
 });
 
 /*
+ * A calendar chip is a way in, like a table row.
+ *
+ * The Boss's ask (2026-10-24): pressing a chip opens the order's production page.
+ * It covers three surfaces, because all three go through the same `onOpenEvent` —
+ * the chip in a cell, a row inside a busy day's list ("+N more"), and a chip on the
+ * undated rail.
+ *
+ * It used to open the quick-look dialog instead, after fetching the order, which
+ * put a second way in that stopped where the page starts, made the grid do a
+ * request per click, and gave the calendar a failure line of its own.
+ */
+describe('OrdersPage — a calendar chip opens the order\'s own page', () => {
+  /** Renders whatever the order route was handed, so its router state can be read. */
+  function OrderPageProbe() {
+    const location = useLocation();
+    return <p>the order page {JSON.stringify(location.state)}</p>;
+  }
+
+  /** One job as the window read projects it — only the columns a cell draws. */
+  const job = (id: string, customer: string) => ({
+    id,
+    customer,
+    status: 'In Production' as const,
+    dueDate: '2026-10-22',
+    date: '2026-10-01',
+    amount: 1200,
+    isCustom: true,
+    updatedAt: '2026-10-24T05:00:00.000Z',
+  });
+
+  function renderCalendarWith(events: Array<ReturnType<typeof job>>) {
+    vi.mocked(ordersApi.calendar).mockResolvedValue({
+      from: '2026-09-27',
+      to: '2026-11-07',
+      anchor: 'due',
+      events,
+      undated: { count: 0, events: [] },
+    });
+    render(
+      <MemoryRouter initialEntries={['/orders?layout=month&status=Pending']}>
+        <Routes>
+          <Route path="/orders" element={<OrdersPage />} />
+          <Route path="/orders/:orderId" element={<OrderPageProbe />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+  }
+
+  it('navigates to /orders/:id carrying the calendar URL', async () => {
+    renderCalendarWith([job('order-1', 'Acme Print Co')]);
+
+    fireEvent.click(await screen.findByText('Acme Print Co'));
+
+    // The grid's own URL travels with it, so "Back to Orders" returns to this grid.
+    expect(await screen.findByText(/the order page/)).toHaveTextContent(
+      '/orders?layout=month&status=Pending',
+    );
+  });
+
+  it('does the same from a busy day\'s list', async () => {
+    // Four on one day: the cell draws three and a "+1 more", so the fourth is only
+    // reachable through the dialog — which is why the Boss named it.
+    renderCalendarWith([
+      job('order-1', 'Acme Print Co'),
+      job('order-2', 'Bayan Press'),
+      job('order-3', 'Cebu Signs'),
+      job('order-4', 'Davao Tees'),
+    ]);
+
+    // The overflow link's accessible name is its aria-label, not the "+1 more" it
+    // draws — a screen reader is told what the button does, not what it saves.
+    fireEvent.click(await screen.findByRole('button', { name: /Show all 4 orders/ }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByText('Davao Tees'));
+
+    expect(await screen.findByText(/the order page/)).toHaveTextContent('layout=month');
+  });
+});
+
+/*
  * The archive flow, pinned at the page level.
  *
  * The square itself is covered in `OrdersTable.test.tsx`; what lives HERE is
