@@ -217,7 +217,6 @@ export default function Dashboard() {
         />
         <StockWatchCard
           items={summary.lowStockItems}
-          lowStock={summary.lowStock}
           totalStock={summary.totalStock}
           totalValue={summary.totalValue}
           currencySymbol={currencySymbol}

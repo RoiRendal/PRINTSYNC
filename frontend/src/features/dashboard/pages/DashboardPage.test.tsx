@@ -55,8 +55,8 @@ vi.mock('recharts', async (importOriginal) => {
 
 /**
  * A summary with one job of every shape the page has to draw: a late one with a
- * balance, an undated one already settled, and three low shelves with two more
- * behind them.
+ * balance, an undated one already settled, and three low shelves — one of them
+ * empty, so the card's out-of-stock treatment is on screen too.
  *
  * `intake14` ends on 2026-10-24, which is how the page learns the shop's today —
  * so `order-late` (due the 22nd) is exactly two days late.
@@ -72,7 +72,7 @@ const SUMMARY: OrdersSummary = {
     { status: 'Completed', count: 40 },
     { status: 'Delivered', count: 21 },
   ],
-  lowStock: 5,
+  lowStock: 3,
   totalStock: 148,
   totalValue: 52340.5,
   unpaidCount: 7,
@@ -108,7 +108,7 @@ const SUMMARY: OrdersSummary = {
     },
   ],
   lowStockItems: [
-    { id: 'item-1', name: 'Sublimation Paper A4', stock: 1, reorderLevel: 5, branchName: 'Balayan' },
+    { id: 'item-1', name: 'Sublimation Paper A4', stock: 0, reorderLevel: 5, branchName: 'Balayan' },
     { id: 'item-2', name: 'White Tee — Large', stock: 2, reorderLevel: 12, branchName: 'Balayan' },
     { id: 'item-3', name: 'Vinyl Roll — Gloss', stock: 4, reorderLevel: 10, branchName: 'Nasugbu' },
   ],
@@ -280,14 +280,20 @@ describe('DashboardPage — the Workspace', () => {
     expect(screen.getByText(/7 orders/)).toBeInTheDocument();
   });
 
-  it('names the shelves that are running out, and the ones behind them', async () => {
+  it('names every shelf that is running out, with nothing held back', async () => {
     setState({ summary: SUMMARY });
     await renderPage();
 
+    // All three, not the first few and a summary of the rest: the card scrolls
+    // instead, so there is no tail to hide behind a "+N more".
     expect(screen.getByText('Sublimation Paper A4')).toBeInTheDocument();
-    expect(screen.getByText('1 / 5')).toBeInTheDocument();
-    // Three named of five low: the rest are one link away.
-    expect(screen.getByRole('link', { name: '+2 more' })).toHaveAttribute('href', '/inventory?lowStock=1');
+    expect(screen.getByText('White Tee — Large')).toBeInTheDocument();
+    expect(screen.getByText('Vinyl Roll — Gloss')).toBeInTheDocument();
+    // An empty shelf reads 0 / reorder, and `stockFigureClass` paints it red —
+    // the one state that cannot be sold at all.
+    expect(screen.getByText('0 / 5')).toBeInTheDocument();
+    expect(screen.getByText('2 / 12')).toBeInTheDocument();
+    expect(screen.queryByText(/\+\d+ more/)).not.toBeInTheDocument();
   });
 
   it('keeps the two stock totals as a caption, not as tiles', async () => {
@@ -387,10 +393,9 @@ describe('DashboardPage — the Workspace', () => {
     // Both shops appear, from the payload's own `branchName`.
     expect(screen.getAllByText('Balayan').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Nasugbu').length).toBeGreaterThan(0);
-    // The stock card names its shop too, and stops linking to a list that has no
-    // branch column to tell the two shelves apart.
-    expect(screen.queryByRole('link', { name: /\+2 more/ })).not.toBeInTheDocument();
-    expect(screen.getByText(/2 more across both shops/)).toBeInTheDocument();
+    // The stock card names its shop on every row, and no longer summarises a tail
+    // it used to withhold — it draws the whole list in a fixed-height box.
+    expect(screen.queryByText(/\+\d+ more/)).not.toBeInTheDocument();
   });
 
   it('asks the server for the scope it is showing', async () => {
