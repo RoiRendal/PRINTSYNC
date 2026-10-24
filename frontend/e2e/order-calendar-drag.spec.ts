@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { login, skipReason } from './helpers';
+import { E2E_TIMEOUT, login, skipReason } from './helpers';
 
 /**
  * Moving a promise date by dragging it on the month grid.
@@ -36,6 +36,8 @@ import { login, skipReason } from './helpers';
  * It also caught a helper that had been broken since the login page was
  * relabelled — see `login()` in `helpers.ts`.
  */
+
+test.setTimeout(E2E_TIMEOUT);
 
 const reason = skipReason();
 test.skip(reason !== null, reason ?? '');
