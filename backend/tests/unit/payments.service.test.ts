@@ -448,7 +448,10 @@ describe('payments.service', () => {
       // service maps that to TRANSACTION_VOID_FAILED. There is no 404 here any
       // more — the pre-check that produced one is gone.
       const db = createFakeSupabase();
-      db.queueRpc('void_transaction', { data: null, error: { message: 'Transaction not found for this branch' } });
+      db.queueRpc('void_transaction', {
+        data: null,
+        error: { code: 'P0001', message: 'Transaction not found for this branch' },
+      });
 
       await assertAppError(
         () => voidTransaction(db.client, 'txn-1', 'actor-1', BRANCH),
@@ -456,6 +459,24 @@ describe('payments.service', () => {
         'TRANSACTION_VOID_FAILED',
         'Transaction not found for this branch',
       );
+    });
+
+    it('does NOT surface a Postgres fault on the void path either', async () => {
+      const db = createFakeSupabase();
+      db.queueRpc('void_transaction', {
+        data: null,
+        error: { code: '42P01', message: 'relation "public.sales_transaction" does not exist' },
+      });
+
+      const error = await assertAppError(
+        () => voidTransaction(db.client, 'txn-1', 'actor-1', BRANCH),
+        400,
+        'TRANSACTION_VOID_FAILED',
+      );
+
+      // A missing table is our problem, not the cashier's, and the message names
+      // the schema.
+      assert.equal(error.message.includes('sales_transaction'), false);
     });
 
     it('voids through the RPC and returns the refreshed transaction', async () => {
@@ -489,7 +510,8 @@ describe('payments.service', () => {
 
     it('maps a void failure to a 400 TRANSACTION_VOID_FAILED', async () => {
       const db = createFakeSupabase();
-      db.queueRpc('void_transaction', { data: null, error: { message: 'already voided' } });
+      // `P0001`: the RPC's own refusal, which is the sentence the counter needs.
+      db.queueRpc('void_transaction', { data: null, error: { code: 'P0001', message: 'already voided' } });
 
       await assertAppError(() => voidTransaction(db.client, 'txn-1', 'actor-1', BRANCH), 400, 'TRANSACTION_VOID_FAILED', 'already voided');
     });
