@@ -171,3 +171,138 @@ union all select 'inventory_items',    count(*) from public.inventory_items
 union all select 'orders',             count(*) from public.orders
 union all select 'sales_transactions', count(*) from public.sales_transactions
 order by table_name;
+
+
+-- ── 13. Does an order's total agree with its own lines? ──────────────────────
+--
+-- Gates the money-model change. READ-ONLY, and it must be run BEFORE any
+-- migration that makes the order total a derived figure.
+--
+-- ## The asymmetry this measures
+--
+-- `sales_transactions` carries a complete arithmetic model — `subtotal`,
+-- `discount`, `total`, each `numeric(12,2) not null` with a `>= 0` check.
+-- `orders` does not. It stores `amount` (written from the client's `p_amount` in
+-- all four order RPCs and never recomputed), `printing_cost` (derived
+-- server-side from the lines), and two inputs (`vat_rate`, `cart_discount`) —
+-- with nothing tying them together. No trigger, no check constraint.
+--
+-- So the header is half-derived and half-trusted. `printing_cost` proved what
+-- that costs: it was 0 on every write for five days (2026-10-18 → 10-23) and
+-- nothing noticed. An `amount` that disagreed with its lines would be just as
+-- invisible.
+--
+-- ## The identity, taken from `useCartTotals` (frontend), not invented
+--
+--     subtotal   = Σ(quantity × unit_price)
+--     discount   = LEAST(cart_discount + Σ(line_discount), subtotal)
+--     net        = (subtotal − discount) + Σ(printing_cost)
+--     amount     = net × (1 + vat_rate / 100)
+--
+-- ⚠ This restates `frontend/src/features/orders/hooks/useCartTotals.ts`, which is
+-- where the shop's arithmetic actually lives. **If that file changes, this must
+-- change with it** — an audit that recomputes a formula the till no longer uses
+-- reports failures that are not there, and the section gets ignored.
+--
+-- ⚠ **This has never been executed against the live project.** It was written
+-- without database access, so its first run is its test: if it errors, the SQL is
+-- wrong, not the data. That is why it is a `preflight` section rather than a
+-- migration — running it costs nothing and it cannot write.
+--
+-- ## What PASS means, and what it does not
+--
+-- PASS means the stored totals are already reproducible from their lines, so a
+-- migration that derives them cannot move a number. It does NOT prove the
+-- arithmetic is what the shop intends — only that it is consistent.
+--
+-- Orders with a NULL `vat_rate` predate the column (3 of 99 rows at the time of
+-- writing) and are counted separately, never as failures: there is no rate to
+-- reproduce them with, so their total cannot be checked either way.
+with per_order as (
+  select
+    o.id,
+    o.amount,
+    o.printing_cost,
+    o.vat_rate,
+    o.cart_discount,
+    coalesce(sum(i.quantity * i.unit_price), 0) as subtotal,
+    coalesce(sum(i.line_discount), 0)           as line_discounts,
+    coalesce(sum(i.printing_cost), 0)           as line_printing
+  from public.orders o
+  left join public.order_items i on i.order_id = o.id
+  group by o.id, o.amount, o.printing_cost, o.vat_rate, o.cart_discount
+),
+recomputed as (
+  select
+    per_order.*,
+    (
+      greatest(0, subtotal - least(coalesce(cart_discount, 0) + line_discounts, subtotal))
+      + line_printing
+    ) * (1 + coalesce(vat_rate, 0) / 100) as expected_amount
+  from per_order
+)
+select
+  count(*)                                                                    as orders_total,
+  count(*) filter (where vat_rate is null)                                    as pre_vat_column_uncheckable,
+  count(*) filter (where vat_rate is not null)                                as comparable,
+  count(*) filter (where vat_rate is not null and not printing_matches)       as header_printing_wrong,
+  count(*) filter (where vat_rate is not null and printing_matches and total_matches)     as total_matches,
+  count(*) filter (where vat_rate is not null and printing_matches and not total_matches) as total_differs,
+  round(max(abs(difference)) filter (where vat_rate is not null), 2)          as largest_difference,
+  case
+    when count(*) filter (where vat_rate is not null and not printing_matches) = 0
+     and count(*) filter (where vat_rate is not null and printing_matches and not total_matches) = 0
+    then 'PASS — every stored total is reproducible from its lines'
+    else 'FAIL — stored totals disagree with their lines; reconcile before deriving'
+  end as verdict
+from (
+  select
+    vat_rate,
+    amount - expected_amount                as difference,
+    abs(coalesce(printing_cost, 0) - line_printing) < 0.01 as printing_matches,
+    abs(amount - expected_amount) < 0.01                    as total_matches
+  from recomputed
+) audited;
+
+
+-- ── 13b. The rows behind a FAIL ──────────────────────────────────────────────
+-- Only meaningful when 13 says FAIL. `amount` is what the shop has been quoting;
+-- `expected` is what its own lines say. Neither is automatically right — that is
+-- the reconciliation, and it is a decision, not a query.
+with per_order as (
+  select
+    o.id,
+    o.reference,
+    o.status,
+    o.amount,
+    o.vat_rate,
+    o.cart_discount,
+    coalesce(sum(i.quantity * i.unit_price), 0) as subtotal,
+    coalesce(sum(i.line_discount), 0)           as line_discounts,
+    coalesce(sum(i.printing_cost), 0)           as line_printing
+  from public.orders o
+  left join public.order_items i on i.order_id = o.id
+  group by o.id, o.reference, o.status, o.amount, o.vat_rate, o.cart_discount
+),
+recomputed as (
+  select
+    per_order.*,
+    (
+      greatest(0, subtotal - least(coalesce(cart_discount, 0) + line_discounts, subtotal))
+      + line_printing
+    ) * (1 + coalesce(vat_rate, 0) / 100) as expected_amount
+  from per_order
+)
+select
+  id,
+  reference,
+  status,
+  amount,
+  round(expected_amount, 2)          as expected,
+  round(amount - expected_amount, 2) as difference
+from recomputed
+where vat_rate is not null
+  and abs(amount - expected_amount) >= 0.01
+order by abs(amount - expected_amount) desc;
+
+
