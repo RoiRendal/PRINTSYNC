@@ -7,6 +7,7 @@ import {
 import { afterEach, beforeEach, describe, it } from 'node:test';
 
 import {
+  readTokenVerificationDiagnostics,
   resetTokenVerificationCache,
   verifyAccessToken,
 } from '../../src/services/tokenVerification.js';
@@ -322,5 +323,81 @@ describe('verifyAccessToken — the fallback contract', () => {
      * is slower than never verifying locally in the first place.
      */
     assert.equal(fetchCalls, 1, 'a failed fetch must be remembered, not retried per request');
+  });
+});
+
+/**
+ * The one-time log lines.
+ *
+ * Whether local verification is working used to be invisible: both paths are
+ * safe, so a permanent silent fallback looked exactly like success, and the only
+ * evidence was a `debug` line while production runs at `info`. These tests pin
+ * the two signals that make it diagnosable — and, just as importantly, that they
+ * are emitted **once**, because a line per request would bury the log.
+ *
+ * The real log stream is captured rather than a mock, so this fails if the level
+ * changes, not only if the call disappears.
+ */
+describe('verifyAccessToken — diagnostics', () => {
+  /** Runs `run` with stdout/stderr captured, returning every line written. */
+  async function captureLogs(run: () => Promise<void>): Promise<string[]> {
+    const lines: string[] = [];
+    const originalOut = process.stdout.write;
+    const originalErr = process.stderr.write;
+    const capture = (chunk: unknown) => {
+      lines.push(String(chunk));
+      return true;
+    };
+    process.stdout.write = capture as typeof process.stdout.write;
+    process.stderr.write = capture as typeof process.stderr.write;
+    try {
+      await run();
+    } finally {
+      process.stdout.write = originalOut;
+      process.stderr.write = originalErr;
+    }
+    return lines;
+  }
+
+  const countMatching = (lines: string[], needle: string) =>
+    lines.filter((line) => line.includes(needle)).length;
+
+  it('announces a working local path once, not once per request', async () => {
+    const token = mintToken(validClaims(), es256);
+
+    const lines = await captureLogs(async () => {
+      for (let i = 0; i < 4; i += 1) {
+        await verifyAccessToken(token, { supabaseUrl: BASE_URL });
+      }
+    });
+
+    assert.equal(countMatching(lines, 'verified locally against the project JWKS'), 1);
+
+    const diagnostics = readTokenVerificationDiagnostics();
+    assert.equal(diagnostics.localVerifications, 4);
+    assert.equal(diagnostics.fallbacks, 0);
+    assert.equal(diagnostics.lastFallbackReason, null);
+  });
+
+  it('warns once, with a reason, when it has to fall back', async () => {
+    // `alg: none` — refused before any key work, so no JWKS request is made.
+    const header = base64url(JSON.stringify({ alg: 'none', typ: 'JWT' }));
+    const body = base64url(JSON.stringify(validClaims()));
+    const token = `${header}.${body}.`;
+
+    const lines = await captureLogs(async () => {
+      for (let i = 0; i < 3; i += 1) {
+        assert.equal(await verifyAccessToken(token, { supabaseUrl: BASE_URL }), null);
+      }
+    });
+
+    assert.equal(countMatching(lines, 'could not be verified locally'), 1);
+
+    const diagnostics = readTokenVerificationDiagnostics();
+    assert.equal(diagnostics.fallbacks, 3);
+    assert.equal(diagnostics.localVerifications, 0);
+    // The reason is a fixed token that identifies the branch, and never carries
+    // anything derived from the credential.
+    assert.equal(diagnostics.lastFallbackReason, 'unsupported-algorithm');
   });
 });
