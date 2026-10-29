@@ -12,16 +12,16 @@ import {
   SearchInput,
   Select,
   StatusLabel,
+  InventorySurfaceSwitch,
   ViewSelect,
 } from '../../../shared/components/ui';
-import type { ViewShape } from '../../../shared/components/ui';
+import type { InventorySurface, ViewShape } from '../../../shared/components/ui';
 import { TOOLBAR_ROW_CLASS, TOOLBAR_SEARCH_WIDTH_CLASS } from '../../../shared/lib/toolbar';
 import { thumbnailUrl } from '../../../shared/lib/thumbnail';
 import type { RowSelection } from '../../../shared/hooks/useRowSelection';
 import type { InventoryItem } from '../types';
 import { LOW_STOCK_FILTER_OPTIONS } from '../utils/lowStockFilter';
 import { stockFigureClass } from '../../../shared/lib/stockLevel';
-import { InventorySurfaceSwitch, type InventorySurface } from './InventorySurfaceSwitch';
 
 interface InventoryImageGridProps {
   items: InventoryItem[];

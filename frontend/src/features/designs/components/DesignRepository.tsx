@@ -14,11 +14,11 @@ import { TableSkeleton } from '../../../shared/components/feedback/TableSkeleton
 import { useUrlFilter } from '../../../shared/hooks/useUrlFilter';
 import { useRefocusOnChange } from '../../../shared/hooks/useRefocusOnChange';
 import { useRowSelection } from '../../../shared/hooks/useRowSelection';
-import { Button, Card, CardContent, CardHeader, Checkbox, DeleteConfirmModal, ImageGrid, ImageGridCard, Input, Label, Modal, Pagination, SearchInput, Skeleton, StatusLabel, SurfaceCard, ViewSelect, parseViewShape, Select } from '../../../shared/components/ui';
-import type { ViewShape } from '../../../shared/components/ui';
+import { Button, Card, CardContent, CardHeader, Checkbox, DeleteConfirmModal, ImageGrid, ImageGridCard, Input, InventorySurfaceSwitch, Label, Modal, Pagination, SearchInput, Skeleton, StatusLabel, SurfaceCard, ViewSelect, parseViewShape, Select } from '../../../shared/components/ui';
+import type { InventorySurface, ViewShape } from '../../../shared/components/ui';
 import { DesignTable } from './DesignTable';
 import { MONTH_NAMES, monthFromSelectValue, monthLabel } from '../../../shared/lib/months';
-import { InventorySurfaceSwitch, type InventorySurface } from '../../inventory/components/InventorySurfaceSwitch';
+
 
 const DESIGN_CATEGORIES = ['Logo', 'Abstract', 'Typography', 'Graphic', 'Pattern'];
 

@@ -18,6 +18,8 @@ export { ImageGrid, ImageGridCard } from './ImageGrid';
 export type { ImageGridCardProps } from './ImageGrid';
 export { Input, Select, Textarea } from './Input';
 export type { InputProps, SelectProps, TextareaProps } from './Input';
+export { InventorySurfaceSwitch } from './InventorySurfaceSwitch';
+export type { InventorySurface } from './InventorySurfaceSwitch';
 export { Label } from './Label';
 export type { LabelProps } from './Label';
 export { NumberField } from './NumberField';

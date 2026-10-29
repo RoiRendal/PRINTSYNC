@@ -1,8 +1,8 @@
-import { SegmentedControl } from '../../../shared/components/ui';
+import { SegmentedControl } from './SegmentedControl';
 
 /**
- * Which surface of the Inventory page is showing — the stock list or the
- * design repository.
+ * Which surface of the Inventory page is showing — the stock list or the design
+ * repository.
  *
  * The switch itself is the one the page used to draw in its own row above both
  * surfaces. It moved into each surface's toolbar — a row of its own, above the
@@ -11,12 +11,22 @@ import { SegmentedControl } from '../../../shared/components/ui';
  * Both surfaces carry it: whoever is looking at one always has the way to the
  * other.
  *
- * It lives beside the stock tables rather than in `shared/components/ui`
- * because it is the Inventory page's switch, not a generic control — the URL
- * param it drives (`surface`) is owned by `InventoryPage`. `DesignRepository`
- * imports it from here for the same reason the POS catalog imports
- * `stockFigureClass` from this feature: the surface state cross the page's
- * boundary, and one copy of the options is one thing to keep in step.
+ * ### Why this lives in `shared/components/ui`
+ *
+ * It used to live beside the stock tables, with a comment explaining that it was
+ * "the Inventory page's switch, not a generic control". That was true of the
+ * state it drives — `?surface=` is owned by `InventoryPage` — but not of the
+ * component: `DesignRepository` renders it too, so it had two owning features.
+ *
+ * The two features then imported each other: `InventoryPage` renders
+ * `DesignRepository`, and `DesignRepository` imported this file back out of
+ * `features/inventory`. Neither feature could be tested, extracted or deleted on
+ * its own. A control two features render is a shared control, which is the same
+ * rule the repository already applies to helpers ("a helper two features need
+ * goes in `shared/lib`") — applied here to a component.
+ *
+ * The *state* is still the page's: this takes `value` and `onChange` and knows
+ * nothing about the URL.
  */
 export type InventorySurface = 'inventory' | 'designs';
 
