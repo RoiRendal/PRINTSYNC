@@ -114,6 +114,70 @@ const inFlightFetches = new Map<string, Promise<KeySet | null>>();
  */
 const failedFetches = new Map<string, number>();
 
+/**
+ * What this module has done since boot, and why it last fell back.
+ *
+ * ### Why a counter rather than a log line per request
+ *
+ * Whether local verification is *working* used to be invisible. Both paths are
+ * safe, so a permanent silent fallback would look exactly like success: the app
+ * behaves normally, every request still works, and the only symptom is the
+ * network round trip this module exists to remove. The evidence was a `debug`
+ * line, and production runs at the default `info`.
+ *
+ * So the **first** outcome of each kind is logged, once, at a level that is on by
+ * default. Read together they are a diagnosis:
+ *
+ *   - an `info` line alone → local verification is working;
+ *   - a `warn` line alone → it has never worked, and `reason` says why;
+ *   - a `warn` then an `info` → one transient miss, then recovered.
+ *
+ * Counting rather than logging per request is the point: a per-request line would
+ * bury the log, which is the failure mode this is meant to avoid.
+ */
+interface VerificationDiagnostics {
+  localVerifications: number;
+  fallbacks: number;
+  lastFallbackReason: string | null;
+}
+
+const diagnostics: VerificationDiagnostics = {
+  localVerifications: 0,
+  fallbacks: 0,
+  lastFallbackReason: null,
+};
+
+/** Reads the counters. Exported for the tests, and useful for a future `/ready` detail. */
+export function readTokenVerificationDiagnostics(): Readonly<VerificationDiagnostics> {
+  return { ...diagnostics };
+}
+
+function recordLocalVerification(): void {
+  diagnostics.localVerifications += 1;
+  if (diagnostics.localVerifications === 1) {
+    logger.info('Access tokens are verified locally against the project JWKS', {
+      note: 'the per-request call to GoTrue is no longer made on this path',
+    });
+  }
+}
+
+function recordFallback(reason: string): void {
+  diagnostics.fallbacks += 1;
+  diagnostics.lastFallbackReason = reason;
+  if (diagnostics.fallbacks === 1) {
+    /*
+     * `warn`, not `error`: the request still succeeds through GoTrue, so nothing
+     * is broken. But it is worth knowing, because it means the saving is not
+     * happening — and if this line appears without a matching `info` line ever
+     * following it, local verification has never worked.
+     */
+    logger.warn('The first access token could not be verified locally; using GoTrue', {
+      reason,
+      note: 'requests still work; this only means the JWKS path did not prove the token',
+    });
+  }
+}
+
 export interface VerifiedAccessToken {
   /** The `sub` claim — the `auth.users.id`, which is the profile's primary key. */
   id: string;
@@ -279,71 +343,87 @@ async function resolveKey(baseUrl: string, alg: string, kid: string | null): Pro
   return pick(await fetchKeySet(baseUrl));
 }
 
+/**
+ * The result of one verification attempt.
+ *
+ * A reason is carried on failure so the one-time log line can say *why* local
+ * verification is not working. The strings are fixed and contain nothing derived
+ * from the token — they are safe to log and to put in a health detail.
+ */
+type VerificationOutcome = { identity: VerifiedAccessToken } | { reason: string };
+
 /** Validates the claims that make a signed token an *acceptable* one. */
 function claimsToIdentity(
   claims: Record<string, unknown>,
   baseUrl: string,
-): VerifiedAccessToken | null {
+): VerificationOutcome {
   const subject = claims.sub;
-  if (typeof subject !== 'string' || subject.length === 0) return null;
+  if (typeof subject !== 'string' || subject.length === 0) return { reason: 'missing-subject' };
 
   const nowSeconds = Math.floor(Date.now() / 1000);
 
   const expiry = claims.exp;
-  if (typeof expiry !== 'number' || !Number.isFinite(expiry)) return null;
-  if (expiry + CLOCK_SKEW_SECONDS <= nowSeconds) return null;
+  if (typeof expiry !== 'number' || !Number.isFinite(expiry)) return { reason: 'missing-expiry' };
+  if (expiry + CLOCK_SKEW_SECONDS <= nowSeconds) return { reason: 'expired' };
 
   const notBefore = claims.nbf;
   if (notBefore !== undefined) {
-    if (typeof notBefore !== 'number' || !Number.isFinite(notBefore)) return null;
-    if (notBefore - CLOCK_SKEW_SECONDS > nowSeconds) return null;
+    if (typeof notBefore !== 'number' || !Number.isFinite(notBefore)) {
+      return { reason: 'unreadable-not-before' };
+    }
+    if (notBefore - CLOCK_SKEW_SECONDS > nowSeconds) return { reason: 'not-yet-valid' };
   }
 
   // `aud` is a string on a Supabase token, but the JWT spec allows an array and a
   // future version could emit one.
   const audience = claims.aud;
   const audiences = Array.isArray(audience) ? audience : [audience];
-  if (!audiences.includes(EXPECTED_AUDIENCE)) return null;
+  if (!audiences.includes(EXPECTED_AUDIENCE)) return { reason: 'wrong-audience' };
 
   // The issuer must be THIS project's. Without it, a token minted for another
   // Supabase project that happened to publish the same key would be accepted.
   const issuer = claims.iss;
-  if (typeof issuer !== 'string' || issuer !== `${baseUrl}/auth/v1`) return null;
+  if (typeof issuer !== 'string' || issuer !== `${baseUrl}/auth/v1`) {
+    return { reason: 'wrong-issuer' };
+  }
 
   const email = typeof claims.email === 'string' ? claims.email : undefined;
-  return { id: subject, email };
+  return { identity: { id: subject, email } };
 }
 
 /**
- * Verifies an access token against the project's published keys.
+ * One attempt, with the reason for a failure rather than a bare `null`.
  *
- * @returns the identity the token proves, or `null` when it could not be proven
- *          locally — in which case the caller must ask GoTrue. **Never** throws.
+ * Every `return` here is a reason string. The public wrapper turns that into the
+ * single log line that makes this module's state visible; keeping the reasons
+ * inside means the diagnosis cannot drift from the code that produced it.
  */
-export async function verifyAccessToken(
+async function attemptVerification(
   token: string,
   options?: VerifyOptions,
-): Promise<VerifiedAccessToken | null> {
+): Promise<VerificationOutcome> {
   const baseUrl = resolveBaseUrl(options);
-  if (!baseUrl) return null;
+  if (!baseUrl) return { reason: 'no-project-url' };
 
   try {
     const segments = token.split('.');
-    if (segments.length !== 3) return null;
+    if (segments.length !== 3) return { reason: 'malformed-token' };
 
     const [encodedHeader, encodedPayload, encodedSignature] = segments as [string, string, string];
     const header = decodeSegment(encodedHeader);
-    if (!header) return null;
+    if (!header) return { reason: 'unreadable-header' };
 
     const alg = header.alg;
     // Checked before any key work: `none` is an unsigned token, and treating an
     // unexpected algorithm as "try the keys anyway" is how a `none` bypass gets
     // written.
-    if (typeof alg !== 'string' || !ALLOWED_ALGORITHMS.has(alg)) return null;
+    if (typeof alg !== 'string' || !ALLOWED_ALGORITHMS.has(alg)) {
+      return { reason: 'unsupported-algorithm' };
+    }
 
     const kid = typeof header.kid === 'string' ? header.kid : null;
     const key = await resolveKey(baseUrl, alg, kid);
-    if (!key) return null;
+    if (!key) return { reason: 'no-matching-key' };
 
     const signingInput = Buffer.from(`${encodedHeader}.${encodedPayload}`, 'utf8');
     const signature = Buffer.from(encodedSignature, 'base64url');
@@ -359,29 +439,60 @@ export async function verifyAccessToken(
         ? verifySignature('sha256', signingInput, { key, dsaEncoding: 'ieee-p1363' }, signature)
         : verifySignature('sha256', signingInput, key, signature);
 
-    if (!valid) return null;
+    if (!valid) return { reason: 'signature-invalid' };
 
     const claims = decodeSegment(encodedPayload);
-    if (!claims) return null;
+    if (!claims) return { reason: 'unreadable-claims' };
     return claimsToIdentity(claims, baseUrl);
   } catch (error) {
+    // The reason carries no token content — only the error's own message, which
+    // is about the crypto call, not the credential.
     logger.debug(
       { message: error instanceof Error ? error.message : String(error) },
-      'Access token could not be verified locally; falling back to GoTrue',
+      'Access token verification threw',
     );
-    return null;
+    return { reason: 'verification-threw' };
   }
 }
 
 /**
- * Drops every cached key set.
+ * Verifies an access token against the project's published keys.
+ *
+ * @returns the identity the token proves, or `null` when it could not be proven
+ *          locally — in which case the caller must ask GoTrue. **Never** throws.
+ *
+ * The first outcome of each kind is logged once (see `VerificationDiagnostics`),
+ * so "is this actually working?" has an answer in the logs instead of being
+ * invisible.
+ */
+export async function verifyAccessToken(
+  token: string,
+  options?: VerifyOptions,
+): Promise<VerifiedAccessToken | null> {
+  const outcome = await attemptVerification(token, options);
+
+  if ('identity' in outcome) {
+    recordLocalVerification();
+    return outcome.identity;
+  }
+
+  recordFallback(outcome.reason);
+  return null;
+}
+
+/**
+ * Drops every cached key set **and the diagnostics counters**.
  *
  * Tests only. The cache is process-wide and keyed by base URL, so a suite that
  * serves two different JWKS bodies from one URL would otherwise see the first one
- * for ten minutes.
+ * for ten minutes — and a suite that asserts the one-time logging would otherwise
+ * only pass on its first test.
  */
 export function resetTokenVerificationCache(): void {
   keySets.clear();
   inFlightFetches.clear();
   failedFetches.clear();
+  diagnostics.localVerifications = 0;
+  diagnostics.fallbacks = 0;
+  diagnostics.lastFallbackReason = null;
 }
