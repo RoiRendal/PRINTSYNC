@@ -264,6 +264,11 @@ function normalizeRange(range: AnalyticsRange, timeZone: string): AnalyticsRange
  * in the same zone. Two different branches in two zones would each expand their own
  * range correctly; the combined view has no zone of its own, so `getShopTimeZone`
  * falls back to the oldest settings row (Balayan's), matching the RPC.
+ *
+ * ⚠ **`salesByDay` has a second implementation in this file** — `getSalesTimeline`,
+ * which draws the chart beneath this tile. Read the block on that function before
+ * changing either: it lists the three rules the two must share, and why they were
+ * not consolidated into one.
  */
 export async function getAnalyticsSummary(
   supabase: SupabaseClient,
@@ -418,6 +423,48 @@ function isoWeek(year: number, month: number, day: number): number {
   return Math.ceil(((d.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7);
 }
 
+/**
+ * ⚠ **This is one of TWO implementations of revenue-by-day. The other is SQL.**
+ *
+ * `get_analytics_summary` (`supabase/schema-functions.sql`, last defined in
+ * `20261021000100_analytics_revenue_order_payments.sql`) computes `salesByDay`
+ * over the same rows, and the analytics page renders **both** on one screen: the
+ * revenue tile comes from that function, the chart below it comes from this
+ * function. Two implementations of one money figure, side by side.
+ *
+ * They agree today. Nothing in the unit suite can prove that — the SQL runs in
+ * the database — so the agreement is held by the three rules below, and any change
+ * to either side has to keep all three:
+ *
+ *   1. **Revenue is BOTH money sources.** Completed `sales_transactions.total`
+ *      plus `order_payments.amount`. Counting only walk-in receipts is the bug the
+ *      Boss reported: a ₱862.40 custom order with ₱200 recorded moved no figure.
+ *   2. **`transactionCount` counts money events, not sales.** A custom-job payment
+ *      is one event on the day it was received, so it increments the count — in
+ *      both implementations. If one side counted only sales, a day's tooltip would
+ *      disagree with the tile.
+ *   3. **A day is a shop-local calendar day.** `created_at at time zone <the
+ *      branch's zone>` in SQL; `bucketKey`/`shopDateParts` here. UTC days split a
+ *      Manila morning shift across two points.
+ *
+ * ### Why the duplication was not removed
+ *
+ * The obvious fix is for this function to read `salesByDay` and re-bucket it,
+ * leaving one implementation. It was deliberately not done, and the reason is
+ * worth knowing before someone does it:
+ *
+ * the SQL is the **primary** implementation (it drives the tile) and has no unit
+ * test at all, while this JavaScript is the only implementation the unit suite can
+ * reach — the tests below pin both money sources and the payment's own day, which
+ * is exactly the behaviour of a reported bug. Delegating to SQL would delete the
+ * only tested implementation and leave the untested one, with the acceptance suite
+ * asserting nothing beyond `typeof revenue === 'number'`.
+ *
+ * So the guard was kept and the duplication documented instead. If this is ever
+ * consolidated, **the invariants above must move into an integration test against
+ * a real database in the same change** — otherwise the money semantics become
+ * untested, which is a worse trade than the duplication.
+ */
 export async function getSalesTimeline(
   supabase: SupabaseClient,
   range: AnalyticsRange,
