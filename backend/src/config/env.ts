@@ -60,6 +60,27 @@ const envSchema = z.object({
    * applies. Blank entries are dropped rather than treated as model names.
    */
   GEMINI_MODELS: z.string().optional(),
+  /**
+   * The commit this process was built from, injected by the hosting platform.
+   *
+   * ### Why the API needs to know its own build
+   *
+   * "Is the new code live?" was, until this existed, answerable only by looking at
+   * the Render dashboard or by finding a behaviour that had changed. The frontend
+   * bundle's hash proves a deploy when the frontend changed — but a backend-only
+   * change leaves that hash byte-identical, so it proves nothing. That gap cost a
+   * verification twice on 2026-10-29.
+   *
+   * `/api/v1/health` reports it, so one `curl` answers the question for any
+   * deploy. Render sets `RENDER_GIT_COMMIT` automatically for Docker services; the
+   * value is public information anyway (the repository is public), and a commit
+   * hash reveals nothing about the running system.
+   *
+   * Optional because local development and the test suite have no platform to
+   * inject it. Absent is reported as `null`, never as a placeholder — a made-up
+   * build id would be worse than none.
+   */
+  RENDER_GIT_COMMIT: z.string().min(1).optional(),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);
