@@ -1,7 +1,7 @@
-import type { SupabaseClient, User } from '@supabase/supabase-js';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { AppError } from '../shared/errors.js';
 import { logger } from '../shared/logger.js';
-import type { AuthenticatedRequestContext } from '../types/auth.js';
+import type { AuthenticatedRequestContext, AuthenticatedUser } from '../types/auth.js';
 
 interface CachedAuthContext {
   context: AuthenticatedRequestContext;
@@ -17,7 +17,7 @@ export function invalidateAuthCache(userId: string): void {
 
 export async function loadAuthContext(
   supabase: SupabaseClient,
-  user: User,
+  user: AuthenticatedUser,
 ): Promise<AuthenticatedRequestContext> {
   const cached = authCache.get(user.id);
   if (cached && cached.expiresAt > Date.now()) {
