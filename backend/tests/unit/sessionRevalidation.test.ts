@@ -8,6 +8,7 @@ import {
 } from '../../src/services/sessionRevalidation.js';
 import { createFakeSupabase } from './helpers/fakeSupabase.js';
 import { withAuthAdmin } from './helpers/fakeAuthAdmin.js';
+import { captureLogs, countMatching } from './helpers/captureLogs.js';
 
 /**
  * Periodic re-confirmation of a locally-verified session.
@@ -160,5 +161,49 @@ describe('recheckSession', () => {
     await recheckSession(db.client, OTHER_TOKEN);
 
     assert.equal(auth.callsFor('getUser').length, 2);
+  });
+});
+
+/**
+ * The one line that says the loop is running.
+ *
+ * The other two signals fire only when something goes wrong, which left the
+ * healthy state **silent** — indistinguishable from "this module is never called".
+ * That distinction matters: never being called is exactly the bug this module
+ * exists to prevent, because the revocation window would quietly go back to an
+ * hour and nothing would say so.
+ */
+describe('recheckSession — the positive signal', () => {
+  it('announces the first confirmation once, not once per session per window', async () => {
+    const db = createFakeSupabase();
+    const auth = withAuthAdmin(db);
+    auth.on('getUser', { data: { user: { id: 'user-1' } }, error: null });
+
+    const lines = await captureLogs(async () => {
+      await recheckSession(db.client, TOKEN);
+      advance(SESSION_RECHECK_INTERVAL_MS);
+      await recheckSession(db.client, TOKEN);
+      await recheckSession(db.client, OTHER_TOKEN);
+    });
+
+    assert.equal(countMatching(lines, 're-confirmed with GoTrue'), 1);
+  });
+
+  it('says nothing when the session was never confirmed', async () => {
+    const db = createFakeSupabase();
+    const auth = withAuthAdmin(db);
+    auth.on('getUser', { data: { user: null }, error: { status: 401 } });
+
+    const lines = await captureLogs(async () => {
+      await recheckSession(db.client, TOKEN);
+    });
+
+    /*
+     * Asserted in both directions, so the test cannot pass by capturing nothing:
+     * the refusal line is there, and the "it works" line is not. The second half
+     * only means something if the first holds.
+     */
+    assert.equal(countMatching(lines, 'refused as no longer valid'), 1);
+    assert.equal(countMatching(lines, 're-confirmed with GoTrue'), 0);
   });
 });

@@ -59,6 +59,7 @@ const lastCheckedAt = new Map<string, number>();
 
 let reportedUnreachable = false;
 let reportedRevoked = false;
+let reportedConfirmed = false;
 
 /**
  * - `skipped` — confirmed recently; no call was made.
@@ -96,6 +97,32 @@ function prune(now: number): void {
   }
 }
 
+/**
+ * Announces the first successful re-confirmation, once.
+ *
+ * ### Why a healthy path needs a log line at all
+ *
+ * The other two signals fire only when something goes wrong. That made the
+ * healthy state **silent**, which is indistinguishable from "this module is never
+ * called" — and never being called is precisely the bug this module exists to
+ * prevent, because the revocation window would silently go back to an hour.
+ *
+ * So the first `confirmed` says the loop is running. Read together with the other
+ * two, the three lines cover every state:
+ *
+ *   - `confirmed` alone              → re-checking works;
+ *   - `unreachable` without it       → GoTrue has never answered;
+ *   - `revoked`                      → it works, and it caught a real sign-out.
+ */
+function reportConfirmed(): void {
+  if (reportedConfirmed) return;
+  reportedConfirmed = true;
+  logger.info('Sessions are being re-confirmed with GoTrue', {
+    intervalMs: SESSION_RECHECK_INTERVAL_MS,
+    note: 'a forced sign-out takes effect within this window instead of waiting for the token to expire',
+  });
+}
+
 function reportUnreachable(error: unknown): void {
   if (reportedUnreachable) return;
   reportedUnreachable = true;
@@ -130,6 +157,7 @@ export async function recheckSession(
     if (!error && data.user) {
       lastCheckedAt.set(key, Date.now());
       prune(Date.now());
+      reportConfirmed();
       return 'confirmed';
     }
 
@@ -172,4 +200,5 @@ export function resetSessionRevalidation(): void {
   lastCheckedAt.clear();
   reportedUnreachable = false;
   reportedRevoked = false;
+  reportedConfirmed = false;
 }

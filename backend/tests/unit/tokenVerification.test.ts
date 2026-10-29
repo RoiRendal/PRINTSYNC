@@ -11,6 +11,7 @@ import {
   resetTokenVerificationCache,
   verifyAccessToken,
 } from '../../src/services/tokenVerification.js';
+import { captureLogs, countMatching } from './helpers/captureLogs.js';
 
 /**
  * Local access-token verification.
@@ -339,29 +340,6 @@ describe('verifyAccessToken — the fallback contract', () => {
  * changes, not only if the call disappears.
  */
 describe('verifyAccessToken — diagnostics', () => {
-  /** Runs `run` with stdout/stderr captured, returning every line written. */
-  async function captureLogs(run: () => Promise<void>): Promise<string[]> {
-    const lines: string[] = [];
-    const originalOut = process.stdout.write;
-    const originalErr = process.stderr.write;
-    const capture = (chunk: unknown) => {
-      lines.push(String(chunk));
-      return true;
-    };
-    process.stdout.write = capture as typeof process.stdout.write;
-    process.stderr.write = capture as typeof process.stderr.write;
-    try {
-      await run();
-    } finally {
-      process.stdout.write = originalOut;
-      process.stderr.write = originalErr;
-    }
-    return lines;
-  }
-
-  const countMatching = (lines: string[], needle: string) =>
-    lines.filter((line) => line.includes(needle)).length;
-
   it('announces a working local path once, not once per request', async () => {
     const token = mintToken(validClaims(), es256);
 
