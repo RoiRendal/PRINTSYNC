@@ -54,6 +54,18 @@ export class FakeAuthAdmin {
     return this;
   }
 
+  /**
+   * `supabase.auth.getUser(token)` — the non-admin half of the auth surface.
+   *
+   * It sits directly on `auth`, not under `admin`, and that is the call
+   * `sessionRevalidation` makes: the admin methods answer "what can I do to this
+   * account", while this one answers "is this session still valid", which is a
+   * different question and the one that closes the revocation window.
+   */
+  getUser(token: string): Promise<FakeAuthResult> {
+    return this.resolve('getUser', [token]);
+  }
+
   /** The surface `supabase.auth.admin` exposes to the services under test. */
   readonly admin = {
     createUser: (attributes: unknown) => this.resolve('createUser', [attributes]),
