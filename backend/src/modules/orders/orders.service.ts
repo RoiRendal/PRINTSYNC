@@ -11,6 +11,7 @@ import type {
   PrintType,
 } from '@printsync/shared-types';
 import { AppError } from '../../shared/errors.js';
+import { databaseFailureMessage } from '../../shared/databaseErrors.js';
 import { loadInChunks } from '../../shared/chunkedQuery.js';
 import { logger } from '../../shared/logger.js';
 import { calculateRange, createPaginatedResponse, fetchAllPages } from '../../shared/pagination.js';
@@ -964,7 +965,20 @@ export async function createOrder(supabase: SupabaseClient, input: OrderInput, a
     // row too. Required by the RPC as of 20261002000400.
     ...auditRpcArguments(branchId),
   });
-  if (error || !data) throw new AppError(400, 'ORDER_CREATE_FAILED', error?.message ?? 'The order could not be created.');
+  if (error || !data) {
+    /*
+     * The RPC's own refusals ("Not enough stock for …") reach the caller; a
+     * Postgres fault is logged and answered with a sentence. See
+     * `shared/databaseErrors.ts` for why those two must not be treated alike —
+     * this used to pass `error.message` straight through, which put column and
+     * constraint names on the till's screen.
+     */
+    throw new AppError(
+      400,
+      'ORDER_CREATE_FAILED',
+      databaseFailureMessage(error, 'The order could not be created. Please try again.', 'create_order_with_items'),
+    );
+  }
   return getOrder(supabase, String((data as Record<string, unknown>).id), branchId);
 }
 
@@ -985,8 +999,12 @@ function isOrderConflictDetails(value: unknown): value is OrderConflictDetails {
  * succeeded a moment earlier — so it is a 409, and it carries the version the
  * caller was working from so the UI can say what happened.
  */
-function mapUpdateFailure(error: { message?: string; details?: string | null } | null): AppError {
-  const message = error?.message ?? 'The order could not be updated.';
+function mapUpdateFailure(error: { code?: string | null; message?: string | null; details?: string | null } | null): AppError {
+  const message = databaseFailureMessage(
+    error,
+    'The order could not be updated. Please try again.',
+    'replace_order_with_items',
+  );
 
   if (typeof error?.details === 'string' && error.details.length > 0) {
     try {
@@ -1069,6 +1087,50 @@ export async function updateOrder(
    * used only to scope the read that loads the current values and the stock the
    * line-item path reserves.
    */
+  /*
+   * The priced cart travels together.
+   *
+   * ### What this closes
+   *
+   * `amount`, `vatRate` and `cartDiscount` describe what the CART was charged.
+   * They are not properties of an order that can be set on their own — they are
+   * the arithmetic of its lines plus whatever the cashier typed on top. Two
+   * defects lived in the gap between that and the two update paths:
+   *
+   *   1. **`vatRate` and `cartDiscount` were silently dropped.** `updateSchema` is
+   *      `orderSchema.partial()`, so it accepts them; the route forwards them; but
+   *      the plain path below builds its `updates` from a fixed list that never
+   *      included `vat_rate` or `cart_discount`. A `PATCH { vatRate }` answered
+   *      **200 with the field unchanged** — the worst kind of failure, because the
+   *      caller is told it worked.
+   *   2. **`amount` could be set independently of the lines**, leaving the
+   *      authoritative total disagreeing with the items it was supposed to be the
+   *      total OF. `printing_cost` is already derived by the RPC and cannot drift
+   *      this way; `amount` could.
+   *
+   * The fix is one rule rather than two patches, because they are one mistake:
+   * a price is not editable without the thing being priced. A caller that sends
+   * any of the three must send `lineItems`, which routes the whole write through
+   * `replace_order_with_items` — where the figures and the lines are written in
+   * one transaction.
+   *
+   * ### What it deliberately does not do
+   *
+   * It does not start storing `vat_rate` on the plain path. Storing a rate while
+   * leaving the lines untouched would make defect 1 quieter rather than fixing it:
+   * the order would then carry a rate its total was never computed at. Refusing is
+   * the honest answer, and it is a 400 with a sentence instead of a silent 200.
+   */
+  const touchesPricedCart =
+    input.amount !== undefined || input.vatRate !== undefined || input.cartDiscount !== undefined;
+  if (input.lineItems === undefined && touchesPricedCart) {
+    throw new AppError(
+      400,
+      'ORDER_PRICE_REQUIRES_ITEMS',
+      "An order's total, VAT rate and cart discount are set by the items it is priced from. Send the line items with them.",
+    );
+  }
+
   if (input.lineItems !== undefined) {
     const existing = await getOrder(supabase, id, branchId);
     /*
@@ -1120,6 +1182,10 @@ export async function updateOrder(
   if (input.dueDate !== undefined) updates.due_date = input.dueDate ?? null;
   // No printing_cost here: the figure is derived from the order's lines by the
   // RPC, so the only way to change it is the line-item path, which rewrites them.
+  //
+  // No vat_rate / cart_discount either, and not because they are forgotten — a
+  // request carrying either one without `lineItems` is refused above. Writing a
+  // rate here would attach a rate the total was never computed at.
 
   /*
    * A **SCHEDULING** edit, and it is deliberately not a content edit.
@@ -1164,7 +1230,16 @@ export async function updateOrder(
     .eq('updated_at', expectedUpdatedAt);
   if (editsContent) swap = swap.eq('status', EDITABLE_STATUS);
   const { data, error } = await swap.select(orderSelect).maybeSingle();
-  if (error) throw new AppError(400, 'ORDER_UPDATE_FAILED', error.message);
+  if (error) {
+    // A plain PostgREST update, so there is no plpgsql refusal to surface here —
+    // anything that arrives is a fault on this side, and its message names a
+    // column or a constraint.
+    throw new AppError(
+      400,
+      'ORDER_UPDATE_FAILED',
+      databaseFailureMessage(error, 'The order could not be updated. Please try again.', 'update orders'),
+    );
+  }
 
   if (!data) {
     /*
@@ -1225,7 +1300,19 @@ export async function deleteOrder(supabase: SupabaseClient, id: string, actorId:
     // and the audit row is the only remaining evidence that it existed.
     ...auditRpcArguments(branchId),
   });
-  if (error) throw new AppError(404, 'ORDER_DELETE_FAILED', error.message || 'The order could not be deleted.');
+  if (error) {
+    /*
+     * Still a 404: the RPC's own refusal for an unknown or another branch's id is
+     * `Order not found`, and that is the ordinary case this path handles. An
+     * internal fault is indistinguishable to the caller by design — it is logged
+     * with the request id instead.
+     */
+    throw new AppError(
+      404,
+      'ORDER_DELETE_FAILED',
+      databaseFailureMessage(error, 'The order could not be deleted. Please try again.', 'delete_order_with_items'),
+    );
+  }
 }
 
 /**

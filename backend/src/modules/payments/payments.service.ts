@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { InsufficientStockDetails, PaginationParams, PaginatedResponse } from '@printsync/shared-types';
 import { AppError } from '../../shared/errors.js';
+import { databaseFailureMessage } from '../../shared/databaseErrors.js';
 import { loadInChunks } from '../../shared/chunkedQuery.js';
 import { calculateRange, createPaginatedResponse, fetchAllPages } from '../../shared/pagination.js';
 import { getShopTimeZone, toShopDateKey, type ShopDayWindow } from '../../shared/shopClock.js';
@@ -327,7 +328,15 @@ export async function voidTransaction(supabase: SupabaseClient, id: string, acto
     // row, so one value serves both and is supplied once.
     ...auditRpcArguments(branchId),
   });
-  if (error || !data) throw new AppError(400, 'TRANSACTION_VOID_FAILED', error?.message ?? 'The transaction could not be voided.');
+  if (error || !data) {
+    // Same split as the order writes: the RPC's own refusal is shown, a Postgres
+    // fault is logged and answered with a sentence. See `shared/databaseErrors.ts`.
+    throw new AppError(
+      400,
+      'TRANSACTION_VOID_FAILED',
+      databaseFailureMessage(error, 'The transaction could not be voided. Please try again.', 'void_transaction'),
+    );
+  }
   return getTransaction(supabase, String((data as Record<string, unknown>).id), branchId);
 }
 

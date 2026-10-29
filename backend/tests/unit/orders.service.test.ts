@@ -497,9 +497,11 @@ describe('orders.service', () => {
       assert.equal(rpcPayload.p_audit_user_agent, null);
     });
 
-    it('surfaces the database error message when creation fails', async () => {
+    it("surfaces the RPC's own refusal when creation fails", async () => {
       const db = createFakeSupabase();
-      db.queueRpc('create_order_with_items', { data: null, error: { message: 'insufficient stock' } });
+      // `P0001` is what `raise exception` produces — a sentence written for this
+      // moment, which is the only explanation the caller can act on.
+      db.queueRpc('create_order_with_items', { data: null, error: { code: 'P0001', message: 'insufficient stock' } });
 
       await assertAppError(
         () =>
@@ -514,10 +516,154 @@ describe('orders.service', () => {
         'insufficient stock',
       );
     });
+
+    it('does NOT surface a Postgres fault, which names columns and constraints', async () => {
+      const db = createFakeSupabase();
+      /*
+       * The exact shape of the defect TRAPS.md records: a migration spliced a value
+       * one slot early and the running till reported a type mismatch. That message
+       * is the database describing itself, and it must reach the log, not the
+       * counter.
+       */
+      db.queueRpc('create_order_with_items', {
+        data: null,
+        error: { code: '22P02', message: 'column "branch_id" is of type uuid, but expression is of type numeric' },
+      });
+
+      const error = await assertAppError(
+        () =>
+          createOrder(
+            db.client,
+            { customer: 'Acme', lineItems: [{ name: 'Banner', quantity: 1, unitPrice: 1, lineDiscount: 0 }], amount: 1 },
+            'actor-1',
+            BRANCH,
+          ),
+        400,
+        'ORDER_CREATE_FAILED',
+      );
+
+      assert.equal(error.message.includes('branch_id'), false);
+      assert.ok(error.message.length > 0, 'the caller still gets a sentence');
+    });
   });
 
   describe('updateOrder', () => {
     const version = ORDER_ROW.updated_at;
+
+    /*
+     * The priced cart travels together.
+     *
+     * `amount`, `vatRate` and `cartDiscount` are the arithmetic of an order's
+     * lines, not properties of the order that can be set on their own. Two defects
+     * lived in the gap between that and the two update paths: `vatRate` and
+     * `cartDiscount` were accepted by the schema, forwarded by the route, and then
+     * **silently dropped** by the plain path's fixed `updates` list — a `PATCH`
+     * that answered 200 with the field unchanged — and `amount` could be written
+     * with no lines to be the total of.
+     *
+     * The rule that closes both is one rule: send any of the three, and you must
+     * send the items they were priced from.
+     */
+    describe('the priced cart', () => {
+      const refusal = 'ORDER_PRICE_REQUIRES_ITEMS';
+
+      it('refuses a VAT rate without the line items', async () => {
+        const db = createFakeSupabase();
+
+        await assertAppError(
+          () => updateOrder(db.client, 'order-1', { vatRate: 12 }, 'actor-1', version, BRANCH),
+          400,
+          refusal,
+        );
+      });
+
+      it('refuses a total without the line items', async () => {
+        const db = createFakeSupabase();
+
+        await assertAppError(
+          () => updateOrder(db.client, 'order-1', { amount: 9_999 }, 'actor-1', version, BRANCH),
+          400,
+          refusal,
+        );
+      });
+
+      it('refuses a cart discount without the line items', async () => {
+        const db = createFakeSupabase();
+
+        await assertAppError(
+          () => updateOrder(db.client, 'order-1', { cartDiscount: 50 }, 'actor-1', version, BRANCH),
+          400,
+          refusal,
+        );
+      });
+
+      it('refuses before reading anything, so a rejected price writes nothing', async () => {
+        const db = createFakeSupabase();
+
+        await assertAppError(
+          () => updateOrder(db.client, 'order-1', { amount: 1 }, 'actor-1', version, BRANCH),
+          400,
+          refusal,
+        );
+
+        // Not even the existing-order read happens: the request is wrong on its
+        // face, and a round trip to discover that would be a round trip wasted.
+        assert.equal(db.calls.length, 0);
+      });
+
+      it('writes the priced fields when the lines come with them', async () => {
+        const db = createFakeSupabase();
+        queueOrderSingle(db);
+        queueShopTimeZone(db);
+        db.queueRpc('replace_order_with_items', { data: { id: 'order-1' } });
+        queueOrderSingle(db);
+
+        await updateOrder(
+          db.client,
+          'order-1',
+          {
+            lineItems: [{ name: 'Jersey', quantity: 1, unitPrice: 500, lineDiscount: 0 }],
+            amount: 540,
+            vatRate: 8,
+            cartDiscount: 0,
+          },
+          'actor-1',
+          version,
+          BRANCH,
+        );
+
+        const rpcPayload = db.lastCall('replace_order_with_items')?.payload as Record<string, unknown>;
+        // A stored `0` discount is a real value, so it must survive as 0 rather
+        // than being coalesced away to null.
+        assert.equal(rpcPayload.p_vat_rate, 8);
+        assert.equal(rpcPayload.p_cart_discount, 0);
+        assert.equal(rpcPayload.p_amount, 540);
+      });
+
+      it('still moves a promise date on its own — the calendar depends on it', async () => {
+        const db = createFakeSupabase();
+        db.queueTable('orders', { data: { ...ORDER_ROW, due_date: '2026-10-30' }, error: null });
+        queueOrderSingle(db, { ...ORDER_ROW, due_date: '2026-10-30' });
+        queueShopTimeZone(db);
+
+        // The regression guard for this rule: a due date is a schedule, not a
+        // price, and refusing it would break the calendar's only write.
+        await updateOrder(db.client, 'order-1', { dueDate: '2026-10-30' }, 'actor-1', version, BRANCH);
+
+        assert.ok(db.lastCall('orders', 'update'), 'the date move must still reach the table');
+      });
+
+      it('still advances a phase on its own', async () => {
+        const db = createFakeSupabase();
+        db.queueTable('orders', { data: { ...ORDER_ROW, status: 'Designing' }, error: null });
+        queueOrderSingle(db, { ...ORDER_ROW, status: 'Designing' });
+        queueShopTimeZone(db);
+
+        await updateOrder(db.client, 'order-1', { status: 'Designing' }, 'actor-1', version, BRANCH);
+
+        assert.ok(db.lastCall('orders', 'update'));
+      });
+    });
 
     it('replaces line items through the dedicated RPC, keeping unchanged fields', async () => {
       const db = createFakeSupabase();
@@ -793,8 +939,12 @@ describe('orders.service', () => {
 
         // The phase lock is permanent, so it is the useful thing to say: reporting
         // a conflict would invite a retry that can never succeed.
+        //
+        // `notes` rather than `amount`: a total cannot travel without its lines
+        // any more (`ORDER_PRICE_REQUIRES_ITEMS`), and this test is about which
+        // error wins a two-way race, not about pricing.
         await assertAppError(
-          () => updateOrder(db.client, 'order-1', { amount: 10 }, 'actor-1', version, BRANCH),
+          () => updateOrder(db.client, 'order-1', { notes: 'Updated copy' }, 'actor-1', version, BRANCH),
           409,
           'ORDER_PHASE_LOCKED',
         );
@@ -925,7 +1075,10 @@ describe('orders.service', () => {
 
     it('surfaces the RPC\'s own refusal for an order outside the caller\'s branch', async () => {
       const db = createFakeSupabase();
-      db.queueRpc('delete_order_with_items', { data: null, error: { message: 'Order not found' } });
+      db.queueRpc('delete_order_with_items', {
+        data: null,
+        error: { code: 'P0001', message: 'Order not found' },
+      });
 
       await assertAppError(
         () => deleteOrder(db.client, 'order-1', 'actor-1', BRANCH),
@@ -949,7 +1102,12 @@ describe('orders.service', () => {
 
     it('raises 404 ORDER_DELETE_FAILED with the RPC message', async () => {
       const db = createFakeSupabase();
-      db.queueRpc('delete_order_with_items', { data: null, error: { message: 'order is locked' } });
+      // The RPC refuses an unknown or another branch's id with `raise exception`,
+      // so the caller is told which of the two happened.
+      db.queueRpc('delete_order_with_items', {
+        data: null,
+        error: { code: 'P0001', message: 'order is locked' },
+      });
 
       await assertAppError(() => deleteOrder(db.client, 'order-1', 'actor-1', BRANCH), 404, 'ORDER_DELETE_FAILED', 'order is locked');
     });
