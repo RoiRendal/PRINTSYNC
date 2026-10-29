@@ -4,7 +4,9 @@
   "description": "Repository-level test tiers. Each workspace has its own test:fast and test:full; this file exists so 'run everything' is one command, in the order the workspaces actually depend on each other.",
   "scripts": {
     "test:fast": "npm --prefix packages/shared-types run build && npm --prefix backend run test:fast && npm --prefix frontend run test:fast",
-    "test:full": "npm --prefix packages/shared-types run lint && npm --prefix packages/shared-types run build && npm --prefix backend run test:full && npm --prefix frontend run test:full",
-    "test:acceptance": "npm --prefix backend run test:integration && npm --prefix frontend run test:e2e"
+    "test:full": "npm run check:schema-snapshot && npm --prefix packages/shared-types run lint && npm --prefix packages/shared-types run build && npm --prefix backend run test:full && npm --prefix frontend run test:full",
+    "test:acceptance": "npm --prefix backend run test:integration && npm --prefix frontend run test:e2e",
+    "schema:snapshot": "node supabase/scripts/generate-function-snapshot.mjs",
+    "check:schema-snapshot": "node supabase/scripts/generate-function-snapshot.mjs --check"
   }
 }

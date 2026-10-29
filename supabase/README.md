@@ -133,6 +133,30 @@ the Supabase CLI is a local reset, which needs Docker running:
 supabase start && supabase db reset
 ```
 
+## Function snapshot — what each function does *today*
+
+```text
+npm run schema:snapshot          # regenerate supabase/schema-functions.sql
+npm run check:schema-snapshot    # fail if it is stale (runs first in test:full)
+```
+
+Because a pushed migration is never edited, a function's live definition is the
+**last** of however many copies across the migration directory. `create_order_with_items`
+has been defined **eleven** times; before this file, answering "what does it do now?"
+meant knowing to read `20261018000100` and not the ten earlier ones. That is not a
+reviewable state for the code that moves the money.
+
+`schema-functions.sql` is generated, and its header lists every function rewritten
+more than once. Regenerate it in the same commit as any migration that changes a
+function body — `check:schema-snapshot` is the first step of `npm run test:full`,
+so a stale snapshot fails the gate rather than sitting there quietly.
+
+It is a **static** extractor: it reproduces the text `db push` would have applied.
+It does not connect to a database, so it cannot tell you whether that text is
+valid — `replay-migrations.mjs` below remains the authority on that. Tables,
+indexes, policies and grants are out of scope; functions are the things rewritten
+over and over.
+
 ## Apply the migration
 
 After installing the Supabase CLI and linking this repository to the Supabase project, run:
