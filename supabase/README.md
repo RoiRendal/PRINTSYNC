@@ -157,6 +157,33 @@ valid — `replay-migrations.mjs` below remains the authority on that. Tables,
 indexes, policies and grants are out of scope; functions are the things rewritten
 over and over.
 
+## ⚠ `get_analytics_summary` has a JavaScript twin
+
+`salesByDay` — and the `revenue` / `transactionCount` figures beside it — are
+computed **twice**: by this function, and by `getSalesTimeline` in
+`backend/src/modules/analytics/analytics.service.ts`, which aggregates the raw
+rows in JavaScript.
+
+The analytics page renders both on one screen: the revenue **tile** comes from the
+function, the **chart** beneath it comes from the JavaScript. Two implementations
+of one money figure, side by side, and no test can compare them because the SQL
+only runs in the database.
+
+**If you change any of the following in a new migration, change the JavaScript in
+the same commit** — and vice versa:
+
+| Rule | Both sides must |
+| --- | --- |
+| Revenue | sum **both** money sources: completed `sales_transactions.total` **plus** `order_payments.amount` |
+| `transactionCount` | count **money events**, so a custom-job payment increments it |
+| Day bucket | use the **shop-local** calendar day, never the UTC one |
+
+They agree today. They were left as two implementations on purpose: the SQL has no
+unit test, while the JavaScript is the only side the unit suite can reach and is
+what pins the payment-on-its-own-day behaviour that came out of a reported bug.
+Consolidating them means moving those rules into an integration test in the same
+change — otherwise the money semantics end up untested.
+
 ## Apply the migration
 
 After installing the Supabase CLI and linking this repository to the Supabase project, run:
