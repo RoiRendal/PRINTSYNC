@@ -1,7 +1,29 @@
-import type { User } from '@supabase/supabase-js';
+/**
+ * The authenticated identity, as this API actually uses it.
+ *
+ * Deliberately narrower than Supabase's `User`. Two things read a user object:
+ * `loadAuthContext`, which needs `id` to look up the profile, and
+ * `sessionUserPayload`, which reports `id` and `email`. Nothing reads the rest.
+ *
+ * ### Why it is not `User` any more
+ *
+ * `User` is the shape `supabase.auth.getUser()` returns, and that call used to be
+ * the only way a token was accepted. Since `services/tokenVerification.ts` can
+ * prove a token locally, there are now two sources for this object — GoTrue, and
+ * a set of verified JWT claims. Typing the field as `User` would force the local
+ * path to fabricate the twenty-odd fields it never saw, which is exactly the kind
+ * of made-up data a reader would later trust.
+ *
+ * `email` is optional-and-possibly-undefined to match `User`'s own declaration, so
+ * a GoTrue `User` is still assignable to it unchanged.
+ */
+export interface AuthenticatedUser {
+  id: string;
+  email?: string | undefined;
+}
 
 export interface AuthenticatedRequestContext {
-  user: User;
+  user: AuthenticatedUser;
   profile: {
     id: string;
     name: string;

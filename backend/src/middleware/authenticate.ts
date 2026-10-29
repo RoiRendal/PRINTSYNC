@@ -3,7 +3,30 @@ import { getSupabaseAdminClient } from '../integrations/supabase/adminClient.js'
 import { getCookieValue, ACCESS_TOKEN_COOKIE } from '../shared/authCookies.js';
 import { AppError } from '../shared/errors.js';
 import { loadAuthContext } from '../services/authService.js';
+import { verifyAccessToken } from '../services/tokenVerification.js';
 
+/**
+ * Proves who is calling, and loads what they may do.
+ *
+ * ### Two ways a token is accepted, in this order
+ *
+ * 1. **Locally**, against the project's published public keys
+ *    (`services/tokenVerification.ts`). Pure CPU, no network.
+ * 2. **GoTrue**, via `getUser`. The original path, kept as the fallback.
+ *
+ * The order is not an optimisation detail — it is what makes the change safe.
+ * `verifyAccessToken` returns `null` for *any* reason it cannot prove a token: an
+ * unreachable JWKS endpoint, a rotated key, a malformed header, an algorithm it
+ * does not support. Every one of those falls through to GoTrue, which is exactly
+ * what this middleware did before. So the local path can only ever save work: it
+ * cannot grant access that `getUser` would have refused, and it cannot turn a
+ * working deployment into a broken one.
+ *
+ * Why bother: `getUser` is a network round trip to GoTrue, and it sat in front of
+ * every request in the system. See the module header for the full reasoning,
+ * including the one thing it costs — revocation now takes effect at token expiry
+ * rather than immediately.
+ */
 export const authenticate: RequestHandler = async (request, _response, next) => {
   const supabase = getSupabaseAdminClient();
   if (!supabase) {
@@ -18,6 +41,19 @@ export const authenticate: RequestHandler = async (request, _response, next) => 
   const token = bearerToken || getCookieValue(request.header('cookie'), ACCESS_TOKEN_COOKIE);
   if (!token) {
     next(new AppError(401, 'AUTHENTICATION_REQUIRED', 'A valid bearer token is required.'));
+    return;
+  }
+
+  /*
+   * The local path first. `loadAuthContext` is called from both branches in
+   * exactly the same way, so the profile lookup, the role allow-list and the
+   * permission load — every rule that actually decides what this caller may do —
+   * are shared, and cannot drift apart between the two.
+   */
+  const verified = await verifyAccessToken(token);
+  if (verified) {
+    request.auth = await loadAuthContext(supabase, verified);
+    next();
     return;
   }
 
