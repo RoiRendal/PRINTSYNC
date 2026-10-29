@@ -211,7 +211,19 @@ function buildSnapshot() {
   const definitionCounts = new Map();
 
   for (const file of files) {
-    const sql = readFileSync(join(MIGRATIONS_DIR, file), 'utf8');
+    /*
+     * Line endings are normalised on READ, not on write.
+     *
+     * The migrations are checked out with CRLF on a Windows machine and LF on
+     * Linux, so a body copied straight out of one carries whichever ending that
+     * checkout happens to have. The generated file would then differ by platform,
+     * and `--check` would fail on every machine except the one that produced it —
+     * the worst kind of gate, because it looks like a real staleness report.
+     *
+     * `.gitattributes` normalises the blob, so this makes generation agree with
+     * what is committed everywhere.
+     */
+    const sql = readFileSync(join(MIGRATIONS_DIR, file), 'utf8').replace(/\r\n/g, '\n');
     for (const statement of scanStatements(sql)) {
       const key = signatureKey(statement.name, statement.args);
       if (statement.kind === 'drop') {
@@ -290,7 +302,10 @@ function render({ live, definitionCounts, files }) {
 }
 
 const { live, definitionCounts, files } = buildSnapshot();
-const output = render({ live, definitionCounts, files });
+// Belt and braces: even if a future edit reintroduces a CRLF path, the artifact
+// is compared and written with one line ending, so the gate cannot disagree with
+// itself across platforms.
+const output = render({ live, definitionCounts, files }).replace(/\r\n/g, '\n');
 
 if (process.argv.includes('--check')) {
   if (!existsSync(OUTPUT_PATH)) {
