@@ -46,3 +46,7 @@ docs/outline-and-case-plan.md
 docs/dashboard-workspace-plan.md
 # Local account credentials anywhere in the project
 **/account-info.txt
+
+# Local design-agent notes and generated critique evidence
+**/.impeccable/
+**/PRODUCT.md
