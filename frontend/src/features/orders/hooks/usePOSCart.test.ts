@@ -688,3 +688,16 @@ it('ignores invalid stored draft data', () => {
   expect(result.current.pendingDraft).toBe(false);
   expect(result.current.cart).toEqual([]);
 });
+
+it('keeps older drafts available for an explicit recovery decision', () => {
+ const key = 'older-draft'; seedRecovery(key);
+ const storage = 'printsync:pos-draft:v1:' + key;
+ const entry = JSON.parse(localStorage.getItem(storage)!); entry.savedAt = Date.now() - 172800000;
+ localStorage.setItem(storage, JSON.stringify(entry));
+ const {result} = renderHook(() => usePOSCart({inventory: CATALOGUE, vatRate:12, draftKey:key}));
+ expect(result.current.pendingDraft).toBe(true);
+ expect(result.current.recoveryDraft?.savedAt).toBe(entry.savedAt);
+ expect(result.current.recoveryDraft?.customerName).toBe('Customer');
+ act(() => {result.current.restoreDraft();});
+ expect(result.current.cart).toHaveLength(1);
+});

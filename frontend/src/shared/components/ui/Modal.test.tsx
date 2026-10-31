@@ -36,3 +36,11 @@ describe('Modal keyboard ownership', () => {
     outside.remove();
   });
 });
+
+it('mandatory choices omit dismissal and focus the first real action', () => {
+ const close = vi.fn(); render(<Modal isOpen dismissible={false} onClose={close} title="Restore"><button>Restore draft</button></Modal>);
+ expect(screen.queryByRole('button', {name:'Close modal'})).toBeNull();
+ expect(screen.getByRole('button', {name:'Restore draft'})).toHaveFocus();
+ fireEvent.keyDown(document, {key:'Escape'});
+ expect(close).not.toHaveBeenCalled();
+});

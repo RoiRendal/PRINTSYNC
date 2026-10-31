@@ -14,6 +14,7 @@ export interface UsePOSCartOptions {
 }
 
 export interface POSCartController {
+  recoveryDraft: (Draft & { savedAt: number }) | undefined;
   pendingDraft: boolean;
   restoreDraft: () => PosMode;
   discardDraft: () => void;
@@ -143,17 +144,17 @@ export interface POSCartController {
 type Draft = Pick<POSCartController, "cart" | "cartDiscount" | "vatRatePercent" | "customerName" | "customerId" | "orderNotes" | "dueDate" | "editingOrderId" | "editingOrderVersion">;
 const drafts = new Map<string, Draft>();
 const storageKey = (key: string) => 'printsync:pos-draft:v1:' + key;
-function readDraft(key?: string): Draft | undefined {
+function readDraft(key?: string): (Draft & { savedAt: number }) | undefined {
   if (!key) return;
   try {
     const entry = JSON.parse(localStorage.getItem(storageKey(key)) ?? 'null');
     const d = entry?.draft;
-    if (!d || !Number.isFinite(entry.savedAt) || Date.now() - entry.savedAt > 86400000 || !Array.isArray(d.cart) ||
+    if (!d || !Number.isFinite(entry.savedAt) || !Array.isArray(d.cart) ||
       !['customerName', 'orderNotes', 'dueDate'].every(k => typeof d[k] === 'string') ||
       !['customerId', 'editingOrderId', 'editingOrderVersion'].every(k => d[k] === null || typeof d[k] === 'string') ||
       !Number.isFinite(d.cartDiscount) || !Number.isFinite(d.vatRatePercent) ||
       !d.cart.every((item: CartItem) => item && typeof item.id === 'string' && typeof item.name === 'string' && Number.isFinite(item.price) && item.price >= 0 && Number.isFinite(item.qty) && item.qty > 0)) return;
-    return d;
+    return { ...d, savedAt: entry.savedAt };
   } catch { return; }
 }
 
@@ -528,7 +529,7 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
   }, []);
 
   return {
-    pendingDraft: !!recovery, restoreDraft, discardDraft, draftStorageError,
+    recoveryDraft: recovery, pendingDraft: !!recovery, restoreDraft, discardDraft, draftStorageError,
     cart,
     cartDiscount,
     vatRatePercent,

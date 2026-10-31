@@ -122,6 +122,9 @@ export default function POS() {
    * to remove. `POSCart` owns its own sub-view (the list versus one line's
    * details) because that is a property of the cart, not of the page.
    */
+  const [showBasket, setShowBasket] = useState(false);
+  const basketPanel = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (showBasket) basketPanel.current?.focus(); }, [showBasket]);
   const [rightMode, setRightMode] = useState<'cart' | 'checkout'>('cart');
   /** Every piece of paper the till can produce, frozen at the moment of sale. */
   const receipts = usePOSReceipts();
@@ -163,6 +166,8 @@ export default function POS() {
   const categories = [ALL_CATEGORIES, ...new Set(inventory.map(item => item.category))];
   const filteredProducts = useFilteredProducts(inventory, searchTerm, activeCategory);
   const totals = useCartTotals(cart, cartDiscount, vatRatePercent);
+  const recoveredDraft = basket.recoveryDraft;
+  const recoveryTotals = useCartTotals(recoveredDraft?.cart ?? [], recoveredDraft?.cartDiscount ?? 0, recoveredDraft?.vatRatePercent ?? vatRate);
 
   /**
    * Identifies what is being sold, so a change in the cart can be told apart from
@@ -265,6 +270,7 @@ export default function POS() {
     // Opening a checkout is a fresh look at the cart; a message from the previous
     // attempt would only be stale noise.
     checkout.resetCheckout();
+    setShowBasket(true);
     setRightMode('checkout');
   };
 
@@ -382,11 +388,24 @@ export default function POS() {
        * to the Orders page, where records belong, and with it went the state
        * that only it read.
        */}
-      <Modal isOpen={basket.pendingDraft} onClose={() => {}} title="Restore unfinished sale?" footer={<><Button onClick={() => { basket.discardDraft(); completeAttempt(); }}>Discard draft</Button><Button variant="primary" onClick={() => setPosMode(basket.restoreDraft())}>Restore draft</Button></>}>
+      <Modal dismissible={false} isOpen={basket.pendingDraft} onClose={() => {}} title="Restore unfinished sale?" footer={<><Button onClick={() => { basket.discardDraft(); completeAttempt(); }}>Discard draft</Button><Button data-autofocus variant="primary" onClick={() => setPosMode(basket.restoreDraft())}>Restore draft</Button></>}>
+        {recoveredDraft && <dl className="mb-4 grid grid-cols-2 gap-2 text-sm text-ink-gray-8">
+          <dt>Saved on this device</dt><dd>{new Date(recoveredDraft.savedAt).toLocaleString()}</dd>
+          <dt>Customer</dt><dd>{recoveredDraft.customerName || 'Walk-in customer'}</dd>
+          <dt>Items</dt><dd>{recoveredDraft.cart.reduce((sum, item) => sum + item.qty, 0)}</dd>
+          <dt>Saved total</dt><dd>{currencySymbol}{recoveryTotals.total.toFixed(2)}</dd>
+          <dt>Work</dt><dd>{recoveredDraft.editingOrderId ? 'Changes to an existing order' : recoveredDraft.cart.some(item => item.isCustom) ? 'New custom order' : 'Retail sale'}</dd>
+        </dl>}
+        {recoveredDraft && Date.now() - recoveredDraft.savedAt > 86400000 && <p role="note" className="mb-3 text-sm text-ink-gray-8">This draft is more than a day old. Review its prices, stock and due date before checkout.</p>}
         <p className="text-sm text-ink-gray-8">An unfinished sale was saved on this device. Restore it to review the items and current stock before checkout, or discard it to start fresh.</p>
       </Modal>
       {basket.draftStorageError && <p role="alert" className="text-sm text-ink-gray-8">This device could not save your draft. Keep this page open until you finish the sale.</p>}
-      <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto xl:grid xl:max-h-[960px] xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:grid-rows-1 xl:overflow-hidden">
+      <p className="text-xs text-ink-gray-6">Unfinished sales stay on this device until completed or discarded. You choose whether to restore them after reopening.</p>
+      <div className="fixed inset-x-3 bottom-3 z-40 xl:hidden">
+        <Button variant="primary" fullWidth onClick={() => setShowBasket(value => !value)}>{showBasket ? 'Back to catalog' : 'Review basket'} · {cart.reduce((sum, item) => sum + item.qty, 0)} {cart.reduce((sum, item) => sum + item.qty, 0) === 1 ? 'item' : 'items'} · {currencySymbol}{totals.total.toFixed(2)}</Button>
+      </div>
+      <div className="scrollbar-thin pb-20 xl:pb-0 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto xl:grid xl:max-h-[960px] xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:grid-rows-1 xl:overflow-hidden">
+        <div className={showBasket ? "hidden xl:contents" : "contents"}>
         {/*
           A first read of the catalogue that failed leaves the till with
           nothing to sell, so the catalog column says so and offers the retry —
@@ -438,6 +457,8 @@ export default function POS() {
             onAddToCart={(product) => basket.addToCart(product, posMode)}
           />
         )}
+        </div>
+        <div ref={basketPanel} tabIndex={-1} aria-label="Basket and checkout" className={`${showBasket ? "flex" : "hidden"} min-h-0 flex-col xl:flex`}>
         {/*
           One occupant at a time. The cart and the checkout are the same column
           in two states, so the panel swaps in place and the page geometry does
@@ -495,6 +516,7 @@ export default function POS() {
             onCancelEdit={handleCancelEdit}
           />
         )}
+        </div>
       </div>
 
       <POSDesignSelectorModal
