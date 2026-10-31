@@ -7,37 +7,7 @@ import { Button, Input } from '../../../shared/components/ui';
 import { InlineAlert } from '../../../shared/components/feedback/InlineAlert';
 import { useAuth } from '../../../app/stores/useAuthStore';
 
-/*
-  ERPNext's login page, measured off its live `login.bundle.css` rather than eyeballed.
-
-  The shape is `.page-card-head` (logo + heading, centred, above the card) then `.page-card`
-  (WHITE, 1px border, max-width 400px, `padding: 45px 10px`) wrapping a form capped at
-  `max-width: 320px` and centred. So the fields are 320px wide inside a 400px card — narrower
-  than the card, which is what makes the reference look the way it does.
-
-  Three things differ from what this page used to be, all deliberate:
-
-    - the card is WHITE. `SurfaceCard`/`.surface-panel` carries NO background — a panel is shown
-      by its outline — so on the grey page it read as transparent. ERPNext's `.page-card` sets
-      `background-color: #fff`, which is the whole reason the reference card stands out.
-    - the heading is small. ERPNext's `.page-card-head h4` is `var(--text-xl)` = **17px / 600**,
-      and there is NO subtitle. Ours was 30px/700 with a line of copy under it.
-    - the labels are `sr-only` and the PLACEHOLDERS carry the meaning, exactly as the reference
-      does (`<label class="form-label sr-only">` + `placeholder="jose@example.com"`). The label
-      element stays for screen readers and for clicking; only its paint is removed.
-
-  ⚠ NOT copied, on the manager's call:
-    - the "Forgot Password?" link — PrintSync has no password-reset flow at all (no route, no
-      backend), so it would be a dead link.
-    - the top nav bar in the screenshot — that is ERPNext's marketing WEBSITE navigation, not
-      part of its login form.
-
-  That last one has changed since: PrintSync now has a public front door at `/`, served by
-  the API ahead of this SPA. So there is somewhere for a "back to home" link to point at
-  now — but it sits BELOW the card rather than in a bar above it, because this card's
-  measurements are the whole point of the file and a bar would change them.
-*/
-
+// Keep the compact ERP layout while giving staff persistent labels and touch-sized controls.
 export default function LoginPage() {
   const { login, currentUser, isSessionLoading, authError } = useAuth();
   const { businessLogoUrl, businessDisplayName } = useBusinessBranding();
@@ -61,7 +31,7 @@ export default function LoginPage() {
   };
 
   return (
-    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[var(--color-surface-base)] px-4 text-ink-gray-8">
+    <main className="login-page relative flex min-h-screen items-center justify-center overflow-y-auto bg-[var(--color-surface-base)] px-4 text-ink-gray-8">
       <section className="w-full max-w-[400px]">
         {/*
           `.page-card-head` — `padding: max(5vh,30px) 0 14px`, centred, with the logo capped at
@@ -90,7 +60,8 @@ export default function LoginPage() {
             — one pixel, and on the ramp rather than an arbitrary value. Tracking comes from the
             ramp too; ERPNext sets .01em here against the ramp's .02em, which is imperceptible.
           */}
-          <h1 className="mt-4 text-lg font-semibold text-ink-gray-8">Welcome back</h1>
+          <h1 className="mt-4 text-lg font-semibold text-ink-gray-8">Sign in to PRINTSYNC</h1>
+          <p className="mt-2 text-sm text-ink-gray-6">IC Printing Services · Balayan and Nasugbu</p>
         </div>
 
         {/* `.page-card`: white, 1px border, max-width 400px, padding 45px 10px. */}
@@ -100,17 +71,17 @@ export default function LoginPage() {
             {/* `.form-group { margin-bottom: var(--margin-sm) }` — 10px between fields. */}
             <div className="space-y-2.5">
               <div>
-                <label className="sr-only" htmlFor="email">Email</label>
+                <label className="mb-1 block text-sm text-ink-gray-8" htmlFor="email">Email</label>
                 <div className="relative">
                   {/* `.field-icon { left: 9px; top: 5px }` — anchored to the top, not centred. */}
-                  <Mail className="pointer-events-none absolute left-[9px] top-[5px] h-4 w-4 text-ink-gray-6" aria-hidden="true" />
+                  <Mail className="pointer-events-none absolute left-[9px] top-1/2 -translate-y-1/2 h-4 w-4 text-ink-gray-6" aria-hidden="true" />
                   <Input
                     id="email"
                     type="email"
                     value={email}
                     onChange={(event) => setEmail(event.target.value)}
                     placeholder="jose@example.com"
-                    className="pl-[35px]"
+                    className="min-h-11 pl-[35px] text-base"
                     autoComplete="email"
                     required
                   />
@@ -118,31 +89,27 @@ export default function LoginPage() {
               </div>
 
               <div>
-                <label className="sr-only" htmlFor="password">Password</label>
+                <label className="mb-1 block text-sm text-ink-gray-8" htmlFor="password">Password</label>
                 <div className="relative">
-                  <Lock className="pointer-events-none absolute left-[9px] top-[5px] h-4 w-4 text-ink-gray-6" aria-hidden="true" />
+                  <Lock className="pointer-events-none absolute left-[9px] top-1/2 -translate-y-1/2 h-4 w-4 text-ink-gray-6" aria-hidden="true" />
                   <Input
                     id="password"
                     type={showPassword ? 'text' : 'password'}
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
                     placeholder="•••••"
-                    className="pl-[35px] pr-14"
+                    className="min-h-11 pl-[35px] pr-16 text-base"
                     autoComplete="current-password"
                     required
                   />
-                  {/*
-                    ERPNext's `.toggle-password { right: 9px; top: 5px; font-size: 12px }`. It says
-                    "Show" and does not change the word when toggled — that is the reference's
-                    behaviour, and the accessible name carries the state instead.
-                  */}
                   <button
                     type="button"
                     onClick={() => setShowPassword((v) => !v)}
                     aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    className="absolute right-[9px] top-[5px] cursor-pointer text-xs text-ink-gray-6"
+                    aria-pressed={showPassword}
+                    className="absolute inset-y-0 right-0 min-h-11 min-w-14 cursor-pointer rounded-[var(--radius-button)] px-2 text-sm text-ink-gray-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-outline-gray-5)]"
                   >
-                    Show
+                    {showPassword ? 'Hide' : 'Show'}
                   </button>
                 </div>
               </div>
@@ -156,13 +123,17 @@ export default function LoginPage() {
 
             {/* `.page-card-actions { margin-top: var(--margin-lg) }` — 20px. */}
             <div className="mt-5">
-              <Button type="submit" variant="primary" fullWidth isLoading={isSessionLoading} disabled={isSessionLoading}>
+              <Button type="submit" variant="primary" fullWidth className="min-h-11 text-base" isLoading={isSessionLoading} disabled={isSessionLoading}>
                 Login
               </Button>
             </div>
           </form>
         </div>
 
+        <details className="mt-4 text-sm text-ink-gray-6">
+          <summary className="cursor-pointer">Need help signing in?</summary>
+          <p className="mt-2">Use your staff account. Check your connection and try signing in again. If you still cannot sign in, ask your branch administrator for account help.</p>
+        </details>
         {/*
           A plain anchor, not a `<Link>`: `/` is the public front door, served by
           the API as a static page that is not part of this SPA. Routing it
@@ -176,7 +147,7 @@ export default function LoginPage() {
         <div className="mt-5 text-center">
           <a
             href="/"
-            className="text-sm text-ink-gray-6 underline decoration-dotted underline-offset-4 hover:text-ink-gray-8"
+            className="inline-flex min-h-11 items-center px-2 text-sm text-ink-gray-6 underline decoration-dotted underline-offset-4 hover:text-ink-gray-8"
           >
             Back to home
           </a>

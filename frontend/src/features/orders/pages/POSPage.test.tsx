@@ -292,11 +292,13 @@ describe('POSPage — a saved edit returns to the order', () => {
    * own timeout — without one, a regression would report "timed out" instead of
    * naming the assertion that broke.
    */
-  it('leaves the till for the edited order once the success panel has had its beat', async () => {
+  it('returns to the edited order only when explicitly requested', async () => {
     h.orders.push(editableOrder());
     renderTill({ pathname: '/pos', state: { editOrderId: 'ORD-9', returnTo: '/orders/ORD-9' } });
 
     await saveEdit();
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Back to order' })[0]!);
 
     // A confirmation, not a destination: the order the change belongs to is
     // where the work continues.
@@ -321,6 +323,7 @@ describe('POSPage — a saved edit returns to the order', () => {
     expect(screen.queryByRole('heading', { name: /Order Detail/ })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'New Order' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Back to order' })[0]!);
 
     expect(
       await screen.findByRole('heading', { name: 'Order Detail ORD-9' }, { timeout: 2000 }),
@@ -362,6 +365,7 @@ describe('POSPage — a completed sale empties the basket', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Confirm & Pay' }));
 
     expect(await screen.findByText('Transaction Successful')).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Next sale' })[0]!);
 
     // The panel gives the column back to the cart — and that cart is empty, so
     // the next customer does not begin with the last one's items in it.

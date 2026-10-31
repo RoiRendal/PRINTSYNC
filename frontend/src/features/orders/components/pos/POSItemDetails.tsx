@@ -82,13 +82,13 @@ export function POSItemDetails({
           {image ? (
             <img src={image} alt={item.name} className="h-full w-full object-contain" />
           ) : (
-            <div className="flex h-full w-full items-center justify-center text-3xs text-ink-gray-6">None</div>
+            <div className="flex h-full w-full items-center justify-center text-xs text-ink-gray-6">None</div>
           )}
         </div>
         <div className="min-w-0">
           <h3 className="truncate text-sm font-semibold text-ink-gray-8">{item.name}</h3>
           {design && (
-            <p className="mt-0.5 truncate text-2xs text-ink-gray-6">Design · {design.name}</p>
+            <p className="mt-0.5 truncate text-sm text-ink-gray-6">Design · {design.name}</p>
           )}
         </div>
       </div>
@@ -103,7 +103,7 @@ export function POSItemDetails({
         and it could only misfire now that a text field lives inside it too.
       */}
       <div className="space-y-1.5">
-        <span className="text-3xs font-regular text-ink-gray-6">Quantity</span>
+        <span className="text-xs font-regular text-ink-gray-6">Quantity</span>
         <Stepper
           aria-label={item.name}
           value={item.qty}
@@ -121,7 +121,7 @@ export function POSItemDetails({
           (`250.00 / Nos`). It is a property of the item, so it is read-only
           here — the till overrides the price, never the unit of measure.
         */}
-        <span className="block text-3xs font-regular text-ink-gray-6">
+        <span className="block text-xs font-regular text-ink-gray-6">
           Rate ({currencySymbol} / {item.uom})
         </span>
         <NumberField
@@ -142,14 +142,14 @@ export function POSItemDetails({
         */}
         {isOverridden && (
           <div className="flex items-center gap-2">
-            <span className="text-3xs text-ink-gray-6">
+            <span className="text-xs text-ink-gray-6">
               Catalogue {currencySymbol}{cataloguePrice.toFixed(2)}
             </span>
             <button
               type="button"
               onClick={() => onSetLinePrice(index, cataloguePrice)}
               aria-label="Reset rate to catalogue"
-              className="flex cursor-pointer items-center gap-1 text-3xs font-regular text-ink-gray-6 underline decoration-dotted underline-offset-2 hover:text-ink-gray-8"
+              className="flex cursor-pointer items-center gap-1 text-xs font-regular text-ink-gray-6 underline decoration-dotted underline-offset-2 hover:text-ink-gray-8"
             >
               <RotateCw className="h-2.5 w-2.5" aria-hidden="true" />
               Reset
@@ -165,7 +165,7 @@ export function POSItemDetails({
         it, so the field is honest.
       */}
       <div className="space-y-1.5">
-        <span className="block text-3xs font-regular text-ink-gray-6">Discount ({currencySymbol})</span>
+        <span className="block text-xs font-regular text-ink-gray-6">Discount ({currencySymbol})</span>
         <NumberField
           aria-label={`Discount for ${item.name}`}
           min={0}
@@ -179,7 +179,7 @@ export function POSItemDetails({
           }}
         />
         {lineGross > 0 && lineDiscount >= lineGross && (
-          <span className="block text-3xs text-ink-gray-6">
+          <span className="block text-xs text-ink-gray-6">
             Capped at the line value ({currencySymbol}{lineGross.toFixed(2)}).
           </span>
         )}
@@ -205,7 +205,7 @@ export function POSItemDetails({
       {posMode === 'custom' && (
         <>
           <div className="space-y-1.5">
-            <span className="block text-3xs font-regular text-ink-gray-6">Print type</span>
+            <span className="block text-xs font-regular text-ink-gray-6">Print type</span>
             <Select
               aria-label={`Print type for ${item.name}`}
               className="text-xs"
@@ -222,7 +222,7 @@ export function POSItemDetails({
           </div>
 
           <div className="space-y-1.5">
-            <span className="block text-3xs font-regular text-ink-gray-6">
+            <span className="block text-xs font-regular text-ink-gray-6">
               Printing cost ({currencySymbol})
             </span>
             <NumberField

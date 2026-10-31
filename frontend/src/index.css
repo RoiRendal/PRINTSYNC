@@ -914,3 +914,17 @@ html {
     scroll-behavior: auto !important;
   }
 }
+
+/* Counter workflows keep dense desktop controls and expand for touch input. */
+@media (pointer: coarse), (max-width: 640px) {
+  :is(.orders-workspace, .pos-workspace) :is(button, input:not([type="checkbox"]), select) {
+    min-height: 2.75rem;
+  }
+  :is(.orders-workspace, .pos-workspace) button {
+    min-width: 2.75rem;
+  }
+  :is(.orders-workspace, .pos-workspace) :is(input:not([type="checkbox"]), select, textarea) {
+    font-size: 1rem;
+  }
+  .orders-workspace tbody td { padding-block: 0.75rem; }
+}

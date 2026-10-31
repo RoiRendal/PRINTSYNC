@@ -126,7 +126,7 @@ describe('a retail sale', () => {
     expect(result.current.checkoutError).toBeNull();
   });
 
-  it('hands the page its cue after two seconds, and clears the panel', async () => {
+  it('keeps success until the cashier explicitly finishes', async () => {
     const { result, mocks } = renderCheckout();
 
     await act(async () => {
@@ -136,7 +136,10 @@ describe('a retail sale', () => {
       await vi.advanceTimersByTimeAsync(2000);
     });
 
-    // The hook says "the panel has had its beat"; what happens next belongs to
+    expect(mocks.onCheckoutSettled).not.toHaveBeenCalled();
+    expect(result.current.checkoutSuccess).toBe(true);
+    act(() => result.current.finishCheckout());
+    // What happens next belongs to
     // the page — the cart for a sale, the order for a saved edit.
     expect(mocks.onCheckoutSettled).toHaveBeenCalledOnce();
     expect(result.current.checkoutSuccess).toBe(false);
@@ -150,7 +153,7 @@ describe('a retail sale', () => {
    * sale commits, because the panel's own header counts the lines while it
    * says "Order Created" — "0 items" beside a receipt describes nothing.
    */
-  it('empties the basket at the beat, not while the receipt is on screen', async () => {
+  it('empties the basket only when Next sale is chosen', async () => {
     const { result, mocks } = renderCheckout();
 
     await act(async () => {
@@ -163,6 +166,8 @@ describe('a retail sale', () => {
       await vi.advanceTimersByTimeAsync(2000);
     });
 
+    expect(mocks.clearBasket).not.toHaveBeenCalled();
+    act(() => result.current.finishCheckout());
     expect(mocks.clearBasket).toHaveBeenCalledOnce();
   });
 

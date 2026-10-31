@@ -122,9 +122,17 @@ describe('OrdersPage — URL status filter', () => {
     expect(statusFilter()).toHaveValue('Designing');
   });
 
+  it('clears combined URL filters in one action', () => {
+    renderAt('/orders?status=Designing&unpaid=true&overdue=true&branch=all');
+    fireEvent.click(screen.getByRole('button', { name: 'Clear all filters' }));
+    expect(screen.getByRole('combobox', { name: 'Filter by status' })).toHaveValue('All');
+    expect(h.setFilters).toHaveBeenLastCalledWith({});
+  });
+
   it('narrows to unpaid orders when the payment dropdown asks for them', () => {
     h.setFilters.mockClear();
     renderAt('/orders');
+    fireEvent.click(screen.getByRole('button', { name: /More filters/ }));
     fireEvent.change(screen.getByRole('combobox', { name: 'Filter by payment' }), { target: { value: 'unpaid' } });
     expect(h.setFilters).toHaveBeenLastCalledWith({ unpaid: true });
   });

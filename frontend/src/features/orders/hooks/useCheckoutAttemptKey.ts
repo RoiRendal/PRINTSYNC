@@ -63,7 +63,17 @@ export interface CheckoutAttemptKey {
  * changes — items, quantities, attached designs — and not merely when the
  * component re-renders. `POSPage` builds it for exactly that reason.
  */
-export function useCheckoutAttemptKey(cartSignature: string): CheckoutAttemptKey {
+const attemptStorageKey = (key: string) => 'printsync:pos-attempt:v1:' + key;
+function loadAttempt(key?: string): { signature: string; key: string } | undefined {
+  if (!key) return;
+  try {
+    const value = JSON.parse(localStorage.getItem(attemptStorageKey(key)) ?? 'null');
+    if (typeof value?.signature === 'string' && typeof value?.key === 'string' && /^[0-9a-f-]{36}$/i.test(value.key)) return value;
+  } catch { /* The next attempt must save its key before sending payment. */ }
+}
+const attempts = new Map<string, { signature: string; key: string }>();
+
+export function useCheckoutAttemptKey(cartSignature: string, draftKey?: string): CheckoutAttemptKey {
   const keyRef = useRef<string | null>(null);
 
   /*
@@ -71,20 +81,28 @@ export function useCheckoutAttemptKey(cartSignature: string): CheckoutAttemptKey
    * different sale". A cart that has *not* changed deliberately keeps its key.
    */
   useEffect(() => {
-    keyRef.current = null;
-  }, [cartSignature]);
+    const saved = draftKey ? (attempts.get(draftKey) ?? loadAttempt(draftKey)) : undefined;
+    keyRef.current = saved?.signature === cartSignature ? saved.key : null;
+    if (draftKey && !keyRef.current) attempts.delete(draftKey);
+  }, [cartSignature, draftKey]);
 
   const beginAttempt = useCallback((): string => {
     const key = keyRef.current ?? createIdempotencyKey();
     keyRef.current = key;
+    if (draftKey) {
+      // Save before the request: a restored basket must retry the same sale.
+      localStorage.setItem(attemptStorageKey(draftKey), JSON.stringify({ signature: cartSignature, key }));
+      attempts.set(draftKey, { signature: cartSignature, key });
+    }
     return key;
-  }, []);
+  }, [cartSignature, draftKey]);
 
   const peekAttempt = useCallback((): string | null => keyRef.current, []);
 
   const completeAttempt = useCallback((): void => {
     keyRef.current = null;
-  }, []);
+    if (draftKey) { attempts.delete(draftKey); try { localStorage.removeItem(attemptStorageKey(draftKey)); } catch { /* The in-memory key is cleared. */ } }
+  }, [draftKey]);
 
   return { beginAttempt, peekAttempt, completeAttempt };
 }

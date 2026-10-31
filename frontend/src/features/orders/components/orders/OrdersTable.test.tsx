@@ -196,6 +196,7 @@ describe('OrdersTable — the filter dropdowns report the choice', () => {
     );
 
     fireEvent.change(screen.getByRole('combobox', { name: 'Filter by status' }), { target: { value: 'Designing' } });
+    fireEvent.click(screen.getByRole('button', { name: /More filters/ }));
     fireEvent.change(screen.getByRole('combobox', { name: 'Filter by payment' }), { target: { value: 'unpaid' } });
 
     expect(onStatusFilterChange).toHaveBeenCalledWith('Designing');
@@ -206,6 +207,7 @@ describe('OrdersTable — the filter dropdowns report the choice', () => {
     const onUnpaidOnlyChange = vi.fn();
     render(<Harness orders={[]} onUnpaidOnlyChange={onUnpaidOnlyChange} />);
 
+    fireEvent.click(screen.getByRole('button', { name: /More filters/ }));
     fireEvent.change(screen.getByRole('combobox', { name: 'Filter by payment' }), { target: { value: 'all' } });
 
     expect(onUnpaidOnlyChange).toHaveBeenCalledWith(false);
@@ -227,6 +229,7 @@ describe('OrdersTable — the date range reports its changes', () => {
     const onDateToChange = vi.fn();
     render(<Harness orders={[]} onDateFromChange={onDateFromChange} onDateToChange={onDateToChange} />);
 
+    fireEvent.click(screen.getByRole('button', { name: /More filters/ }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Date from' }), { target: { value: '2026-10-01' } });
     fireEvent.change(screen.getByRole('textbox', { name: 'Date to' }), { target: { value: '2026-10-31' } });
 
@@ -251,6 +254,7 @@ describe('OrdersTable — the date range reports its changes', () => {
       />,
     );
 
+    fireEvent.click(screen.getByRole('button', { name: /More filters/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Clear dates' }));
 
     expect(onDateFromChange).toHaveBeenCalledWith('');
@@ -316,9 +320,7 @@ describe('OrdersTable — the archive square takes the ticked orders off the boa
   it('stays dead until an order is ticked, then reports the count', () => {
     render(<Harness orders={[makeOrder({ id: 'ORD-0001' }), makeOrder({ id: 'ORD-0002' })]} />);
 
-    const archive = screen.getByRole('button', { name: 'Archive selected orders' });
-    expect(archive).toBeDisabled();
-    expect(archive).toHaveAttribute('title', 'Tick the orders you want to archive first.');
+    expect(screen.queryByRole('button', { name: 'Archive selected orders' })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select order ORD-0001' }));
 
@@ -361,6 +363,7 @@ describe('OrdersTable — the archive square takes the ticked orders off the boa
         }}
       />,
     );
+    fireEvent.click(screen.getByRole('button', { name: /More filters/ }));
     const picker = screen.getByLabelText('Filter by branch') as HTMLSelectElement;
     expect(picker.value).toBe('all');
     expect(within(picker).getByRole('option', { name: 'All branches' })).toBeInTheDocument();
@@ -370,4 +373,16 @@ describe('OrdersTable — the archive square takes the ticked orders off the boa
     render(<Harness orders={[makeOrder()]} />);
     expect(screen.queryByLabelText('Filter by branch')).not.toBeInTheDocument();
   });
+});
+
+it('keeps secondary controls disclosed only on request', () => {
+  render(<Harness orders={[]} />);
+  const toggle = screen.getByRole('button', { name: 'More filters' });
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  expect(screen.queryByRole('combobox', { name: 'Filter by payment' })).not.toBeInTheDocument();
+  fireEvent.click(toggle);
+  expect(screen.getByRole('combobox', { name: 'Filter by payment' })).toBeVisible();
+  expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  fireEvent.click(toggle);
+  expect(screen.queryByRole('combobox', { name: 'Filter by payment' })).not.toBeInTheDocument();
 });

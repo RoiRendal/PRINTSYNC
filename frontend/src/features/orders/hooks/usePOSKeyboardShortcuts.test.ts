@@ -25,7 +25,7 @@ afterEach(() => {
 });
 
 function press(key: string, target: Element | null = null) {
-  const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+  const event = new KeyboardEvent('keydown', { key, ctrlKey: key === 'Enter', bubbles: true, cancelable: true });
   (target ?? document.body).dispatchEvent(event);
   return event;
 }
@@ -82,7 +82,7 @@ describe('usePOSKeyboardShortcuts', () => {
     });
   });
 
-  describe('Enter opens the checkout', () => {
+  describe('Ctrl+Enter opens the checkout', () => {
     it('checks out when there is something to sell', () => {
       const { onCheckout } = renderShortcuts();
 
@@ -134,6 +134,26 @@ describe('usePOSKeyboardShortcuts', () => {
       expect(second).toHaveBeenCalledOnce();
       expect(first).not.toHaveBeenCalled();
     });
+  });
+
+  it('leaves ordinary Enter and focused buttons alone', () => {
+    const { onCheckout } = renderShortcuts();
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    const button = document.createElement('button');
+    document.body.appendChild(button);
+    press('Enter', button);
+    expect(onCheckout).not.toHaveBeenCalled();
+    button.remove();
+  });
+  it('suspends shortcuts while any modal is open', () => {
+    const { onCheckout } = renderShortcuts();
+    const dialog = document.createElement('div');
+    dialog.setAttribute('role', 'dialog');
+    dialog.setAttribute('aria-modal', 'true');
+    document.body.appendChild(dialog);
+    press('Enter');
+    expect(onCheckout).not.toHaveBeenCalled();
+    dialog.remove();
   });
 
   it('stops listening once the screen goes away', () => {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { InventoryItem } from '../../inventory/types';
 import type { CartItem, Order, OrderLineItem, PrintType } from '../types';
 
@@ -7,12 +7,17 @@ export type PosMode = 'retail' | 'custom';
 
 export interface UsePOSCartOptions {
   /** Catalogue, used to clamp a quantity change to what is actually on the shelf. */
+  draftKey?: string;
   inventory: InventoryItem[];
   /** The shop's configured VAT rate. The cart's editable rate starts here and follows it. */
   vatRate: number;
 }
 
 export interface POSCartController {
+  pendingDraft: boolean;
+  restoreDraft: () => PosMode;
+  discardDraft: () => void;
+  draftStorageError: boolean;
   cart: CartItem[];
   cartDiscount: number;
   /** Editable per sale, seeded from the shop's configured rate. */
@@ -118,6 +123,7 @@ export interface POSCartController {
   resetCart: () => void;
   /** Clears everything after a sale has been recorded. */
   clearAfterSale: () => void;
+  forgetDraft: () => void;
 }
 
 /**
@@ -134,18 +140,70 @@ export interface POSCartController {
  *     an item removed after a discount was typed in would otherwise leave a
  *     negative total on screen.
  */
-export function usePOSCart({ inventory, vatRate }: UsePOSCartOptions): POSCartController {
-  const [cart, setCart] = useState<CartItem[]>([]);
-  const [cartDiscount, setCartDiscount] = useState(0);
-  const [vatRatePercent, setVatRatePercent] = useState(vatRate);
-  const [customerName, setCustomerName] = useState('');
-  const [customerId, setCustomerId] = useState<string | null>(null);
-  const [orderNotes, setOrderNotes] = useState('');
-  const [dueDate, setDueDate] = useState('');
-  const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
-  const [editingOrderVersion, setEditingOrderVersion] = useState<string | null>(null);
+type Draft = Pick<POSCartController, "cart" | "cartDiscount" | "vatRatePercent" | "customerName" | "customerId" | "orderNotes" | "dueDate" | "editingOrderId" | "editingOrderVersion">;
+const drafts = new Map<string, Draft>();
+const storageKey = (key: string) => 'printsync:pos-draft:v1:' + key;
+function readDraft(key?: string): Draft | undefined {
+  if (!key) return;
+  try {
+    const entry = JSON.parse(localStorage.getItem(storageKey(key)) ?? 'null');
+    const d = entry?.draft;
+    if (!d || !Number.isFinite(entry.savedAt) || Date.now() - entry.savedAt > 86400000 || !Array.isArray(d.cart) ||
+      !['customerName', 'orderNotes', 'dueDate'].every(k => typeof d[k] === 'string') ||
+      !['customerId', 'editingOrderId', 'editingOrderVersion'].every(k => d[k] === null || typeof d[k] === 'string') ||
+      !Number.isFinite(d.cartDiscount) || !Number.isFinite(d.vatRatePercent) ||
+      !d.cart.every((item: CartItem) => item && typeof item.id === 'string' && typeof item.name === 'string' && Number.isFinite(item.price) && item.price >= 0 && Number.isFinite(item.qty) && item.qty > 0)) return;
+    return d;
+  } catch { return; }
+}
+
+export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions): POSCartController {
+  const [saved] = useState(() => draftKey ? drafts.get(draftKey) : undefined);
+  const [recovery, setRecovery] = useState(() => saved ? undefined : readDraft(draftKey));
+  const [draftStorageError, setDraftStorageError] = useState(false);
+  const spent = useRef(false);
+  const [cart, setCart] = useState<CartItem[]>(saved?.cart ?? []);
+  const [cartDiscount, setCartDiscount] = useState(saved?.cartDiscount ?? 0);
+  const [vatRatePercent, setVatRatePercent] = useState(saved?.vatRatePercent ?? vatRate);
+  const [customerName, setCustomerName] = useState(saved?.customerName ?? '');
+  const [customerId, setCustomerId] = useState<string | null>(saved?.customerId ?? null);
+  const [orderNotes, setOrderNotes] = useState(saved?.orderNotes ?? '');
+  const [dueDate, setDueDate] = useState(saved?.dueDate ?? '');
+  const [editingOrderId, setEditingOrderId] = useState<string | null>(saved?.editingOrderId ?? null);
+  const [editingOrderVersion, setEditingOrderVersion] = useState<string | null>(saved?.editingOrderVersion ?? null);
   const [isDesignModalOpen, setIsDesignModalOpen] = useState(false);
   const [currentItemToDesign, setCurrentItemToDesign] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!draftKey || spent.current || recovery) return;
+    const draft = { cart, cartDiscount, vatRatePercent, customerName, customerId, orderNotes, dueDate, editingOrderId, editingOrderVersion };
+    drafts.set(draftKey, draft);
+    try {
+      if (cart.length || customerName || orderNotes || editingOrderId) localStorage.setItem(storageKey(draftKey), JSON.stringify({ savedAt: Date.now(), draft }));
+      else localStorage.removeItem(storageKey(draftKey));
+      setDraftStorageError(false);
+    } catch { setDraftStorageError(true); }
+  }, [recovery, draftKey, cart, cartDiscount, vatRatePercent, customerName, customerId, orderNotes, dueDate, editingOrderId, editingOrderVersion]);
+  useEffect(() => {
+    const warn = (event: BeforeUnloadEvent) => {
+      if (!spent.current && (cart.length || customerName || orderNotes)) { event.preventDefault(); event.returnValue = ''; }
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [cart.length, customerName, orderNotes]);
+  const forgetDraft = () => {
+    spent.current = true;
+    if (draftKey) { drafts.delete(draftKey); try { localStorage.removeItem(storageKey(draftKey)); } catch { setDraftStorageError(true); } }
+  };
+  const discardDraft = () => { setRecovery(undefined); };
+  const restoreDraft = (): PosMode => {
+    if (!recovery) return 'retail';
+    setCart(recovery.cart); setCartDiscount(recovery.cartDiscount); setVatRatePercent(recovery.vatRatePercent);
+    setCustomerName(recovery.customerName); setCustomerId(recovery.customerId); setOrderNotes(recovery.orderNotes);
+    setDueDate(recovery.dueDate); setEditingOrderId(recovery.editingOrderId); setEditingOrderVersion(recovery.editingOrderVersion);
+    setRecovery(undefined);
+    return recovery.editingOrderId || recovery.cart.some(item => item.isCustom) ? 'custom' : 'retail';
+  };
 
   useEffect(() => {
     const s = cart.reduce((acc, item) => acc + item.price * item.qty, 0);
@@ -153,12 +211,13 @@ export function usePOSCart({ inventory, vatRate }: UsePOSCartOptions): POSCartCo
   }, [cart]);
 
   useEffect(() => {
-    setVatRatePercent(vatRate);
-  }, [vatRate]);
+    if (!saved) setVatRatePercent(vatRate);
+  }, [vatRate, saved]);
 
   const addToCart = useCallback((product: InventoryItem, mode: PosMode) => {
     if (product.stock <= 0) return;
 
+    spent.current = false;
     setCart((previous) => {
       const existing = previous.find((item) => item.id === product.id && !item.isCustom);
       if (existing && mode === 'retail') {
@@ -429,12 +488,16 @@ export function usePOSCart({ inventory, vatRate }: UsePOSCartOptions): POSCartCo
      */
     setVatRatePercent(order.vatRate ?? vatRate);
     setCartDiscount(order.cartDiscount ?? 0);
+    spent.current = false;
     setCart(hydratedCart);
     setEditingOrderId(order.id);
     setEditingOrderVersion(order.updatedAt);
   }, [vatRate]);
 
   const resetForModeSwitch = useCallback(() => {
+    spent.current = false;
+    setCustomerName('');
+    setOrderNotes('');
     setCart([]);
     setEditingOrderId(null);
     setEditingOrderVersion(null);
@@ -445,6 +508,8 @@ export function usePOSCart({ inventory, vatRate }: UsePOSCartOptions): POSCartCo
   }, [vatRate]);
 
   const resetCart = useCallback(() => {
+    setCustomerName('');
+    setOrderNotes('');
     setCart([]);
     setCartDiscount(0);
     setVatRatePercent(vatRate);
@@ -463,6 +528,7 @@ export function usePOSCart({ inventory, vatRate }: UsePOSCartOptions): POSCartCo
   }, []);
 
   return {
+    pendingDraft: !!recovery, restoreDraft, discardDraft, draftStorageError,
     cart,
     cartDiscount,
     vatRatePercent,
@@ -494,5 +560,6 @@ export function usePOSCart({ inventory, vatRate }: UsePOSCartOptions): POSCartCo
     resetForModeSwitch,
     resetCart,
     clearAfterSale,
+    forgetDraft,
   };
 }

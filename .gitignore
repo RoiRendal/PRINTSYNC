@@ -44,3 +44,5 @@ packages/shared-types/src/**/*.js
 docs/geist-font-plan.md
 docs/outline-and-case-plan.md
 docs/dashboard-workspace-plan.md
+# Local account credentials anywhere in the project
+**/account-info.txt

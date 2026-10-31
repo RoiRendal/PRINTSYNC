@@ -95,7 +95,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
               {/* `.page-card form { max-width: 320px; margin: 0 auto }` */}
               <div className="mx-auto max-w-[320px]">
                 <p className="text-xs leading-relaxed text-ink-gray-6">
-                  An unexpected error occurred while rendering this page. Reloading will restore a clean application state.
+                  This page could not open. Try reloading it. If it fails again, contact your branch administrator and share the diagnostic details below. Check Orders before repeating a payment.
                 </p>
 
                 {/*
@@ -110,15 +110,16 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
                   alert. It is detail, and it is labelled.
                 */}
                 {this.state.error && (
-                  <p
+                  <details
                     className={cn(
                       'mt-4 whitespace-pre-wrap break-words rounded-[var(--radius-button)]',
                       'bg-[var(--color-surface-gray-2)] px-2 py-1.5 text-left font-mono text-xs',
                       'text-ink-gray-6',
                     )}
                   >
-                    {this.state.error.message}
-                  </p>
+                    <summary className="cursor-pointer font-sans">Diagnostic details</summary>
+                    <p className="mt-2">{this.state.error.message}</p>
+                  </details>
                 )}
 
                 {/* `.page-card-actions { margin-top: var(--margin-lg) }` — 20px, full width. */}

@@ -38,18 +38,20 @@ export function usePOSKeyboardShortcuts({
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (!enabled) return;
+      if (!enabled || event.defaultPrevented || event.isComposing || event.repeat) return;
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
       const target = event.target as HTMLElement | null;
       const isTyping =
         target?.tagName === 'INPUT' ||
         target?.tagName === 'TEXTAREA' ||
-        target?.isContentEditable === true;
+        target?.isContentEditable === true ||
+        !!target?.closest('button, a, select, [role="button"], [role="combobox"]');
 
       if (event.key === '/' && !isTyping) {
         event.preventDefault();
         searchRef.current?.focus();
       }
-      if (event.key === 'Enter' && !isTyping && canCheckout) {
+      if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !isTyping && canCheckout) {
         event.preventDefault();
         onCheckoutRef.current();
       }

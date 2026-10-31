@@ -150,7 +150,13 @@ export const Sidebar = ({
                   <Skeleton className={cn('h-5 rounded-lg', isMinimized ? 'mx-auto w-5' : 'w-full')} />
                 </div>
               ))
-            : visibleItems.map((item) => (
+            : ['Daily work', 'Oversight', 'Administration'].map((group) => {
+              const keys = group === 'Daily work' ? ['dashboard', 'orders', 'pos', 'customers', 'inventory'] : group === 'Oversight' ? ['analytics', 'audit'] : ['users', 'settings'];
+              const items = keys.flatMap(key => visibleItems.filter(item => item.key === key));
+              if (!items.length) return null;
+              return <div key={group} role="group" aria-label={group} className="mb-3">
+                <p className={cn('px-2 pb-1 pt-2 text-xs text-ink-gray-6', isMinimized && 'sr-only')}>{group}</p>
+                {items.map((item) => (
             <NavLink
               key={item.path}
               to={item.path}
@@ -185,7 +191,8 @@ export const Sidebar = ({
                 </>
               )}
             </NavLink>
-          ))}
+          ))}</div>;
+            })}
         </nav>
 
         {/* Minimize. Placed in the sidebar itself, not in the page toolbar: the

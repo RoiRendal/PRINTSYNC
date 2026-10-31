@@ -641,3 +641,50 @@ describe('usePOSCart', () => {
     });
   });
 });
+
+it('recovers a user-scoped draft across navigation but not after commitment', () => {
+  const key = 'draft-recovery-test';
+  const first = renderHook(() => usePOSCart({ inventory: CATALOGUE, vatRate: 12, draftKey: key }));
+  act(() => { first.result.current.addToCart(PAPER, 'retail'); first.result.current.setCustomerName('Walk-in'); });
+  first.unmount();
+  const second = renderHook(() => usePOSCart({ inventory: CATALOGUE, vatRate: 12, draftKey: key }));
+  expect(second.result.current.cart).toHaveLength(1);
+  expect(second.result.current.customerName).toBe('Walk-in');
+  act(() => second.result.current.forgetDraft());
+  second.unmount();
+  const third = renderHook(() => usePOSCart({ inventory: CATALOGUE, vatRate: 12, draftKey: key }));
+  expect(third.result.current.cart).toHaveLength(0);
+});
+
+function seedRecovery(key: string) {
+  localStorage.setItem('printsync:pos-draft:v1:' + key, JSON.stringify({ savedAt: Date.now(), draft: {
+    cart: [{ ...PAPER, qty: 2, isCustom: true }], customerName: 'Customer', customerId: null,
+    orderNotes: 'Print front', dueDate: '', cartDiscount: 5, vatRatePercent: 12, editingOrderId: null, editingOrderVersion: null,
+  }}));
+}
+it('waits for the cashier to choose before restoring durable draft data', () => {
+  const key = 'durable-choice'; seedRecovery(key);
+  const { result } = renderHook(() => usePOSCart({ inventory: CATALOGUE, vatRate: 12, draftKey: key }));
+  expect(result.current.pendingDraft).toBe(true);
+  expect(result.current.cart).toEqual([]);
+  expect(localStorage.getItem('printsync:pos-draft:v1:' + key)).toContain('Customer');
+  act(() => { expect(result.current.restoreDraft()).toBe('custom'); });
+  expect(result.current.cart[0].qty).toBe(2);
+  expect(result.current.pendingDraft).toBe(false);
+  act(() => result.current.forgetDraft());
+  expect(localStorage.getItem('printsync:pos-draft:v1:' + key)).toBeNull();
+});
+it('discards a durable draft only after the cashier chooses discard', () => {
+  const key = 'durable-discard'; seedRecovery(key);
+  const { result } = renderHook(() => usePOSCart({ inventory: CATALOGUE, vatRate: 12, draftKey: key }));
+  act(() => result.current.discardDraft());
+  expect(result.current.cart).toEqual([]);
+  expect(result.current.pendingDraft).toBe(false);
+  expect(localStorage.getItem('printsync:pos-draft:v1:' + key)).toBeNull();
+});
+it('ignores invalid stored draft data', () => {
+  localStorage.setItem('printsync:pos-draft:v1:invalid', '{broken');
+  const { result } = renderHook(() => usePOSCart({ inventory: CATALOGUE, vatRate: 12, draftKey: 'invalid' }));
+  expect(result.current.pendingDraft).toBe(false);
+  expect(result.current.cart).toEqual([]);
+});
