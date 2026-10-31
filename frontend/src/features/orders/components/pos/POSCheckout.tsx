@@ -114,6 +114,7 @@ interface POSCheckoutProps {
   /** Leaves the checkout and gives the right column back to the cart. */
   onBack: () => void;
   onPrintReceipt: () => void;
+  onNext?: () => void;
 }
 
 /**
@@ -142,6 +143,7 @@ export function POSCheckout({
   onConfirm,
   onBack,
   onPrintReceipt,
+  onNext,
 }: POSCheckoutProps) {
   const { subtotal, discount: appliedDiscount, tax, total } = totals;
 
@@ -174,12 +176,12 @@ export function POSCheckout({
         <div className="flex items-center justify-between gap-3">
           <button
             type="button"
-            onClick={onBack}
+            onClick={checkoutSuccess ? onNext : onBack}
             disabled={isSubmitting}
-            className="flex cursor-pointer items-center gap-1.5 text-2xs font-regular text-ink-gray-6 hover:text-ink-gray-8 disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex cursor-pointer items-center gap-1.5 text-sm font-regular text-ink-gray-6 hover:text-ink-gray-8 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <ChevronLeft className="h-3 w-3" aria-hidden="true" />
-            Back to cart
+            {checkoutSuccess ? (isEditing ? 'Back to order' : 'Next sale') : 'Back to cart'}
           </button>
           <Badge variant="accent">{cart.length} items</Badge>
         </div>
@@ -187,7 +189,7 @@ export function POSCheckout({
 
       <div className="scrollbar-thin min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
         {checkoutSuccess ? (
-          <div className="flex flex-col items-center justify-center space-y-4 py-10 text-center">
+          <div role="status" className="flex flex-col items-center justify-center space-y-4 py-10 text-center">
             {/* The tick is bare and carries no hue — the 64px ringed green tile
                 around it drew a box around an icon, and the green only repeated
                 what the check shape and the heading below it already say. It
@@ -212,13 +214,16 @@ export function POSCheckout({
                     : 'Custom job entered into production pipeline.'}
               </p>
               {recovered && (
-                <p className="mt-3 rounded-[var(--radius-card)] border bg-[var(--color-surface-gray-3)] px-3 py-2 text-2xs font-semibold leading-relaxed text-surface-gray-10 dark:text-app-accent-soft">
+                <p className="mt-3 rounded-[var(--radius-card)] border bg-[var(--color-surface-gray-3)] px-3 py-2 text-sm font-semibold leading-relaxed text-surface-gray-10 dark:text-app-accent-soft">
                   This sale had already been saved — the earlier attempt did go through. Do not ring it up again.
                 </p>
               )}
             </div>
             <Button type="button" variant="secondary" onClick={onPrintReceipt}>
               {posMode === 'retail' ? 'Print Receipt' : 'Print Order Summary'}
+            </Button>
+            <Button type="button" variant="primary" onClick={onNext}>
+              {isEditing ? 'Back to order' : 'Next sale'}
             </Button>
           </div>
         ) : (
@@ -230,13 +235,13 @@ export function POSCheckout({
                 tone={panel.tone}
                 title={panel.heading}
                 message={checkoutError.message}
-                className="text-2xs"
+                className="text-sm"
               />
             ) : (
-              <InlineAlert message={checkoutError.message} className="text-2xs" />
+              <InlineAlert message={checkoutError.message} className="text-sm" />
             ))}
 
-            <div className="space-y-1 border-b border-[var(--color-outline-gray-1)] pb-3 tabular-nums text-2xs text-ink-gray-6">
+            <div className="space-y-1 border-b border-[var(--color-outline-gray-1)] pb-3 tabular-nums text-sm text-ink-gray-6">
               <div className="flex justify-between"><span>Subtotal</span><span>{currencySymbol}{subtotal.toFixed(2)}</span></div>
               {totals.lineDiscounts > 0 && (
                 <div className="flex justify-between"><span>Line discounts</span><span>−{currencySymbol}{totals.lineDiscounts.toFixed(2)}</span></div>
@@ -311,7 +316,7 @@ export function POSCheckout({
                 const lineNet = item.price * item.qty - Math.min(item.lineDiscount ?? 0, item.price * item.qty);
                 return (
                   <div key={`${item.id}-${idx}`} className="space-y-0.5">
-                    <div className="flex justify-between text-2xs">
+                    <div className="flex justify-between text-sm">
                       <span className={cn('font-medium', shortfall ? 'text-ink-red-8' : 'text-ink-gray-6')}>
                         {item.qty}x {item.name}
                       </span>
@@ -322,7 +327,7 @@ export function POSCheckout({
                     {shortfall && (
                       <InlineAlert
                         variant="inline"
-                        className="text-2xs"
+                        className="text-sm"
                         message={`Only ${shortfall.available} left — ${shortfall.requested} requested`}
                       />
                     )}
@@ -350,15 +355,15 @@ export function POSCheckout({
           */}
           <div className="grid grid-cols-3 divide-x divide-[var(--color-outline-gray-1)] rounded-[var(--radius-card)] border border-[var(--color-outline-gray-1)]">
             <div className="px-3 py-2">
-              <span className="block text-3xs font-regular text-ink-gray-6">Grand Total</span>
+              <span className="block text-xs font-regular text-ink-gray-6">Grand Total</span>
               <span className="tabular-nums text-xs font-medium text-ink-gray-8">{currencySymbol}{total.toFixed(2)}</span>
             </div>
             <div className="px-3 py-2">
-              <span className="block text-3xs font-regular text-ink-gray-6">Paid Amount</span>
+              <span className="block text-xs font-regular text-ink-gray-6">Paid Amount</span>
               <span className="tabular-nums text-xs font-medium text-ink-gray-8">{currencySymbol}{paid.toFixed(2)}</span>
             </div>
             <div className="px-3 py-2">
-              <span className="block text-3xs font-regular text-ink-gray-6">
+              <span className="block text-xs font-regular text-ink-gray-6">
                 {remaining > 0 ? 'Remaining' : 'Change'}
               </span>
               <span

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Sidebar } from './AppSidebar';
 import { useLocation } from 'react-router-dom';
 import { Bell, Check, ChevronLeft, Monitor, Moon, PanelLeft, Sun } from '../../shared/components/ui/icons';
@@ -12,12 +12,6 @@ import { getNavItem, getPageLabel } from '../../shared/constants/navigation';
 import { useAuth } from '../../app/stores/useAuthStore';
 import { useBusinessBranding } from '../providers/BusinessBrandingProvider';
 import { Avatar, Button, Skeleton } from '../../shared/components/ui';
-
-const NEXT_THEME_LABEL: Record<'light' | 'dark' | 'system', string> = {
-  light: 'Dark',
-  dark: 'System',
-  system: 'Light',
-};
 
 const ThemeIcon: React.FC<{ theme: 'light' | 'dark' | 'system'; isDark: boolean }> = ({ theme, isDark }) => {
   if (theme === 'light') return <Sun className="h-4 w-4" />;
@@ -57,7 +51,7 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
   /* Read off the nav item rather than a hard-coded '/pos' string, so the route
      and the layout that special-cases it cannot drift apart. */
   const isPosRoute = currentItem?.key === 'pos';
-  const { theme, toggleTheme, isDark } = useTheme();
+  const { theme, setTheme, isDark } = useTheme();
   const { currentUser, logout } = useAuth();
   const { businessDisplayName } = useBusinessBranding();
   const { unreadCount } = useNotifications();
@@ -67,14 +61,14 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
   const [isCollapsed, setIsCollapsed] = useState(() => {
     const saved = localStorage.getItem('sidebar-collapsed');
     // Default to collapsed (isCollapsed = true) on small screens if not explicitly saved
-    if (saved === null && typeof window !== 'undefined' && window.innerWidth < 1024) {
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
       return true;
     }
     return saved === 'true';
   });
 
   useEffect(() => {
-    localStorage.setItem('sidebar-collapsed', String(isCollapsed));
+    if (window.innerWidth >= 1024) localStorage.setItem('sidebar-collapsed', String(isCollapsed));
   }, [isCollapsed]);
 
   /* Kept deliberately independent of `isCollapsed`. Collapsed hides the sidebar
@@ -146,16 +140,15 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
      till and back. */
   const shellCapClass = isFullWidth ? 'max-w-none' : 'max-w-[var(--app-shell-max-width)]';
 
+  const desktopCollapsed = useRef(localStorage.getItem('sidebar-collapsed') === 'true');
   useEffect(() => {
-    const handleResize = () => {
-      if (window.innerWidth < 1024) {
-        setIsCollapsed(true);
-      } else {
-        setIsCollapsed(false);
-      }
-    };
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
+    if (window.innerWidth >= 1024) desktopCollapsed.current = isCollapsed;
+  }, [isCollapsed]);
+  useEffect(() => {
+    const query = window.matchMedia('(max-width: 1023px)');
+    const handleChange = () => setIsCollapsed(query.matches ? true : desktopCollapsed.current);
+    query.addEventListener('change', handleChange);
+    return () => query.removeEventListener('change', handleChange);
   }, []);
 
   useEffect(() => {
@@ -270,16 +263,14 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
               every table cell now uses, and the accessible name already spells
               the action out in full, so the wrapper was the one to drop.
             */}
-            <Button
-              size="icon"
-              variant="ghost"
-              onClick={toggleTheme}
-              title={`Theme: ${theme}. Click to switch to ${NEXT_THEME_LABEL[theme]}.`}
-              aria-label={`Theme is ${theme}. Activate to switch to ${NEXT_THEME_LABEL[theme]}.`}
-              className="rounded-full text-ink-gray-6 hover:text-ink-gray-8"
-            >
-              <ThemeIcon theme={theme} isDark={isDark} />
-            </Button>
+            <details className="relative">
+              <summary aria-label={`Theme: ${theme}`} className="flex cursor-pointer list-none items-center gap-1 rounded px-1 py-1 text-sm text-ink-gray-8 focus-visible:outline focus-visible:outline-2">
+                <ThemeIcon theme={theme} isDark={isDark} /><span className="hidden sm:inline">Theme</span>
+              </summary>
+              <div className="absolute right-0 z-50 mt-2 min-w-32 rounded-[var(--radius-card)] border bg-surface-elevation-1 p-1 shadow-elevation-sm">
+                {(['light', 'dark', 'system'] as const).map(option => <Button key={option} variant="ghost" fullWidth aria-pressed={theme === option} onClick={event => { setTheme(option); event.currentTarget.closest('details')?.removeAttribute('open'); }}>{option === 'light' ? 'Light' : option === 'dark' ? 'Dark' : 'Use system'}</Button>)}
+              </div>
+            </details>
             <div
               id="notification-trigger"
               className="relative"
@@ -473,10 +464,7 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
               >
                 {isCollapsed ? <PanelLeft className="h-3.5 w-3.5" /> : <ChevronLeft className="h-3.5 w-3.5" />}
               </Button>
-              {/* No wrapper div: the span is the only child, so the flex row
-                  already lays it out. The extra box was a leftover from the
-                  two-line block (title + 10px sub-label) that used to sit here. */}
-              <span className="block min-w-0 truncate text-xl text-ink-gray-8">{currentLabel}</span>
+              <h1 className="block min-w-0 truncate text-xl text-ink-gray-8">{currentLabel}</h1>
             </div>
             <ConnectionStatus className="shrink-0" />
           </div>

@@ -184,3 +184,23 @@ describe('createIdempotencyKey', () => {
     expect(keys.size).toBe(200);
   });
 });
+
+it('keeps the retry reference across navigation for the same user and basket', () => {
+  const first = renderHook(() => useCheckoutAttemptKey('item:1', 'cashier-recovery'));
+  let key = '';
+  act(() => { key = first.result.current.beginAttempt(); });
+  first.unmount();
+  const second = renderHook(() => useCheckoutAttemptKey('item:1', 'cashier-recovery'));
+  expect(second.result.current.peekAttempt()).toBe(key);
+  act(() => second.result.current.completeAttempt());
+});
+
+it('recovers a checkout key after an initially empty recovery screen', () => {
+  const key = 'durable-attempt'; const uuid = createIdempotencyKey();
+  localStorage.setItem('printsync:pos-attempt:v1:' + key, JSON.stringify({ signature: 'restored-cart', key: uuid }));
+  const { result, rerender } = renderHook(({signature}) => useCheckoutAttemptKey(signature, key), {initialProps:{signature:''}});
+  rerender({signature:'restored-cart'});
+  expect(result.current.beginAttempt()).toBe(uuid);
+  act(() => result.current.completeAttempt());
+  expect(localStorage.getItem('printsync:pos-attempt:v1:' + key)).toBeNull();
+});

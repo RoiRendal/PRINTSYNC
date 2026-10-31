@@ -82,7 +82,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       set({
         currentUser: null,
         isSessionLoading: false,
-        authError: isUnauthenticated ? null : 'Unable to restore your session.',
+        authError: isUnauthenticated ? null : 'We could not check your session. Try signing in below. If the problem continues, check your connection or contact your administrator.',
       });
     }
   },
@@ -98,12 +98,14 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
         set({
           authError: error.status === 401
             ? 'Invalid email or password.'
-            : `Sign-in failed (${error.status}): ${error.message}`,
+            : error.status === 429
+              ? 'Too many sign-in attempts. Wait a few minutes, then try again.'
+              : 'Sign-in is unavailable right now. Check your connection and try again. If it continues, contact your administrator.',
         });
       } else if (error instanceof TypeError) {
-        set({ authError: 'The backend could not be reached. Start the backend with "npm run dev" in the backend folder.' });
+        set({ authError: 'We could not reach the service. Check your connection and try again. If it continues, contact your administrator.' });
       } else {
-        set({ authError: 'Unable to sign in right now.' });
+        set({ authError: 'We could not sign you in. Try again. If it continues, contact your administrator.' });
       }
       return false;
     }

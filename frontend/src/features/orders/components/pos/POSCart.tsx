@@ -236,7 +236,7 @@ export function POSCart({
               is one line or forty, so the label never flickers between singular and
               plural as the cashier adds and removes stock.
             */}
-            <span className="text-2xs font-regular tabular-nums text-ink-gray-6">{cart.length} item(s)</span>
+            <span className="text-sm font-regular tabular-nums text-ink-gray-6">{cart.length} item(s)</span>
           </div>
 
           {/*
@@ -261,14 +261,14 @@ export function POSCart({
                   {customerName}
                 </span>
                 {posMode === 'custom' && (
-                  <span className="shrink-0 text-2xs font-regular tabular-nums text-ink-gray-6">
+                  <span className="shrink-0 text-sm font-regular tabular-nums text-ink-gray-6">
                     {dueDate ? `Due ${dueDate}` : 'No due date'}
                   </span>
                 )}
-                <span className="shrink-0 text-2xs font-regular text-surface-gray-10 dark:text-app-accent-soft">Edit</span>
+                <span className="shrink-0 text-sm font-regular text-surface-gray-10 dark:text-app-accent-soft">Edit</span>
               </>
             ) : (
-              <span className="min-w-0 flex-1 truncate text-2xs font-regular text-surface-gray-10 dark:text-app-accent-soft">
+              <span className="min-w-0 flex-1 truncate text-sm font-regular text-surface-gray-10 dark:text-app-accent-soft">
                 {posMode === 'custom' ? 'Add customer, notes and due date' : 'Add customer'}
               </span>
             )}
@@ -330,7 +330,7 @@ export function POSCart({
                       type="button"
                       onClick={() => setSelectedLine(idx)}
                       title={`Edit ${item.name}`}
-                      className="min-w-0 cursor-pointer truncate text-left text-2xs font-regular leading-tight text-ink-gray-8 hover:underline hover:decoration-dotted hover:underline-offset-2"
+                      className="min-w-0 cursor-pointer truncate text-left text-sm font-regular leading-tight text-ink-gray-8 hover:underline hover:decoration-dotted hover:underline-offset-2"
                     >
                       {item.name}
                     </button>
@@ -395,13 +395,13 @@ export function POSCart({
                         type="button"
                         variant="secondary"
                         onClick={() => onOpenDesignSelector(idx)}
-                        className="min-w-0 flex-1 px-2 text-2xs"
+                        className="min-w-0 flex-1 px-2 text-sm"
                         title={item.designId ? (designNameFor(item, designs) ?? 'Design attached') : `Select a design for ${item.name}`}
                       >
                         <span className="truncate">{designNameFor(item, designs) ?? 'Select design'}</span>
                       </Button>
                     )}
-                    <span className="shrink-0 tabular-nums text-2xs font-medium text-ink-gray-8">
+                    <span className="shrink-0 tabular-nums text-sm font-medium text-ink-gray-8">
                       {currencySymbol}{(item.price * item.qty - Math.min(item.lineDiscount ?? 0, item.price * item.qty)).toFixed(2)}
                     </span>
                   </div>
@@ -434,13 +434,13 @@ export function POSCart({
           <button
             type="button"
             onClick={() => setIsBreakdownOpen((open) => !open)}
-            className="cursor-pointer text-2xs font-regular text-ink-gray-6 hover:text-ink-gray-8"
+            className="cursor-pointer text-sm font-regular text-ink-gray-6 hover:text-ink-gray-8"
           >
             {isBreakdownOpen ? 'Hide details' : 'Details'}
           </button>
           {isBreakdownOpen && (
             <>
-              <div className="flex justify-between text-2xs tabular-nums text-ink-gray-6"><span className="font-regular">Subtotal</span><span className="text-ink-gray-8">{currencySymbol}{subtotal.toFixed(2)}</span></div>
+              <div className="flex justify-between text-sm tabular-nums text-ink-gray-6"><span className="font-regular">Subtotal</span><span className="text-ink-gray-8">{currencySymbol}{subtotal.toFixed(2)}</span></div>
               {/*
                 Shown only when there is one, and read-only: a line discount is set
                 on its own line in Item Details. Listing the sum here is what stops
@@ -449,7 +449,7 @@ export function POSCart({
                 also what the sale RPC is sent and checks.
               */}
               {totals.lineDiscounts > 0 && (
-                <div className="flex justify-between text-2xs tabular-nums text-ink-gray-6">
+                <div className="flex justify-between text-sm tabular-nums text-ink-gray-6">
                   <span className="font-regular">Line discounts</span>
                   <span className="text-ink-gray-8">{currencySymbol}{totals.lineDiscounts.toFixed(2)}</span>
                 </div>
@@ -466,7 +466,7 @@ export function POSCart({
                 read the same way, and a number the cashier may need to correct
                 at any time should not cost a click to reach.
               */}
-              <div className="flex items-center justify-between gap-2 text-2xs tabular-nums text-ink-gray-6">
+              <div className="flex items-center justify-between gap-2 text-sm tabular-nums text-ink-gray-6">
                 <span className="shrink-0 font-regular">Discount ({currencySymbol})</span>
                 <NumberField
                   aria-label="Cart discount"
@@ -480,13 +480,13 @@ export function POSCart({
                     value's side; the 54px gutter on the arrow side is the
                     component's own.
                   */
-                  inputClassName="pr-2 text-right tabular-nums text-2xs"
+                  inputClassName="pr-2 text-right tabular-nums text-sm"
                   value={String(cartDiscount)}
                   onChange={(raw) => { const v = parseFloat(raw); onCartDiscountChange(Number.isFinite(v) ? Math.max(0, v) : 0); }}
                   arrowSide="left"
                 />
               </div>
-              {appliedDiscount > 0 && <div className="flex justify-between text-2xs tabular-nums text-ink-gray-6"><span className="font-regular">After discount</span><span className="text-ink-gray-8">{currencySymbol}{totals.afterDiscount.toFixed(2)}</span></div>}
+              {appliedDiscount > 0 && <div className="flex justify-between text-sm tabular-nums text-ink-gray-6"><span className="font-regular">After discount</span><span className="text-ink-gray-8">{currencySymbol}{totals.afterDiscount.toFixed(2)}</span></div>}
               {/*
                 The printing charge — what the apparel printing service costs on
                 this job, added on top of the items and taxed with them.
@@ -499,24 +499,24 @@ export function POSCart({
                 zero rather than printing a figure the cashier did not type.
               */}
               {totals.printingCost > 0 && (
-                <div className="flex justify-between text-2xs tabular-nums text-ink-gray-6">
+                <div className="flex justify-between text-sm tabular-nums text-ink-gray-6">
                   <span className="font-regular">Printing cost</span>
                   <span className="text-ink-gray-8">+{currencySymbol}{totals.printingCost.toFixed(2)}</span>
                 </div>
               )}
-              <div className="flex items-center justify-between gap-2 text-2xs tabular-nums text-ink-gray-6">
+              <div className="flex items-center justify-between gap-2 text-sm tabular-nums text-ink-gray-6">
                 <span className="shrink-0 font-regular">VAT rate (%)</span>
                 <NumberField
                   aria-label="VAT rate"
                   min={0}
                   className="w-28"
-                  inputClassName="pr-2 text-right tabular-nums text-2xs"
+                  inputClassName="pr-2 text-right tabular-nums text-sm"
                   value={String(vatRatePercent)}
                   onChange={(raw) => { const v = parseFloat(raw); onVatRatePercentChange(Number.isFinite(v) ? Math.max(0, v) : 0); }}
                   arrowSide="left"
                 />
               </div>
-              <div className="flex justify-between text-2xs tabular-nums text-ink-gray-6"><span className="font-regular">VAT ({totals.vatRatePercent}%)</span><span className="text-ink-gray-8">{currencySymbol}{tax.toFixed(2)}</span></div>
+              <div className="flex justify-between text-sm tabular-nums text-ink-gray-6"><span className="font-regular">VAT ({totals.vatRatePercent}%)</span><span className="text-ink-gray-8">{currencySymbol}{tax.toFixed(2)}</span></div>
             </>
           )}
           {/*
@@ -531,7 +531,7 @@ export function POSCart({
           </div>
         </div>
 
-        {posMode === 'custom' && editingOrderId && <div className="text-center text-3xs font-regular text-surface-gray-10 dark:text-app-accent-soft">Editing Order: {editingOrderId}</div>}
+        {posMode === 'custom' && editingOrderId && <div className="text-center text-xs font-regular text-surface-gray-10 dark:text-app-accent-soft">Editing Order: {editingOrderId}</div>}
         <div className="space-y-2">
           {/*
             Reworking an order adds a row above the usual pair, because leaving
@@ -565,6 +565,8 @@ export function POSCart({
             <Button
               type="button"
               variant="primary"
+              title="Open checkout (Ctrl+Enter or Command+Enter)"
+              aria-keyshortcuts="Control+Enter Meta+Enter"
               onClick={onCheckout}
               /*
                 Two preconditions for a custom order, and they are the same two
@@ -576,6 +578,7 @@ export function POSCart({
               {posMode === 'retail' ? 'Quick Pay' : editingOrderId ? 'Update Order' : 'Create Order'}
             </Button>
           </div>
+          <p className="mt-2 text-center text-xs text-ink-gray-6">Keyboard: Ctrl+Enter or Command+Enter opens checkout.</p>
         </div>
         {/*
           Muted ink, no icon — the line is a precondition nudge, not a failure.
@@ -590,7 +593,7 @@ export function POSCart({
           shop knows who is waiting for it.
         */}
         {posMode === 'custom' && cart.length > 0 && (!customerName || !dueDate) && (
-          <div className="text-center text-3xs font-regular text-ink-gray-6">
+          <div className="text-center text-xs font-regular text-ink-gray-6">
             {!customerName ? 'Add a customer to continue' : 'Add a due date to continue'}
           </div>
         )}

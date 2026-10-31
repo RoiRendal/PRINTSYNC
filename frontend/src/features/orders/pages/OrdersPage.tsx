@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ErrorState } from '../../../shared/components/feedback/ErrorState';
 import { TableSkeleton } from '../../../shared/components/feedback/TableSkeleton';
 import { InlineAlert } from '../../../shared/components/feedback/InlineAlert';
@@ -25,6 +25,7 @@ export default function Orders() {
   const { orders, total, page, limit, isLoading, error, refresh, goToPage, deleteOrder, archiveOrder, setFilters } = useOrders();
   const navigate = useNavigate();
   const location = useLocation();
+  const [, setSearchParams] = useSearchParams();
   const [searchTerm, setSearchTerm] = useState('');
   // The URL is the one source of truth for the status filter. The param is read
   // here and written by the filter dropdown in the table's toolbar; "All statuses"
@@ -442,6 +443,14 @@ export default function Orders() {
                 dialogs.
               */}
               <OrdersTable
+                onClearFilters={() => {
+                  setSearchTerm(''); setDateFrom(''); setDateTo('');
+                  setSearchParams(params => {
+                    const next = new URLSearchParams(params);
+                    for (const key of ['status', 'unpaid', 'due', 'overdue', 'open', 'branch']) next.delete(key);
+                    return next;
+                  });
+                }}
                 orders={filteredOrders}
                 listView={activeView}
                 onListViewChange={setListView}

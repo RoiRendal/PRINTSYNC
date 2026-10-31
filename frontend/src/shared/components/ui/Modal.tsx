@@ -1,9 +1,10 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef, createContext, useContext } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from './icons';
 import { cn } from '../../lib/cn';
 
 interface ModalProps {
+  dismissible?: boolean;
   isOpen: boolean;
   onClose: () => void;
   title: string;
@@ -69,7 +70,14 @@ interface ModalProps {
     that faded would print translucent if a cashier printed inside the 180ms
     window. Transform-only is opaque on every frame.
 */
+const openDialogs: { panel: HTMLElement; depth: number }[] = [];
+const inertLocks = new Map<HTMLElement, { count: number; original: boolean }>();
+let originalOverflow = '';
+const DialogDepth = createContext(0);
+const topDialog = () => openDialogs.reduce<{ panel: HTMLElement; depth: number } | undefined>((top, item) => !top || item.depth >= top.depth ? item : top, undefined)?.panel;
+
 export const Modal: React.FC<ModalProps> = ({
+  dismissible = true,
   isOpen,
   onClose,
   title,
@@ -77,25 +85,70 @@ export const Modal: React.FC<ModalProps> = ({
   maxWidth = 'max-w-[575px]',
   footer,
 }) => {
+  const depth = useContext(DialogDepth);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
-    if (!isOpen) return;
-
+    if (!isOpen || !panelRef.current) return;
+    const panel = panelRef.current;
+    const previous = document.activeElement as HTMLElement | null;
+    if (!openDialogs.length) originalOverflow = document.body.style.overflow;
+    openDialogs.push({ panel, depth });
+    document.body.style.overflow = 'hidden';
+    const background = Array.from(document.body.children).filter((el): el is HTMLElement => el instanceof HTMLElement && !el.contains(panel) && !el.querySelector('[role="dialog"]'));
+    background.forEach(el => {
+      const lock = inertLocks.get(el) ?? { count: 0, original: el.inert };
+      lock.count += 1;
+      inertLocks.set(el, lock);
+      el.inert = true;
+    });
+    const focusable = () => Array.from(panel.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    )).filter(el => !el.closest('[hidden], [inert], [aria-hidden="true"]') && getComputedStyle(el).display !== 'none');
+    const focusFirst = () => (panel.querySelector<HTMLElement>('[data-autofocus]') ?? focusable()[0] ?? panel).focus();
+    if (topDialog() === panel) focusFirst();
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onClose();
+      if (topDialog() !== panel) return;
+      if (event.key === 'Escape' && dismissible) {
+        event.preventDefault(); event.stopImmediatePropagation(); closeRef.current();
+      }
+      if (event.key === 'Tab') {
+        const items = focusable();
+        const first = items[0] ?? panel;
+        const last = items.at(-1) ?? panel;
+        if (event.shiftKey && (document.activeElement === first || document.activeElement === panel)) {
+          event.preventDefault(); last.focus();
+        } else if (!event.shiftKey && (document.activeElement === last || document.activeElement === panel)) {
+          event.preventDefault(); first.focus();
+        }
       }
     };
+    const containFocus = (event: FocusEvent) => {
+      if (topDialog() === panel && !panel.contains(event.target as Node)) focusFirst();
+    };
+    document.addEventListener('keydown', handleKeyDown, true);
+    document.addEventListener('focusin', containFocus);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown, true);
+      document.removeEventListener('focusin', containFocus);
+      openDialogs.splice(openDialogs.findIndex(item => item.panel === panel), 1);
+      if (!openDialogs.length) document.body.style.overflow = originalOverflow;
+      background.forEach(el => {
+        const lock = inertLocks.get(el);
+        if (lock && --lock.count === 0) { el.inert = lock.original; inertLocks.delete(el); }
+      });
+      if (previous?.isConnected) previous.focus();
+    };
+  }, [isOpen, depth, dismissible]);
 
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
-
-  return createPortal(
+  return <DialogDepth.Provider value={depth + 1}>{createPortal(
     <>
       {isOpen && (
         <div
           className="animate-scrim-in fixed inset-0 z-[1000] flex items-center justify-center overflow-y-auto bg-[var(--app-scrim-modal)] p-3 sm:p-4 lg:p-6"
-          onClick={onClose}
+          style={{ zIndex: 1000 + depth * 10 }}
+          onClick={dismissible ? onClose : undefined}
           role="presentation"
         >
           <div
@@ -104,6 +157,8 @@ export const Modal: React.FC<ModalProps> = ({
               maxWidth,
             )}
             onClick={(e) => e.stopPropagation()}
+            ref={panelRef}
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
             aria-label={title}
@@ -127,14 +182,14 @@ export const Modal: React.FC<ModalProps> = ({
               <h3 className="min-w-0 truncate text-base font-medium leading-8 text-ink-gray-8">
                 {title}
               </h3>
-              <button
+              {dismissible && <button
                 type="button"
                 onClick={onClose}
                 className="flex h-[29px] w-8 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-button)] text-ink-gray-6 hover:bg-[var(--color-surface-gray-2)] hover:text-ink-gray-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-outline-gray-5)]"
                 aria-label="Close modal"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
-              </button>
+              </button>}
             </div>
             <div className="overflow-y-auto px-5 py-[15px] text-ink-gray-8">
               {children}
@@ -149,5 +204,5 @@ export const Modal: React.FC<ModalProps> = ({
       )}
     </>,
     document.body,
-  );
+  )}</DialogDepth.Provider>;
 };

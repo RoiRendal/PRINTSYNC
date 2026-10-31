@@ -1,0 +1,71 @@
+{
+  "assessment": "B",
+  "target": "frontend/src/app/AppRouter.tsx",
+  "scanScope": "frontend/src",
+  "detectorFile": ".impeccable/critique/evidence/internal-app-detector.json",
+  "detectorExitCode": 0,
+  "findings": 4,
+  "severity": {
+    "warning": 4
+  },
+  "rules": {
+    "overused-font": 4
+  },
+  "files": {
+    "frontend/src/index.css": [
+      22,
+      30,
+      38,
+      46
+    ]
+  },
+  "browser": {
+    "freshTab": true,
+    "url": "http://127.0.0.1:3000/login",
+    "passwordInput": {
+      "width": 320,
+      "height": 28
+    },
+    "screenshotInspected": true,
+    "loginButton": {
+      "width": 320,
+      "height": 29
+    },
+    "observedText": [
+      "IP",
+      "Welcome back",
+      "Unable to restore your session.",
+      "Login",
+      "Back to home"
+    ],
+    "emailInput": {
+      "width": 320,
+      "height": 28
+    },
+    "protectedRouteAttempt": "/dashboard redirects to /login",
+    "passwordToggle": {
+      "width": 32.025,
+      "height": 15.988
+    },
+    "viewport": {
+      "width": 1280,
+      "height": 720
+    },
+    "consoleWarningsErrors": [],
+    "background": true
+  },
+  "overlay": {
+    "status": "skipped",
+    "reason": "Documented Playwright evaluate is read-only; advertised tab capabilities are pageAssets and webmcp. No documented mutable injection surface. No mutation attempted and no overlay live server started."
+  },
+  "scopeLimitations": [
+    "No API at port 4000 and no credentials: authenticated pages could only be reviewed through source.",
+    "No credentials submitted, mock data created, app code changed, or server started."
+  ],
+  "interpretation": [
+    "Four raw font matches represent two font families declared for separate Latin and Latin Extended subsets, not four independent visual defects.",
+    "Geist is the active sans family; Geist Mono is declared but not used by the observed login controls.",
+    "Font popularity alone does not establish an internal-app usability defect."
+  ],
+  "ignoreList": "absent"
+}

@@ -90,7 +90,7 @@ export interface UsePOSCheckoutOptions {
   clearBasket: () => void;
 
   /**
-   * The success panel has had its beat — two seconds — and the page decides what
+   * The cashier chooses to finish reviewing the saved transaction; the page decides what
    * comes next.
    *
    * The panel does not self-dismiss, so the hook has to ask. What "next" means
@@ -113,6 +113,7 @@ export interface POSCheckoutController {
   handlePaymentMethodChange: (method: 'Cash' | 'Card') => void;
   /** Runs the sale. The modal's confirm button and (indirectly) Enter call this. */
   finalize: () => Promise<void>;
+  finishCheckout: () => void;
 }
 
 /**
@@ -160,7 +161,7 @@ export function usePOSCheckout(options: UsePOSCheckoutOptions): POSCheckoutContr
     // A second click of a double-click lands while the first request is still
     // open. The idempotency key would make it harmless, but there is no reason to
     // send it at all.
-    if (isSubmitting) return;
+    if (isSubmitting || checkoutSuccess) return;
     if (options.posMode === 'custom' && !options.customerName) {
       window.alert('Please enter customer name for custom orders.');
       return;
@@ -400,25 +401,13 @@ export function usePOSCheckout(options: UsePOSCheckoutOptions): POSCheckoutContr
     setCheckoutSuccess(true);
     setCheckoutRecovered(saleRecovered);
 
-    // The panel stays up showing success; after a beat the page is told, so the
-    // confirmation is readable without leaving the cashier on a stale screen.
-    window.setTimeout(() => {
-      /*
-       * The basket is spent once the sale is a record — cleared at the beat
-       * rather than the instant it committed, because the panel's own header
-       * counts the lines while it says "Order Created": "0 items" beside a
-       * receipt is a figure that describes nothing.
-       *
-       * An edit keeps its basket. The page is on its way back to the order, and
-       * the order's id — which lives on the basket — is what takes it there;
-       * clearing first would strand the user on a till holding an order nobody
-       * is editing any more.
-       */
-      if (!options.editingOrderId) options.clearBasket();
-      options.onCheckoutSettled();
-      setCheckoutSuccess(false);
-      setCheckoutRecovered(false);
-    }, 2000);
+  };
+
+  const finishCheckout = () => {
+    if (!checkoutSuccess) return;
+    if (!options.editingOrderId) options.clearBasket();
+    options.onCheckoutSettled();
+    resetCheckout();
   };
 
   return {
@@ -430,5 +419,6 @@ export function usePOSCheckout(options: UsePOSCheckoutOptions): POSCheckoutContr
     resetCheckout,
     handlePaymentMethodChange,
     finalize,
+    finishCheckout,
   };
 }

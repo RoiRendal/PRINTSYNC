@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import type { Branch } from '@printsync/shared-types';
 import { ALL_BRANCHES } from '../../../../shared/components/BranchSelect';
 import { Archive, Plus, RefreshCw, Trash2 } from '../../../../shared/components/ui/icons';
@@ -29,7 +29,6 @@ import type { ViewShape } from '../../../../shared/components/ui';
 import { ORDER_VIEW_SHAPES } from './ordersView';
 import { phaseTone } from '../../utils/phaseTone';
 import { formatSelectedCount } from '../../../../shared/lib/selectionLabels';
-import { TOOLBAR_ROW_CLASS, TOOLBAR_SEARCH_WIDTH_CLASS } from '../../../../shared/lib/toolbar';
 import { useBusinessBranding } from '../../../../app/providers/BusinessBrandingProvider';
 import type { RowSelection } from '../../../../shared/hooks/useRowSelection';
 // The `#PS-…` reference rule now lives in shared/lib so the audit log names an
@@ -172,6 +171,7 @@ interface OrdersTableProps {
   selection: RowSelection;
   /** Rendered inside the card, below the table — the shared pagination control. */
   footer?: ReactNode;
+  onClearFilters?: () => void;
 }
 
 export function OrdersTable({
@@ -201,75 +201,59 @@ export function OrdersTable({
   onArchiveSelected,
   selection,
   footer,
+  onClearFilters,
 }: OrdersTableProps) {
   const { currencySymbol } = useBusinessBranding();
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filtersId = useId();
+  const criteria = [
+    statusFilter !== 'All' ? `Status: ${statusFilter}` : '',
+    unpaidOnly ? 'Payment: unpaid' : '',
+    scheduleFilter !== 'all' ? SCHEDULE_FILTER_OPTIONS.find(option => option.value === scheduleFilter)?.label : '',
+    dateFrom ? `From: ${dateFrom}` : '',
+    dateTo ? `To: ${dateTo}` : '',
+    searchTerm ? `Search: ${searchTerm}` : '',
+  ].filter(Boolean);
+  const branchLabel = branchControl?.value === ALL_BRANCHES ? 'All branches' : branchControl?.branches.find(branch => branch.id === branchControl.value)?.name ?? 'My branch';
+  const hasFilters = criteria.length > 0 || !!branchControl?.value;
+  const clearFilters = () => {
+    if (onClearFilters) { onClearFilters(); return; }
+    onStatusFilterChange('All'); onUnpaidOnlyChange(false); onScheduleFilterChange('all');
+    onDateFromChange(''); onDateToChange(''); onSearchTermChange(''); branchControl?.onChange(undefined);
+  };
   return (
-    <Card padding="none" className="overflow-hidden">
-      {/*
-        No title or description: the toolbar sits flush against the top edge of
-        the card so the table reads as a list, not a labelled section. The
-        delete control is now an icon-only square, gray like Cancel, and the
-        header cell to its right swaps to "# items selected" while rows are
-        ticked — see the increment-2 reference (ERPNext item list).
-      */}
-      {/*
-        Two stacked rows, so the header is a column at every breakpoint — the
-        `md:flex-row` it used to carry would put the switch beside the toolbar
-        row instead of above it.
-      */}
+    <Card padding="none" className="orders-workspace overflow-hidden">
       <CardHeader className="mb-0 flex-col gap-3 border-b p-4">
-        {/*
-          The list switch, in a row of its own above the toolbar row. It used
-          to sit on the page above the card; the Boss asked for it in the
-          table's toolbar, and it moved because the switch decides which of the
-          three tables is showing — a control about the table belongs to the
-          table.
-        */}
         <OrderListSwitch value={listView} onChange={onListViewChange} />
-        <div className={TOOLBAR_ROW_CLASS}>
-          {/*
-            The view picker LEADS the row, ahead of the narrowing controls, for
-            the same reason the stock list and the till's catalogue put theirs
-            there: it decides what this whole region is, so it comes before the
-            controls that narrow it. Choosing the calendar replaces this card
-            with the grid, and the grid carries the same picker back.
-          */}
-          <ViewSelect
-            value={layout}
-            onChange={onLayoutChange}
-            shapes={ORDER_VIEW_SHAPES}
-            ariaLabel="Orders view"
-            className="shrink-0"
-          />
-          {/*
-            The narrowing controls LEAD the toolbar row — left of the search box
-            — so the documented order (search → refresh → trash → +) is untouched
-            and the dark `+` stays rightmost. Below `sm` this row is a column, so
-            each control takes its own line instead of squeezing the search box.
-
-            The dropdowns are the Audit Log's control, moved here from the row of
-            pills that used to sit above this card: one way of narrowing the
-            list, in the same region as the search box and Refresh. They are
-            unlabelled on screen — the selected option names the dimension
-            ("All statuses") — and carry an `aria-label` for anyone who cannot
-            see that.
-
-            The date range is the same move one step further: it was a pair of
-            fields in a row of its own above the card, and now it sits here with
-            the other ways of narrowing the list, before the search box. Wrapped
-            so the pair and its Clear control stay on one grouped line at every
-            breakpoint rather than splitting apart on narrow screens.
-          */}
-          {/*
-            The branch scope leads the narrowing controls, because it is the widest
-            one: it decides which shops' rows exist before any other filter has an
-            opinion. Rendered only for an account that may cross branches — the
-            server refuses the rest regardless, so this is a convenience, never the
-            guard.
-          */}
+        <div className="flex w-full flex-wrap items-center gap-2">
+          <ViewSelect value={layout} onChange={onLayoutChange} shapes={ORDER_VIEW_SHAPES} ariaLabel="Orders view" className="shrink-0" />
+          <SearchInput className="min-w-0 flex-1 basis-48" value={searchTerm} onChange={(event) => onSearchTermChange(event.target.value)} aria-label="Search orders" />
+          <Select
+            aria-label="Filter by status"
+            className="w-full sm:w-44"
+            value={statusFilter}
+            onChange={(e) => onStatusFilterChange(e.target.value as OrderStatus | 'All')}
+          >
+            {STATUS_FILTER_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>{option.label}</option>
+            ))}
+          </Select>
+          <Button aria-expanded={filtersOpen} aria-controls={filtersId} onClick={() => setFiltersOpen(open => !open)}>
+            More filters{hasFilters ? ` (${criteria.length + (branchControl?.value ? 1 : 0)})` : ''}
+          </Button>
+          <Button size="icon" onClick={onRefresh} aria-label="Refresh" title="Refresh orders" disabled={isRefreshing}>
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+          </Button>
+          <Button variant="primary" onClick={onNewOrder} aria-label="New POS Order">
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" /> New order
+          </Button>
+        </div>
+        <div id={filtersId} hidden={!filtersOpen} className="w-full">
+          <div className="flex flex-wrap items-center gap-3 border-t pt-3">
           {branchControl && (
-            <Select
+            <label className="flex w-full flex-col gap-1 text-sm text-ink-gray-8 sm:w-40"><span>Branch</span><Select
               aria-label="Filter by branch"
+              title="Branch"
               className="w-full sm:w-40"
               value={branchControl.value ?? ''}
               onChange={(event) =>
@@ -283,20 +267,11 @@ export function OrdersTable({
                   {branch.id === branchControl.ownBranchId ? `${branch.name} (mine)` : branch.name}
                 </option>
               ))}
-            </Select>
+            </Select></label>
           )}
-          <Select
-            aria-label="Filter by status"
-            className="w-full sm:w-44"
-            value={statusFilter}
-            onChange={(e) => onStatusFilterChange(e.target.value as OrderStatus | 'All')}
-          >
-            {STATUS_FILTER_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>{option.label}</option>
-            ))}
-          </Select>
-          <Select
+          <label className="flex w-full flex-col gap-1 text-sm text-ink-gray-8 sm:w-36"><span>Payment</span><Select
             aria-label="Filter by payment"
+            title="Payment status"
             className="w-full sm:w-36"
             value={unpaidOnly ? 'unpaid' : 'all'}
             onChange={(e) => onUnpaidOnlyChange(e.target.value === 'unpaid')}
@@ -304,13 +279,8 @@ export function OrdersTable({
             {UNPAID_FILTER_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>{option.label}</option>
             ))}
-          </Select>
-          {/*
-            The scheduling filter, third in the row. It carries the three
-            parameters the Workspace's tiles link through, so a reader who arrives
-            from "Overdue 6" can see why the list is short and clear it here.
-          */}
-          <Select
+          </Select></label>
+          <label className="flex w-full flex-col gap-1 text-sm text-ink-gray-8 sm:w-36"><span>Schedule</span><Select
             aria-label="Filter by schedule"
             className="w-full sm:w-36"
             value={scheduleFilter}
@@ -319,125 +289,52 @@ export function OrdersTable({
             {SCHEDULE_FILTER_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>{option.label}</option>
             ))}
-          </Select>
-          <div className="flex flex-wrap items-center gap-2">
-            {/*
-              Two single-date fields, not one range picker. The pair is
-              cross-bound through min/max instead: "to" cannot be set before
-              "from", which is the only thing a range picker would have bought.
-            */}
-            <DateField
+          </Select></label>
+          <div className="grid w-full max-w-sm grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-2">
+            <label className="min-w-0 text-sm text-ink-gray-8"><span className="mb-1 block">Order date from</span><DateField
               value={dateFrom}
               onChange={onDateFromChange}
               max={dateTo || undefined}
               ariaLabel="Date from"
               placeholder="From"
-              className="w-24 text-2xs"
-            />
-            <span className="text-2xs text-ink-gray-6">to</span>
-            <DateField
+              className="w-full min-w-0 text-sm"
+            /></label>
+            <span className="pb-2 text-sm text-ink-gray-6">to</span>
+            <label className="min-w-0 text-sm text-ink-gray-8"><span className="mb-1 block">Order date to</span><DateField
               value={dateTo}
               onChange={onDateToChange}
               min={dateFrom || undefined}
               ariaLabel="Date to"
               placeholder="To"
-              className="w-24 text-2xs"
-            />
+              className="w-full min-w-0 text-sm"
+            /></label>
             {(dateFrom || dateTo) && (
-              <Button type="button" variant="ghost" onClick={() => { onDateFromChange(''); onDateToChange(''); }}>
+              <Button type="button" variant="ghost" className="col-span-3 justify-self-start" onClick={() => { onDateFromChange(''); onDateToChange(''); }}>
                 Clear dates
               </Button>
             )}
           </div>
-          <SearchInput
-            className={TOOLBAR_SEARCH_WIDTH_CLASS}
-            value={searchTerm}
-            onChange={(e) => onSearchTermChange(e.target.value)}
-          />
-            {/*
-              Re-reads the list. To the LEFT of the action squares — the rule
-              for every table that has one — so the toolbar reads search,
-              refresh, delete, archive, add.
-            */}
-          <Button
-            type="button"
-            variant="secondary"
-            size="icon"
-            onClick={onRefresh}
-            aria-label="Refresh"
-            title="Refresh"
-            disabled={isRefreshing}
-            className="shrink-0"
-          >
-            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-          </Button>
-          {/*
-            The table's only delete control. It is icon-only and gray (the same
-            tone as Cancel) so it does not advertise itself as a destructive
-            action at a glance — the confirmation modal does that work. The
-            hover title is the only place the user sees *why* it is disabled.
-
-            The square to its right is NOT a second delete: the bin is the one
-            that destroys, and the box beside it moves nothing and can be
-            undone — the pair is told apart by glyph, the way the Retail Sales
-            toolbar tells void and delete apart.
-          */}
-          <Button
-            type="button"
-            variant="secondary"
-            size="icon"
-            disabled={selection.count === 0}
-            onClick={onDeleteSelected}
-            aria-label={selection.count > 0 ? `Delete ${selection.count} selected order${selection.count === 1 ? '' : 's'}` : 'Delete selected orders'}
-            title={selection.count === 0 ? 'Tick the rows you want to delete first.' : `Delete ${selection.count} order${selection.count === 1 ? '' : 's'}`}
-            className="shrink-0"
-          >
-            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-          </Button>
-          {/*
-            The archive control, to the right of delete. It lights up for ANY
-            ticked row — every job here can be taken off the board, whatever
-            its phase or balance — because archiving works the same for all of
-            them: the row leaves the list and nothing else moves.
-
-            It deliberately does NOT return stock. Deleting does, and that is
-            right for a mistake and wrong for a delivered job whose goods went
-            out with the customer: returning that stock would overstate the
-            shelf. It is also reversible — the row comes back from the
-            Archived view — which a delete never is.
-          */}
-          <Button
-            type="button"
-            variant="secondary"
-            size="icon"
-            disabled={selection.count === 0}
-            onClick={onArchiveSelected}
-            aria-label={selection.count > 0 ? `Archive ${selection.count} selected order${selection.count === 1 ? '' : 's'}` : 'Archive selected orders'}
-            title={selection.count === 0 ? 'Tick the orders you want to archive first.' : `Archive ${selection.count} order${selection.count === 1 ? '' : 's'}`}
-            className="shrink-0"
-          >
-            <Archive className="h-3.5 w-3.5" aria-hidden="true" />
-          </Button>
-          {/*
-            "New POS Order" as a bare plus, to the right of delete — the same pair
-            the Inventory, Customers and Users tables show. The words live in the
-            accessible name now; the primary fill stays, because ringing up a sale
-            is still this screen's one dominant action (R23).
-          */}
-          <Button
-            type="button"
-            variant="primary"
-            size="icon"
-            onClick={onNewOrder}
-            aria-label="New POS Order"
-            title="New POS Order"
-            className="shrink-0"
-          >
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-          </Button>
+          </div>
         </div>
+        {(hasFilters || branchControl) && (
+          <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 text-sm text-ink-gray-6" aria-label="Active filters">
+            {branchControl && <span>Branch: {branchLabel}</span>}
+            {criteria.map(criterion => <span key={criterion}>{criterion}</span>)}
+            {hasFilters && <Button variant="ghost" onClick={clearFilters}>Clear all filters</Button>}
+          </div>
+        )}
+        {selection.count > 0 && (
+          <div className="flex w-full flex-wrap items-center gap-2 border-t pt-3" aria-label="Selected order actions">
+            <span className="mr-auto text-sm text-ink-gray-8">Selected order actions</span>
+            <Button onClick={onArchiveSelected} aria-label={`Archive ${selection.count} selected order${selection.count === 1 ? '' : 's'}`}>
+              <Archive className="h-3.5 w-3.5" aria-hidden="true" /> Archive selected
+            </Button>
+            <Button onClick={onDeleteSelected} aria-label={`Delete ${selection.count} selected order${selection.count === 1 ? '' : 's'}`}>
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Delete selected
+            </Button>
+          </div>
+        )}
       </CardHeader>
-
       <CardContent>
         {/* A refresh dims the rows rather than deleting the card. */}
         <div aria-busy={isRefreshing} className={isRefreshing ? 'opacity-60' : undefined}>
