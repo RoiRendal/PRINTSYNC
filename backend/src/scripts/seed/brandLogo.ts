@@ -7,14 +7,14 @@
  * logos existed in two places and the database one won, so the owner's real
  * artwork never appeared in the app.
  *
- * The database is now the single source of truth: this PNG is uploaded once by
- * the demo seed and the resulting Storage URL is what every screen renders. The
- * frontend ships no logo at all.
+ * This JPEG is the canonical business mark. The demo seed uploads it to Storage,
+ * while the login page bundles this same file for an immediate cold-load logo
+ * before the public branding request resolves. The bundled copy is not a second
+ * source of truth; a configured Storage URL replaces it when available.
  *
- * It lives under `backend/assets/` rather than the frontend because the seed is
- * the only consumer — the file is an input to a database write, not something a
- * browser fetches. Keeping it out of `public/` is also what stops it from being
- * re-introduced as a duplicate.
+ * It lives under `backend/assets/` as the canonical source. Vite imports this
+ * file directly for the login's cold-load fallback, so no second checked-in
+ * copy is needed under the frontend's public directory.
  */
 
 import { dirname, join, resolve } from 'node:path';

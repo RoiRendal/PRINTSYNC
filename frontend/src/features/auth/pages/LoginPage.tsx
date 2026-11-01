@@ -1,6 +1,7 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
-import { Lock, Mail } from '../../../shared/components/ui/icons';
+import { ClipboardList, Lock, Mail, Package, Phone, ShoppingCart } from '../../../shared/components/ui/icons';
+import bundledBusinessLogo from '../../../../../backend/assets/brand-logo.jpg';
 import { businessInitials } from '../../../shared/constants/branding';
 import { useBusinessBranding } from '../../../app/providers/BusinessBrandingProvider';
 import { Button, Input } from '../../../shared/components/ui';
@@ -13,17 +14,48 @@ export default function LoginPage() {
   const { login, currentUser, isSessionLoading, authError } = useAuth();
   const location = useLocation();
   const { businessLogoUrl, businessDisplayName } = useBusinessBranding();
+  const loginBusinessName = businessDisplayName
+    .replace(/\s*[-–—]\s*(?:Balayan|Nasugbu)\s*$/i, '')
+    .trim() || businessDisplayName;
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [logoSource, setLogoSource] = useState(bundledBusinessLogo);
   const [logoFailed, setLogoFailed] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const loginInFlight = useRef(false);
 
+  useEffect(() => {
+    setLogoSource(businessLogoUrl || bundledBusinessLogo);
+    setLogoFailed(false);
+  }, [businessLogoUrl]);
+
   // Keep a signed-in user out of the sign-in screen and inside the application.
   if (currentUser) {
     return <Navigate to={getLoginReturnTo(location.state) ?? '/dashboard'} replace />;
   }
+
+  const renderBusinessMark = (size: 'compact' | 'large') => (
+    <div className={`login-business-mark login-business-mark-${size}`}>
+      {logoFailed ? (
+        <span>{businessInitials(loginBusinessName)}</span>
+      ) : (
+        <img
+          src={logoSource}
+          alt=""
+          aria-hidden="true"
+          className="max-h-full max-w-full object-contain"
+          onError={() => {
+            if (logoSource !== bundledBusinessLogo) {
+              setLogoSource(bundledBusinessLogo);
+              return;
+            }
+            setLogoFailed(true);
+          }}
+        />
+      )}
+    </div>
+  );
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -42,117 +74,141 @@ export default function LoginPage() {
   };
 
   return (
-    <main className="login-page relative flex min-h-screen items-center justify-center overflow-y-auto bg-[var(--color-surface-base)] px-4 text-ink-gray-8">
-      <section className="w-full min-w-0 max-w-[400px]">
-        {/*
-          `.page-card-head` — `padding: max(5vh,30px) 0 14px`, centred, with the logo capped at
-          `max-height: 42px` and the heading 1rem below it. The logo still stands on its own: it
-          used to sit in an 80px bordered tile, which is the same box the icon frames use, and a
-          logo is not a badge. No bundled fallback either — with no stored logo (or one that will
-          not load) the mark is the business initials, so the header never collapses and never
-          shows a second, conflicting logo file.
-        */}
-        <div className="login-header pb-3.5 pt-[max(5vh,30px)] text-center">
-          {businessLogoUrl === '' || logoFailed ? (
-            <div className="mx-auto flex h-[42px] w-[42px] items-center justify-center text-lg font-semibold text-surface-gray-10 dark:text-app-accent-soft">
-              {businessInitials(businessDisplayName)}
+    <main className="login-page bg-surface-gray-1 text-ink-gray-8">
+      <div className="login-shell mx-auto grid w-full max-w-[1600px] grid-cols-1 overflow-hidden bg-surface-base lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:rounded-[var(--radius-card)] lg:border lg:border-outline-gray-1">
+        <section className="login-form-panel flex items-center justify-center px-4 py-10 sm:px-6 md:px-10 lg:px-12 xl:px-20" aria-labelledby="login-title">
+          <div className="w-full max-w-[440px]">
+            <div className="login-mobile-business flex items-center lg:hidden">
+              {renderBusinessMark('compact')}
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-ink-gray-8">{loginBusinessName}</p>
+                <p className="mt-0.5 text-sm text-ink-gray-6">Balayan · Nasugbu</p>
+                <p className="mt-1 text-xs leading-relaxed text-ink-gray-6">Custom print orders and walk-in sales, coordinated across both branches.</p>
+              </div>
             </div>
-          ) : (
-            <img
-              src={businessLogoUrl}
-              alt={`${businessDisplayName} logo`}
-              className="mx-auto max-h-[42px] w-auto max-w-[200px] object-contain"
-              onError={() => setLogoFailed(true)}
-            />
-          )}
 
-          {/*
-            17px in ERPNext (`--text-xl`). Our ramp has no 17px step, so this is `text-lg` (18px)
-            — one pixel, and on the ramp rather than an arbitrary value. Tracking comes from the
-            ramp too; ERPNext sets .01em here against the ramp's .02em, which is imperceptible.
-          */}
-          <h1 className="login-title mt-4 text-lg font-semibold text-ink-gray-8">Sign in to PRINTSYNC</h1>
-          <p className="login-caption mt-2 text-sm text-ink-gray-6">IC Printing Services · Balayan and Nasugbu</p>
-        </div>
+            <header className="login-heading">
+              <p className="login-access-label text-xs font-medium uppercase tracking-[0.08em] text-ink-gray-6 lg:hidden">Owner and staff access</p>
+              <h1 id="login-title" className="mt-2 text-xl font-semibold text-ink-gray-8 sm:text-2xl lg:text-3xl">Sign in to PRINTSYNC</h1>
+              <p className="mt-2 text-sm text-ink-gray-6">Use your PRINTSYNC account to continue.</p>
+            </header>
 
-        {/* `.page-card`: white, 1px border, max-width 400px, padding 45px 10px. */}
-        <div className="login-card rounded-[var(--radius-card)] border border-[var(--color-outline-gray-1)] bg-[var(--color-surface-elevation-1)] px-2.5 py-[45px] shadow-elevation-sm">
-          {/* `.page-card form { max-width: 320px; margin: 0 auto }` */}
-          <form onSubmit={handleSubmit} className="mx-auto max-w-[320px]">
-            {/* `.form-group { margin-bottom: var(--margin-sm) }` — 10px between fields. */}
-            <div className="login-fields space-y-2.5">
-              <div>
-                <label className="login-field-label mb-1 block text-sm text-ink-gray-8" htmlFor="email">Email address</label>
-                <div className="relative">
-                  {/* `.field-icon { left: 9px; top: 5px }` — anchored to the top, not centred. */}
-                  <Mail className="pointer-events-none absolute left-[9px] top-1/2 -translate-y-1/2 h-4 w-4 text-ink-gray-6" aria-hidden="true" />
-                  <Input
-                    id="email"
-                    type="email"
-                    value={email}
-                    onChange={(event) => setEmail(event.target.value)}
-                    placeholder="name@example.com"
-                    className="min-h-11 pl-[35px] text-base"
-                    autoComplete="email"
-                    required
-                  />
+            <form onSubmit={handleSubmit} className="login-form mt-7">
+              <div className="login-fields space-y-2.5">
+                <div>
+                  <label className="login-field-label mb-1 block text-sm text-ink-gray-8" htmlFor="email">Email address</label>
+                  <div className="relative">
+                    <Mail className="pointer-events-none absolute left-[9px] top-1/2 h-4 w-4 -translate-y-1/2 text-ink-gray-6" aria-hidden="true" />
+                    <Input
+                      id="email"
+                      type="email"
+                      value={email}
+                      onChange={(event) => setEmail(event.target.value)}
+                      placeholder="name@example.com"
+                      className="min-h-11 pl-[35px] text-base"
+                      autoComplete="email"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="login-field-label mb-1 block text-sm text-ink-gray-8" htmlFor="password">Password</label>
+                  <div className="relative">
+                    <Lock className="pointer-events-none absolute left-[9px] top-1/2 h-4 w-4 -translate-y-1/2 text-ink-gray-6" aria-hidden="true" />
+                    <Input
+                      id="password"
+                      type={showPassword ? 'text' : 'password'}
+                      value={password}
+                      onChange={(event) => setPassword(event.target.value)}
+                      placeholder="•••••"
+                      className="min-h-11 pl-[35px] pr-16 text-base"
+                      autoComplete="current-password"
+                      required
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      aria-pressed={showPassword}
+                      className="absolute inset-y-0 right-0 min-h-11 min-w-14 cursor-pointer rounded-[var(--radius-button)] px-2 text-sm text-ink-gray-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-outline-gray-5)]"
+                    >
+                      {showPassword ? 'Hide' : 'Show'}
+                    </button>
+                  </div>
                 </div>
               </div>
 
-              <div>
-                <label className="login-field-label mb-1 block text-sm text-ink-gray-8" htmlFor="password">Password</label>
-                <div className="relative">
-                  <Lock className="pointer-events-none absolute left-[9px] top-1/2 -translate-y-1/2 h-4 w-4 text-ink-gray-6" aria-hidden="true" />
-                  <Input
-                    id="password"
-                    type={showPassword ? 'text' : 'password'}
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    placeholder="•••••"
-                    className="min-h-11 pl-[35px] pr-16 text-base"
-                    autoComplete="current-password"
-                    required
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((v) => !v)}
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    aria-pressed={showPassword}
-                    className="absolute inset-y-0 right-0 min-h-11 min-w-14 cursor-pointer rounded-[var(--radius-button)] px-2 text-sm text-ink-gray-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-outline-gray-5)]"
-                  >
-                    {showPassword ? 'Hide' : 'Show'}
-                  </button>
+              <div className="login-submit mt-5">
+                <Button
+                  type="submit"
+                  variant="primary"
+                  fullWidth
+                  className="min-h-11 text-base"
+                  isLoading={isSessionLoading || isSubmitting}
+                  aria-live="polite"
+                >
+                  {isSessionLoading ? 'Checking saved session…' : isSubmitting ? 'Signing in…' : 'Sign in'}
+                </Button>
+              </div>
+
+              {authError && (
+                <div className="mt-4">
+                  <InlineAlert message={authError} />
                 </div>
-              </div>
-            </div>
+              )}
+            </form>
 
-            {authError && (
-              <div className="mt-4">
-                <InlineAlert message={authError} />
-              </div>
-            )}
+            <p className="login-help mt-5 text-sm leading-relaxed text-ink-gray-6">
+              Forgot your password or need your staff account set up? Ask your branch administrator.
+            </p>
+          </div>
+        </section>
 
-            {/* `.page-card-actions { margin-top: var(--margin-lg) }` — 20px. */}
-            <div className="login-submit mt-5">
-              <Button
-                type="submit"
-                variant="primary"
-                fullWidth
-                className="min-h-11 text-base"
-                isLoading={isSubmitting}
-                disabled={isSessionLoading || isSubmitting}
-                aria-live="polite"
-              >
-                {isSubmitting ? 'Signing in…' : 'Sign in'}
-              </Button>
-            </div>
-          </form>
-        </div>
+        <aside className="login-brand-panel hidden flex-col justify-between border-l border-outline-gray-1 px-10 py-12 lg:flex xl:px-16" aria-labelledby="login-brand-title">
+          <div className="flex items-center justify-between gap-4">
+            <span className="text-sm font-semibold tracking-[0.08em] text-ink-gray-8">PRINTSYNC</span>
+            <span className="text-xs text-ink-gray-6">OWNER + STAFF WORKSPACE</span>
+          </div>
 
-        <p className="login-help mt-4 text-sm leading-relaxed text-ink-gray-6">
-          Forgot your password or need your staff account set up? Ask your branch administrator.
-        </p>
-      </section>
+          <div className="login-brand-identity">
+            {renderBusinessMark('large')}
+            <h2 id="login-brand-title" className="mt-6 text-3xl font-semibold text-ink-gray-8">{loginBusinessName}</h2>
+            <p className="mt-2 text-base text-ink-gray-6">Balayan · Nasugbu</p>
+            <p className="mt-2 text-sm leading-relaxed text-ink-gray-6">Mon–Sat: Balayan 10:00 am–5:00 pm · Nasugbu 8:00 am–6:00 pm. Sunday closed.</p>
+            <p className="mt-3 max-w-[36rem] text-base leading-relaxed text-ink-gray-6">Full sublimation, jerseys, tarpaulins, T-shirts, and custom uniforms for teams, schools, and businesses.</p>
+          </div>
+
+          <section className="login-workspace-modules border-t border-outline-gray-1 pt-6" aria-label="Workspace modules">
+            <p className="mb-2 text-xs font-medium uppercase tracking-[0.08em] text-ink-gray-6">Workspace</p>
+            <ul className="divide-y divide-outline-gray-1">
+              <li className="flex items-center gap-3 py-3 text-sm text-ink-gray-8">
+                <ClipboardList className="h-4 w-4 text-ink-gray-6" aria-hidden="true" />
+                <span>Orders</span>
+              </li>
+              <li className="flex items-center gap-3 py-3 text-sm text-ink-gray-8">
+                <ShoppingCart className="h-4 w-4 text-ink-gray-6" aria-hidden="true" />
+                <span>Point of sale</span>
+              </li>
+              <li className="flex items-center gap-3 py-3 text-sm text-ink-gray-8">
+                <Package className="h-4 w-4 text-ink-gray-6" aria-hidden="true" />
+                <span>Inventory</span>
+              </li>
+            </ul>
+          </section>
+
+          <section className="login-business-contact border-t border-outline-gray-1 pt-4" aria-label="Business contact details">
+            <a className="flex items-center gap-2 text-sm text-ink-gray-8 underline underline-offset-4" href="tel:+639672813602">
+              <Phone className="h-4 w-4 text-ink-gray-6" aria-hidden="true" />
+              <span>+63 967 281 3602</span>
+            </a>
+            <a className="mt-2 flex items-center gap-2 text-sm text-ink-gray-8 underline underline-offset-4" href="mailto:icprintingservices@gmail.com">
+              <Mail className="h-4 w-4 text-ink-gray-6" aria-hidden="true" />
+              <span>icprintingservices@gmail.com</span>
+            </a>
+          </section>
+        </aside>
+      </div>
     </main>
   );
 }
