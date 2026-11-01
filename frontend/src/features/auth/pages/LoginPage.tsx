@@ -70,7 +70,7 @@ export default function LoginPage() {
             {/* `.form-group { margin-bottom: var(--margin-sm) }` — 10px between fields. */}
             <div className="space-y-2.5">
               <div>
-                <label className="mb-1 block text-sm text-ink-gray-8" htmlFor="email">Email</label>
+                <label className="mb-1 block text-sm text-ink-gray-8" htmlFor="email">Email address</label>
                 <div className="relative">
                   {/* `.field-icon { left: 9px; top: 5px }` — anchored to the top, not centred. */}
                   <Mail className="pointer-events-none absolute left-[9px] top-1/2 -translate-y-1/2 h-4 w-4 text-ink-gray-6" aria-hidden="true" />
@@ -79,7 +79,7 @@ export default function LoginPage() {
                     type="email"
                     value={email}
                     onChange={(event) => setEmail(event.target.value)}
-                    placeholder="jose@example.com"
+                    placeholder="name@example.com"
                     className="min-h-11 pl-[35px] text-base"
                     autoComplete="email"
                     required
