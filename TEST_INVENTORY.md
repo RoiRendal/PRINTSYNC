@@ -1,6 +1,6 @@
 # Test inventory — what the suites actually guard
 
-"1,903 tests" is a number, not an argument. This document maps each guarantee the
+"2,391 tests" is a number, not an argument. This document maps each guarantee the
 system makes to the check that would catch it breaking — and states plainly what is
 **not** covered, because a suite that claims everything is a suite nobody should
 believe.
@@ -14,17 +14,24 @@ repository, and every command can be run in front of the panel.
 
 | Suite | Files | Tests | Runtime | Runs |
 | --- | --- | --- | --- | --- |
-| Backend unit | 37 | **797** | ~30s | every push (CI) |
+| Backend unit | 40 | **841** | ~10s | every push (CI) |
 | Backend integration | 3 | **65** | ~70s | by hand, against a local Docker stack |
-| Frontend unit | 96 | **1,453** | ~65s | every push (CI) |
+| Frontend unit | 100 | **1,481** | ~25s | every push (CI) |
 | End-to-end (Playwright, chromium) | 3 | **4** | ~1 min | separate workflow (CI) |
-| **Total** | **139** | **2,319** | ~4 min for the two fast tiers | |
+| **Total** | **146** | **2,391** | ~1 min for the two full tiers | |
 
 ```bash
 npm run test:fast          # types + unit + static gates, both workspaces
 npm run test:full          # the above + every build + both repository gates
 npm run test:acceptance    # backend integration + frontend e2e (needs a running app)
 ```
+
+Last verified 2026-11-01: `npm run test:full` passed (841 backend and 1,481
+frontend tests); the migration gate passed with 75 migrations and zero errors.
+The acceptance suites could not run in this environment: the local Docker engine
+was stopped, so the local Supabase and API services were unavailable. Playwright
+discovery found all four e2e tests, but execution also needs a configured,
+running test app (`E2E_BASE_URL`).
 
 The integration suite is excluded from CI on purpose — it needs credentials, and CI
 must not hold them. It runs against a disposable local Supabase stack instead; see
@@ -83,11 +90,11 @@ catch is invisible in a diff.
 
 | Gate | Checks | Scope |
 | --- | --- | --- |
-| `check:branch-source` | no route or service reads a branch from query, body or headers | 37 files, 2 sanctioned exemptions |
+| `check:branch-source` | no route or service reads a branch from query, body or headers | 38 files, 4 sanctioned exemptions |
 | `check:image-formats` | every shipped image's bytes match its extension | 1 image, 4 non-image files ignored |
-| `check:visual-language` | the flat-style design system's rules hold | 203 files |
-| `check:shared-types` | the frontend and backend agree on the contract | 60 package names, 202 files |
-| `replay-migrations` | the migration set replays from empty and leaves no stale function arity | 66 migrations, 0 errors, 93 notes |
+| `check:visual-language` | the flat-style design system's rules hold | 227 files |
+| `check:shared-types` | the frontend and backend agree on the contract | 65 package names, 225 files |
+| `replay-migrations` | the migration set replays from empty and leaves no stale function arity | 75 migrations, 0 errors, 93 notes |
 
 All five run in CI on every push. Four also run in `test:full`; the migration gate is
 CI-only and can be run by hand with `node supabase/scripts/replay-migrations.mjs --strict`.

@@ -212,7 +212,7 @@ describe('OrdersPage — a calendar chip opens the order\'s own page', () => {
       undated: { count: 0, events: [] },
     });
     render(
-      <MemoryRouter initialEntries={['/orders?layout=month&status=Pending']}>
+      <MemoryRouter initialEntries={['/orders?layout=month&status=In%20Production&cursor=2026-10-22']}>
         <Routes>
           <Route path="/orders" element={<OrdersPage />} />
           <Route path="/orders/:orderId" element={<OrderPageProbe />} />
@@ -228,7 +228,7 @@ describe('OrdersPage — a calendar chip opens the order\'s own page', () => {
 
     // The grid's own URL travels with it, so "Back to Orders" returns to this grid.
     expect(await screen.findByText(/the order page/)).toHaveTextContent(
-      '/orders?layout=month&status=Pending',
+      '/orders?layout=month&status=In%20Production&cursor=2026-10-22',
     );
   });
 
