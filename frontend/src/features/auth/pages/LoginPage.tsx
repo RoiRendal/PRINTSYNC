@@ -67,6 +67,7 @@ export default function LoginPage() {
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold text-ink-gray-8">{businessDisplayName}</p>
                 <p className="mt-0.5 text-sm text-ink-gray-6">Balayan · Nasugbu</p>
+                <p className="mt-1 text-xs leading-relaxed text-ink-gray-6">Custom print orders and walk-in sales, coordinated across both branches.</p>
               </div>
             </div>
 
@@ -159,6 +160,7 @@ export default function LoginPage() {
             {renderBusinessMark('large')}
             <h2 id="login-brand-title" className="mt-6 text-3xl font-semibold text-ink-gray-8">{businessDisplayName}</h2>
             <p className="mt-2 text-base text-ink-gray-6">Balayan · Nasugbu</p>
+            <p className="mt-3 max-w-[36rem] text-base leading-relaxed text-ink-gray-6">Custom print orders and walk-in sales, coordinated across both branches.</p>
           </div>
 
           <section className="login-workspace-modules border-t border-outline-gray-1 pt-6" aria-label="Workspace modules">
