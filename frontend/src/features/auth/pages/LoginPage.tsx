@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { Lock, Mail } from '../../../shared/components/ui/icons';
 import { businessInitials } from '../../../shared/constants/branding';
@@ -15,6 +15,8 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [logoFailed, setLogoFailed] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const loginInFlight = useRef(false);
 
   // Keep a signed-in user out of the sign-in screen and inside the application.
   if (currentUser) {
@@ -23,9 +25,17 @@ export default function LoginPage() {
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const ok = await login(email, password);
-    if (!ok) {
+    if (loginInFlight.current) {
       return;
+    }
+
+    loginInFlight.current = true;
+    setIsSubmitting(true);
+    try {
+      await login(email, password);
+    } finally {
+      loginInFlight.current = false;
+      setIsSubmitting(false);
     }
   };
 
@@ -122,8 +132,16 @@ export default function LoginPage() {
 
             {/* `.page-card-actions { margin-top: var(--margin-lg) }` — 20px. */}
             <div className="mt-5">
-              <Button type="submit" variant="primary" fullWidth className="min-h-11 text-base" isLoading={isSessionLoading} disabled={isSessionLoading}>
-                Sign in
+              <Button
+                type="submit"
+                variant="primary"
+                fullWidth
+                className="min-h-11 text-base"
+                isLoading={isSubmitting}
+                disabled={isSessionLoading || isSubmitting}
+                aria-live="polite"
+              >
+                {isSubmitting ? 'Signing in…' : 'Sign in'}
               </Button>
             </div>
           </form>
