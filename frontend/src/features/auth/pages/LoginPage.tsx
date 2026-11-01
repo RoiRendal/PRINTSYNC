@@ -43,7 +43,7 @@ export default function LoginPage() {
 
   return (
     <main className="login-page relative flex min-h-screen items-center justify-center overflow-y-auto bg-[var(--color-surface-base)] px-4 text-ink-gray-8">
-      <section className="w-full max-w-[400px]">
+      <section className="w-full min-w-0 max-w-[400px]">
         {/*
           `.page-card-head` — `padding: max(5vh,30px) 0 14px`, centred, with the logo capped at
           `max-height: 42px` and the heading 1rem below it. The logo still stands on its own: it
@@ -52,7 +52,7 @@ export default function LoginPage() {
           not load) the mark is the business initials, so the header never collapses and never
           shows a second, conflicting logo file.
         */}
-        <div className="pb-3.5 pt-[max(5vh,30px)] text-center">
+        <div className="login-header pb-3.5 pt-[max(5vh,30px)] text-center">
           {businessLogoUrl === '' || logoFailed ? (
             <div className="mx-auto flex h-[42px] w-[42px] items-center justify-center text-lg font-semibold text-surface-gray-10 dark:text-app-accent-soft">
               {businessInitials(businessDisplayName)}
@@ -71,18 +71,18 @@ export default function LoginPage() {
             — one pixel, and on the ramp rather than an arbitrary value. Tracking comes from the
             ramp too; ERPNext sets .01em here against the ramp's .02em, which is imperceptible.
           */}
-          <h1 className="mt-4 text-lg font-semibold text-ink-gray-8">Sign in to PRINTSYNC</h1>
-          <p className="mt-2 text-sm text-ink-gray-6">IC Printing Services · Balayan and Nasugbu</p>
+          <h1 className="login-title mt-4 text-lg font-semibold text-ink-gray-8">Sign in to PRINTSYNC</h1>
+          <p className="login-caption mt-2 text-sm text-ink-gray-6">IC Printing Services · Balayan and Nasugbu</p>
         </div>
 
         {/* `.page-card`: white, 1px border, max-width 400px, padding 45px 10px. */}
-        <div className="rounded-[var(--radius-card)] border border-[var(--color-outline-gray-1)] bg-[var(--color-surface-elevation-1)] px-2.5 py-[45px] shadow-elevation-sm">
+        <div className="login-card rounded-[var(--radius-card)] border border-[var(--color-outline-gray-1)] bg-[var(--color-surface-elevation-1)] px-2.5 py-[45px] shadow-elevation-sm">
           {/* `.page-card form { max-width: 320px; margin: 0 auto }` */}
           <form onSubmit={handleSubmit} className="mx-auto max-w-[320px]">
             {/* `.form-group { margin-bottom: var(--margin-sm) }` — 10px between fields. */}
-            <div className="space-y-2.5">
+            <div className="login-fields space-y-2.5">
               <div>
-                <label className="mb-1 block text-sm text-ink-gray-8" htmlFor="email">Email address</label>
+                <label className="login-field-label mb-1 block text-sm text-ink-gray-8" htmlFor="email">Email address</label>
                 <div className="relative">
                   {/* `.field-icon { left: 9px; top: 5px }` — anchored to the top, not centred. */}
                   <Mail className="pointer-events-none absolute left-[9px] top-1/2 -translate-y-1/2 h-4 w-4 text-ink-gray-6" aria-hidden="true" />
@@ -100,7 +100,7 @@ export default function LoginPage() {
               </div>
 
               <div>
-                <label className="mb-1 block text-sm text-ink-gray-8" htmlFor="password">Password</label>
+                <label className="login-field-label mb-1 block text-sm text-ink-gray-8" htmlFor="password">Password</label>
                 <div className="relative">
                   <Lock className="pointer-events-none absolute left-[9px] top-1/2 -translate-y-1/2 h-4 w-4 text-ink-gray-6" aria-hidden="true" />
                   <Input
@@ -133,7 +133,7 @@ export default function LoginPage() {
             )}
 
             {/* `.page-card-actions { margin-top: var(--margin-lg) }` — 20px. */}
-            <div className="mt-5">
+            <div className="login-submit mt-5">
               <Button
                 type="submit"
                 variant="primary"
@@ -149,7 +149,7 @@ export default function LoginPage() {
           </form>
         </div>
 
-        <p className="mt-4 text-sm leading-relaxed text-ink-gray-6">
+        <p className="login-help mt-4 text-sm leading-relaxed text-ink-gray-6">
           Forgot your password or need your staff account set up? Ask your branch administrator.
         </p>
       </section>

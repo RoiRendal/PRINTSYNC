@@ -928,3 +928,59 @@ html {
   }
   .orders-workspace tbody td { padding-block: 0.75rem; }
 }
+
+/* Keep the sign-in surface inside mobile safe areas and visible viewport height. */
+.login-page {
+  padding-left: max(1rem, env(safe-area-inset-left, 0px));
+  padding-right: max(1rem, env(safe-area-inset-right, 0px));
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@media (max-width: 319px) {
+  :root body:has(.login-page) {
+    min-width: 0;
+  }
+}
+
+@supports (min-height: 100dvh) {
+  .login-page {
+    min-height: 100dvh;
+  }
+}
+
+/* Compact vertical rhythm keeps the form's main action in view in landscape. */
+@media (max-height: 600px) {
+  .login-page .login-header {
+    padding-top: max(1.5vh, 0.75rem);
+    padding-bottom: 0.5rem;
+  }
+
+  .login-page .login-title {
+    margin-top: 0.25rem;
+  }
+
+  .login-page .login-caption {
+    margin-top: 0.125rem;
+  }
+
+  .login-page .login-card {
+    padding-block: 0.5rem;
+  }
+
+  .login-page .login-fields > :not(:first-child) {
+    margin-block-start: 0.375rem;
+  }
+
+  .login-page .login-field-label {
+    margin-bottom: 0.125rem;
+  }
+
+  .login-page .login-submit {
+    margin-top: 0.5rem;
+  }
+
+  .login-page .login-help {
+    margin-top: 0.5rem;
+  }
+}
