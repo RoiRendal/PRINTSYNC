@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { ClipboardList, Lock, Mail, Package, Phone, ShoppingCart } from '../../../shared/components/ui/icons';
+import bundledBusinessLogo from '../../../../../backend/assets/brand-logo.jpg';
 import { businessInitials } from '../../../shared/constants/branding';
 import { useBusinessBranding } from '../../../app/providers/BusinessBrandingProvider';
 import { Button, Input } from '../../../shared/components/ui';
@@ -18,10 +19,16 @@ export default function LoginPage() {
     .trim() || businessDisplayName;
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [logoSource, setLogoSource] = useState(bundledBusinessLogo);
   const [logoFailed, setLogoFailed] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const loginInFlight = useRef(false);
+
+  React.useEffect(() => {
+    setLogoSource(businessLogoUrl || bundledBusinessLogo);
+    setLogoFailed(false);
+  }, [businessLogoUrl]);
 
   // Keep a signed-in user out of the sign-in screen and inside the application.
   if (currentUser) {
@@ -30,15 +37,21 @@ export default function LoginPage() {
 
   const renderBusinessMark = (size: 'compact' | 'large') => (
     <div className={`login-business-mark login-business-mark-${size}`}>
-      {businessLogoUrl === '' || logoFailed ? (
+      {logoFailed ? (
         <span>{businessInitials(loginBusinessName)}</span>
       ) : (
         <img
-          src={businessLogoUrl}
+          src={logoSource}
           alt=""
           aria-hidden="true"
           className="max-h-full max-w-full object-contain"
-          onError={() => setLogoFailed(true)}
+          onError={() => {
+            if (logoSource !== bundledBusinessLogo) {
+              setLogoSource(bundledBusinessLogo);
+              return;
+            }
+            setLogoFailed(true);
+          }}
         />
       )}
     </div>
