@@ -129,10 +129,9 @@ export default function LoginPage() {
           </form>
         </div>
 
-        <details className="mt-4 text-sm text-ink-gray-6">
-          <summary className="cursor-pointer">Need help signing in?</summary>
-          <p className="mt-2">Use your staff account. Check your connection and try signing in again. If you still cannot sign in, ask your branch administrator for account help.</p>
-        </details>
+        <p className="mt-4 text-sm leading-relaxed text-ink-gray-6">
+          Forgot your password or new to PRINTSYNC? Ask your branch administrator to reset your password or finish setting up your staff account.
+        </p>
       </section>
     </main>
   );
