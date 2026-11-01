@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { ClipboardList, Lock, Mail, Package, Phone, ShoppingCart } from '../../../shared/components/ui/icons';
 import bundledBusinessLogo from '../../../../../backend/assets/brand-logo.jpg';
@@ -25,7 +25,7 @@ export default function LoginPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const loginInFlight = useRef(false);
 
-  React.useEffect(() => {
+  useEffect(() => {
     setLogoSource(businessLogoUrl || bundledBusinessLogo);
     setLogoFailed(false);
   }, [businessLogoUrl]);
@@ -145,11 +145,10 @@ export default function LoginPage() {
                   variant="primary"
                   fullWidth
                   className="min-h-11 text-base"
-                  isLoading={isSubmitting}
-                  disabled={isSessionLoading || isSubmitting}
+                  isLoading={isSessionLoading || isSubmitting}
                   aria-live="polite"
                 >
-                  {isSubmitting ? 'Signing in…' : 'Sign in'}
+                  {isSessionLoading ? 'Checking saved session…' : isSubmitting ? 'Signing in…' : 'Sign in'}
                 </Button>
               </div>
 
