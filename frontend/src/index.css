@@ -972,8 +972,8 @@ html {
   background-color: var(--color-surface-gray-1);
   background-image:
     linear-gradient(
-      color-mix(in srgb, var(--color-surface-gray-1) 92%, transparent),
-      color-mix(in srgb, var(--color-surface-gray-1) 94%, transparent)
+      color-mix(in srgb, var(--color-surface-gray-1) 80%, transparent),
+      color-mix(in srgb, var(--color-surface-gray-1) 84%, transparent)
     ),
     url("/images/login-printer.webp");
   background-position: center, center 48%;
@@ -983,8 +983,8 @@ html {
 .dark .login-brand-panel {
   background-image:
     linear-gradient(
-      color-mix(in srgb, var(--color-surface-gray-1) 96%, transparent),
-      color-mix(in srgb, var(--color-surface-gray-1) 97%, transparent)
+      color-mix(in srgb, var(--color-surface-gray-1) 90%, transparent),
+      color-mix(in srgb, var(--color-surface-gray-1) 92%, transparent)
     ),
     url("/images/login-printer.webp");
 }
