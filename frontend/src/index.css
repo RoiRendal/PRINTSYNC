@@ -929,12 +929,47 @@ html {
   .orders-workspace tbody td { padding-block: 0.75rem; }
 }
 
-/* Keep the sign-in surface inside mobile safe areas and visible viewport height. */
+/* Keep the internal sign-in frame inside mobile safe areas and the dynamic viewport. */
 .login-page {
-  padding-left: max(1rem, env(safe-area-inset-left, 0px));
-  padding-right: max(1rem, env(safe-area-inset-right, 0px));
+  min-height: 100vh;
+  padding-inline: max(1rem, env(safe-area-inset-left, 0px)) max(1rem, env(safe-area-inset-right, 0px));
   padding-top: env(safe-area-inset-top, 0px);
   padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.login-shell,
+.login-form-panel {
+  min-height: calc(100vh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+}
+
+.login-mobile-business {
+  gap: 0.75rem;
+  margin-bottom: 2rem;
+}
+
+.login-business-mark {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-ink-gray-8);
+  font-weight: 600;
+}
+
+.login-business-mark-compact {
+  width: 2.75rem;
+  height: 2.75rem;
+  font-size: 1rem;
+}
+
+.login-business-mark-large {
+  width: 4rem;
+  height: 4rem;
+  font-size: 1.25rem;
+}
+
+.login-brand-panel {
+  background: var(--color-surface-gray-1);
 }
 
 @media (max-width: 319px) {
@@ -947,25 +982,44 @@ html {
   .login-page {
     min-height: 100dvh;
   }
+
+  .login-shell,
+  .login-form-panel {
+    min-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  }
 }
 
-/* Compact vertical rhythm keeps the form's main action in view in landscape. */
+@media (min-width: 1024px) {
+  .login-page {
+    display: flex;
+    align-items: center;
+    padding: max(1.5rem, env(safe-area-inset-top, 0px)) max(1.5rem, env(safe-area-inset-right, 0px)) max(1.5rem, env(safe-area-inset-bottom, 0px)) max(1.5rem, env(safe-area-inset-left, 0px));
+  }
+
+  .login-shell,
+  .login-form-panel {
+    min-height: calc(100dvh - 3rem);
+  }
+}
+
+/* Keep the sign-in action close when a staff member opens the form in landscape. */
 @media (max-height: 600px) {
-  .login-page .login-header {
-    padding-top: max(1.5vh, 0.75rem);
-    padding-bottom: 0.5rem;
+  .login-page {
+    padding-top: max(0.5rem, env(safe-area-inset-top, 0px));
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
   }
 
-  .login-page .login-title {
-    margin-top: 0.25rem;
+  .login-form-panel {
+    align-items: flex-start;
+    padding-block: 1rem;
   }
 
-  .login-page .login-caption {
-    margin-top: 0.125rem;
+  .login-mobile-business {
+    margin-bottom: 1rem;
   }
 
-  .login-page .login-card {
-    padding-block: 0.5rem;
+  .login-form {
+    margin-top: 0.75rem;
   }
 
   .login-page .login-fields > :not(:first-child) {
@@ -977,10 +1031,32 @@ html {
   }
 
   .login-page .login-submit {
-    margin-top: 0.5rem;
+    margin-top: 0.75rem;
   }
 
-  .login-page .login-help {
-    margin-top: 0.5rem;
+  .login-help {
+    margin-top: 1rem;
+  }
+
+  .login-brand-panel {
+    padding-block: 1.5rem;
+  }
+
+  .login-brand-identity > h2 {
+    margin-top: 1rem;
+  }
+
+  .login-workspace-modules {
+    padding-top: 1rem;
+  }
+
+  .login-workspace-modules li {
+    padding-block: 0.5rem;
+  }
+
+  .login-access-label,
+  .login-heading > p,
+  .login-mobile-business {
+    display: none;
   }
 }
