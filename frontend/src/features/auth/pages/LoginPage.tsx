@@ -13,6 +13,9 @@ export default function LoginPage() {
   const { login, currentUser, isSessionLoading, authError } = useAuth();
   const location = useLocation();
   const { businessLogoUrl, businessDisplayName } = useBusinessBranding();
+  const loginBusinessName = businessDisplayName
+    .replace(/\s*[-–—]\s*(?:Balayan|Nasugbu)\s*$/i, '')
+    .trim() || businessDisplayName;
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [logoFailed, setLogoFailed] = useState(false);
@@ -28,7 +31,7 @@ export default function LoginPage() {
   const renderBusinessMark = (size: 'compact' | 'large') => (
     <div className={`login-business-mark login-business-mark-${size}`}>
       {businessLogoUrl === '' || logoFailed ? (
-        <span>{businessInitials(businessDisplayName)}</span>
+        <span>{businessInitials(loginBusinessName)}</span>
       ) : (
         <img
           src={businessLogoUrl}
@@ -65,7 +68,7 @@ export default function LoginPage() {
             <div className="login-mobile-business flex items-center lg:hidden">
               {renderBusinessMark('compact')}
               <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-ink-gray-8">{businessDisplayName}</p>
+                <p className="truncate text-sm font-semibold text-ink-gray-8">{loginBusinessName}</p>
                 <p className="mt-0.5 text-sm text-ink-gray-6">Balayan · Nasugbu</p>
                 <p className="mt-1 text-xs leading-relaxed text-ink-gray-6">Custom print orders and walk-in sales, coordinated across both branches.</p>
               </div>
@@ -158,7 +161,7 @@ export default function LoginPage() {
 
           <div className="login-brand-identity">
             {renderBusinessMark('large')}
-            <h2 id="login-brand-title" className="mt-6 text-3xl font-semibold text-ink-gray-8">{businessDisplayName}</h2>
+            <h2 id="login-brand-title" className="mt-6 text-3xl font-semibold text-ink-gray-8">{loginBusinessName}</h2>
             <p className="mt-2 text-base text-ink-gray-6">Balayan · Nasugbu</p>
             <p className="mt-2 text-sm leading-relaxed text-ink-gray-6">Mon–Sat: Balayan 10:00 am–5:00 pm · Nasugbu 8:00 am–6:00 pm. Sunday closed.</p>
             <p className="mt-3 max-w-[36rem] text-base leading-relaxed text-ink-gray-6">Full sublimation, jerseys, tarpaulins, T-shirts, and custom uniforms for teams, schools, and businesses.</p>
