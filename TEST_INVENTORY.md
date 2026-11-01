@@ -1,6 +1,6 @@
 # Test inventory — what the suites actually guard
 
-"2,391 tests" is a number, not an argument. This document maps each guarantee the
+"2,392 tests" is a number, not an argument. This document maps each guarantee the
 system makes to the check that would catch it breaking — and states plainly what is
 **not** covered, because a suite that claims everything is a suite nobody should
 believe.
@@ -16,9 +16,9 @@ repository, and every command can be run in front of the panel.
 | --- | --- | --- | --- | --- |
 | Backend unit | 40 | **841** | ~10s | every push (CI) |
 | Backend integration | 3 | **65** | ~70s | by hand, against a local Docker stack |
-| Frontend unit | 100 | **1,481** | ~25s | every push (CI) |
+| Frontend unit | 100 | **1,482** | ~25s | every push (CI) |
 | End-to-end (Playwright, chromium) | 3 | **4** | ~1 min | separate workflow (CI) |
-| **Total** | **146** | **2,391** | ~1 min for the two full tiers | |
+| **Total** | **146** | **2,392** | ~1 min for the two full tiers | |
 
 ```bash
 npm run test:fast          # types + unit + static gates, both workspaces
@@ -26,11 +26,13 @@ npm run test:full          # the above + every build + both repository gates
 npm run test:acceptance    # backend integration + frontend e2e (needs a running app)
 ```
 
-Last verified 2026-11-01: `npm run test:full` passed (841 backend and 1,481
-frontend tests); the migration gate passed with 75 migrations and zero errors.
-The acceptance suites could not run in this environment: the local Docker engine
-was stopped, so the local Supabase and API services were unavailable. Playwright
-discovery found all four e2e tests, but execution also needs a configured,
+Last full-suite verification on 2026-11-01: `npm run test:full` passed (841 backend
+and 1,481 frontend tests); the migration gate passed with 75 migrations and zero
+errors. The login page's new pending-state regression test was then run separately
+and passed (2 tests in that file); the full suite has not been rerun since that
+addition. The acceptance suites could not run in this environment: the local Docker
+engine was stopped, so the local Supabase and API services were unavailable.
+Playwright discovery found all four e2e tests, but execution also needs a configured,
 running test app (`E2E_BASE_URL`).
 
 The integration suite is excluded from CI on purpose — it needs credentials, and CI
