@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
-import { ClipboardList, Lock, Mail, Package, ShoppingCart } from '../../../shared/components/ui/icons';
+import { ClipboardList, Lock, Mail, Package, Phone, ShoppingCart } from '../../../shared/components/ui/icons';
 import { businessInitials } from '../../../shared/constants/branding';
 import { useBusinessBranding } from '../../../app/providers/BusinessBrandingProvider';
 import { Button, Input } from '../../../shared/components/ui';
@@ -160,7 +160,8 @@ export default function LoginPage() {
             {renderBusinessMark('large')}
             <h2 id="login-brand-title" className="mt-6 text-3xl font-semibold text-ink-gray-8">{businessDisplayName}</h2>
             <p className="mt-2 text-base text-ink-gray-6">Balayan · Nasugbu</p>
-            <p className="mt-3 max-w-[36rem] text-base leading-relaxed text-ink-gray-6">Custom print orders and walk-in sales, coordinated across both branches.</p>
+            <p className="mt-2 text-sm leading-relaxed text-ink-gray-6">Mon–Sat: Balayan 10:00 am–5:00 pm · Nasugbu 8:00 am–6:00 pm. Sunday closed.</p>
+            <p className="mt-3 max-w-[36rem] text-base leading-relaxed text-ink-gray-6">Full sublimation, jerseys, tarpaulins, T-shirts, and custom uniforms for teams, schools, and businesses.</p>
           </div>
 
           <section className="login-workspace-modules border-t border-outline-gray-1 pt-6" aria-label="Workspace modules">
@@ -179,6 +180,17 @@ export default function LoginPage() {
                 <span>Inventory</span>
               </li>
             </ul>
+          </section>
+
+          <section className="login-business-contact border-t border-outline-gray-1 pt-4" aria-label="Business contact details">
+            <a className="flex items-center gap-2 text-sm text-ink-gray-8 underline underline-offset-4" href="tel:+639672813602">
+              <Phone className="h-4 w-4 text-ink-gray-6" aria-hidden="true" />
+              <span>+63 967 281 3602</span>
+            </a>
+            <a className="mt-2 flex items-center gap-2 text-sm text-ink-gray-8 underline underline-offset-4" href="mailto:icprintingservices@gmail.com">
+              <Mail className="h-4 w-4 text-ink-gray-6" aria-hidden="true" />
+              <span>icprintingservices@gmail.com</span>
+            </a>
           </section>
         </aside>
       </div>
