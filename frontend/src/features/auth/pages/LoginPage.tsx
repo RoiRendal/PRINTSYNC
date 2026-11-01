@@ -48,7 +48,7 @@ export default function LoginPage() {
           ) : (
             <img
               src={businessLogoUrl}
-              alt="PRINTSYNC logo"
+              alt={`${businessDisplayName} logo`}
               className="mx-auto max-h-[42px] w-auto max-w-[200px] object-contain"
               onError={() => setLogoFailed(true)}
             />
@@ -130,7 +130,7 @@ export default function LoginPage() {
         </div>
 
         <p className="mt-4 text-sm leading-relaxed text-ink-gray-6">
-          Forgot your password or new to PRINTSYNC? Ask your branch administrator to reset your password or finish setting up your staff account.
+          Forgot your password or need your staff account set up? Ask your branch administrator.
         </p>
       </section>
     </main>
