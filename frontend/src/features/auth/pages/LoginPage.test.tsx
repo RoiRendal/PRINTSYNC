@@ -1,13 +1,20 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import LoginPage from './LoginPage';
-const { mockLogin } = vi.hoisted(() => ({ mockLogin: vi.fn() }));
+import { getLoginReturnTo } from '../loginReturnTo';
+const { mockLogin, mockAuthState } = vi.hoisted(() => ({
+  mockLogin: vi.fn(),
+  mockAuthState: { currentUser: null as { id: string } | null, isSessionLoading: false, authError: null as string | null },
+}));
 vi.mock('../../../app/providers/BusinessBrandingProvider', () => ({ useBusinessBranding: () => ({ businessLogoUrl: '', businessDisplayName: 'IC Printing Services' }) }));
-vi.mock('../../../app/stores/useAuthStore', () => ({ useAuth: () => ({ login: mockLogin, currentUser: null, isSessionLoading: false, authError: null }) }));
+vi.mock('../../../app/stores/useAuthStore', () => ({ useAuth: () => ({ ...mockAuthState, login: mockLogin }) }));
 
 beforeEach(() => {
   mockLogin.mockReset();
+  mockAuthState.currentUser = null;
+  mockAuthState.isSessionLoading = false;
+  mockAuthState.authError = null;
 });
 
 it('shows password state clearly without losing the entered value', () => {
@@ -49,4 +56,39 @@ it('shows sign-in progress and ignores repeated submissions while the request is
   });
 
   expect(await screen.findByRole('button', { name: 'Sign in' })).toBeEnabled();
+});
+
+it('returns an already signed-in user to a safe internal destination with its query and hash', () => {
+  mockAuthState.currentUser = { id: 'signed-in-user' };
+
+  function DestinationProbe() {
+    const location = useLocation();
+    return <p>{`${location.pathname}${location.search}${location.hash}`}</p>;
+  }
+
+  render(
+    <MemoryRouter
+      initialEntries={[{
+        pathname: '/login',
+        state: { from: { pathname: '/orders/ORD-0042', search: '?layout=month', hash: '#payments' } },
+      }]}
+    >
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/orders/:orderId" element={<DestinationProbe />} />
+        <Route path="/dashboard" element={<p>Default dashboard</p>} />
+      </Routes>
+    </MemoryRouter>,
+  );
+
+  expect(screen.getByText('/orders/ORD-0042?layout=month#payments')).toBeInTheDocument();
+});
+
+it.each([
+  { from: { pathname: '//example.com' } },
+  { from: { pathname: '/login' } },
+  { from: { pathname: '/not-a-route' } },
+  { from: { pathname: '/orders/ORD-0042', search: 'https://example.com' } },
+])('rejects an invalid post-login destination %#', (state) => {
+  expect(getLoginReturnTo(state)).toBeNull();
 });

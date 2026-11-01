@@ -1,15 +1,17 @@
 import React, { useRef, useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { Lock, Mail } from '../../../shared/components/ui/icons';
 import { businessInitials } from '../../../shared/constants/branding';
 import { useBusinessBranding } from '../../../app/providers/BusinessBrandingProvider';
 import { Button, Input } from '../../../shared/components/ui';
 import { InlineAlert } from '../../../shared/components/feedback/InlineAlert';
 import { useAuth } from '../../../app/stores/useAuthStore';
+import { getLoginReturnTo } from '../loginReturnTo';
 
 // Keep the compact ERP layout while giving staff persistent labels and touch-sized controls.
 export default function LoginPage() {
   const { login, currentUser, isSessionLoading, authError } = useAuth();
+  const location = useLocation();
   const { businessLogoUrl, businessDisplayName } = useBusinessBranding();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -20,7 +22,7 @@ export default function LoginPage() {
 
   // Keep a signed-in user out of the sign-in screen and inside the application.
   if (currentUser) {
-    return <Navigate to="/dashboard" replace />;
+    return <Navigate to={getLoginReturnTo(location.state) ?? '/dashboard'} replace />;
   }
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {

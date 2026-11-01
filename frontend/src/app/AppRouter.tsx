@@ -44,6 +44,7 @@ const AuditLog = lazy(() => import('../features/audit/pages/AuditLogPage'));
  */
 function ProtectedLayout() {
   const { currentUser, isSessionLoading } = useAuth();
+  const location = useLocation();
 
   return (
     <Layout navLoading={isSessionLoading || !currentUser}>
@@ -54,7 +55,17 @@ function ProtectedLayout() {
           <Outlet />
         </Suspense>
       ) : (
-        <Navigate to="/login" replace />
+        <Navigate
+          to="/login"
+          replace
+          state={{
+            from: {
+              pathname: location.pathname,
+              search: location.search,
+              hash: location.hash,
+            },
+          }}
+        />
       )}
     </Layout>
   );
