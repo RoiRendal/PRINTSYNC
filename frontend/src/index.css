@@ -996,9 +996,13 @@ html {
     padding: max(1.5rem, env(safe-area-inset-top, 0px)) max(1.5rem, env(safe-area-inset-right, 0px)) max(1.5rem, env(safe-area-inset-bottom, 0px)) max(1.5rem, env(safe-area-inset-left, 0px));
   }
 
-  .login-shell,
+  .login-shell {
+    height: min(900px, calc(100dvh - 3rem));
+    min-height: min(620px, calc(100dvh - 3rem));
+  }
+
   .login-form-panel {
-    min-height: calc(100dvh - 3rem);
+    min-height: 100%;
   }
 }
 
