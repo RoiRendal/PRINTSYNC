@@ -969,7 +969,24 @@ html {
 }
 
 .login-brand-panel {
-  background: var(--color-surface-gray-1);
+  background-color: var(--color-surface-gray-1);
+  background-image:
+    linear-gradient(
+      color-mix(in srgb, var(--color-surface-gray-1) 80%, transparent),
+      color-mix(in srgb, var(--color-surface-gray-1) 84%, transparent)
+    ),
+    url("/images/login-printer.webp");
+  background-position: center, center 48%;
+  background-size: cover;
+}
+
+.dark .login-brand-panel {
+  background-image:
+    linear-gradient(
+      color-mix(in srgb, var(--color-surface-gray-1) 90%, transparent),
+      color-mix(in srgb, var(--color-surface-gray-1) 92%, transparent)
+    ),
+    url("/images/login-printer.webp");
 }
 
 @media (max-width: 319px) {
