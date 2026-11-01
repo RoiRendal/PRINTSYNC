@@ -123,7 +123,7 @@ export default function LoginPage() {
             {/* `.page-card-actions { margin-top: var(--margin-lg) }` — 20px. */}
             <div className="mt-5">
               <Button type="submit" variant="primary" fullWidth className="min-h-11 text-base" isLoading={isSessionLoading} disabled={isSessionLoading}>
-                Login
+                Sign in
               </Button>
             </div>
           </form>
