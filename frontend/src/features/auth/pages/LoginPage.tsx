@@ -16,8 +16,7 @@ export default function LoginPage() {
   const [logoFailed, setLogoFailed] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
-  // `/dashboard`, not `/`: the bare address is the public front door now, so
-  // sending a signed-in user there would bounce them out of the application.
+  // Keep a signed-in user out of the sign-in screen and inside the application.
   if (currentUser) {
     return <Navigate to="/dashboard" replace />;
   }
@@ -134,24 +133,6 @@ export default function LoginPage() {
           <summary className="cursor-pointer">Need help signing in?</summary>
           <p className="mt-2">Use your staff account. Check your connection and try signing in again. If you still cannot sign in, ask your branch administrator for account help.</p>
         </details>
-        {/*
-          A plain anchor, not a `<Link>`: `/` is the public front door, served by
-          the API as a static page that is not part of this SPA. Routing it
-          through React Router would try to match it as an app route and fall
-          through to the first allowed page instead.
-
-          It goes back to the front door rather than "back" in the history sense,
-          because the only ways into this screen are that page or a bookmark —
-          there may be nothing behind it to go back to.
-        */}
-        <div className="mt-5 text-center">
-          <a
-            href="/"
-            className="inline-flex min-h-11 items-center px-2 text-sm text-ink-gray-6 underline decoration-dotted underline-offset-4 hover:text-ink-gray-8"
-          >
-            Back to home
-          </a>
-        </div>
       </section>
     </main>
   );

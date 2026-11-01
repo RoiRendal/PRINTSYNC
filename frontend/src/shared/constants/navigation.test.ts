@@ -28,12 +28,11 @@ describe('getPageAccessKey — existing paths are unchanged', () => {
     },
   );
 
-  it('resolves the empty path to the root, which is no longer a guarded page', () => {
+  it('resolves the empty path to the root, which is not a guarded page', () => {
     /*
-     * `/` stopped being a nav entry when the front door moved onto it: the
-     * application's home is `/dashboard` now. So the root resolves to
-     * "unknown" — which `canAccess` reads as allowed, and which is exactly what
-     * a public page needs. If this ever starts returning `dashboard` again,
+     * `/` is an app entry route, not a permissioned page. So the root resolves
+     * to "unknown" — which `canAccess` reads as allowed. If this ever starts
+     * returning `dashboard` again,
      * someone has put a `'/'` entry back and every unrecognised path is about
      * to inherit dashboard permissions.
      */
