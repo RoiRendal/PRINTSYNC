@@ -26,14 +26,17 @@ npm run test:full          # the above + every build + both repository gates
 npm run test:acceptance    # backend integration + frontend e2e (needs a running app)
 ```
 
-Last full-suite verification on 2026-11-01: `npm run test:full` passed (841 backend
-and 1,481 frontend tests); the migration gate passed with 75 migrations and zero
-errors. The login page's pending-state and safe return-path regression tests were
-then run separately and passed (7 tests in that file); the full suite has not been
-rerun since those additions. The acceptance suites could not run in this environment:
-the local Docker engine was stopped, so the local Supabase and API services were
-unavailable. Playwright discovery found all four e2e tests, but execution also needs
-a configured, running test app (`E2E_BASE_URL`).
+Last full-suite verification on 2026-11-01: `npm run test:full` passed, including
+the current 841 backend unit tests and 1,487 frontend tests. The schema snapshot,
+static gates, type checks, and production builds also passed. This command does not
+run the backend integration or Playwright e2e suites.
+
+Acceptance tests were not run on 2026-11-01. Docker is available and the local
+Supabase database and API gateway are healthy, but the Vector container is
+unhealthy. The running backend is configured for a hosted Supabase project rather
+than the local Docker stack, and the integration and E2E test environment variables
+are absent. Do not enable write tests until the backend is pointed at a disposable
+test project; Playwright also needs an explicit, running test app (`E2E_BASE_URL`).
 
 The integration suite is excluded from CI on purpose — it needs credentials, and CI
 must not hold them. It runs against a disposable local Supabase stack instead; see
