@@ -76,18 +76,10 @@ function resolveFrontendDir(): string | null {
 }
 
 /**
- * Where the public landing page lives.
+ * Where the business landing page lives while it remains available.
  *
- * A single static page at `/` — the front door — that says what the business is
- * before the sign-in screen has to. It is served from this origin rather than a
- * second host for the same reason the SPA is: one address means no second deploy
- * to keep in step, no CORS, and a sign-in link that is a path rather than a
- * hostname that has to be edited when the hostname changes.
- *
- * ⚠ **`/` is the front door, so the application has no route of its own here.**
- * The Dashboard used to be at `/` and is now at `/dashboard` — see `NAV_ITEMS`
- * in the frontend. That move is not cosmetic: signing in used to land a user on
- * `/`, which would now be this page instead of the dashboard.
+ * The SPA owns `/` as the internal entry point. This static page remains
+ * available at `/welcome` until the landing-page removal is handled separately.
  *
  * Same relative-path trick as `resolveFrontendDir` — the file sits two levels
  * below the repository root both as `backend/src/app.ts` and as
@@ -243,28 +235,14 @@ export function createApp() {
   app.use('/api/v1/export', exportRouter);
 
   /**
-   * The landing page, mounted before the SPA so none of its paths can be
-   * rewritten into the application's `index.html` by the fallback below.
-   *
-   * It is mounted independently of `frontendDir` on purpose: in development
-   * there is no built SPA and this still answers, which is where the page is
-   * easiest to look at.
+   * Keep the static business landing page available at `/welcome`. The SPA
+   * owns `/` and its fallback below, so the public page stays isolated from
+   * the internal app entry point.
    */
   const landingDir = resolveLandingDir();
   if (landingDir) {
-    /**
-     * `/welcome` was this page's first address, and it is already public. It
-     * redirects rather than disappearing, so the link does not become a dead
-     * end. One handler covers both `/welcome` and `/welcome/` — Express ignores
-     * a trailing slash when matching a route path — and both go somewhere
-     * different from themselves, so there is no loop to guard against.
-     */
-    app.get('/welcome', (_request, response) => {
-      response.redirect(301, '/');
-    });
-
     app.use(
-      '/',
+      '/welcome',
       express.static(landingDir, {
         index: 'index.html',
         /**

@@ -3,7 +3,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { usersApi } from '../../features/users/api/usersApi';
 import type { AuthUser, RbacRole } from '../../features/users/types';
 import { getDefaultAccess, normalizeAccess } from '../../features/users/utils/access';
-import { ApiError } from '../../shared/api/errors';
+import { ApiError, readApiErrorBody } from '../../shared/api/errors';
 import { ADMIN_PAGE_ACCESS, getPageAccessKey, type PageAccessKey } from '../../shared/constants/navigation';
 
 interface AuthState {
@@ -79,10 +79,17 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       set({ currentUser: toAuthUser(session), isSessionLoading: false, authError: null });
     } catch (error: unknown) {
       const isUnauthenticated = error instanceof ApiError && error.status === 401;
+      const errorCode = readApiErrorBody(error)?.code;
       set({
         currentUser: null,
         isSessionLoading: false,
-        authError: isUnauthenticated ? null : 'We could not check your session. Try signing in below. If the problem continues, check your connection or contact your administrator.',
+        authError: isUnauthenticated
+          ? null
+          : errorCode === 'PROFILE_NOT_PROVISIONED'
+            ? 'Your staff account is not set up in PRINTSYNC yet. Ask your branch administrator to finish setting it up.'
+            : error instanceof TypeError
+              ? 'We could not reach PRINTSYNC to check your saved session. Check your connection and try signing in below. If it still does not respond, ask your branch administrator to check the service.'
+              : 'We could not verify your saved session. Try signing in below. If your account is not recognized, ask your branch administrator to confirm it is set up.',
       });
     }
   },
@@ -95,17 +102,21 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       return true;
     } catch (error: unknown) {
       if (error instanceof ApiError) {
-        set({
-          authError: error.status === 401
-            ? 'Invalid email or password.'
-            : error.status === 429
-              ? 'Too many sign-in attempts. Wait a few minutes, then try again.'
-              : 'Sign-in is unavailable right now. Check your connection and try again. If it continues, contact your administrator.',
-        });
+        const errorCode = readApiErrorBody(error)?.code;
+        const authError = error.status === 401
+          ? 'Email or password does not match. Check the email address and try again. If you no longer know your password, ask your branch administrator to reset it.'
+          : error.status === 429
+            ? 'Too many sign-in attempts. Wait 15 minutes, then try again.'
+            : errorCode === 'PROFILE_NOT_PROVISIONED'
+              ? 'Your sign-in is valid, but your staff account is not set up in PRINTSYNC yet. Ask your branch administrator to finish setting it up.'
+              : error.status >= 500
+                ? 'The sign-in service could not complete your request. Try again in a few minutes. If it continues, ask your branch administrator to check PRINTSYNC.'
+                : 'We could not sign you in. Check your email and password, then try again. If your account is not recognized, ask your branch administrator to confirm it is set up.';
+        set({ authError });
       } else if (error instanceof TypeError) {
-        set({ authError: 'We could not reach the service. Check your connection and try again. If it continues, contact your administrator.' });
+        set({ authError: 'We could not reach PRINTSYNC. Check your connection and try again. If it still does not respond, ask your branch administrator to check the service.' });
       } else {
-        set({ authError: 'We could not sign you in. Try again. If it continues, contact your administrator.' });
+        set({ authError: 'We could not sign you in. Try again. If it continues, ask your branch administrator to check your account.' });
       }
       return false;
     }

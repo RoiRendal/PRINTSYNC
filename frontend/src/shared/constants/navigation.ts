@@ -51,10 +51,8 @@ export const STAFF_PAGE_ACCESS: PageAccessKey[] = [
 
 export const NAV_ITEMS: NavItem[] = [
   /*
-   * ⚠ Not `'/'` any more. The bare address is the public front door — a static
-   * page the API serves before the SPA (see `resolveLandingDir` in
-   * `backend/src/app.ts`) — so the application's home had to move somewhere the
-   * SPA actually owns. Signing in lands here.
+   * The Dashboard has its own stable path. `/` is the internal entry point,
+   * which routes signed-in users to the first page their role can access.
    */
   { key: 'dashboard', label: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
   { key: 'orders', label: 'Orders', path: '/orders', icon: ClipboardList },
@@ -78,10 +76,10 @@ export const NAV_ITEMS: NavItem[] = [
  * it, so leaving it in would resolve every unrecognised route to `dashboard` and
  * quietly widen the permission check below to "everyone".
  *
- * No entry is `'/'` today — the root is the public front door, and the
- * application's home is `/dashboard` — so the guard cannot currently fire. It
- * stays because it is cheap and the failure it prevents is silent: the moment a
- * `'/'` nav entry is added back, every unknown path would become `dashboard`.
+ * No entry is `'/'` — it is an app entry route rather than a permissioned page.
+ * The guard stays because it is cheap and the failure it prevents is silent:
+ * the moment a `'/'` nav entry is added, every unknown path would become
+ * `dashboard`.
  */
 export function getNavItem(path: string): NavItem | undefined {
   const normalizedPath = path === '' ? '/' : path;
