@@ -42,8 +42,8 @@ interface MonthJumpDialogProps {
  * placement but only for a list of options — and a hand-rolled one would need
  * outside-click, Escape, focus return, viewport clamping and a flip, which is the
  * exact set of things `Modal` already does correctly. A picker used once in a
- * while does not earn a second implementation of them, and jsdom cannot verify
- * placement anyway, so a popover's risk would be its least testable part.
+ * while does not earn a second implementation of them, and placement would be
+ * the hardest part to get right by hand, so that risk is not worth taking.
  *
  * ### Why the year is a stepper and not a second grid
  *

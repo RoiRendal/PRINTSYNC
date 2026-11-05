@@ -23,7 +23,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
  * is documented at each use site, and the accessors are deliberately cheap and
  * total — they never throw, and they never invent a value.
  *
- * Outside a request — unit tests, `provisionUser`, `seedDemoData` — there is no
+ * Outside a request — `provisionUser`, `seedDemoData` — there is no
  * store and every accessor answers `undefined`/`null`. That is the correct answer
  * for those callers, and it keeps them working unchanged.
  */

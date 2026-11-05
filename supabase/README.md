@@ -2,12 +2,11 @@
 
 Migrations for the PRINTSYNC database live in `supabase/migrations`.
 
-## Local stack — for development and the integration suite
+## Local stack — for development
 
 `supabase start` runs the whole stack in Docker on this machine: Postgres, Auth,
-Storage, PostgREST and Studio. It is disposable, it cannot be confused with the
-project in production, and it is what the integration suite is meant to run
-against.
+Storage, PostgREST and Studio. It is disposable and cannot be confused with the
+project in production.
 
 ```text
 supabase start            # first run pulls images; later runs are quick
@@ -21,42 +20,23 @@ not create is an application user, so provision one:
 
 ```text
 cd backend
-DOTENV_CONFIG_PATH=.env.test PROVISION_EMAIL=admin@printsync.local \
+PROVISION_EMAIL=admin@printsync.local \
   PROVISION_PASSWORD='<at least 8 characters>' PROVISION_NAME='Local Admin' \
   PROVISION_PHONE='09171234567' PROVISION_POSITION='System Administrator' \
   PROVISION_ROLE=admin PROVISION_BRANCH=BAL npm run provision:user
 ```
 
-`backend/.env.test` holds the local URL and secret key; it is gitignored, and its
-values come from `supabase status -o env`. Note that `src/config/env.ts` reads
-`.env` with `override: true`, so a shell variable **cannot** override that file —
+Put the local URL and secret key from `supabase status -o env` in `backend/.env`;
+it is gitignored. Note that `src/config/env.ts` reads `.env` with
+`override: true`, so a shell variable **cannot** override that file —
 `DOTENV_CONFIG_PATH` is the supported way to select a different one:
 
 ```text
-cd backend && DOTENV_CONFIG_PATH=.env.test npm run dev
+cd backend && DOTENV_CONFIG_PATH=.env.local npm run dev
 ```
 
-Then the acceptance suite, with writes enabled because the target is a throwaway:
-
-```text
-cd backend
-PRINTSYNC_TEST_BASE_URL=http://127.0.0.1:4000/api/v1 \
-PRINTSYNC_TEST_EMAIL=admin@printsync.local \
-PRINTSYNC_TEST_PASSWORD='<the password above>' \
-PRINTSYNC_TEST_ALLOW_WRITES=true \
-PRINTSYNC_TEST_REQUIRE_AUTH_TESTS=true \
-npm run test:integration
-```
-
-Two things to know before a repeat run:
-
-- **The login limiter allows 10 attempts per 15 minutes** and lives in the API's
-  memory, so a run that exhausts it keeps failing until the window expires — or
-  until the API restarts, which clears it.
-- **A clean run still leaves traces.** Voided transactions stay in the ledger (four,
-  after the current suite) and audit rows are append-only (105, after the current
-  suite). That is by design, and it is precisely why the suite must never run
-  against production — see `backend/tests/integration/target.ts`.
+Never point a local `backend/.env` at the production project by accident: writes
+to `audit_logs` are append-only and voided transactions stay in the ledger.
 
 ## Before you push — read this first
 
@@ -137,7 +117,7 @@ supabase start && supabase db reset
 
 ```text
 npm run schema:snapshot          # regenerate supabase/schema-functions.sql
-npm run check:schema-snapshot    # fail if it is stale (runs first in test:full)
+npm run check:schema-snapshot    # fail if it is stale (runs first in npm run check)
 ```
 
 Because a pushed migration is never edited, a function's live definition is the
@@ -148,7 +128,7 @@ reviewable state for the code that moves the money.
 
 `schema-functions.sql` is generated, and its header lists every function rewritten
 more than once. Regenerate it in the same commit as any migration that changes a
-function body — `check:schema-snapshot` is the first step of `npm run test:full`,
+function body — `check:schema-snapshot` is the first step of `npm run check`,
 so a stale snapshot fails the gate rather than sitting there quietly.
 
 It is a **static** extractor: it reproduces the text `db push` would have applied.
@@ -166,8 +146,8 @@ rows in JavaScript.
 
 The analytics page renders both on one screen: the revenue **tile** comes from the
 function, the **chart** beneath it comes from the JavaScript. Two implementations
-of one money figure, side by side, and no test can compare them because the SQL
-only runs in the database.
+of one money figure, side by side, and only a real database can compare them —
+the SQL half never runs in the browser.
 
 **If you change any of the following in a new migration, change the JavaScript in
 the same commit** — and vice versa:
@@ -178,11 +158,10 @@ the same commit** — and vice versa:
 | `transactionCount` | count **money events**, so a custom-job payment increments it |
 | Day bucket | use the **shop-local** calendar day, never the UTC one |
 
-They agree today. They were left as two implementations on purpose: the SQL has no
-unit test, while the JavaScript is the only side the unit suite can reach and is
-what pins the payment-on-its-own-day behaviour that came out of a reported bug.
-Consolidating them means moving those rules into an integration test in the same
-change — otherwise the money semantics end up untested.
+They agree today. They were left as two implementations on purpose: the JavaScript
+is the side that applies the payment-on-its-own-day behaviour that came out of a
+reported bug. **If either side changes, verify both against a real database in the
+same change** — otherwise the money semantics end up unchecked.
 
 ## Apply the migration
 

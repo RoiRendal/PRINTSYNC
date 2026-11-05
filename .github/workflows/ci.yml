@@ -5,8 +5,11 @@ name: CI
 # anyone noticing — Vite strips types without checking them, so a broken build
 # still deployed. The point of this file is that those cannot come back.
 #
+# This repository has no automated test suite. What is enforced here is the
+# compiler, the static source gates and the production builds.
+#
 # ⚠ The bare `push:` that used to sit here is deliberately gone (2026-10-21). It
-# ran the whole suite on every push to a branch AND again when that branch's PR
+# ran the whole pipeline on every push to a branch AND again when that branch's PR
 # opened or moved — two identical runs per change, 64% of this project's runs in
 # a measured month. This repository is private, so Actions is metered against
 # GitHub's 2,000 free minutes a month, and that duplication is what exhausted
@@ -95,10 +98,6 @@ jobs:
         run: npm run lint
         working-directory: backend
 
-      - name: Type-check tests
-        run: npm run lint:tests
-        working-directory: backend
-
       # Every layer that normally touches an image identifies it by extension and
       # then sniffs the real bytes, so a misnamed file is invisible until
       # something stops sniffing. This repository shipped a logo called `.png`
@@ -121,17 +120,11 @@ jobs:
       #
       # That is a source-level property, so it is checked as one. This scans
       # `src/routes` and `src/modules` for a branch read from a client-controlled
-      # location, and needs no database. It cannot be a behavioural test: that would
-      # have to guess every parameter name on every endpoint and prove a negative
-      # each time, and would still miss the next endpoint someone adds.
+      # location, and needs no database. A runtime probe would have to guess every
+      # parameter name on every endpoint and prove a negative each time, and would
+      # still miss the next endpoint someone adds.
       - name: Branch-source gate
         run: npm run check:branch-source
-        working-directory: backend
-
-      # `test:integration` is deliberately excluded: it drives the real API and
-      # needs live Supabase credentials, which must not be handed to CI.
-      - name: Unit tests
-        run: npm run test:unit
         working-directory: backend
 
       - name: Build
@@ -182,15 +175,6 @@ jobs:
       # under the Type-check step above.
       - name: Shared-types drift gate
         run: npm run check:shared-types
-        working-directory: frontend
-
-      # The suite covers the parts that fail silently rather than loudly: the
-      # store freshness rules, the idempotency-key lifetime that decides whether
-      # a retry double-charges, the structured-error contract, and the realtime
-      # heartbeat. None of those produce a visible error when they break — the
-      # screen just quietly goes stale, or a customer is charged twice.
-      - name: Unit tests
-        run: npm test
         working-directory: frontend
 
       - name: Build

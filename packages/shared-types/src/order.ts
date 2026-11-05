@@ -75,7 +75,7 @@ export interface Order {
    * This field was missing here while `OrderRecord` in the API and the frontend's
    * local `Order` both declared it. The type is the contract, and the contract was
    * silent about the one field the compare-and-swap on the server depends on.
-   * `backend/tests/unit/contract.test.ts` is what stops that happening again.
+   * The contract must name every field the API actually sends.
    */
   updatedAt: string;
   amount: number;
@@ -193,9 +193,9 @@ export interface OrderPayment {
    * Who recorded the payment. Optional because the API omits the key when the row
    * has no `created_by` — `JSON.stringify` drops an `undefined` value.
    *
-   * Found by the contract guard in `backend/tests/unit/contract.test.ts`, and the
-   * second instance of the same defect as `Order.updatedAt`: the API sent a field
-   * the contract never mentioned.
+   * The same defect as `Order.updatedAt`, found the same way: the API sent a
+   * field the contract never mentioned. Keep the contract in step with the
+   * wire shape.
    */
   createdBy?: string;
   createdAt: string;

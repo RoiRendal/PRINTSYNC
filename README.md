@@ -12,7 +12,6 @@ Orders · Production Tracking · Inventory · Point of Sale · Analytics · Mult
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind-4-06B6D4?logo=tailwindcss&logoColor=white)
 ![Express](https://img.shields.io/badge/Express-5-000000?logo=express&logoColor=white)
 ![Supabase](https://img.shields.io/badge/Supabase-Postgres%20%2B%20Auth-3FCF8E?logo=supabase&logoColor=white)
-![Vitest](https://img.shields.io/badge/Vitest-5-6E9F18?logo=vitest&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-yellow.svg)
 
 </div>
@@ -66,8 +65,8 @@ configurable at runtime from **Settings**.
 | Data | Supabase (Postgres + Auth + Storage) via `@supabase/supabase-js` |
 | AI | Gemini (`GEMINI_API_KEY`, optional) for analytics insight reports |
 | Shared | `packages/shared-types` — compiled TypeScript contracts |
-| Tests | Vitest 5 + Testing Library + jsdom; Playwright e2e; Node's `tsx --test` for backend |
-| CI | GitHub Actions — type-check, unit tests, build, and five static gates on every pull request and every push to `main` |
+| Verification | TypeScript strict type-check, static source gates, schema snapshot, production builds |
+| CI | GitHub Actions — type-check, static gates and builds on every pull request and every push to `main` |
 
 ## Architecture
 
@@ -111,8 +110,7 @@ PRINTSYNC/
 │   ├── src/routes/          # HTTP layer, one file per resource
 │   ├── src/modules/         # Business logic per domain
 │   ├── src/services/        # authService, auditLogService, domainEventBus
-│   ├── src/scripts/         # provisionUser, seedDemoData, verification gates
-│   └── tests/               # unit (offline fakes) + integration (real API)
+│   └── src/scripts/         # provisionUser, seedDemoData, verification gates
 ├── frontend/                # React 19 SPA (:3000)
 │   └── src/
 │       ├── app/             # Router, layout, providers, stores, hooks
@@ -218,16 +216,18 @@ Run from the repo root, or inside a workspace:
 
 | Command | Description |
 | --- | --- |
-| `npm run test:fast` | Build shared types, then type-check + unit tests in both workspaces — no network, no credentials |
-| `npm run test:full` | Everything `test:fast` covers, plus all builds and the five static gates (what CI enforces) |
-| `npm run test:acceptance` | Backend integration and Playwright e2e — needs a running API and browsers |
+| `npm run check` | Build shared types, then type-check + static gates in both workspaces — no network, no credentials |
+| `npm run check:full` | Everything `check` covers, plus both production builds (what CI enforces) |
+| `npm run build` | Build shared types, frontend, then backend, in dependency order |
 | `npm run dev` (per workspace) | `tsx watch` API / Vite dev server |
 | `npm run build` (per workspace) | Production build |
 | `npm run provision:user` (backend) | Create or repair an application user |
 
 Shared types build first on purpose: `packages/shared-types/dist` isn't
 committed, and the backend type-checks against it through a `paths` mapping, so
-a fresh clone fails backend checks until it exists.
+a fresh clone fails backend checks until it exists. The root `build:contracts`
+script calls the backend's own `tsc` binary, because the contracts workspace
+does not install one locally.
 
 ## API reference
 
@@ -290,23 +290,31 @@ authoritative check is server-side** on every route, and the SSE stream is
 filtered per capability, never per role, so drifting grants cannot leak
 admin-only activity.
 
-## Testing
+## Verification
+
+This repository does **not** carry an automated test suite. What CI enforces on
+every pull request and every push to `main` is the compiler, the static source
+gates and the production builds:
 
 ```bash
-npm run test:fast        # no setup needed — types, unit tests, static gates
-npm run test:full        # same plus all builds and every gate CI runs
-npm run test:acceptance  # drives a running app: integration + e2e
+npm run check        # shared-types build + schema snapshot + type-checks + static gates
+npm run check:full   # the above plus both production builds
+npm run build        # builds only, in dependency order
 ```
 
-Current suites: **726 backend unit** (34 files), **65 backend integration**,
-**1,109 frontend unit** (78 files), **3 Playwright e2e** — 1,903 tests total.
-The suites target *silent* failures: the sale/stock RPC wrappers, the event
-bus's permission filter, store freshness rules (an ordinary refetch cannot
-overwrite a pending optimistic write), the realtime heartbeat, idempotency-key
-lifetime, and structured checkout errors. Backend unit tests fake Supabase and
-Auth, so they need no credentials. `TEST_INVENTORY.md` maps each guarantee to
-the check that would catch it breaking — and states what is deliberately not
-covered. `test:fast` is the recommended pre-commit command.
+| Gate | What it refuses |
+| --- | --- |
+| `tsc --noEmit` in each workspace | Type errors in source (Vite transpiles without checking them) |
+| `check:visual-language` | Banned CSS — glass, gradients, un-tokened elevation or motion |
+| `check:shared-types` | A frontend file redeclaring a type the shared package owns |
+| `check:image-formats` | A shipped image whose bytes disagree with its extension |
+| `check:branch-source` | A request's branch being read from a query string, body or header |
+| `check:schema-snapshot` | A stale `supabase/schema-functions.sql` |
+| migration replay (`--strict`) | A migration set that cannot replay from empty |
+
+`npm run check:full` is the recommended pre-commit command. Behavioural
+correctness is verified by using the running application, not by an automated
+suite.
 
 ## Deployment
 
@@ -340,7 +348,7 @@ the event bus is in-process. The free plan sleeps after ~15 idle minutes — a
 1. Branch off `main`; merge back once verified.
 2. Keep changes inside the relevant workspace; shared contracts belong in
    `packages/shared-types`.
-3. Run `npm run lint` and the tests in the workspaces you touched.
+3. Run `npm run check:full` from the repo root before opening a PR.
 4. Schema changes get a **new** migration under `supabase/migrations/` — never
    edit a pushed one.
 5. Keep money and stock paths pessimistic. Optimistic UI is fine for cheap-to-

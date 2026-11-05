@@ -6,8 +6,8 @@ import { comparisonFigures, currentPeriodLabel, type Period } from './analytics-
  *
  * The section component keeps the rendering and nothing else. Two reasons:
  * the arithmetic here has real edge cases (a segment that is still running,
- * a product absent from a segment, a baseline of zero) and those are cheapest
- * to pin as unit tests with no jsdom and no Recharts in the room; and the
+ * a product absent from a segment, a baseline of zero) and those are easiest
+ * to reason about as pure arithmetic with no rendering in the room; and the
  * panel was rebuilt because its old arithmetic hid behind its rendering.
  *
  * ### Vocabulary

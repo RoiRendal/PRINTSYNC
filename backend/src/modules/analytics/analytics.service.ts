@@ -461,9 +461,9 @@ function isoWeek(year: number, month: number, day: number): number {
  * asserting nothing beyond `typeof revenue === 'number'`.
  *
  * So the guard was kept and the duplication documented instead. If this is ever
- * consolidated, **the invariants above must move into an integration test against
- * a real database in the same change** — otherwise the money semantics become
- * untested, which is a worse trade than the duplication.
+ * consolidated, **the invariants above must be re-verified against a real
+ * database in the same change** — otherwise the money semantics become
+ * unchecked, which is a worse trade than the duplication.
  */
 export async function getSalesTimeline(
   supabase: SupabaseClient,
