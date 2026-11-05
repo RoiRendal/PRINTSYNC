@@ -7,8 +7,8 @@
 Orders · Production Tracking · Inventory · Point of Sale · Analytics · Multi-Branch · Audit
 
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)
-![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?logo=typescript&logoColor=white)
-![Vite](https://img.shields.io/badge/Vite-6-646CFF?logo=vite&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-7-3178C6?logo=typescript&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind-4-06B6D4?logo=tailwindcss&logoColor=white)
 ![Express](https://img.shields.io/badge/Express-5-000000?logo=express&logoColor=white)
 ![Supabase](https://img.shields.io/badge/Supabase-Postgres%20%2B%20Auth-3FCF8E?logo=supabase&logoColor=white)
@@ -58,7 +58,7 @@ configurable at runtime from **Settings**.
 
 | Layer | Technology |
 | --- | --- |
-| UI | React 19, React Router 7, Tailwind CSS 4, Recharts, Motion |
+| UI | React 19, React Router 7, Tailwind CSS 4, Recharts |
 | State | Zustand stores over a shared `createListStore` factory (freshness windows + optimistic overlay) |
 | API | Express 5 (ESM), Zod 4, Helmet, CORS, express-rate-limit |
 | Realtime | Server-Sent Events (`GET /api/v1/events`) on the existing session cookie |
@@ -118,7 +118,7 @@ PRINTSYNC/
 │       │                    # designs, analytics, users, audit, settings, dashboard
 │       └── shared/          # api client, UI kit, createListStore, realtime
 ├── packages/shared-types/   # @printsync/shared-types contracts
-├── supabase/migrations/     # 69 timestamped SQL migrations
+├── supabase/migrations/     # 75 timestamped SQL migrations
 ├── landing/                 # Public front-door page served at /welcome (no build)
 ├── Dockerfile               # Builds all workspaces, ships the API runtime
 └── render.yaml              # Render Blueprint — one Docker web service
@@ -292,9 +292,10 @@ admin-only activity.
 
 ## Verification
 
-This repository does **not** carry an automated test suite. What CI enforces on
-every pull request and every push to `main` is the compiler, the static source
-gates and the production builds:
+This repository does **not** carry an automated test suite. The suites were
+removed deliberately in November 2026, and this is the model now shipped on
+`main`. What CI enforces on every pull request and every push to `main` is the
+compiler, the static source gates and the production builds:
 
 ```bash
 npm run check        # shared-types build + schema snapshot + type-checks + static gates
@@ -313,7 +314,8 @@ npm run build        # builds only, in dependency order
 | migration replay (`--strict`) | A migration set that cannot replay from empty |
 
 `npm run check:full` is the recommended pre-commit command. Behavioural
-correctness is verified by using the running application, not by an automated
+correctness — order totals, checkout idempotency, branch isolation and screen
+freshness — is verified by using the running application, not by an automated
 suite.
 
 ## Deployment
@@ -328,6 +330,16 @@ looks correct but logs users straight back out. If you split hosts, use one
 **custom** domain or `SameSite=None; Secure`. Keep the API at one instance:
 the event bus is in-process. The free plan sleeps after ~15 idle minutes — a
 30–60 s cold start is the plan, not the app.
+
+To confirm which commit is actually live, read the health endpoint:
+
+```bash
+curl -s https://printsync.onrender.com/api/v1/health
+```
+
+`data.commit` is `RENDER_GIT_COMMIT`, injected by Render at build time — compare
+it with `git rev-parse HEAD` on `main`. A frontend chunk hash only proves the SPA
+was rebuilt; it says nothing about a backend-only deploy.
 
 ## Security notes
 
