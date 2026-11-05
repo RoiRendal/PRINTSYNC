@@ -37,8 +37,8 @@ import type { OrderStatus } from './orderStatuses.js';
 export type { OrderStatus };
 
 // Re-exported for the same reason: the Workspace summary is a published shape, and
-// `backend/tests/unit/contract.test.ts` can only assert the service agrees with the
-// contract if the service's own surface names the type it returns.
+// naming the type on the service's own surface is what keeps the contract and the
+// implementation from drifting apart.
 export type { OrdersSummary, OrderStatusCount };
 
 export interface OrderLineItem {

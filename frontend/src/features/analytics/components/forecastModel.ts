@@ -7,7 +7,7 @@ import type { InventoryForecastItem } from '../api/analyticsApi';
  * `trendModel.ts` precedent. Two reasons: the arithmetic here has real
  * edge cases (a zero rate, an item with no sales history, a status rule
  * that must agree with the order quantity beside it) and those are
- * cheapest to pin as unit tests with no jsdom and no Recharts in the
+ * easiest to reason about as pure arithmetic with no rendering in the
  * room; and the panel was rebuilt because its old logic hid behind its
  * rendering.
  *

@@ -4,14 +4,9 @@
 #
 # Without it, a machine with `core.autocrlf=true` (the Windows default for a
 # Git-for-Windows install) rewrites every text file to CRLF on checkout. That is
-# not cosmetic: **vitest cannot evaluate a CRLF ES module.** Its module runner
-# fails with `SyntaxError: Invalid or unexpected token`, and the file it names is
-# the TEST that imported the module, not the module itself — which is what makes
-# it expensive to find.
-#
-# It cost exactly that here: `frontend/src/test/visualLanguageGate.test.ts`
-# imports `scripts/check-visual-language.mjs`, so the gate's own regression test
-# passed in CI (Linux, autocrlf off) and failed on a Windows checkout.
+# not cosmetic: ESM source and the static gate scripts are sensitive to line
+# endings, and a mixed checkout produces parse/lint failures that pass on CI
+# (Linux, autocrlf off) and appear only on Windows.
 #
 # `text=auto` lets git decide what counts as text, so binaries — png, woff2,
 # ico, docx — are left untouched.

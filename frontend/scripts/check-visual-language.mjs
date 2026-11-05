@@ -27,13 +27,10 @@
  * Usage:  node scripts/check-visual-language.mjs [rootDir]    (default: src)
  * Exit code 0 = pass, 1 = a violation was found.
  *
- * ⚠ **This file must stay LF.** It is imported by
- * `src/test/visualLanguageGate.test.ts`, and vitest's module runner cannot
- * evaluate a CRLF ES module: it fails with `SyntaxError: Invalid or unexpected
- * token` and names the TEST that imported it, not this file — which is why it
- * went unnoticed through a green CI run (Linux, autocrlf off) and only appeared
- * on a Windows checkout. The root `.gitattributes` pins it. Do not remove that
- * rule, and do not "fix" a failure here by editing the test.
+ * ⚠ **This file must stay LF.** Node evaluates it as an ES module, and a CRLF
+ * checkout can produce `SyntaxError: Invalid or unexpected token` pointing at
+ * the importer rather than at this file. The root `.gitattributes` pins it; do
+ * not remove that rule.
  */
 import fs from 'node:fs';
 import path from 'node:path';

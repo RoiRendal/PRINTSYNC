@@ -40,8 +40,8 @@ const envSchema = z.object({
    * the public browser bundle).
    *
    * Optional on purpose: without it the insights endpoint answers with a clear
-   * "not configured" error instead of failing at boot, so development and the
-   * test suite run without a key. When it is absent the rest of the system is
+   * "not configured" error instead of failing at boot, so development runs
+   * without a key. When it is absent the rest of the system is
    * unaffected — analytics that does not need AI keeps working.
    */
   GEMINI_API_KEY: z.string().min(1).optional(),
@@ -76,7 +76,7 @@ const envSchema = z.object({
    * value is public information anyway (the repository is public), and a commit
    * hash reveals nothing about the running system.
    *
-   * Optional because local development and the test suite have no platform to
+   * Optional because local development has no platform to
    * inject it. Absent is reported as `null`, never as a placeholder — a made-up
    * build id would be worse than none.
    */

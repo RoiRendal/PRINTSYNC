@@ -10,7 +10,6 @@
 **/node_modules/
 **/dist/
 **/build/
-**/coverage/
 
 # Local environment and runtime files
 **/.env

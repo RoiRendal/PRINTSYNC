@@ -59,7 +59,7 @@ const IMAGE_UPLOAD_JSON_LIMIT = '8mb';
  * local development changes.
  *
  * Returns `null` when there is no build to serve — the normal case in development
- * and in the backend test suite.
+ * and before the SPA has been built.
  */
 function resolveFrontendDir(): string | null {
   // `backend/src/app.ts` in development, `backend/dist/app.js` once built — both

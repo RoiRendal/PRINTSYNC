@@ -4,11 +4,11 @@
  *
  * ### Why this exists
  *
- * The unit tests stub the network on purpose, so they prove the failover logic
- * and the prompt contents but say nothing about whether a real key is accepted,
- * whether the real API accepts our `responseSchema`, or whether a real response
- * survives the parser. Those are exactly the things that fail on the day of a
- * demonstration and cannot be checked by reading code.
+ * Reading the source proves the failover logic and the prompt contents but says
+ * nothing about whether a real key is accepted, whether the real API accepts our
+ * `responseSchema`, or whether a real response survives the parser. Those are
+ * exactly the things that fail on the day of a demonstration and cannot be
+ * checked by reading code.
  *
  * It is also the evidence the plan asks for (§6, item 4): a real request and a
  * real response showing Gemini producing the report, so §3.4 can be defended as
@@ -33,8 +33,8 @@
  * `tsconfig.json` includes only `src/**\/*.ts`, so a script under `scripts/` is
  * never type-checked and can rot silently against a changing service signature.
  * This sits alongside `provisionUser.ts` and `seedDemoData.ts` so `npm run lint`
- * covers it, and it is a **script rather than a test** because it needs a key and
- * a network — it must never be wired into `npm test`.
+ * covers it, and it is a **manual script**, not an automated check: it needs a
+ * key and a network, and would fail on every CI run.
  */
 import { env } from '../config/env.js';
 import { resolveGeminiModels } from '../integrations/gemini/models.js';
