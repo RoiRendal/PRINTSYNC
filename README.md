@@ -217,7 +217,8 @@ Run from the repo root, or inside a workspace:
 | Command | Description |
 | --- | --- |
 | `npm run check` | Build shared types, then type-check + static gates in both workspaces — no network, no credentials |
-| `npm run check:full` | Everything `check` covers, plus both production builds (what CI enforces) |
+| `npm run check:full` | Everything `check` covers, plus both production builds |
+| `npm --prefix frontend run test:responsive` | Browser layout and interaction checks using loopback fixtures |
 | `npm run build` | Build shared types, frontend, then backend, in dependency order |
 | `npm run dev` (per workspace) | `tsx watch` API / Vite dev server |
 | `npm run build` (per workspace) | Production build |
@@ -292,15 +293,14 @@ admin-only activity.
 
 ## Verification
 
-This repository does **not** carry an automated test suite. The suites were
-removed deliberately in November 2026, and this is the model now shipped on
-`main`. What CI enforces on every pull request and every push to `main` is the
-compiler, the static source gates and the production builds:
+CI runs type checks, static gates, production builds, and a focused browser
+suite for responsive layouts on pull requests and pushes to `main`.
 
 ```bash
 npm run check        # shared-types build + schema snapshot + type-checks + static gates
 npm run check:full   # the above plus both production builds
 npm run build        # builds only, in dependency order
+npm --prefix frontend run test:responsive
 ```
 
 | Gate | What it refuses |
@@ -313,10 +313,10 @@ npm run build        # builds only, in dependency order
 | `check:schema-snapshot` | A stale `supabase/schema-functions.sql` |
 | migration replay (`--strict`) | A migration set that cannot replay from empty |
 
-`npm run check:full` is the recommended pre-commit command. Behavioural
-correctness — order totals, checkout idempotency, branch isolation and screen
-freshness — is verified by using the running application, not by an automated
-suite.
+`npm run check:full` is the recommended pre-commit command. The responsive suite
+uses synthetic API responses. Verify order totals, checkout idempotency, branch
+isolation, and screen freshness against a disposable running stack. See
+[TEST_INVENTORY.md](TEST_INVENTORY.md) for browser setup and coverage.
 
 ## Deployment
 
