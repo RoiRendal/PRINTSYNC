@@ -35,6 +35,14 @@ export default function LoginPage() {
     return <Navigate to={getLoginReturnTo(location.state) ?? '/dashboard'} replace />;
   }
 
+  if (isSessionLoading) {
+    return (
+      <main className="login-page flex items-center justify-center bg-surface-gray-1 text-ink-gray-8">
+        <p role="status" aria-live="polite" className="text-sm text-ink-gray-6">Checking saved session…</p>
+      </main>
+    );
+  }
+
   const renderBusinessMark = (size: 'compact' | 'large') => (
     <div className={`login-business-mark login-business-mark-${size}`}>
       {logoFailed ? (

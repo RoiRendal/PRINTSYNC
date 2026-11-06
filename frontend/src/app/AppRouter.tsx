@@ -72,7 +72,10 @@ function ProtectedLayout() {
 }
 
 function NavigateToFirstAllowedPage() {
-  const { currentUser } = useAuth();
+  const { currentUser, isSessionLoading } = useAuth();
+  if (isSessionLoading) {
+    return <PageSkeleton className="p-6" />;
+  }
   if (!currentUser) {
     return <Navigate to="/login" replace />;
   }
@@ -95,7 +98,12 @@ export default function App() {
       <AppProviders>
         <BrowserRouter>
           <Routes>
-            <Route path="/" element={<NavigateToFirstAllowedPage />} />
+            {/*
+              Send the bare entry point through the protected shell. It owns the
+              session-loading state, so a returning user is never sent through
+              the login route while `/auth/session` is still resolving.
+            */}
+            <Route path="/" element={<Navigate to="/dashboard" replace />} />
             <Route path="/login" element={<LoginPage />} />
             <Route element={<ProtectedLayout />}>
               {/*
