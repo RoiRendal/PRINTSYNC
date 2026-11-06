@@ -578,7 +578,6 @@ export function POSCart({
               {posMode === 'retail' ? 'Quick Pay' : editingOrderId ? 'Update Order' : 'Create Order'}
             </Button>
           </div>
-          <p className="mt-2 text-center text-xs text-ink-gray-6">Keyboard: Ctrl+Enter or Command+Enter opens checkout.</p>
         </div>
         {/*
           Muted ink, no icon — the line is a precondition nudge, not a failure.

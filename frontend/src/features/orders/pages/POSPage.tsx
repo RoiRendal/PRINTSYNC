@@ -400,7 +400,6 @@ export default function POS() {
         <p className="text-sm text-ink-gray-8">An unfinished sale was saved on this device. Restore it to review the items and current stock before checkout, or discard it to start fresh.</p>
       </Modal>
       {basket.draftStorageError && <p role="alert" className="text-sm text-ink-gray-8">This device could not save your draft. Keep this page open until you finish the sale.</p>}
-      <p className="text-xs text-ink-gray-6">Unfinished sales stay on this device until completed or discarded. You choose whether to restore them after reopening.</p>
       <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto xl:grid xl:max-h-[960px] xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:grid-rows-1 xl:overflow-hidden">
         <div className={showBasket ? "hidden xl:contents" : "contents"}>
         {/*
