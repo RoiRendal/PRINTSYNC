@@ -15,6 +15,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  TableRecordButton,
   TableSelectCell,
   TableSelectHead,
   ViewSelect,
@@ -151,7 +152,7 @@ export function UserTable({
         {/* A refresh dims the rows rather than deleting the card. */}
         <div aria-busy={isRefreshing} className={isRefreshing ? 'opacity-60' : undefined}>
           <TableContainer className="rounded-none border-0 bg-transparent">
-            <Table>
+            <Table compact>
               {/*
                 Seven columns: the tick box and six data columns. "Date
                 Created" was cut — an account's creation date is trivia in a
@@ -187,8 +188,8 @@ export function UserTable({
                 <col style={{ width: '260px' }} />
                 <col style={{ width: '150px' }} />
                 <col style={{ width: '140px' }} />
-                <col style={{ width: '200px' }} />
-                <col style={{ width: '150px' }} />
+                <col style={{ width: 'min(200px, 17.14%)' }} />
+                <col style={{ width: 'min(150px, 12.85%)' }} />
               </colgroup>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
@@ -247,14 +248,14 @@ export function UserTable({
                         title={user.id === protectedUserId ? 'The first admin account cannot be deleted.' : undefined}
                       />
                     </TableSelectCell>
-                    <TableCell title={cellTitle('Staff Identity', user.name)}>
-                      <span className="leading-none text-ink-gray-8">{user.name}</span>
+                    <TableCell recordLabel="Staff Identity" recordPrimary title={cellTitle('Staff Identity', user.name)}>
+                      <TableRecordButton className="text-ink-gray-8" onClick={() => onEditUser(user)}>{user.name}</TableRecordButton>
                     </TableCell>
-                    <TableCell title={cellTitle('Email', user.email)}>{user.email}</TableCell>
-                    <TableCell title={cellTitle('Phone', user.phone)}>{user.phone}</TableCell>
-                    <TableCell title={cellTitle('RBAC Role', user.role)}><StatusLabel tone={user.role === 'admin' ? 'purple' : 'accent'}>{user.role}</StatusLabel></TableCell>
-                    <TableCell className="text-ink-gray-8" title={cellTitle('Position', user.position)}>{user.position}</TableCell>
-                    <TableCell className="text-ink-gray-8" title={cellTitle('Branch', branchName(user.branchId))}>{branchName(user.branchId)}</TableCell>
+                    <TableCell recordLabel="Email" title={cellTitle('Email', user.email)}>{user.email}</TableCell>
+                    <TableCell recordLabel="Phone" title={cellTitle('Phone', user.phone)}>{user.phone}</TableCell>
+                    <TableCell recordLabel="RBAC Role" title={cellTitle('RBAC Role', user.role)}><StatusLabel tone={user.role === 'admin' ? 'purple' : 'accent'}>{user.role}</StatusLabel></TableCell>
+                    <TableCell className="text-ink-gray-8" recordLabel="Position" title={cellTitle('Position', user.position)}>{user.position}</TableCell>
+                    <TableCell className="text-ink-gray-8" recordLabel="Branch" title={cellTitle('Branch', branchName(user.branchId))}>{branchName(user.branchId)}</TableCell>
                   </TableRow>
                 ))}
                 {users.length === 0 && (

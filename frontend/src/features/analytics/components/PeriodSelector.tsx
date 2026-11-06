@@ -11,6 +11,7 @@ interface PeriodSelectorProps {
 export function PeriodSelector({ value, onChange, prefix }: PeriodSelectorProps) {
   return (
     <SegmentedControl
+      className="flex-wrap"
       aria-label={`${prefix} period`}
       value={value}
       onChange={onChange}

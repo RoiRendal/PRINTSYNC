@@ -103,7 +103,7 @@ export function WorklistCard({ rows, shopDay, branchScope }: WorklistCardProps) 
           </p>
         ) : (
           <TableContainer>
-            <Table>
+            <Table compact>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   <TableHead>Order</TableHead>
@@ -132,11 +132,11 @@ export function WorklistCard({ rows, shopDay, branchScope }: WorklistCardProps) 
                       className="cursor-pointer"
                       onClick={() => navigate(orderHref(row.id), { state: { from } })}
                     >
-                      <TableCell className="max-w-0 truncate" title={row.customer}>
+                      <TableCell className="max-w-0 truncate" recordLabel="Customer" recordPrimary title={row.customer}>
                         <Link
                           to={orderHref(row.id)}
                           state={{ from }}
-                          className="text-ink-gray-8 underline-offset-2 hover:underline"
+                          className="record-action inline-block text-ink-gray-8"
                         >
                           {row.customer}
                         </Link>
@@ -147,16 +147,16 @@ export function WorklistCard({ rows, shopDay, branchScope }: WorklistCardProps) 
                         row, which is the noise this page keeps deleting.
                       */}
                       {showBranch && (
-                        <TableCell className="whitespace-nowrap text-ink-gray-6" title={row.branchName}>
+                        <TableCell className="whitespace-nowrap text-ink-gray-6" recordLabel="Branch" title={row.branchName}>
                           {row.branchName}
                         </TableCell>
                       )}
-                      <TableCell>
+                      <TableCell recordLabel="Work phase">
                         <Badge variant={phaseTone(row.status)} className="max-w-full truncate">
                           {row.status}
                         </Badge>
                       </TableCell>
-                      <TableCell className="whitespace-nowrap tabular-nums">
+                      <TableCell className="whitespace-nowrap tabular-nums" recordLabel="Due date">
                         {row.dueDate ? (
                           <span className={late > 0 ? 'text-ink-red-8' : 'text-ink-gray-6'}>
                             {row.dueDate}
@@ -166,7 +166,7 @@ export function WorklistCard({ rows, shopDay, branchScope }: WorklistCardProps) 
                           <span className="text-ink-gray-6">No due date</span>
                         )}
                       </TableCell>
-                      <TableCell className="whitespace-nowrap text-right tabular-nums">
+                      <TableCell className="whitespace-nowrap text-right tabular-nums" recordLabel="Balance">
                         {/*
                           No currency symbol, matching the orders table: the column
                           header names the quantity, and a symbol on every row is

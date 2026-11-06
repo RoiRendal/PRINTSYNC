@@ -331,7 +331,7 @@ export default function Settings() {
           <CardTitle>Business Defaults</CardTitle>
           <CardDescription>System-wide values applied to POS transactions and reports.</CardDescription>
           </CardHeader>
-          <CardContent className="grid gap-5 pt-5 md:grid-cols-2">
+          <CardContent className="grid min-w-0 gap-5 pt-5 lg:grid-cols-2">
             <div className="space-y-4">
               {/*
                 ⚠ A `<div>`, not a `<label htmlFor>`: `NumberField` contains
@@ -402,7 +402,7 @@ export default function Settings() {
         </Card>
       </div>
 
-      <div className="grid gap-5 md:grid-cols-2">
+      <div className="grid min-w-0 gap-5 lg:grid-cols-2">
         <Card padding="lg" className="overflow-hidden">
           <CardHeader className="border-b pb-4">
           <CardTitle>Data Export</CardTitle>

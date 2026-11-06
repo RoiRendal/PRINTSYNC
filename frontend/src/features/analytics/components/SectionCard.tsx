@@ -26,7 +26,7 @@ export function SectionCard({ children, title, description, controls }: SectionC
           <CardTitle>{title}</CardTitle>
           <CardDescription>{description}</CardDescription>
         </div>
-        {controls && <div className="shrink-0">{controls}</div>}
+        {controls && <div className="min-w-0 max-w-full md:max-w-[50%]">{controls}</div>}
       </CardHeader>
       <CardContent>{children}</CardContent>
     </Card>

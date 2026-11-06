@@ -22,6 +22,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  TableRecordButton,
   TableSelectCell,
   TableSelectHead,
   cellTitle,
@@ -292,7 +293,7 @@ export default function CustomersPage() {
               {/* A refresh dims the rows rather than deleting the card. */}
               <div aria-busy={isLoading && customers.length > 0} className={isLoading && customers.length > 0 ? 'opacity-60' : undefined}>
                 <TableContainer className="rounded-none border-0 bg-transparent">
-                  <Table>
+                  <Table compact>
                     {/*
                       Five columns: the tick box and four data columns. "Notes" was
                       cut. `customers.notes` is a long free-text field, so it was
@@ -353,12 +354,12 @@ export default function CustomersPage() {
                             beside it was the same rounded box the icon frames were;
                             a table row is identified by its text, not by a badge.
                           */}
-                          <TableCell title={cellTitle('Name', customer.name)}>
-                            <span className="leading-none text-ink-gray-8">{customer.name}</span>
+                          <TableCell recordLabel="Name" recordPrimary title={cellTitle('Name', customer.name)}>
+                            <TableRecordButton className="text-ink-gray-8" onClick={() => openEdit(customer)}>{customer.name}</TableRecordButton>
                           </TableCell>
-                          <TableCell title={cellTitle('Phone', customer.phone)}>{customer.phone || '—'}</TableCell>
-                          <TableCell title={cellTitle('Email', customer.email)}>{customer.email || '—'}</TableCell>
-                          <TableCell className="text-ink-gray-6" title={cellTitle('Date Created', customer.createdAt.slice(0, 10))}>{customer.createdAt.slice(0, 10)}</TableCell>
+                          <TableCell recordLabel="Phone" title={cellTitle('Phone', customer.phone)}>{customer.phone || '—'}</TableCell>
+                          <TableCell recordLabel="Email" title={cellTitle('Email', customer.email)}>{customer.email || '—'}</TableCell>
+                          <TableCell className="text-ink-gray-6" recordLabel="Date Created" title={cellTitle('Date Created', customer.createdAt.slice(0, 10))}>{customer.createdAt.slice(0, 10)}</TableCell>
                         </TableRow>
                       ))}
                       {filtered.length === 0 && (

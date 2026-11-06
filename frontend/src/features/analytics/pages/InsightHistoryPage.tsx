@@ -22,6 +22,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  TableRecordButton,
   cellTitle,
 } from '../../../shared/components/ui';
 import { useRowSelection } from '../../../shared/hooks/useRowSelection';
@@ -270,13 +271,13 @@ export default function InsightHistoryPage({
           {/* A refresh dims the rows rather than deleting the card. */}
           <div aria-busy={isLoading && items.length > 0} className={isLoading && items.length > 0 ? 'opacity-60' : undefined}>
             <TableContainer className="rounded-none border-0 bg-transparent">
-              <Table>
+              <Table compact>
                 <colgroup>
                   <col style={{ width: '44px' }} />
                   <col style={{ width: '160px' }} />
                   <col style={{ width: '380px' }} />
                   <col style={{ width: '110px' }} />
-                  <col style={{ width: '160px' }} />
+                  <col style={{ width: 'min(160px, 18.62%)' }} />
                 </colgroup>
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
@@ -329,19 +330,19 @@ export default function InsightHistoryPage({
                           aria-label={`Select the insight generated ${row.when}`}
                         />
                       </TableSelectCell>
-                      <TableCell className="text-ink-gray-6" title={cellTitle('Generated', row.when)}>
+                      <TableCell className="text-ink-gray-6" recordLabel="Generated" title={cellTitle('Generated', row.when)}>
                         {row.when}
                       </TableCell>
-                      <TableCell className="text-ink-gray-8" title={cellTitle('Overview', row.overview)}>
-                        {row.overview}
+                      <TableCell className="text-ink-gray-8" recordLabel="Overview" recordPrimary title={cellTitle('Overview', row.overview)}>
+                        <TableRecordButton className="text-ink-gray-8" onClick={() => setSelected(row.record)}>{row.overview}</TableRecordButton>
                       </TableCell>
                       <TableCell
                         className="text-right tabular-nums text-ink-gray-8"
-                        title={cellTitle('Confidence', row.confidence)}
+                        recordLabel="Confidence" title={cellTitle('Confidence', row.confidence)}
                       >
                         {row.confidence}
                       </TableCell>
-                      <TableCell className="text-ink-gray-8" title={cellTitle('By', row.by)}>
+                      <TableCell className="text-ink-gray-8" recordLabel="By" title={cellTitle('By', row.by)}>
                         {row.by}
                       </TableCell>
                     </TableRow>
