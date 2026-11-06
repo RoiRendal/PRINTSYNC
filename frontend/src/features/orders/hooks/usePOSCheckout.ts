@@ -163,7 +163,7 @@ export function usePOSCheckout(options: UsePOSCheckoutOptions): POSCheckoutContr
     // send it at all.
     if (isSubmitting || checkoutSuccess) return;
     if (options.posMode === 'custom' && !options.customerName) {
-      window.alert('Please enter customer name for custom orders.');
+      setCheckoutError({ message: 'Please enter customer name for custom orders.', stock: null });
       return;
     }
     /*
@@ -175,7 +175,7 @@ export function usePOSCheckout(options: UsePOSCheckoutOptions): POSCheckoutContr
      * second surface can forget.
      */
     if (options.posMode === 'custom' && !options.dueDate) {
-      window.alert('Please set a due date for custom orders.');
+      setCheckoutError({ message: 'Please set a due date for custom orders.', stock: null });
       return;
     }
 
