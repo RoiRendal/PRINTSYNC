@@ -27,9 +27,8 @@ interface OrderDueDateConfirmDialogProps {
  * said. The board already asks before a phase move and before an undo; a date is
  * a promise to a customer, so it gets the same courtesy.
  *
- * It is a `Modal`, not `window.confirm` — the app removed its last native confirm
- * on purpose, because a native dialog cannot name what is being changed or show
- * the server's refusal in place.
+ * It is a `Modal`, so the question can name what is being changed and show the
+ * server's refusal in place.
  *
  * ### The date is editable, and that is the accessibility story
  *

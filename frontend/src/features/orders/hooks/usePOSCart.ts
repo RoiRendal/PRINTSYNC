@@ -185,13 +185,6 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
       setDraftStorageError(false);
     } catch { setDraftStorageError(true); }
   }, [recovery, draftKey, cart, cartDiscount, vatRatePercent, customerName, customerId, orderNotes, dueDate, editingOrderId, editingOrderVersion]);
-  useEffect(() => {
-    const warn = (event: BeforeUnloadEvent) => {
-      if (!spent.current && (cart.length || customerName || orderNotes)) { event.preventDefault(); event.returnValue = ''; }
-    };
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [cart.length, customerName, orderNotes]);
   const forgetDraft = () => {
     spent.current = true;
     if (draftKey) { drafts.delete(draftKey); try { localStorage.removeItem(storageKey(draftKey)); } catch { setDraftStorageError(true); } }

@@ -39,6 +39,11 @@ import { useUrlFilter } from '../../../shared/hooks/useUrlFilter';
  */
 const DEFAULT_CATALOG_VIEW: ViewShape = 'image';
 
+type POSConfirmation =
+  | { kind: 'reset-basket' }
+  | { kind: 'switch-mode'; mode: PosMode }
+  | { kind: 'cancel-edit' };
+
 
 export default function POS() {
   /*
@@ -113,6 +118,7 @@ export default function POS() {
   const [catalogViewParam, setCatalogViewParam] = useUrlFilter('view', DEFAULT_CATALOG_VIEW);
   const catalogView = parseViewShape(catalogViewParam, DEFAULT_CATALOG_VIEW);
   const [posMode, setPosMode] = useState<PosMode>(() => basket.editingOrderId || basket.cart.some(item => item.isCustom) ? 'custom' : 'retail');
+  const [pendingConfirmation, setPendingConfirmation] = useState<POSConfirmation | null>(null);
   /**
    * What the right column is showing.
    *
@@ -288,11 +294,48 @@ export default function POS() {
    */
   const handleCancelEdit = () => {
     if (!editingOrderId) return;
-    if (!window.confirm('Discard your unsaved changes to this order?')) return;
-    basket.forgetDraft();
-    basket.clearAfterSale();
-    navigate(editReturnTo, { replace: true });
+    setPendingConfirmation({ kind: 'cancel-edit' });
   };
+
+  const confirmPendingAction = () => {
+    const confirmation = pendingConfirmation;
+    setPendingConfirmation(null);
+    if (!confirmation) return;
+
+    if (confirmation.kind === 'reset-basket') {
+      basket.resetCart();
+    } else if (confirmation.kind === 'switch-mode') {
+      setPosMode(confirmation.mode);
+      basket.resetForModeSwitch();
+    } else {
+      basket.forgetDraft();
+      basket.clearAfterSale();
+      navigate(editReturnTo, { replace: true });
+    }
+  };
+
+  const confirmationCopy = pendingConfirmation?.kind === 'reset-basket'
+    ? {
+        title: 'Discard this unfinished basket?',
+        message: 'The items and details in this basket will be cleared.',
+        confirmLabel: 'Discard basket',
+        cancelLabel: 'Keep basket',
+      }
+    : pendingConfirmation?.kind === 'switch-mode'
+      ? {
+          title: 'Discard this unfinished basket and switch mode?',
+          message: 'The items and details in this basket will be cleared when you switch modes.',
+          confirmLabel: 'Discard and switch',
+          cancelLabel: 'Keep current mode',
+        }
+      : pendingConfirmation?.kind === 'cancel-edit'
+        ? {
+            title: 'Discard your unsaved order changes?',
+            message: 'Your changes to this order will be discarded.',
+            confirmLabel: 'Discard changes',
+            cancelLabel: 'Keep editing',
+          }
+        : null;
 
   usePOSKeyboardShortcuts({
     searchRef: searchInputRef,
@@ -399,7 +442,27 @@ export default function POS() {
         {recoveredDraft && Date.now() - recoveredDraft.savedAt > 86400000 && <p role="note" className="mb-3 text-sm text-ink-gray-8">This draft is more than a day old. Review its prices, stock and due date before checkout.</p>}
         <p className="text-sm text-ink-gray-8">An unfinished sale was saved on this device. Restore it to review the items and current stock before checkout, or discard it to start fresh.</p>
       </Modal>
-      {basket.draftStorageError && <p role="alert" className="text-sm text-ink-gray-8">This device could not save your draft. Keep this page open until you finish the sale.</p>}
+      {confirmationCopy && (
+        <Modal
+          isOpen={pendingConfirmation !== null}
+          onClose={() => setPendingConfirmation(null)}
+          title={confirmationCopy.title}
+          maxWidth="max-w-sm"
+          footer={(
+            <>
+              <Button type="button" data-autofocus variant="secondary" onClick={() => setPendingConfirmation(null)}>
+                {confirmationCopy.cancelLabel}
+              </Button>
+              <Button type="button" variant="danger" onClick={confirmPendingAction}>
+                {confirmationCopy.confirmLabel}
+              </Button>
+            </>
+          )}
+        >
+          <p className="text-sm text-ink-gray-8">{confirmationCopy.message}</p>
+        </Modal>
+      )}
+      {basket.draftStorageError && <p role="alert" className="text-sm text-ink-gray-8">This device could not save your draft. Keep this page open; closing or refreshing it will lose this unfinished sale.</p>}
       <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto xl:grid xl:max-h-[960px] xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:grid-rows-1 xl:overflow-hidden">
         <div className={showBasket ? "hidden xl:contents" : "contents"}>
         {/*
@@ -435,7 +498,10 @@ export default function POS() {
             posMode={posMode}
             onSelectMode={(mode) => {
               if (mode === posMode || checkout.isSubmitting || checkout.checkoutSuccess) return;
-              if ((cart.length || customerName || orderNotes) && !window.confirm('Discard this unfinished basket and switch mode?')) return;
+              if (cart.length || customerName || orderNotes) {
+                setPendingConfirmation({ kind: 'switch-mode', mode });
+                return;
+              }
               setPosMode(mode);
               basket.resetForModeSwitch();
             }}
@@ -507,7 +573,7 @@ export default function POS() {
             onSetPrintType={basket.setPrintType}
             onRemoveFromCart={basket.removeFromCart}
             onOpenDesignSelector={basket.openDesignSelector}
-            onReset={() => { if (window.confirm('Discard this unfinished basket?')) basket.resetCart(); }}
+            onReset={() => setPendingConfirmation({ kind: 'reset-basket' })}
             onCheckout={handleCheckout}
             onCancelEdit={handleCancelEdit}
           />
