@@ -20,6 +20,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  TableRecordButton,
   TableSelectCell,
   TableSelectHead,
   ViewSelect,
@@ -339,7 +340,7 @@ export function OrdersTable({
         {/* A refresh dims the rows rather than deleting the card. */}
         <div aria-busy={isRefreshing} className={isRefreshing ? 'opacity-60' : undefined}>
           <TableContainer className="rounded-none border-0 bg-transparent">
-            <Table>
+            <Table compact>
               {/*
                 Seven columns: the tick box, then six data columns. "Type" and
                 "Paid" were cut — see the header comment below for why.
@@ -350,8 +351,8 @@ export function OrdersTable({
                 <col style={{ width: '300px' }} />
                 <col style={{ width: '170px' }} />
                 <col style={{ width: '140px' }} />
-                <col style={{ width: '140px' }} />
-                <col style={{ width: '140px' }} />
+                <col style={{ width: 'min(140px, 12.69%)' }} />
+                <col style={{ width: 'min(140px, 12.69%)' }} />
               </colgroup>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
@@ -420,13 +421,13 @@ export function OrdersTable({
                           aria-label={`Select order ${order.id}`}
                         />
                       </TableSelectCell>
-                      <TableCell className="text-ink-gray-8" title={cellTitle('Order ID', orderRef)}>
+                      <TableCell className="text-ink-gray-8" recordLabel="Order ID" title={cellTitle('Order ID', orderRef)}>
                         {orderRef}
                       </TableCell>
-                      <TableCell title={cellTitle('Project / Client', order.customer)}>
-                        <span className="text-ink-gray-8">{order.customer}</span>
+                      <TableCell recordLabel="Project / Client" recordPrimary title={cellTitle('Project / Client', order.customer)}>
+                        <TableRecordButton className="text-ink-gray-8" onClick={() => onSelectOrder(order)}>{order.customer || orderRef}</TableRecordButton>
                       </TableCell>
-                      <TableCell title={cellTitle('Work Phase', order.status)}>
+                      <TableCell className="record-summary" recordLabel="Work Phase" title={cellTitle('Work Phase', order.status)}>
                         {/*
                           A pill, not coloured text — the manager's ask of
                           2026-10-24: "put the work phases in a pill the same way
@@ -452,7 +453,7 @@ export function OrdersTable({
                           </Badge>
                         </div>
                       </TableCell>
-                    <TableCell className="text-right tabular-nums" title={cellTitle('Due Date', order.dueDate)}>
+                    <TableCell className="record-summary text-right tabular-nums" recordLabel="Due Date" title={cellTitle('Due Date', order.dueDate)}>
                       {order.dueDate ? (
                         new Date(order.dueDate) < new Date(new Date().toISOString().slice(0, 10)) && order.status !== 'Completed' && order.status !== 'Delivered' ? (
                           <span className="text-ink-red-8">{order.dueDate}</span>
@@ -465,11 +466,11 @@ export function OrdersTable({
                     </TableCell>
                     <TableCell
                       className="text-right tabular-nums text-ink-gray-8"
-                      title={cellTitle('Value', `${currencySymbol}${order.amount.toFixed(2)}`)}
+                      recordLabel="Value" title={cellTitle('Value', `${currencySymbol}${order.amount.toFixed(2)}`)}
                     >
                       {currencySymbol}{order.amount.toFixed(2)}
                     </TableCell>
-                    <TableCell className="text-right tabular-nums" title={cellTitle('Balance', balanceText)}>
+                    <TableCell className="record-summary text-right tabular-nums" recordLabel="Balance" title={cellTitle('Balance', balanceText)}>
                       {isCustom && (order.balanceDue ?? 0) > 0 ? (
                         <StatusLabel tone="red">{balanceText}</StatusLabel>
                       ) : (

@@ -25,11 +25,13 @@ import {
   formatWeekTitle,
   isSameDay,
   isSameMonth,
+  monthGridDays,
   parseDateKey,
   toDateKey,
   today,
   visibleRange,
   weekDays,
+  WEEKDAY_LABELS,
 } from '../../../../shared/lib/calendar';
 import { useOrderCalendar } from '../../hooks/useOrderCalendar';
 import { useOrderReschedule } from '../../hooks/useOrderReschedule';
@@ -378,7 +380,7 @@ export function OrdersCalendar({
         </div>
 
         <div className={TOOLBAR_ROW_CLASS}>
-          <div className="flex items-center gap-1">
+          <div className="flex min-w-0 items-center gap-1">
             <Button
               type="button"
               variant="secondary"
@@ -407,7 +409,7 @@ export function OrdersCalendar({
               aria-haspopup="dialog"
               aria-label={`${title} — jump to a month`}
               title="Jump to a month"
-              className="flex min-w-40 items-center justify-center gap-1 rounded-[var(--radius-button)] px-2 py-1 text-center text-sm font-medium text-ink-gray-8 hover:bg-[var(--app-state-hover)]"
+              className="flex min-w-0 items-center sm:min-w-40 justify-center gap-1 rounded-[var(--radius-button)] px-2 py-1 text-center text-sm font-medium text-ink-gray-8 hover:bg-[var(--app-state-hover)]"
             >
               {title}
               <ChevronDown className="h-3 w-3 shrink-0 text-ink-gray-6" aria-hidden="true" />
@@ -470,24 +472,53 @@ export function OrdersCalendar({
               onRetry={refresh}
               className="min-h-64"
             />
-          ) : layout === 'month' ? (
-            <MonthGrid
-              cursor={cursor}
-              events={visibleEvents}
-              todayKey={todayKey}
-              onOpen={onOpenEvent}
-              onShowDay={openDay}
-              {...(drag ? { drag } : {})}
-            />
           ) : (
-            <WeekGrid
-              cursor={cursor}
-              events={visibleEvents}
-              todayKey={todayKey}
-              onOpen={onOpenEvent}
-              onShowDay={openDay}
-              {...(drag ? { drag } : {})}
-            />
+            <>
+              <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-7 md:hidden" aria-label="Orders per day">
+                {(layout === 'month' ? monthGridDays(cursor) : weekDays(cursor)).map(day => {
+                  const key = toDateKey(day);
+                  const count = eventsForDay(key).length;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => openDay(key)}
+                      aria-current={key === todayKey ? 'date' : undefined}
+                      aria-label={formatDayTitle(day) + ', ' + count + (count === 1 ? ' order' : ' orders')}
+                      className={cn(
+                        'flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg border p-1 text-xs tabular-nums hover:bg-surface-gray-2',
+                        key === todayKey && 'border-ink-gray-7',
+                        layout === 'month' && !isSameMonth(day, cursor) && 'text-ink-gray-6',
+                      )}
+                    >
+                      <span>{WEEKDAY_LABELS[day.getDay()]} {day.getDate()}</span>
+                      <span className="text-ink-gray-6">{count} {count === 1 ? 'job' : 'jobs'}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="hidden md:block">
+                {layout === 'month' ? (
+                  <MonthGrid
+                    cursor={cursor}
+                    events={visibleEvents}
+                    todayKey={todayKey}
+                    onOpen={onOpenEvent}
+                    onShowDay={openDay}
+                    {...(drag ? { drag } : {})}
+                  />
+                ) : (
+                  <WeekGrid
+                    cursor={cursor}
+                    events={visibleEvents}
+                    todayKey={todayKey}
+                    onOpen={onOpenEvent}
+                    onShowDay={openDay}
+                    {...(drag ? { drag } : {})}
+                  />
+                )}
+              </div>
+            </>
           )}
         </div>
       </CardContent>

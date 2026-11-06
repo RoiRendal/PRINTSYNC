@@ -9,6 +9,7 @@ import {
   Checkbox,
   ImageGrid,
   ImageGridCard,
+  TableRecordButton,
   SearchInput,
   Select,
   StatusLabel,
@@ -45,6 +46,7 @@ interface InventoryImageGridProps {
   onRefresh: () => void;
   /** See `InventoryTable` — the page dims the rows; this only guards the button. */
   isRefreshing?: boolean;
+  readOnly?: boolean;
   onAddItem: () => void;
   onEditItem: (item: InventoryItem) => void;
   onDeleteSelected: () => void;
@@ -96,6 +98,7 @@ export function InventoryImageGrid({
   onLowStockOnlyChange,
   onRefresh,
   isRefreshing = false,
+  readOnly = false,
   onAddItem,
   onEditItem,
   onDeleteSelected,
@@ -154,7 +157,7 @@ export function InventoryImageGrid({
           >
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
           </Button>
-          <Button
+          {!readOnly && <Button
             type="button"
             variant="secondary"
             size="icon"
@@ -165,18 +168,18 @@ export function InventoryImageGrid({
             className="shrink-0"
           >
             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-          </Button>
-          <Button
+          </Button>}
+          {!readOnly && <Button
             type="button"
             variant="primary"
             size="icon"
-            onClick={onAddItem}
+            onClick={event => { event.currentTarget.focus({ preventScroll: true }); onAddItem(); }}
             aria-label="Add Stock"
             title="Add Stock"
             className="shrink-0"
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-          </Button>
+          </Button>}
         </div>
       </CardHeader>
 
@@ -215,7 +218,7 @@ export function InventoryImageGrid({
                        * `onClick` needs stopping because the whole card opens the
                        * edit form — without it, ticking a card would also open it.
                        */
-                      <span onClick={(event) => event.stopPropagation()}>
+                      !readOnly && <span onClick={(event) => event.stopPropagation()}>
                         <Checkbox
                           checked={selection.has(item.id)}
                           onChange={() => selection.toggle(item.id)}
@@ -227,11 +230,11 @@ export function InventoryImageGrid({
                     <div
                       className="cursor-pointer"
                       onClick={() => onEditItem(item)}
-                      title={`${item.name} — click to edit`}
+                      title={item.name}
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <h3 className="truncate text-sm font-semibold text-ink-gray-8">{item.name}</h3>
+                          <h3 className="wrap-anywhere text-sm font-semibold text-ink-gray-8"><TableRecordButton onClick={() => onEditItem(item)}>{item.name}</TableRecordButton></h3>
                           <p className="mt-1 truncate text-2xs text-ink-gray-6">{item.sku}</p>
                       </div>
                       <StatusLabel tone="gray" className="shrink-0 text-2xs">{item.category}</StatusLabel>

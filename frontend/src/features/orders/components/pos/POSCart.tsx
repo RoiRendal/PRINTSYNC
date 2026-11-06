@@ -466,7 +466,7 @@ export function POSCart({
                 read the same way, and a number the cashier may need to correct
                 at any time should not cost a click to reach.
               */}
-              <div className="flex items-center justify-between gap-2 text-sm tabular-nums text-ink-gray-6">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-sm tabular-nums text-ink-gray-6">
                 <span className="shrink-0 font-regular">Discount ({currencySymbol})</span>
                 <NumberField
                   aria-label="Cart discount"
@@ -504,7 +504,7 @@ export function POSCart({
                   <span className="text-ink-gray-8">+{currencySymbol}{totals.printingCost.toFixed(2)}</span>
                 </div>
               )}
-              <div className="flex items-center justify-between gap-2 text-sm tabular-nums text-ink-gray-6">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-sm tabular-nums text-ink-gray-6">
                 <span className="shrink-0 font-regular">VAT rate (%)</span>
                 <NumberField
                   aria-label="VAT rate"

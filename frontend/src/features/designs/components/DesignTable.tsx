@@ -8,6 +8,7 @@ import {
   TableContainer,
   TableHead,
   TableHeader,
+  TableRecordButton,
   TableRow,
   TableSelectCell,
   TableSelectHead,
@@ -47,13 +48,13 @@ export function DesignTable({ designs, onEdit, selection, footer }: DesignTableP
       {/* The list pages nest the table inside a card and cancel the container's
           own frame, so this does the same. */}
       <TableContainer className="rounded-none border-0 bg-transparent">
-        <Table>
+        <Table compact>
           <colgroup>
             <col style={{ width: '44px' }} />
-            <col style={{ width: '320px' }} />
-            <col style={{ width: '160px' }} />
-            <col style={{ width: '140px' }} />
-            <col style={{ width: '180px' }} />
+            <col style={{ width: 'min(320px, 37%)' }} />
+            <col style={{ width: 'min(160px, 19%)' }} />
+            <col style={{ width: 'min(140px, 17%)' }} />
+            <col style={{ width: 'min(180px, 21%)' }} />
           </colgroup>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
@@ -100,10 +101,10 @@ export function DesignTable({ designs, onEdit, selection, footer }: DesignTableP
                     aria-label={`Select ${design.name}`}
                   />
                 </TableSelectCell>
-                <TableCell className="text-ink-gray-8" title={cellTitle('Name', design.name)}>
-                  {design.name}
+                <TableCell className="text-ink-gray-8" recordLabel="Name" recordPrimary title={cellTitle('Name', design.name)}>
+                  <TableRecordButton onClick={() => onEdit(design)}>{design.name}</TableRecordButton>
                 </TableCell>
-                <TableCell title={cellTitle('Category', design.category)}>{design.category}</TableCell>
+                <TableCell recordLabel="Category" title={cellTitle('Category', design.category)}>{design.category}</TableCell>
                 {/*
                   The owner's month bucket, beside the category it sits next to in
                   the form. A design with none shows an em dash in the muted tone
@@ -120,11 +121,12 @@ export function DesignTable({ designs, onEdit, selection, footer }: DesignTableP
                       ? 'text-ink-gray-6'
                       : 'text-ink-gray-8'
                   }
+                  recordLabel="Month"
                   title={cellTitle('Month', design.month === null ? null : monthLabel(design.month))}
                 >
                   {monthLabel(design.month)}
                 </TableCell>
-                <TableCell className="tabular-nums text-ink-gray-6" title={cellTitle('Added', design.createdAt)}>
+                <TableCell className="tabular-nums text-ink-gray-6" recordLabel="Added" title={cellTitle('Added', design.createdAt)}>
                   {design.createdAt}
                 </TableCell>
               </TableRow>

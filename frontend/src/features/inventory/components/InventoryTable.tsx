@@ -17,6 +17,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  TableRecordButton,
   TableSelectCell,
   TableSelectHead,
   InventorySurfaceSwitch,
@@ -69,6 +70,7 @@ interface InventoryTableProps {
    * button from firing a second fetch on top of the first.
    */
   isRefreshing?: boolean;
+  readOnly?: boolean;
   onAddItem: () => void;
   onEditItem: (item: InventoryItem) => void;
   /**
@@ -96,6 +98,7 @@ export function InventoryTable({
   onLowStockOnlyChange,
   onRefresh,
   isRefreshing = false,
+  readOnly = false,
   onAddItem,
   onEditItem,
   onDeleteSelected,
@@ -168,7 +171,7 @@ export function InventoryTable({
             is discoverable rather than appearing out of nowhere once a row is
             ticked.
           */}
-          <Button
+          {!readOnly && <Button
             type="button"
             variant="secondary"
             size="icon"
@@ -179,7 +182,7 @@ export function InventoryTable({
             className="shrink-0"
           >
             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-          </Button>
+          </Button>}
           {/*
             A bare plus, sitting to the right of the delete square and matching
             its geometry exactly (both `size="icon"`, both a 14px glyph). The plus
@@ -188,18 +191,18 @@ export function InventoryTable({
             stock is still this screen's one dominant action (R23), and only the
             label was dropped, not the weight.
           */}
-          <Button
+          {!readOnly && <Button
             type="button"
             variant="primary"
             size="icon"
-            onClick={onAddItem}
+            onClick={event => { event.currentTarget.focus({ preventScroll: true }); onAddItem(); }}
             aria-label="Add Stock"
             title="Add Stock"
             id="add-stock-btn"
             className="shrink-0"
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-          </Button>
+          </Button>}
         </div>
       </CardHeader>
 
@@ -216,7 +219,7 @@ export function InventoryTable({
         */}
         <div aria-busy={isRefreshing} className={isRefreshing ? 'opacity-60' : undefined}>
           <TableContainer className="rounded-none border-0 bg-transparent">
-            <Table>
+            <Table compact>
               <colgroup>
                 <col style={{ width: '44px' }} />
                 <col style={{ width: '120px' }} />
@@ -228,13 +231,13 @@ export function InventoryTable({
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   <TableSelectHead>
-                    <Checkbox
+                    {!readOnly && <Checkbox
                       checked={selection.allSelected}
                       indeterminate={selection.isIndeterminate}
                       disabled={items.length === 0}
                       onChange={selection.toggleAll}
                       aria-label="Select all stock items on this page"
-                    />
+                    />}
                   </TableSelectHead>
                   {/*
                     When rows are ticked the whole header collapses to just the
@@ -269,15 +272,15 @@ export function InventoryTable({
                   return (
                     <TableRow key={item.id} className="cursor-pointer" onClick={() => onEditItem(item)}>
                       <TableSelectCell onClick={(event) => event.stopPropagation()}>
-                        <Checkbox
+                        {!readOnly && <Checkbox
                           checked={selection.has(item.id)}
                           onChange={() => selection.toggle(item.id)}
                           aria-label={`Select ${item.sku}`}
-                        />
+                        />}
                       </TableSelectCell>
-                      <TableCell className="text-ink-gray-6" title={cellTitle('SKU', item.sku)}>{item.sku}</TableCell>
-                      <TableCell className="text-ink-gray-8" title={cellTitle('Material Description', item.name)}>{item.name}</TableCell>
-                      <TableCell className="text-center" title={cellTitle('Category', item.category)}><StatusLabel tone="gray">{item.category}</StatusLabel></TableCell>
+                      <TableCell className="text-ink-gray-6" recordLabel="SKU" title={cellTitle('SKU', item.sku)}>{item.sku}</TableCell>
+                      <TableCell className="text-ink-gray-8" recordLabel="Material Description" recordPrimary title={cellTitle('Material Description', item.name)}><TableRecordButton onClick={() => onEditItem(item)}>{item.name}</TableRecordButton></TableCell>
+                      <TableCell className="text-center" recordLabel="Category" title={cellTitle('Category', item.category)}><StatusLabel tone="gray">{item.category}</StatusLabel></TableCell>
                       {/*
                         A pill, matching the POS tile's own corner badge.
 
@@ -289,12 +292,12 @@ export function InventoryTable({
                         reads as the row's number with a shape behind it rather
                         than as a chip that was pasted in.
                       */}
-                      <TableCell className="text-right" title={cellTitle('Stock', item.stock)}>
+                      <TableCell className="record-summary text-right" recordLabel="Stock" title={cellTitle('Stock', item.stock)}>
                         <span className={stockPill}>{item.stock}</span>
                       </TableCell>
                       <TableCell
                         className="text-right tabular-nums text-ink-gray-8"
-                        title={cellTitle('Price', `₱${item.price.toFixed(2)}`)}
+                        recordLabel="Price" title={cellTitle('Price', `₱${item.price.toFixed(2)}`)}
                       >
                         ₱{item.price.toFixed(2)}
                       </TableCell>

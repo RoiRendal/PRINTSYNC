@@ -8,11 +8,12 @@ import { InventoryFormModal } from '../components/InventoryFormModal';
 import { InventoryImageGrid } from '../components/InventoryImageGrid';
 import { InventoryTable } from '../components/InventoryTable';
 import { useFilteredInventory } from '../hooks/useFilteredInventory';
+import { useAuthStore } from '../../../app/stores/useAuthStore';
 import { useInventory } from '../../../app/stores/useInventoryStore';
 import { useUrlFilter } from '../../../shared/hooks/useUrlFilter';
 import { useRefocusOnChange } from '../../../shared/hooks/useRefocusOnChange';
 import { useRowSelection } from '../../../shared/hooks/useRowSelection';
-import { DeleteConfirmModal, Pagination, parseViewShape } from '../../../shared/components/ui';
+import { DeleteConfirmModal, Modal, Pagination, parseViewShape } from '../../../shared/components/ui';
 import type { ViewShape } from '../../../shared/components/ui';
 import { ApiError } from '../../../shared/api/errors';
 import type { CreateInventoryItem, InventoryItem } from '../types';
@@ -27,6 +28,8 @@ import type { CreateInventoryItem, InventoryItem } from '../types';
 const DEFAULT_STOCK_VIEW: ViewShape = 'list';
 
 export default function Inventory() {
+  const canManageStock = useAuthStore(state => state.permissions.includes('inventory.manage'));
+  const [viewingItem, setViewingItem] = useState<InventoryItem | null>(null);
   const { items, total, page, limit, isLoading, error, refresh, goToPage, addItem, updateItem, deleteItem, setFilters } = useInventory();
   /*
    * Which SURFACE is showing — the stock list or the design repository. In the
@@ -93,6 +96,10 @@ export default function Inventory() {
   const selection = useRowSelection(useMemo(() => filteredItems.map((item) => item.id), [filteredItems]));
 
   const handleOpenModal = (item?: InventoryItem) => {
+    if (!canManageStock) {
+      if (item) setViewingItem(item);
+      return;
+    }
     setEditingItem(item ?? null);
     setIsModalOpen(true);
   };
@@ -236,6 +243,7 @@ export default function Inventory() {
               onLowStockOnlyChange={(next) => setLowStockParam(next ? '1' : '')}
               onRefresh={refresh}
               isRefreshing={isLoading}
+              readOnly={!canManageStock}
               onAddItem={() => handleOpenModal()}
               onEditItem={(item) => handleOpenModal(item)}
               onDeleteSelected={handleDeleteSelected}
@@ -255,6 +263,7 @@ export default function Inventory() {
               onLowStockOnlyChange={(next) => setLowStockParam(next ? '1' : '')}
               onRefresh={refresh}
               isRefreshing={isLoading}
+              readOnly={!canManageStock}
               onAddItem={() => handleOpenModal()}
               onEditItem={(item) => handleOpenModal(item)}
               onDeleteSelected={handleDeleteSelected}
@@ -270,7 +279,7 @@ export default function Inventory() {
       )}
 
       <InventoryFormModal
-        isOpen={isModalOpen}
+        isOpen={canManageStock && isModalOpen}
         editingItem={editingItem}
         categories={categories}
         mutationError={mutationError}
@@ -278,8 +287,21 @@ export default function Inventory() {
         onSubmit={handleSubmit}
       />
 
+      <Modal isOpen={viewingItem !== null} onClose={() => setViewingItem(null)} title="Stock item details">
+        {viewingItem && (
+          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 wrap-anywhere text-sm">
+            <dt>Material</dt><dd>{viewingItem.name}</dd>
+            <dt>SKU</dt><dd>{viewingItem.sku}</dd>
+            <dt>Category</dt><dd>{viewingItem.category}</dd>
+            <dt>Stock</dt><dd>{viewingItem.stock} {viewingItem.uom}</dd>
+            <dt>Reorder level</dt><dd>{viewingItem.reorderLevel}</dd>
+            <dt>Price</dt><dd>₱{viewingItem.price.toFixed(2)}</dd>
+          </dl>
+        )}
+      </Modal>
+
       <DeleteConfirmModal
-        isOpen={isDeleteModalOpen}
+        isOpen={canManageStock && isDeleteModalOpen}
         itemLabels={itemsToDelete.map((item) => item.name)}
         isBusy={isDeleting}
         onClose={() => { setIsDeleteModalOpen(false); setItemsToDelete([]); }}
