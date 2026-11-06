@@ -26,16 +26,11 @@
  * customer name without the field feeling cramped, and narrow enough that the
  * four icon squares beside it still fit on one row at every breakpoint.
  */
-export const TOOLBAR_SEARCH_WIDTH_CLASS = 'w-full sm:w-80';
+export const TOOLBAR_SEARCH_WIDTH_CLASS = 'min-w-0 flex-1 basis-36 sm:max-w-80';
 
 /**
- * The list toolbar row itself: full width, wrapping to a column below `sm` so
- * the search box keeps its width instead of being squeezed by the buttons.
- *
- * Every list surface already used this shape; it lives here so the surfaces
- * that had drifted (the audit log's `flex w-full gap-2`, which stacked search
- * over Refresh on mid-width screens because it never went back to a row at all)
- * are pulled onto the same one.
+ * Wrap controls onto the next line when their combined widths would squeeze
+ * the search field or put an action outside the available space.
  */
 export const TOOLBAR_ROW_CLASS =
-  'flex w-full flex-col gap-2 sm:flex-row sm:items-center';
+  'flex w-full flex-wrap items-center gap-2';

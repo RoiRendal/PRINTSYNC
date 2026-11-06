@@ -4,7 +4,7 @@ import type { Transaction } from '../../types';
 import {
   Badge, Button, Card, CardContent, CardHeader, Checkbox, DeleteConfirmModal, Modal,
   Pagination, SearchInput, StatusLabel, Table, TableBody, TableCell, TableContainer,
-  TableHead, TableHeader, TableRow, TableSelectCell, TableSelectHead, cellTitle,
+  TableHead, TableHeader, TableRecordButton, TableRow, TableSelectCell, TableSelectHead, cellTitle,
 } from '../../../../shared/components/ui';
 import { EmptyState } from '../../../../shared/components/feedback/EmptyState';
 import { InlineAlert } from '../../../../shared/components/feedback/InlineAlert';
@@ -534,7 +534,7 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
           {/* A refresh dims the rows rather than deleting the card. */}
           <div aria-busy={isRefreshing} className={isRefreshing ? 'opacity-60' : undefined}>
             <TableContainer className="rounded-none border-0 bg-transparent">
-              <Table>
+              <Table compact>
                 <colgroup>
                   <col style={{ width: '44px' }} />
                   {/* Wide enough for the reference and the "Voided" marker
@@ -546,7 +546,7 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
                   <col style={{ width: '160px' }} />
                   <col style={{ width: '140px' }} />
                   <col style={{ width: '150px' }} />
-                  <col style={{ width: '140px' }} />
+                  <col style={{ width: 'min(140px, 14.5%)' }} />
                   <col style={{ width: '130px' }} />
                 </colgroup>
                 <TableHeader>
@@ -627,7 +627,7 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
                             aria-label={`Select ${refDisplay}`}
                           />
                         </TableSelectCell>
-                        <TableCell className="text-ink-gray-6" title={cellTitle('Ref ID', refDisplay)}>
+                        <TableCell className="text-ink-gray-6" recordLabel="Ref ID" title={cellTitle('Ref ID', refDisplay)}>
                           <span className="flex min-w-0 items-center gap-2">
                             <span className="truncate">{refDisplay}</span>
                             {/*
@@ -655,16 +655,16 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
                         */}
                         <TableCell
                           className={customerName ? 'text-ink-gray-8' : 'text-ink-gray-6'}
-                          title={cellTitle('Customer', customerText)}
+                          recordLabel="Customer" recordPrimary title={cellTitle('Customer', customerText)}
                         >
-                          {customerText}
+                          <TableRecordButton onClick={() => history.selectTransaction(trx)}>{customerText}</TableRecordButton>
                         </TableCell>
-                        <TableCell className="text-ink-gray-6" title={cellTitle('Date', trx.date)}>{trx.date}</TableCell>
-                        <TableCell title={cellTitle('Items', itemsText)}>
+                        <TableCell className="text-ink-gray-6" recordLabel="Date" title={cellTitle('Date', trx.date)}>{trx.date}</TableCell>
+                        <TableCell recordLabel="Items" title={cellTitle('Items', itemsText)}>
                           <span className="tabular-nums text-ink-gray-8">{itemsText}</span>
                         </TableCell>
-                        <TableCell title={cellTitle('Method', methodText)}><StatusLabel tone="accent">{methodText}</StatusLabel></TableCell>
-                        <TableCell className="text-right tabular-nums text-ink-gray-8" title={cellTitle('Total', totalText)}>{totalText}</TableCell>
+                        <TableCell recordLabel="Method" title={cellTitle('Method', methodText)}><StatusLabel tone="accent">{methodText}</StatusLabel></TableCell>
+                        <TableCell className="text-right tabular-nums text-ink-gray-8" recordLabel="Total" title={cellTitle('Total', totalText)}>{totalText}</TableCell>
                       </TableRow>
                     );
                   })}

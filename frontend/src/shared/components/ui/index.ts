@@ -48,6 +48,7 @@ export {
   TableFooter,
   TableHead,
   TableHeader,
+  TableRecordButton,
   TableRow,
   TableSelectCell,
   TableSelectHead,

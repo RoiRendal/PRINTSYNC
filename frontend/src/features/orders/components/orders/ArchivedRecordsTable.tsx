@@ -3,8 +3,8 @@ import { RefreshCw, Trash2, Undo } from '../../../../shared/components/ui/icons'
 import type { Order, Transaction } from '../../types';
 import {
   Button, Card, CardContent, CardHeader, Checkbox, DeleteConfirmModal,
-  Pagination, SearchInput, StatusLabel, Table, TableBody, TableCell, TableContainer,
-  TableHead, TableHeader, TableRow, TableSelectCell, TableSelectHead, cellTitle,
+  Modal, Pagination, SearchInput, StatusLabel, Table, TableBody, TableCell, TableContainer,
+  TableHead, TableHeader, TableRecordButton, TableRow, TableSelectCell, TableSelectHead, cellTitle,
 } from '../../../../shared/components/ui';
 import { EmptyState } from '../../../../shared/components/feedback/EmptyState';
 import { InlineAlert } from '../../../../shared/components/feedback/InlineAlert';
@@ -107,6 +107,7 @@ export function ArchivedRecordsTable({ listView, onListViewChange, onRefresh, is
   const { items: inventory } = useCatalog();
   const archive = useArchivedRecords();
   const [page, setPage] = useState(1);
+  const [viewing, setViewing] = useState<{ transaction: Transaction; reference: string } | null>(null);
   const [recordsToRestore, setRecordsToRestore] = useState<ArchivedRecord[]>([]);
   const [isRestoring, setIsRestoring] = useState(false);
   const [restoreError, setRestoreError] = useState<string | null>(null);
@@ -346,7 +347,7 @@ export function ArchivedRecordsTable({ listView, onListViewChange, onRefresh, is
         <CardContent>
           <div aria-busy={isBusy} className={isBusy ? 'opacity-60' : undefined}>
             <TableContainer className="rounded-none border-0 bg-transparent">
-              <Table>
+              <Table compact>
                 <colgroup>
                   <col style={{ width: '44px' }} />
                   <col style={{ width: '190px' }} />
@@ -356,7 +357,7 @@ export function ArchivedRecordsTable({ listView, onListViewChange, onRefresh, is
                   <col style={{ width: '160px' }} />
                   <col style={{ width: '140px' }} />
                   <col style={{ width: '150px' }} />
-                  <col style={{ width: '140px' }} />
+                  <col style={{ width: 'min(140px, 14.5%)' }} />
                   <col style={{ width: '130px' }} />
                 </colgroup>
                 <TableHeader>
@@ -420,7 +421,7 @@ export function ArchivedRecordsTable({ listView, onListViewChange, onRefresh, is
                             aria-label={`Select ${refDisplay}`}
                           />
                         </TableSelectCell>
-                        <TableCell className="text-ink-gray-6" title={cellTitle('Ref ID', refDisplay)}>
+                        <TableCell className="text-ink-gray-6" recordLabel="Ref ID" title={cellTitle('Ref ID', refDisplay)}>
                           <span className="flex min-w-0 items-center gap-2">
                             <span className="truncate">{refDisplay}</span>
                             {isVoided && (
@@ -435,16 +436,16 @@ export function ArchivedRecordsTable({ listView, onListViewChange, onRefresh, is
                             same way it did before it was archived. */}
                         <TableCell
                           className={customerName ? 'text-ink-gray-8' : 'text-ink-gray-6'}
-                          title={cellTitle('Customer', customerText)}
+                          recordLabel="Customer" recordPrimary title={cellTitle('Customer', customerText)}
                         >
-                          {customerText}
+                          <TableRecordButton onClick={() => setViewing({ transaction: trx, reference: refDisplay })}>{customerText}</TableRecordButton>
                         </TableCell>
-                        <TableCell className="text-ink-gray-6" title={cellTitle('Date', trx.date)}>{trx.date}</TableCell>
-                        <TableCell title={cellTitle('Items', itemsText)}>
+                        <TableCell className="text-ink-gray-6" recordLabel="Date" title={cellTitle('Date', trx.date)}>{trx.date}</TableCell>
+                        <TableCell recordLabel="Items" title={cellTitle('Items', itemsText)}>
                           <span className="tabular-nums text-ink-gray-8">{itemsText}</span>
                         </TableCell>
-                        <TableCell title={cellTitle('Method', methodText)}><StatusLabel tone="accent">{methodText}</StatusLabel></TableCell>
-                        <TableCell className="text-right tabular-nums text-ink-gray-8" title={cellTitle('Total', totalText)}>{totalText}</TableCell>
+                        <TableCell recordLabel="Method" title={cellTitle('Method', methodText)}><StatusLabel tone="accent">{methodText}</StatusLabel></TableCell>
+                        <TableCell className="text-right tabular-nums text-ink-gray-8" recordLabel="Total" title={cellTitle('Total', totalText)}>{totalText}</TableCell>
                       </TableRow>
                     );
                   })}
@@ -483,6 +484,20 @@ export function ArchivedRecordsTable({ listView, onListViewChange, onRefresh, is
         wrong here twice over: it can be undone (archive it again), and nothing is
         being destroyed in the first place.
       */}
+      <Modal isOpen={viewing !== null} onClose={() => setViewing(null)} title="Archived record details">
+        {viewing && (
+          <div className="space-y-3 wrap-anywhere text-sm">
+            <p className="font-medium">{viewing.reference} · {viewing.transaction.customer.trim() || "Walk-in"}</p>
+            <p>{viewing.transaction.date} · ₱{viewing.transaction.total.toFixed(2)}</p>
+            <ul className="divide-y">
+              {viewing.transaction.items.map((item, index) => (
+                <li key={index} className="py-2">{item.qty} × {item.name}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </Modal>
+
       <DeleteConfirmModal
         isOpen={recordsToRestore.length > 0}
         itemLabels={recordsToRestore.map((record) => record.label)}

@@ -8,6 +8,7 @@ import { ADMIN_PAGE_ACCESS, getPageAccessKey, type PageAccessKey } from '../../s
 
 interface AuthState {
   currentUser: AuthUser | null;
+  permissions: Awaited<ReturnType<typeof usersApi.session>>['permissions'];
   isSessionLoading: boolean;
   authError: string | null;
   /** Guards against duplicate `/auth/session` calls (StrictMode double-mounts). */
@@ -67,6 +68,7 @@ const toAuthUser = (user: Awaited<ReturnType<typeof usersApi.session>>): AuthUse
 
 export const useAuthStore = create<AuthState>()((set, get) => ({
   currentUser: null,
+  permissions: [],
   isSessionLoading: true,
   authError: null,
   hasAttemptedRestore: false,
@@ -76,12 +78,13 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     set({ hasAttemptedRestore: true, isSessionLoading: true });
     try {
       const session = await usersApi.session();
-      set({ currentUser: toAuthUser(session), isSessionLoading: false, authError: null });
+      set({ currentUser: toAuthUser(session), permissions: session.permissions, isSessionLoading: false, authError: null });
     } catch (error: unknown) {
       const isUnauthenticated = error instanceof ApiError && error.status === 401;
       const errorCode = readApiErrorBody(error)?.code;
       set({
         currentUser: null,
+        permissions: [],
         isSessionLoading: false,
         authError: isUnauthenticated
           ? null
@@ -98,7 +101,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     set({ authError: null });
     try {
       const sessionUser = await usersApi.login({ email, password });
-      set({ currentUser: toAuthUser(sessionUser), authError: null });
+      set({ currentUser: toAuthUser(sessionUser), permissions: sessionUser.permissions, authError: null });
       return true;
     } catch (error: unknown) {
       if (error instanceof ApiError) {
@@ -124,7 +127,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
 
   logout: async () => {
     await usersApi.logout();
-    set({ currentUser: null, authError: null, hasAttemptedRestore: false });
+    set({ currentUser: null, permissions: [], authError: null, hasAttemptedRestore: false });
   },
 
   canAccess: (path) => {

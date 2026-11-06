@@ -1,3 +1,4 @@
+import { ChartDataDetails } from './ChartDataDetails';
 import { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -172,11 +173,11 @@ export function SalesComparisonSection({
               <StatTile label="Growth" value={growth === null ? '—' : `${growth > 0 ? '+' : ''}${growth.toFixed(1)}%`} />
             </StatTileRow>
           </div>
-          <div className="h-[340px] w-full min-w-0">
+          <div className="h-[280px] w-full min-w-0 sm:h-[340px]">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={comparisonData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                 <CartesianGrid stroke="rgba(142,142,147,0.24)" strokeDasharray="4 4" vertical={false} />
-                <XAxis dataKey="period" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: colors.axis }} />
+                <XAxis minTickGap={16} dataKey="period" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: colors.axis }} />
                 <YAxis tickFormatter={(value) => `₱${(value / 1000).toFixed(0)}k`} axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: colors.axis }} width={44} />
                 <RechartsTooltip
                   formatter={(value) => [money.format(Number(value ?? 0)), 'Revenue']}
@@ -193,6 +194,11 @@ export function SalesComparisonSection({
               </BarChart>
             </ResponsiveContainer>
           </div>
+          <ChartDataDetails
+            label="Sales comparison chart data"
+            columns={['Timeline', 'Period', 'Revenue']}
+            rows={comparisonData.map(row => [row.timeline, row.period, money.format(row.revenue)])}
+          />
           {/*
             Beneath the chart, at the Boss's request (2026-10-17): the reading
             order he asked for across the three analytics sections is the

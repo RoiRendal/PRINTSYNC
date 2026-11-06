@@ -1,0 +1,107 @@
+import type { Page } from '@playwright/test';
+import type { InventoryItem, Order } from '@printsync/shared-types';
+import { appOrigin, welcomeOrigin } from '../playwright.responsive.config';
+
+export const item: InventoryItem = {
+  id: 'fixture-stock',
+  sku: 'STOCK-UNCOATED-HEAVYWEIGHT-A4-0123456789',
+  name: 'Heavyweight paper for large-format custom screen printing',
+  category: 'Paper',
+  stock: 20,
+  reorderLevel: 5,
+  price: 250,
+  costPrice: 120,
+  uom: 'pc',
+  imageUrl: null,
+  createdAt: '2026-11-05T04:00:00Z',
+  updatedAt: '2026-11-05T04:00:00Z',
+};
+
+export const order: Order = {
+  id: 'fixture-order',
+  customer: 'International Community Printing Partnership and Volunteers',
+  date: '2026-11-05',
+  dueDate: '2026-11-08',
+  item: item.name,
+  lineItems: [{ name: item.name, quantity: 2, unitPrice: item.price }],
+  quantity: 2,
+  amount: 500,
+  totalPaid: 250,
+  balanceDue: 250,
+  status: 'In Production',
+  isCustom: true,
+  notes: '',
+  updatedAt: '2026-11-05T04:00:00Z',
+};
+
+const settings = {
+  businessName: 'IC Printing Services',
+  address: 'Balayan',
+  vatRate: 0,
+  currencySymbol: '₱',
+  logoUrl: null,
+};
+
+function paginated<T>(data: T[]) {
+  return { data, page: 1, limit: 20, total: data.length };
+}
+
+export async function fixtureApi(page: Page, role: 'admin' | 'staff' | 'signed-out') {
+  const staffPermissions = ['orders.read', 'orders.update', 'inventory.read', 'customers.read', 'pos.read', 'payments.read', 'settings.read'];
+  const adminPermissions = ['analytics.read', 'dashboard.read', 'audit.read', 'users.manage', 'inventory.manage'];
+  let currentOrder = { ...order };
+
+  // Every request stays inside the browser or the two dedicated loopback servers.
+  await page.route('**/*', async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.origin !== appOrigin && url.origin !== welcomeOrigin) return route.abort();
+    if (!url.pathname.startsWith('/api/v1/')) {
+      return request.method() === 'GET' ? route.continue() : route.abort();
+    }
+    const path = url.pathname.slice('/api/v1'.length);
+    const respond = (data: unknown) => route.fulfill({ json: { data } });
+    if (path === '/auth/login' || path === '/auth/refresh' || (path === '/auth/session' && role === 'signed-out')) {
+      return route.fulfill({ status: 401, json: { error: { message: 'Invalid session' } } });
+    }
+    if (request.method() === 'PATCH' && path === '/orders/' + order.id) {
+      const { dueDate } = request.postDataJSON();
+      currentOrder = { ...currentOrder, dueDate };
+      return respond(currentOrder);
+    }
+    if (request.method() !== 'GET') return route.abort();
+    switch (path) {
+      case '/auth/session':
+        return respond({ user: {
+          id: role, role, name: 'Responsive fixture user', email: 'fixture@example.test',
+          branchId: 'balayan', canViewAllBranches: role === 'admin',
+          permissions: role === 'admin' ? [...staffPermissions, ...adminPermissions] : staffPermissions,
+        } });
+      case '/branding':
+      case '/branding/current':
+      case '/settings':
+        return respond(settings);
+      case '/branches':
+        return respond([{ id: 'balayan', name: 'Balayan' }, { id: 'nasugbu', name: 'Nasugbu' }]);
+      case '/inventory':
+        return respond(paginated([item]));
+      case '/orders':
+        return respond(paginated([currentOrder]));
+      case '/orders/' + order.id:
+        return respond(currentOrder);
+      case '/orders/calendar':
+        return respond({ events: [currentOrder], undated: { count: 0, events: [] }, anchor: 'due' });
+      case '/analytics/sales-timeline':
+        return respond({ buckets: [
+          { label: 'September 2026', revenue: 1245, transactionCount: 3 },
+          { label: 'October 2026', revenue: 2750, transactionCount: 6 },
+        ] });
+      case '/analytics/insights':
+        return respond({ items: [], total: 0 });
+      case '/events':
+        return route.fulfill({ contentType: 'text/event-stream', body: 'event: connected\ndata: {}\n\n' });
+      default:
+        return respond(paginated([]));
+    }
+  });
+}

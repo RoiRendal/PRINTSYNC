@@ -18,6 +18,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  TableRecordButton,
   cellTitle,
 } from '../../../shared/components/ui';
 import type { BadgeVariant } from '../../../shared/components/ui';
@@ -261,7 +262,7 @@ export default function AuditLogPage() {
               {/* A refresh dims the rows rather than deleting the card. */}
               <div aria-busy={isLoading && items.length > 0} className={isLoading && items.length > 0 ? 'opacity-60' : undefined}>
                 <TableContainer className="rounded-none border-0 bg-transparent">
-                  <Table>
+                  <Table compact>
                     {/*
                       Details is the column that used to wrap — it takes whatever is
                       left after the four fixed ones, so it stays the widest and the
@@ -273,12 +274,12 @@ export default function AuditLogPage() {
                       "Today"/"Yesterday" instead of a full date.
                     */}
                     <colgroup>
-                      <col style={{ width: '140px' }} />
-                      <col style={{ width: '170px' }} />
-                      <col style={{ width: '180px' }} />
-                      <col style={{ width: '140px' }} />
-                      <col style={{ width: '130px' }} />
-                      <col style={{ width: '300px' }} />
+                      <col style={{ width: 'min(140px, 13.2%)' }} />
+                      <col style={{ width: 'min(170px, 16.03%)' }} />
+                      <col style={{ width: 'min(180px, 16.98%)' }} />
+                      <col style={{ width: 'min(140px, 13.2%)' }} />
+                      <col style={{ width: 'min(130px, 12.26%)' }} />
+                      <col style={{ width: 'min(300px, 28.3%)' }} />
                     </colgroup>
                     <TableHeader>
                       <TableRow className="hover:bg-transparent">
@@ -296,11 +297,11 @@ export default function AuditLogPage() {
                            for a row that opens something (InventoryTable's edit).
                            There is no checkbox column here to stop propagation for. */
                         <TableRow key={row.log.id} className="cursor-pointer" onClick={() => setSelected(row.log)}>
-                          <TableCell className="text-ink-gray-6" title={cellTitle('When', row.whenFull)}>
+                          <TableCell className="text-ink-gray-6" recordLabel="When" title={cellTitle('When', row.whenFull)}>
                             {row.whenShort}
                           </TableCell>
-                          <TableCell title={cellTitle('What Happened', row.actionText)}>
-                            <ActionBadge action={row.log.action} label={row.actionText} />
+                          <TableCell recordLabel="What Happened" recordPrimary title={cellTitle('What Happened', row.actionText)}>
+                            <TableRecordButton className="text-ink-gray-8" onClick={() => setSelected(row.log)}><ActionBadge action={row.log.action} label={row.actionText} /></TableRecordButton>
                           </TableCell>
                           {/*
                             The record is its type plus its identifier — resolved by
@@ -309,7 +310,7 @@ export default function AuditLogPage() {
                             are rendered whole and left to the browser to clip; the
                             tooltip carries the type, the name AND the raw id.
                           */}
-                          <TableCell title={cellTitle('Record', row.recordTitle)}>
+                          <TableCell recordLabel="Record" title={cellTitle('Record', row.recordTitle)}>
                             <span className="text-ink-gray-8">
                               {row.recordTypeText}
                             </span>
@@ -324,7 +325,7 @@ export default function AuditLogPage() {
                             read time, so the log shows who that account is NOW
                             rather than whoever it was when the row was written.
                           */}
-                          <TableCell className="text-ink-gray-8" title={cellTitle('Who', row.actorTitle)}>
+                          <TableCell className="text-ink-gray-8" recordLabel="Who" title={cellTitle('Who', row.actorTitle)}>
                             {row.actorText}
                           </TableCell>
                           {/*
@@ -336,11 +337,11 @@ export default function AuditLogPage() {
                           */}
                           <TableCell
                             className={row.branchUnknown ? 'text-ink-gray-5 italic' : 'text-ink-gray-8'}
-                            title={cellTitle('Branch', row.branchText)}
+                            recordLabel="Branch" title={cellTitle('Branch', row.branchText)}
                           >
                             {row.branchText}
                           </TableCell>
-                          <TableCell title={cellTitle('Details', row.details)}>
+                          <TableCell recordLabel="Details" title={cellTitle('Details', row.details)}>
                             {row.details ? (
                               <span className="text-ink-gray-6">{row.details}</span>
                             ) : (

@@ -1,3 +1,4 @@
+import { ChartDataDetails } from './ChartDataDetails';
 import { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -161,6 +162,7 @@ export function ForecastSection({
   const navigate = useNavigate();
   const [picked, setPicked] = useState<string[] | null>(null);
   const [page, setPage] = useState(1);
+  const [compactChart, setCompactChart] = useState(false);
   const colors = getChartColors();
   // One clock per mount: the run-out dates and the soonest-stock-out tile must
   // agree about what "today" is, or one of them reads a day off.
@@ -274,8 +276,8 @@ export function ForecastSection({
             */}
             <p className="mt-2 text-2xs text-ink-gray-6">critical = at or below the reorder level · warning = an order is recommended · healthy = no order needed</p>
           </div>
-          <div className="h-[390px] w-full min-w-0">
-            <ResponsiveContainer width="100%" height="100%">
+          <div className="h-[280px] w-full min-w-0 sm:h-[390px]">
+            <ResponsiveContainer width="100%" height="100%" onResize={width => setCompactChart(width < 480)}>
               {/*
                 Horizontal bars: the axis carries the item names (one long name
                 per row, no dropped ticks — audit D1), the rows are the table's
@@ -296,7 +298,7 @@ export function ForecastSection({
                   longer fires on top of it. The bars give up the room; five
                   rows of three bars still read at this width.
                 */}
-                <YAxis type="category" dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: colors.axis }} width={260} interval={0} />
+                <YAxis type="category" dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: colors.axis }} width={compactChart ? 84 : 260} interval={0} tickFormatter={label => compactChart && label.length > 11 ? label.slice(0, 10) + '…' : label} />
                 <RechartsTooltip
                   formatter={(value) => Number(value ?? 0).toLocaleString()}
                   labelFormatter={(label) => chartData.find((row) => row.label === label)?.fullName ?? String(label)}
@@ -329,6 +331,11 @@ export function ForecastSection({
               </BarChart>
             </ResponsiveContainer>
           </div>
+          <ChartDataDetails
+            label="Inventory forecast chart data"
+            columns={['Item', 'In stock', 'Reorder level', 'Projected need']}
+            rows={chartData.map(row => [row.fullName, row.inStock.toLocaleString(), row.reorderLevel.toLocaleString(), row.forecast.toLocaleString()])}
+          />
           <p className="mt-2 text-2xs text-ink-gray-6">
             {selection === null
               ? `The ${chartData.length} most urgent of ${inventoryForecast.items.length} items, in the table's order below.`
@@ -361,7 +368,7 @@ export function ForecastSection({
               */}
               <p className="mt-0.5 text-2xs font-regular text-ink-gray-6">Fit = how well each item's trend line follows its history; "thin" means fewer than three periods with sales.</p>
             </div>
-            <Table>
+            <Table compact>
               {/*
                 Sized to the card's 978px content width at 1280: the audit's
                 measured columns keep their widths; Item and the numeric
@@ -369,16 +376,16 @@ export function ForecastSection({
                 the browser pass re-measures every header for clipping.
               */}
               <colgroup>
-                <col style={{ width: '90px' }} />
-                <col style={{ width: '180px' }} />
-                <col style={{ width: '74px' }} />
-                <col style={{ width: '82px' }} />
-                <col style={{ width: '98px' }} />
-                <col style={{ width: '86px' }} />
-                <col style={{ width: '86px' }} />
-                <col style={{ width: '104px' }} />
-                <col style={{ width: '96px' }} />
-                <col style={{ width: '80px' }} />
+                <col style={{ width: 'min(90px, 9.22%)' }} />
+                <col style={{ width: 'min(180px, 18.44%)' }} />
+                <col style={{ width: 'min(74px, 7.58%)' }} />
+                <col style={{ width: 'min(82px, 8.4%)' }} />
+                <col style={{ width: 'min(98px, 10.04%)' }} />
+                <col style={{ width: 'min(86px, 8.81%)' }} />
+                <col style={{ width: 'min(86px, 8.81%)' }} />
+                <col style={{ width: 'min(104px, 10.65%)' }} />
+                <col style={{ width: 'min(96px, 9.83%)' }} />
+                <col style={{ width: 'min(80px, 8.19%)' }} />
               </colgroup>
               <TableHeader><TableRow className="hover:bg-transparent"><TableHead>Status</TableHead><TableHead>Item</TableHead><TableHead className="text-right">Stock</TableHead><TableHead className="text-right">Reorder Lvl</TableHead><TableHead className="text-right">Days of Cover</TableHead><TableHead className="text-right">Avg Daily</TableHead><TableHead className="text-right">Forecast</TableHead><TableHead className="text-right">End of Horizon</TableHead><TableHead className="text-right">Reorder Qty</TableHead><TableHead className="text-right">Fit</TableHead></TableRow></TableHeader>
               {/*
@@ -394,12 +401,12 @@ export function ForecastSection({
                   const end = endOfHorizon(item);
                   return (
                     <TableRow key={item.sku}>
-                      <TableCell title={cellTitle('Status', status)}>
+                      <TableCell recordLabel="Status" title={cellTitle('Status', status)}>
                         <StatusLabel tone={STATUS_TONES[status]}>{status}</StatusLabel>
                       </TableCell>
-                      <TableCell className="text-ink-gray-8" title={cellTitle('Item', item.name)}>{item.name}</TableCell>
-                      <TableCell className="text-right tabular-nums" title={cellTitle('Stock', item.currentStock.toLocaleString())}>{item.currentStock.toLocaleString()}</TableCell>
-                      <TableCell className="text-right tabular-nums" title={cellTitle('Reorder Lvl', item.reorderLevel.toLocaleString())}>{item.reorderLevel.toLocaleString()}</TableCell>
+                      <TableCell className="text-ink-gray-8" recordLabel="Item" recordPrimary title={cellTitle('Item', item.name)}>{item.name}</TableCell>
+                      <TableCell className="text-right tabular-nums" recordLabel="Stock" title={cellTitle('Stock', item.currentStock.toLocaleString())}>{item.currentStock.toLocaleString()}</TableCell>
+                      <TableCell className="text-right tabular-nums" recordLabel="Reorder Lvl" title={cellTitle('Reorder Lvl', item.reorderLevel.toLocaleString())}>{item.reorderLevel.toLocaleString()}</TableCell>
                       {/*
                         Days of cover, with the rate it divides and the day it
                         reaches zero — the "by when" the panel never answered
@@ -409,7 +416,7 @@ export function ForecastSection({
                       */}
                       <TableCell
                         className="text-right tabular-nums"
-                        title={cellTitle('Days of Cover', cover === null
+                        recordLabel="Days of Cover" title={cellTitle('Days of Cover', cover === null
                           ? 'No sales in the fitting window — nothing to compute cover from.'
                           : `${cover.toFixed(1)} days — current stock divided by the observed daily rate, averaged over this year to date; runs out ${formatRunOutDate(runOut!)}.`)}
                       >
@@ -417,7 +424,7 @@ export function ForecastSection({
                       </TableCell>
                       <TableCell
                         className="text-right tabular-nums"
-                        title={cellTitle('Avg Daily', item.avgDailyDemand > 0 && item.avgDailyDemand < 0.1
+                        recordLabel="Avg Daily" title={cellTitle('Avg Daily', item.avgDailyDemand > 0 && item.avgDailyDemand < 0.1
                           ? `${item.avgDailyDemand.toFixed(3)} units a day — under a tenth, so the column reads "<0.1"; averaged over this year's sales to date.`
                           : `${item.avgDailyDemand.toFixed(1)} units a day, averaged over this year's sales to date`)}
                       >
@@ -425,7 +432,7 @@ export function ForecastSection({
                       </TableCell>
                       <TableCell
                         className="text-right tabular-nums"
-                        title={cellTitle('Forecast', item.forecastDemand === 0
+                        recordLabel="Forecast" title={cellTitle('Forecast', item.forecastDemand === 0
                           ? 'Nothing projected for the horizon.'
                           : `${item.forecastDemand.toLocaleString()} units expected over the next ${inventoryForecast.horizonDays} days`)}
                       >
@@ -438,13 +445,13 @@ export function ForecastSection({
                       */}
                       <TableCell
                         className="text-right tabular-nums text-ink-gray-8"
-                        title={cellTitle('End of Horizon', `${item.currentStock.toLocaleString()} in stock minus ${item.forecastDemand.toLocaleString()} projected = ${end.toLocaleString()} by the end of the horizon.`)}
+                        recordLabel="End of Horizon" title={cellTitle('End of Horizon', `${item.currentStock.toLocaleString()} in stock minus ${item.forecastDemand.toLocaleString()} projected = ${end.toLocaleString()} by the end of the horizon.`)}
                       >
                         {end.toLocaleString()}
                       </TableCell>
                       <TableCell
                         className="text-right tabular-nums text-ink-gray-8"
-                        title={cellTitle('Reorder Qty', item.recommendedReorder > 0 ? item.recommendedReorder.toLocaleString() : undefined)}
+                        recordLabel="Reorder Qty" title={cellTitle('Reorder Qty', item.recommendedReorder > 0 ? item.recommendedReorder.toLocaleString() : undefined)}
                       >
                         {item.recommendedReorder > 0 ? item.recommendedReorder.toLocaleString() : '—'}
                       </TableCell>
@@ -459,7 +466,7 @@ export function ForecastSection({
                       */}
                       <TableCell
                         className="text-right tabular-nums"
-                        title={cellTitle('Fit', fitTitle(item))}
+                        recordLabel="Fit" title={cellTitle('Fit', fitTitle(item))}
                       >
                         {fitLabel(item)}
                       </TableCell>

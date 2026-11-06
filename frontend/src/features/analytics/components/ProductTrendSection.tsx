@@ -1,3 +1,4 @@
+import { ChartDataDetails } from './ChartDataDetails';
 import { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -216,12 +217,12 @@ export function ProductTrendSection({
               <StatTile label="Products Tracked" value={summary.productsTracked.toLocaleString()} />
             </StatTileRow>
           </div>
-          <div className="h-[380px] w-full min-w-0">
+          <div className="h-[280px] w-full min-w-0 sm:h-[380px]">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={rows} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                 <CartesianGrid stroke="rgba(142,142,147,0.24)" strokeDasharray="4 4" vertical={false} />
-                <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: colors.axis }} />
-                <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: colors.axis }} />
+                <XAxis minTickGap={16} dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: colors.axis }} />
+                <YAxis width={40} axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: colors.axis }} />
                 <RechartsTooltip
                   formatter={(value) => Number(value ?? 0).toLocaleString()}
                   labelStyle={{ color: 'var(--color-ink-gray-8)', fontSize: 12 }}
@@ -244,8 +245,13 @@ export function ProductTrendSection({
               </LineChart>
             </ResponsiveContainer>
           </div>
+          <ChartDataDetails
+            label="Product trend chart data"
+            columns={['Period', ...selection]}
+            rows={rows.map(row => [String(row.label), ...selection.map(name => Number(row[name]).toLocaleString())])}
+          />
           <TableContainer className="mt-4">
-            <Table>
+            <Table compact>
               <colgroup>
                 <col style={{ width: '70px' }} />
                 <col style={{ width: '220px' }} />
@@ -266,10 +272,10 @@ export function ProductTrendSection({
                   const rank = (safePage - 1) * TREND_PAGE_SIZE + index + 1;
                   return (
                     <TableRow key={row.name}>
-                      <TableCell title={cellTitle('Rank', rank)}>{rank}</TableCell>
-                      <TableCell className="text-ink-gray-8" title={cellTitle('Product', row.name)}>{row.name}</TableCell>
-                      <TableCell className="text-right tabular-nums text-ink-gray-8" title={cellTitle('Units', row.total.toLocaleString())}>{row.total.toLocaleString()}</TableCell>
-                      <TableCell className="text-right tabular-nums text-ink-gray-8" title={cellTitle('Change', changeText(row.change))}>{changeText(row.change)}</TableCell>
+                      <TableCell recordLabel="Rank" title={cellTitle('Rank', rank)}>{rank}</TableCell>
+                      <TableCell className="text-ink-gray-8" recordLabel="Product" recordPrimary title={cellTitle('Product', row.name)}>{row.name}</TableCell>
+                      <TableCell className="text-right tabular-nums text-ink-gray-8" recordLabel="Units" title={cellTitle('Units', row.total.toLocaleString())}>{row.total.toLocaleString()}</TableCell>
+                      <TableCell className="text-right tabular-nums text-ink-gray-8" recordLabel="Change" title={cellTitle('Change', changeText(row.change))}>{changeText(row.change)}</TableCell>
                     </TableRow>
                   );
                 })}

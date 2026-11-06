@@ -1,5 +1,5 @@
 import { forwardRef } from 'react';
-import type { HTMLAttributes, TableHTMLAttributes, TdHTMLAttributes, ThHTMLAttributes } from 'react';
+import type { ButtonHTMLAttributes, HTMLAttributes, TableHTMLAttributes, TdHTMLAttributes, ThHTMLAttributes } from 'react';
 import { cn } from '../../lib/cn';
 
 /**
@@ -39,22 +39,22 @@ TableContainer.displayName = 'TableContainer';
  * EQUALLY between columns, which is almost never what the content wants. Every
  * list table declares its widths.
  */
-export const Table = forwardRef<HTMLTableElement, TableHTMLAttributes<HTMLTableElement>>(({ className, ...props }, ref) => (
-  <div className="overflow-x-auto">
-    <table ref={ref} className={cn('w-full table-fixed border-collapse text-left text-xs xl:text-sm', className)} {...props} />
+export const Table = forwardRef<HTMLTableElement, TableHTMLAttributes<HTMLTableElement> & { compact?: boolean }>(({ className, compact, ...props }, ref) => (
+  <div className={cn('overflow-x-auto', compact && 'record-table-container')}>
+    <table ref={ref} role={compact ? 'table' : undefined} className={cn('w-full table-fixed border-collapse text-left text-xs xl:text-sm', className)} {...props} />
   </div>
 ));
 
 Table.displayName = 'Table';
 
 export const TableHeader = forwardRef<HTMLTableSectionElement, HTMLAttributes<HTMLTableSectionElement>>(({ className, ...props }, ref) => (
-  <thead ref={ref} className={cn('surface-toolbar text-ink-gray-6', className)} {...props} />
+  <thead ref={ref} role="rowgroup" className={cn('surface-toolbar text-ink-gray-6', className)} {...props} />
 ));
 
 TableHeader.displayName = 'TableHeader';
 
 export const TableBody = forwardRef<HTMLTableSectionElement, HTMLAttributes<HTMLTableSectionElement>>(({ className, ...props }, ref) => (
-  <tbody ref={ref} className={cn('divide-y', className)} {...props} />
+  <tbody ref={ref} role="rowgroup" className={cn('divide-y', className)} {...props} />
 ));
 
 TableBody.displayName = 'TableBody';
@@ -66,7 +66,7 @@ export const TableFooter = forwardRef<HTMLTableSectionElement, HTMLAttributes<HT
 TableFooter.displayName = 'TableFooter';
 
 export const TableRow = forwardRef<HTMLTableRowElement, HTMLAttributes<HTMLTableRowElement>>(({ className, ...props }, ref) => (
-  <tr ref={ref} className={cn('transition-colors duration-fast hover:bg-[var(--color-surface-gray-2)]', className)} {...props} />
+  <tr ref={ref} role="row" className={cn('transition-colors duration-fast hover:bg-[var(--color-surface-gray-2)]', className)} {...props} />
 ));
 
 TableRow.displayName = 'TableRow';
@@ -90,7 +90,7 @@ export const TableHead = forwardRef<HTMLTableCellElement, ThHTMLAttributes<HTMLT
     never by weight. `font-semibold` here made every table header the heaviest text on
     the page, which is the opposite of what the reference does.
   */
-  <th ref={ref} className={cn('truncate px-2 py-1.5 text-xs font-regular', className)} {...props} />
+  <th ref={ref} role="columnheader" scope="col" className={cn('truncate px-2 py-1.5 text-xs font-regular', className)} {...props} />
 ));
 
 TableHead.displayName = 'TableHead';
@@ -107,11 +107,33 @@ TableHead.displayName = 'TableHead';
  * A flex child inside a cell needs `min-w-0` of its own, or it refuses to shrink
  * and gets cut without an ellipsis.
  */
-export const TableCell = forwardRef<HTMLTableCellElement, TdHTMLAttributes<HTMLTableCellElement>>(({ className, ...props }, ref) => (
-  <td ref={ref} className={cn('truncate px-2 py-1.5 align-middle text-gray-700 dark:text-zinc-300', className)} {...props} />
+export const TableCell = forwardRef<HTMLTableCellElement, TdHTMLAttributes<HTMLTableCellElement> & { recordLabel?: string; recordPrimary?: boolean }>(({ className, children, recordLabel, recordPrimary, ...props }, ref) => (
+  <td ref={ref} role="cell" className={cn('truncate px-2 py-1.5 align-middle text-gray-700 dark:text-zinc-300', recordPrimary && 'record-primary', className)} {...props}>
+    {recordLabel ? (
+      <>
+        <span className="record-label" aria-hidden="true">{recordLabel}</span>
+        <div className="record-value">{children}</div>
+      </>
+    ) : children}
+  </td>
 ));
 
 TableCell.displayName = 'TableCell';
+
+export function TableRecordButton({ className, onClick, ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button
+      type="button"
+      className={cn('record-action', className)}
+      onClick={event => {
+        event.stopPropagation();
+        event.currentTarget.focus({ preventScroll: true });
+        onClick?.(event);
+      }}
+      {...props}
+    />
+  );
+}
 
 /**
  * The tooltip for a clipped cell: the column's own label, then the FULL value.
@@ -159,14 +181,18 @@ TableCaption.displayName = 'TableCaption';
  *
  * Pair it with `useRowSelection` for the state and `Checkbox` for the control.
  */
-export const TableSelectHead = forwardRef<HTMLTableCellElement, ThHTMLAttributes<HTMLTableCellElement>>(({ className, ...props }, ref) => (
-  <th ref={ref} scope="col" className={cn('w-10 px-2 py-1.5', className)} {...props} />
+export const TableSelectHead = forwardRef<HTMLTableCellElement, ThHTMLAttributes<HTMLTableCellElement>>(({ className, children, ...props }, ref) => (
+  <th ref={ref} role="columnheader" scope="col" className={cn('record-selection w-10 px-2 py-1.5', className)} {...props}>
+    <label className="table-select-target">{children}</label>
+  </th>
 ));
 
 TableSelectHead.displayName = 'TableSelectHead';
 
-export const TableSelectCell = forwardRef<HTMLTableCellElement, TdHTMLAttributes<HTMLTableCellElement>>(({ className, ...props }, ref) => (
-  <td ref={ref} className={cn('w-10 px-2 py-1.5 align-middle', className)} {...props} />
+export const TableSelectCell = forwardRef<HTMLTableCellElement, TdHTMLAttributes<HTMLTableCellElement>>(({ className, children, ...props }, ref) => (
+  <td ref={ref} role="cell" className={cn('record-selection w-10 px-2 py-1.5 align-middle', className)} {...props}>
+    <label className="table-select-target">{children}</label>
+  </td>
 ));
 
 TableSelectCell.displayName = 'TableSelectCell';

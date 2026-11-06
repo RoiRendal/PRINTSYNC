@@ -915,16 +915,212 @@ html {
   }
 }
 
-/* Counter workflows keep dense desktop controls and expand for touch input. */
-@media (pointer: coarse), (max-width: 640px) {
-  :is(.orders-workspace, .pos-workspace) :is(button, input:not([type="checkbox"]), select) {
+@media screen {
+  .app-shell,
+  .app-dialog-overlay {
+    height: 100vh;
+    height: var(--app-viewport-height, 100dvh);
+  }
+
+  .app-shell {
+    padding: env(safe-area-inset-top) env(safe-area-inset-right)
+      env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+
+  .app-dialog-overlay {
+    top: var(--app-viewport-top, 0px);
+    padding: max(0.75rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right))
+      max(0.75rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
+  }
+
+  .app-dialog-overlay:has(.app-nav-drawer) {
+    padding-inline-end: 0;
+    padding-inline-start: env(safe-area-inset-left);
+    padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
+  }
+
+  .app-header-panel {
+    max-height: max(5rem, calc(var(--app-viewport-height, 100dvh) - 5rem));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .app-date-picker {
+    max-height: calc(var(--app-viewport-height, 100dvh) - 1rem);
+    overscroll-behavior: contain;
+  }
+}
+
+@media screen and (width < 40rem) {
+  .app-header-panel {
+    inset-inline: 0.75rem;
+  }
+}
+
+.record-table-container {
+  container-type: inline-size;
+}
+
+.record-label {
+  display: none;
+}
+
+.record-value {
+  display: contents;
+}
+
+.record-action {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: start;
+  vertical-align: middle;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.table-select-target {
+  display: inline-grid;
+  place-items: center;
+  vertical-align: middle;
+}
+
+/* Keep the table's DOM, labels and controls when the list changes shape. */
+@container (width < 48rem) {
+  .record-table-container > table,
+  .record-table-container > table > :is(thead, tbody),
+  .record-table-container > table > thead > tr {
+    display: block;
+  }
+
+  .record-table-container > table > colgroup {
+    display: none;
+  }
+
+  .record-table-container > table > thead:not(:has(.record-selection input)) {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+
+  .record-table-container > table > thead th:not(.record-selection, [colspan]) {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+    padding: 0;
+  }
+
+  .record-table-container > table > tbody > tr {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.75rem;
+  }
+
+  .record-table-container > table > tbody > tr > td:not([colspan]) {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.25rem 0.75rem;
+    min-width: 0;
+    max-width: none;
+    padding: 0;
+    white-space: normal;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    text-align: start;
+    font-size: 0.875rem;
+  }
+
+  .record-table-container .record-primary {
+    order: -2;
+    font-weight: 600;
+  }
+
+  .record-table-container .record-summary {
+    order: -1;
+  }
+
+  .record-table-container tr:has(.record-selection input) .record-primary {
+    padding-inline-end: 3rem;
     min-height: 2.75rem;
   }
-  :is(.orders-workspace, .pos-workspace) button {
+
+  .record-table-container > table > tbody .record-selection {
+    position: absolute;
+    inset-block-start: 0.5rem;
+    inset-inline-end: 0.5rem;
+    width: auto;
+  }
+
+  .record-table-container .record-label {
+    display: inline;
+    color: var(--color-ink-gray-6);
+    font-size: 0.75rem;
+    font-weight: 400;
+  }
+
+  .record-table-container .record-primary .record-label {
+    display: none;
+  }
+
+  .record-table-container .record-value {
+    display: block;
+    max-width: 100%;
+  }
+
+  .record-table-container .record-value :is(.truncate, .whitespace-nowrap, .record-action) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .record-table-container .table-select-target {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+}
+
+/* Keep pointer layouts dense and give touch actions space to be tapped. */
+@media screen and (pointer: coarse), screen and (width < 64rem) {
+  :is(.app-shell, .app-dialog-overlay) :is(button, summary, select, input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"])) {
+    min-height: 2.75rem;
+  }
+  :is(.app-shell, .app-dialog-overlay) :is(button, summary) {
     min-width: 2.75rem;
   }
-  :is(.orders-workspace, .pos-workspace) :is(input:not([type="checkbox"]), select, textarea) {
+  .app-dialog-overlay .app-date-picker :is(button, summary) {
+    min-width: 0;
+    min-height: 2rem;
+  }
+  :is(.app-shell, .app-dialog-overlay) :is(input, select, textarea) {
     font-size: 1rem;
+  }
+  .app-page-toolbar,
+  .app-nav-drawer nav a {
+    min-height: 2.75rem;
+  }
+  .record-selection:has(input) {
+    padding-inline: 0;
+  }
+  .table-select-target {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+  :is(.app-shell, .app-dialog-overlay) .app-number-field {
+    min-width: min(100%, 10.5rem);
+  }
+  :is(.app-shell, .app-dialog-overlay) .app-number-field[data-arrow-side="left"] input {
+    padding-inline-start: 5.875rem;
+  }
+  :is(.app-shell, .app-dialog-overlay) .app-number-field[data-arrow-side="right"] input {
+    padding-inline-end: 5.875rem;
   }
   .orders-workspace tbody td { padding-block: 0.75rem; }
 }

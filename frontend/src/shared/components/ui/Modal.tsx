@@ -1,9 +1,10 @@
-import React, { useEffect, useRef, createContext, useContext } from 'react';
+import React, { useEffect, useRef, useState, createContext, useContext } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from './icons';
 import { cn } from '../../lib/cn';
 
 interface ModalProps {
+  placement?: 'center' | 'start';
   dismissible?: boolean;
   isOpen: boolean;
   onClose: () => void;
@@ -74,9 +75,12 @@ const openDialogs: { panel: HTMLElement; depth: number }[] = [];
 const inertLocks = new Map<HTMLElement, { count: number; original: boolean }>();
 let originalOverflow = '';
 const DialogDepth = createContext(0);
+const DialogPopupRoot = createContext<HTMLDivElement | null>(null);
+export const useDialogPopupRoot = () => useContext(DialogPopupRoot);
 const topDialog = () => openDialogs.reduce<{ panel: HTMLElement; depth: number } | undefined>((top, item) => !top || item.depth >= top.depth ? item : top, undefined)?.panel;
 
 export const Modal: React.FC<ModalProps> = ({
+  placement = 'center',
   dismissible = true,
   isOpen,
   onClose,
@@ -85,13 +89,16 @@ export const Modal: React.FC<ModalProps> = ({
   maxWidth = 'max-w-[575px]',
   footer,
 }) => {
+  const isDrawer = placement === 'start';
   const depth = useContext(DialogDepth);
+  const [popupRoot, setPopupRoot] = useState<HTMLDivElement | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   useEffect(() => {
     if (!isOpen || !panelRef.current) return;
     const panel = panelRef.current;
+    const overlay = panel.parentElement!;
     const previous = document.activeElement as HTMLElement | null;
     if (!openDialogs.length) originalOverflow = document.body.style.overflow;
     openDialogs.push({ panel, depth });
@@ -104,15 +111,18 @@ export const Modal: React.FC<ModalProps> = ({
       el.inert = true;
     });
     const focusable = () => Array.from(panel.querySelectorAll<HTMLElement>(
-      'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-    )).filter(el => !el.closest('[hidden], [inert], [aria-hidden="true"]') && getComputedStyle(el).display !== 'none');
+      'button:not([disabled]), a[href], summary, input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]'
+    )).filter(el => el.tabIndex >= 0 && !el.closest('[hidden], [inert], [aria-hidden="true"]') && el.getClientRects().length > 0);
     const focusFirst = () => (panel.querySelector<HTMLElement>('[data-autofocus]') ?? focusable()[0] ?? panel).focus();
     if (topDialog() === panel) focusFirst();
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (topDialog() !== panel) return;
+    const handleEscape = (event: KeyboardEvent) => {
+      if (topDialog() !== panel || event.defaultPrevented) return;
       if (event.key === 'Escape' && dismissible) {
         event.preventDefault(); event.stopImmediatePropagation(); closeRef.current();
       }
+    };
+    const containTab = (event: KeyboardEvent) => {
+      if (topDialog() !== panel) return;
       if (event.key === 'Tab') {
         const items = focusable();
         const first = items[0] ?? panel;
@@ -125,12 +135,14 @@ export const Modal: React.FC<ModalProps> = ({
       }
     };
     const containFocus = (event: FocusEvent) => {
-      if (topDialog() === panel && !panel.contains(event.target as Node)) focusFirst();
+      if (topDialog() === panel && !overlay.contains(event.target as Node)) focusFirst();
     };
-    document.addEventListener('keydown', handleKeyDown, true);
+    document.addEventListener('keydown', handleEscape);
+    document.addEventListener('keydown', containTab, true);
     document.addEventListener('focusin', containFocus);
     return () => {
-      document.removeEventListener('keydown', handleKeyDown, true);
+      document.removeEventListener('keydown', handleEscape);
+      document.removeEventListener('keydown', containTab, true);
       document.removeEventListener('focusin', containFocus);
       openDialogs.splice(openDialogs.findIndex(item => item.panel === panel), 1);
       if (!openDialogs.length) document.body.style.overflow = originalOverflow;
@@ -142,26 +154,30 @@ export const Modal: React.FC<ModalProps> = ({
     };
   }, [isOpen, depth, dismissible]);
 
-  return <DialogDepth.Provider value={depth + 1}>{createPortal(
+  return <DialogDepth.Provider value={depth + 1}><DialogPopupRoot.Provider value={popupRoot}>{createPortal(
     <>
       {isOpen && (
         <div
-          className="animate-scrim-in fixed inset-0 z-[1000] flex items-center justify-center overflow-y-auto bg-[var(--app-scrim-modal)] p-3 sm:p-4 lg:p-6"
+          ref={setPopupRoot}
+          className={cn(
+            'app-dialog-overlay animate-scrim-in fixed inset-x-0 top-0 z-[1000] flex bg-[var(--app-scrim-modal)]',
+            isDrawer ? 'items-stretch justify-start' : 'items-center justify-center',
+          )}
           style={{ zIndex: 1000 + depth * 10 }}
           onClick={dismissible ? onClose : undefined}
-          role="presentation"
+          role="dialog"
+          aria-modal="true"
+          aria-label={title}
         >
           <div
             className={cn(
-              'animate-dialog-in surface-modal flex max-h-[calc(100vh-2rem)] w-full flex-col overflow-hidden rounded-[var(--radius-modal)] shadow-elevation-lg sm:max-h-[calc(100vh-3rem)] lg:max-h-[calc(100vh-5rem)]',
+              'surface-modal flex max-h-full min-h-0 w-full flex-col overflow-hidden shadow-elevation-lg',
+              isDrawer ? 'app-nav-drawer max-w-[min(19rem,85vw)]' : 'animate-dialog-in rounded-[var(--radius-modal)]',
               maxWidth,
             )}
             onClick={(e) => e.stopPropagation()}
             ref={panelRef}
             tabIndex={-1}
-            role="dialog"
-            aria-modal="true"
-            aria-label={title}
           >
             {/* `items-start` is ERPNext's own `align-items: flex-start`: the 29px
                 button is shorter than the 32px title line box, so it sits high
@@ -178,24 +194,24 @@ export const Modal: React.FC<ModalProps> = ({
                 the `icon` size — with a 14px glyph, and read as visibly smaller
                 than the reference. `size="icon"` is deliberately NOT changed: it
                 still matches ERPNext's `.icon-btn` (28px), a different object. */}
-            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[var(--color-outline-gray-1)] py-[15px] pl-5 pr-1">
-              <h3 className="min-w-0 truncate text-base font-medium leading-8 text-ink-gray-8">
+            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[var(--color-outline-gray-1)] py-2 pl-5 pr-1 sm:py-[15px]">
+              <h3 className="min-w-0 wrap-anywhere text-base font-medium leading-8 text-ink-gray-8">
                 {title}
               </h3>
               {dismissible && <button
                 type="button"
                 onClick={onClose}
                 className="flex h-[29px] w-8 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-button)] text-ink-gray-6 hover:bg-[var(--color-surface-gray-2)] hover:text-ink-gray-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-outline-gray-5)]"
-                aria-label="Close modal"
+                aria-label={isDrawer ? 'Close navigation' : 'Close modal'}
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>}
             </div>
-            <div className="overflow-y-auto px-5 py-[15px] text-ink-gray-8">
+            <div className={cn('min-h-0 overflow-y-auto overscroll-contain text-ink-gray-8', isDrawer ? 'flex flex-1 flex-col' : 'px-3 py-[15px] sm:px-5')}>
               {children}
             </div>
             {footer && (
-              <div className="flex shrink-0 items-center justify-between gap-2 border-t border-[var(--color-outline-gray-1)] px-5 py-[15px]">
+              <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[var(--color-outline-gray-1)] px-3 py-2 sm:px-5 sm:py-[15px]">
                 {footer}
               </div>
             )}
@@ -204,5 +220,5 @@ export const Modal: React.FC<ModalProps> = ({
       )}
     </>,
     document.body,
-  )}</DialogDepth.Provider>;
+  )}</DialogPopupRoot.Provider></DialogDepth.Provider>;
 };

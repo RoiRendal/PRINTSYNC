@@ -373,7 +373,7 @@ export default function POS() {
    * that scrolls — a ceiling there would cut the stack off mid-panel.
    */
   return (
-    <div className="pos-workspace flex h-full min-h-0 flex-col gap-5">
+    <div className="pos-workspace flex h-full min-h-0 flex-col gap-2 xl:gap-5">
       {/*
        * Two columns at 3fr / 2fr — ERPNext's `span 6 / span 4` of ten, i.e.
        * 60/40. The cart used to be a fixed `xl:w-[23rem]` (~32% here); the
@@ -401,10 +401,7 @@ export default function POS() {
       </Modal>
       {basket.draftStorageError && <p role="alert" className="text-sm text-ink-gray-8">This device could not save your draft. Keep this page open until you finish the sale.</p>}
       <p className="text-xs text-ink-gray-6">Unfinished sales stay on this device until completed or discarded. You choose whether to restore them after reopening.</p>
-      <div className="fixed inset-x-3 bottom-3 z-40 xl:hidden">
-        <Button variant="primary" fullWidth onClick={() => setShowBasket(value => !value)}>{showBasket ? 'Back to catalog' : 'Review basket'} · {cart.reduce((sum, item) => sum + item.qty, 0)} {cart.reduce((sum, item) => sum + item.qty, 0) === 1 ? 'item' : 'items'} · {currencySymbol}{totals.total.toFixed(2)}</Button>
-      </div>
-      <div className="scrollbar-thin pb-20 xl:pb-0 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto xl:grid xl:max-h-[960px] xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:grid-rows-1 xl:overflow-hidden">
+      <div className="scrollbar-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto xl:grid xl:max-h-[960px] xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:grid-rows-1 xl:overflow-hidden">
         <div className={showBasket ? "hidden xl:contents" : "contents"}>
         {/*
           A first read of the catalogue that failed leaves the till with
@@ -458,7 +455,7 @@ export default function POS() {
           />
         )}
         </div>
-        <div ref={basketPanel} tabIndex={-1} aria-label="Basket and checkout" className={`${showBasket ? "flex" : "hidden"} min-h-0 flex-col xl:flex`}>
+        <div id="pos-basket" ref={basketPanel} tabIndex={-1} aria-label="Basket and checkout" className={`${showBasket ? "flex" : "hidden"} min-h-0 flex-col xl:flex`}>
         {/*
           One occupant at a time. The cart and the checkout are the same column
           in two states, so the panel swaps in place and the page geometry does
@@ -517,6 +514,10 @@ export default function POS() {
           />
         )}
         </div>
+      </div>
+
+      <div className="shrink-0 xl:hidden">
+        <Button variant="primary" fullWidth aria-controls="pos-basket" aria-expanded={showBasket} onClick={() => setShowBasket(value => !value)}>{showBasket ? 'Back to catalog' : 'Review basket'} · {cart.reduce((sum, item) => sum + item.qty, 0)} {cart.reduce((sum, item) => sum + item.qty, 0) === 1 ? 'item' : 'items'} · {currencySymbol}{totals.total.toFixed(2)}</Button>
       </div>
 
       <POSDesignSelectorModal

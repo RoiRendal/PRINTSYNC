@@ -1,0 +1,200 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { welcomeOrigin } from '../playwright.responsive.config';
+import { fixtureApi, item, order } from './fixtures';
+
+async function fitsWidth(page: Page) {
+  await expect.poll(() => page.evaluate(() =>
+    document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  )).toBeLessThanOrEqual(1);
+}
+
+async function fitsViewport(page: Page, target: Locator) {
+  await expect(target).toBeInViewport({ ratio: 0.99 });
+  const bounds = await target.boundingBox();
+  expect(bounds).not.toBeNull();
+  expect(bounds!.x).toBeGreaterThanOrEqual(0);
+  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(page.viewportSize()!.width + 1);
+}
+
+for (const width of [320, 390, 768, 1023, 1024, 1440]) {
+  test('shell and stock list at ' + width + 'px', async ({ page }) => {
+    await page.setViewportSize({ width, height: 860 });
+    await fixtureApi(page, 'admin');
+    await page.goto('/inventory');
+
+    const stock = page.getByRole('button', { name: item.name, exact: true });
+    await expect(stock).toBeVisible();
+    await fitsWidth(page);
+    if (width < 1024) {
+      const trigger = page.getByRole('button', { name: 'Open navigation' });
+      const touchTarget = await trigger.boundingBox();
+      expect(touchTarget!.height).toBeGreaterThanOrEqual(44);
+      expect(touchTarget!.width).toBeGreaterThanOrEqual(44);
+      await expect(page.getByRole('navigation')).toHaveCount(0);
+      await trigger.click();
+      const drawer = page.getByRole('dialog', { name: 'Navigation' });
+      const close = drawer.getByRole('button', { name: 'Close navigation' });
+      await expect(close).toBeFocused();
+      await page.keyboard.press('Shift+Tab');
+      await expect(drawer.getByRole('link', { name: 'Settings' })).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(close).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(drawer).toBeHidden();
+      await expect(trigger).toBeFocused();
+    } else {
+      await expect(page.getByRole('navigation').getByRole('link', { name: 'Inventory' })).toBeVisible();
+    }
+
+    const bell = page.getByRole('button', { name: 'Notifications' });
+    await bell.click();
+    await fitsViewport(page, page.locator('#notification-trigger .app-header-panel'));
+    await page.keyboard.press('Escape');
+    await expect(bell).toBeFocused();
+    const account = page.getByRole('button', { name: /Account menu/ });
+    await account.click();
+    await fitsViewport(page, page.locator('#user-profile-trigger .app-header-panel'));
+  });
+}
+
+test.describe('touch workflows', () => {
+  test.use({ isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test('staff can read stock and open an order without hover', async ({ page }) => {
+    await fixtureApi(page, 'staff');
+    await page.goto('/inventory');
+    const stock = page.getByRole('button', { name: item.name, exact: true });
+    const sku = page.getByText(item.sku, { exact: true });
+    await expect(sku).toBeVisible();
+    expect(await sku.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await expect(page.getByRole('button', { name: 'Add Stock' })).toHaveCount(0);
+    await stock.focus();
+    await page.keyboard.press('Enter');
+    const details = page.getByRole('dialog', { name: 'Stock item details' });
+    await expect(details.getByText(item.sku, { exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(stock).toBeFocused();
+
+    await page.getByRole('button', { name: 'Open navigation' }).tap();
+    const navigation = page.getByRole('dialog', { name: 'Navigation' });
+    await expect(navigation.getByRole('link', { name: 'Settings' })).toHaveCount(0);
+    await navigation.getByRole('link', { name: 'Orders', exact: true }).tap();
+    await expect(navigation).toBeHidden();
+    const customer = page.getByRole('button', { name: order.customer, exact: true });
+    await expect(customer).toBeVisible();
+    const selected = page.getByRole('checkbox', { name: 'Select order ' + order.id });
+    await selected.check();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(selected).toBeChecked();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await customer.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await fitsWidth(page);
+  });
+
+  test('calendar opens the day and saves a new promise date by touch', async ({ page }) => {
+    await fixtureApi(page, 'staff');
+    await page.goto('/orders?layout=month&cursor=2026-11-06');
+    await page.getByRole('button', { name: /8 November 2026, 1 order/ }).tap();
+    await page.getByRole('button', { name: 'Move ' + order.customer + ' to another day' }).tap();
+    const dialog = page.getByRole('dialog', { name: 'Move this job?' });
+    const field = dialog.getByRole('textbox', { name: 'New promise date' });
+    await expect(field).toBeVisible();
+    await field.press('ArrowDown');
+    await expect(dialog.getByRole('gridcell', { name: '2026-11-08', exact: true })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(dialog.getByRole('grid')).toBeHidden();
+    await field.tap();
+    await dialog.getByRole('gridcell', { name: '2026-11-09', exact: true }).tap();
+    const [save] = await Promise.all([
+      page.waitForRequest(request => request.method() === 'PATCH' && request.url().endsWith('/orders/' + order.id)),
+      dialog.getByRole('button', { name: 'Move job' }).tap(),
+    ]);
+    expect(save.postDataJSON().dueDate).toBe('2026-11-09');
+    await expect(page.getByRole('button', { name: /9 November 2026, 1 order/ })).toBeVisible();
+  });
+
+  test('POS keeps its basket across rotation, resize and explicit draft restore', async ({ page }) => {
+    await fixtureApi(page, 'staff');
+    await page.goto('/pos');
+    await page.getByRole('button', { name: new RegExp(item.name) }).tap();
+    const review = page.getByRole('button', { name: /Review basket.*1 item/ });
+    await review.tap();
+    const basket = page.locator('#pos-basket');
+    await expect(basket).toBeFocused();
+    await page.setViewportSize({ width: 844, height: 390 });
+    const checkout = basket.getByRole('button', { name: 'Quick Pay' });
+    await checkout.scrollIntoViewIfNeeded();
+    const action = await checkout.boundingBox();
+    const footer = await page.getByRole('button', { name: /Back to catalog.*1 item/ }).boundingBox();
+    expect(action!.y + action!.height).toBeLessThanOrEqual(footer!.y + 1);
+    await fitsWidth(page);
+
+    await page.setViewportSize({ width: 1279, height: 850 });
+    await expect(page.getByRole('button', { name: /Back to catalog.*1 item/ })).toBeVisible();
+    await page.setViewportSize({ width: 1280, height: 850 });
+    await expect(page.getByRole('button', { name: /Back to catalog/ })).toBeHidden();
+    await expect(basket.getByText(item.name, { exact: true })).toBeVisible();
+    await expect(page.getByRole('searchbox', { name: 'Search catalog' }).or(page.getByRole('textbox', { name: 'Search catalog' }))).toBeVisible();
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.reload();
+    const restore = page.getByRole('dialog', { name: 'Restore unfinished sale?' });
+    await expect(restore).toBeVisible();
+    await restore.getByRole('button', { name: 'Restore draft' }).tap();
+    await expect(review).toBeVisible();
+  });
+
+  test('short landscape keeps both the edit form and its actions reachable', async ({ page }) => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await fixtureApi(page, 'admin');
+    await page.goto('/inventory');
+    await page.getByRole('button', { name: 'Add Stock' }).tap();
+    const dialog = page.getByRole('dialog', { name: 'Add New Stock' });
+    const material = dialog.getByRole('textbox', { name: 'Material Name' });
+    await material.fill('Fixture material');
+    expect(await material.evaluate(el => getComputedStyle(el).fontSize)).toBe('16px');
+    const price = dialog.getByRole('spinbutton', { name: 'Unit Price (₱)', exact: true });
+    await price.fill('1250');
+    const increase = dialog.getByRole('button', { name: 'Unit Price (₱): increase' });
+    await increase.tap();
+    await expect(price).toHaveValue('1251');
+    expect((await increase.boundingBox())!.width).toBeGreaterThanOrEqual(44);
+    const save = dialog.getByRole('button', { name: 'Create Item' });
+    await save.scrollIntoViewIfNeeded();
+    await fitsViewport(page, save);
+    await dialog.getByRole('button', { name: 'Cancel' }).tap();
+    await expect(page.getByRole('button', { name: 'Add Stock' })).toBeFocused();
+  });
+
+  test('sales chart data exposes the displayed figures at phone width', async ({ page }) => {
+    await fixtureApi(page, 'admin');
+    await page.goto('/analytics/sales');
+    await page.getByText('View chart data', { exact: true }).tap();
+    const data = page.getByRole('table', { name: 'Sales comparison chart data' });
+    await expect(data.getByText(/2,750/)).toBeVisible();
+    await fitsWidth(page);
+  });
+
+  test('public welcome and sign-in work in short landscape', async ({ page }) => {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await fixtureApi(page, 'signed-out');
+    await page.goto(welcomeOrigin + '/welcome/');
+    await expect(page.getByRole('link', { name: 'Sign in', exact: true })).toHaveAttribute('href', '/login');
+    await fitsWidth(page);
+
+    await page.goto('/login');
+    await expect(page.getByRole('heading', { name: 'Sign in to PRINTSYNC' })).toBeVisible();
+    await page.getByRole('textbox', { name: 'Email' }).fill('fixture@example.test');
+    await page.getByLabel('Password', { exact: true }).fill('invalid-password');
+    await page.getByRole('button', { name: 'Show password' }).press('Enter');
+    await expect(page.getByLabel('Password', { exact: true })).toHaveAttribute('type', 'text');
+    await page.getByRole('button', { name: 'Sign in', exact: true }).press('Enter');
+    const error = page.getByText('Email or password does not match.');
+    await error.scrollIntoViewIfNeeded();
+    await expect(error).toBeInViewport();
+    await fitsWidth(page);
+  });
+});
