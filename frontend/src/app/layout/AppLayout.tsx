@@ -11,7 +11,7 @@ import { cn } from '../../shared/lib/cn';
 import { getNavItem, getPageLabel } from '../../shared/constants/navigation';
 import { useAuth } from '../../app/stores/useAuthStore';
 import { useBusinessBranding } from '../providers/BusinessBrandingProvider';
-import { Avatar, Button, Skeleton } from '../../shared/components/ui';
+import { Avatar, Button, Modal, Skeleton } from '../../shared/components/ui';
 
 const ThemeIcon: React.FC<{ theme: 'light' | 'dark' | 'system'; isDark: boolean }> = ({ theme, isDark }) => {
   if (theme === 'light') return <Sun className="h-4 w-4" />;
@@ -58,18 +58,49 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
 
-  const [isCollapsed, setIsCollapsed] = useState(() => {
-    const saved = localStorage.getItem('sidebar-collapsed');
-    // Default to collapsed (isCollapsed = true) on small screens if not explicitly saved
-    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
-      return true;
-    }
-    return saved === 'true';
-  });
+  const [isDesktop, setIsDesktop] = useState(() => matchMedia('(min-width: 1024px)').matches);
+  const [isCollapsed, setIsCollapsed] = useState(() => localStorage.getItem('sidebar-collapsed') === 'true');
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const notificationButton = useRef<HTMLButtonElement>(null);
+  const profileButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    if (window.innerWidth >= 1024) localStorage.setItem('sidebar-collapsed', String(isCollapsed));
+    localStorage.setItem('sidebar-collapsed', String(isCollapsed));
   }, [isCollapsed]);
+
+  useEffect(() => {
+    const query = matchMedia('(min-width: 1024px)');
+    const update = () => { setIsDesktop(query.matches); setIsDrawerOpen(false); };
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
+
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const root = document.documentElement;
+    const update = () => {
+      // Follow the visible area when the keyboard opens without constraining zoom.
+      if (viewport.scale !== 1) return;
+      root.style.setProperty('--app-viewport-height', viewport.height + 'px');
+      root.style.setProperty('--app-viewport-top', viewport.offsetTop + 'px');
+    };
+    update();
+    viewport.addEventListener('resize', update);
+    viewport.addEventListener('scroll', update);
+    return () => {
+      viewport.removeEventListener('resize', update);
+      viewport.removeEventListener('scroll', update);
+      root.style.removeProperty('--app-viewport-height');
+      root.style.removeProperty('--app-viewport-top');
+    };
+  }, []);
+
+  useEffect(() => {
+    setIsDrawerOpen(false);
+    setIsProfileOpen(false);
+    setIsNotificationsOpen(false);
+  }, [currentPath]);
 
   /* Kept deliberately independent of `isCollapsed`. Collapsed hides the sidebar
      outright (width 0); minimized keeps it on screen as an icon rail — logo plus
@@ -140,17 +171,6 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
      till and back. */
   const shellCapClass = isFullWidth ? 'max-w-none' : 'max-w-[var(--app-shell-max-width)]';
 
-  const desktopCollapsed = useRef(localStorage.getItem('sidebar-collapsed') === 'true');
-  useEffect(() => {
-    if (window.innerWidth >= 1024) desktopCollapsed.current = isCollapsed;
-  }, [isCollapsed]);
-  useEffect(() => {
-    const query = window.matchMedia('(max-width: 1023px)');
-    const handleChange = () => setIsCollapsed(query.matches ? true : desktopCollapsed.current);
-    query.addEventListener('change', handleChange);
-    return () => query.removeEventListener('change', handleChange);
-  }, []);
-
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       const target = event.target as HTMLElement;
@@ -161,19 +181,31 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
         setIsNotificationsOpen(false);
       }
     };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (isNotificationsOpen) {
+        setIsNotificationsOpen(false);
+        notificationButton.current?.focus();
+      } else if (isProfileOpen) {
+        setIsProfileOpen(false);
+        profileButton.current?.focus();
+      }
+    };
     if (isProfileOpen || isNotificationsOpen) {
       window.addEventListener('click', handleClickOutside);
+      window.addEventListener('keydown', handleEscape);
     }
-    return () => window.removeEventListener('click', handleClickOutside);
+    return () => {
+      window.removeEventListener('click', handleClickOutside);
+      window.removeEventListener('keydown', handleEscape);
+    };
   }, [isProfileOpen, isNotificationsOpen]);
 
-  const toggleCollapse = () => setIsCollapsed(!isCollapsed);
-  const toggleMinimize = () => setIsMinimized(!isMinimized);
-  const closeSidebar = () => {
-    if (window.innerWidth < 1024) {
-      setIsCollapsed(true);
-    }
+  const toggleCollapse = () => {
+    if (isDesktop) setIsCollapsed(value => !value);
+    else setIsDrawerOpen(value => !value);
   };
+  const sidebarLabel = isDesktop ? (isCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar') : 'Open navigation';
 
   /* The header avatar's initials used to be computed here. They live in `Avatar`
      now, which is the one place that derives them — so the account menu and the
@@ -196,32 +228,26 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
      * `--color-surface-base`, so the margin reads as the page rather than as a
      * card floating on it; the only visible edge is the sidebar's own tint
      * starting where it now starts. */
-    <div className="relative flex h-screen w-full justify-center overflow-hidden bg-[var(--color-surface-base)] text-[var(--color-ink-gray-8)] font-sans">
+    <div className="app-shell relative flex w-full justify-center overflow-hidden bg-[var(--color-surface-base)] text-[var(--color-ink-gray-8)] font-sans">
       <div className={cn('relative flex h-full w-full', shellCapClass)}>
-      {/* Left sidebar — full height, and the home of the business LOGO (the name
-          now lives in the top header's left). On small screens it becomes an
-          overlay drawer. It has to sit ABOVE the header (`z-[70]` vs the header's
-          `z-[60]`): the drawer starts at y=0 and spans the top of the window, and
-          the header spans the full width, so at a lower z the header would paint
-          over the drawer's logo block — the top 48px of the sidebar. On `lg` and
-          up the sidebar is `static`, so this z-index does not apply and the two
-          never overlap horizontally. */}
-      <Sidebar
-        isCollapsed={isCollapsed}
-        isMinimized={isMinimized}
-        isNavLoading={navLoading}
-        onToggleMinimize={toggleMinimize}
-        onNavigate={closeSidebar}
-        className={cn(
-          'absolute bottom-0 left-0 top-0 z-[70] lg:static',
-          isCollapsed && 'hidden lg:flex',
-        )}
-      />
-      {!isCollapsed && (
-        <div
-          className="absolute inset-0 z-40 bg-[var(--app-scrim)] lg:hidden"
-          onClick={toggleCollapse}
+      {isDesktop ? (
+        <Sidebar
+          isCollapsed={isCollapsed}
+          isMinimized={isMinimized}
+          isNavLoading={navLoading}
+          onToggleMinimize={() => setIsMinimized(value => !value)}
+          className={isCollapsed ? "hidden" : undefined}
         />
+      ) : (
+        <Modal isOpen={isDrawerOpen} onClose={() => setIsDrawerOpen(false)} title="Navigation" placement="start">
+          <Sidebar
+            isCollapsed={false}
+            isMinimized={false}
+            isNavLoading={navLoading}
+            onNavigate={() => setIsDrawerOpen(false)}
+            className="min-h-0 grow border-r-0"
+          />
+        </Modal>
       )}
 
       {/* Right column — header, page toolbar and content, stacked top to bottom. */}
@@ -230,7 +256,7 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
             business LOGO stays in the sidebar. The bar carries the name on the
             left and the global controls on the right, so it is a justified row
             rather than the old right-only one. */}
-        <header className="relative z-[60] flex h-12 shrink-0 items-center border-b border-[var(--color-outline-gray-2)] bg-[var(--color-surface-base)] px-3 lg:px-5 xl:px-6">
+        <header className="relative z-[60] flex min-h-12 shrink-0 items-center border-b border-[var(--color-outline-gray-2)] bg-[var(--color-surface-base)] px-3 lg:px-5 xl:px-6">
           {/* The bar spans its column; the ROW inside it is what takes the cap,
               so the business name and the controls land on the same two edges
               as the page card below. Capping the bar itself would have cut the
@@ -249,7 +275,7 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
               {businessDisplayName}
             </span>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-0 sm:gap-2">
             {/* The clock leads the cluster so it sits beside the page's own
                 name, not lost among the buttons to its right. It is the one
                 item here that is information rather than a control, so it
@@ -273,12 +299,13 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
             </details>
             <div
               id="notification-trigger"
-              className="relative"
-              onClick={() => setIsNotificationsOpen(!isNotificationsOpen)}
+              className="sm:relative"
             >
               <Button
                 size="icon"
                 variant="ghost"
+                ref={notificationButton}
+                onClick={() => { setIsNotificationsOpen(value => !value); setIsProfileOpen(false); }}
                 aria-label="Notifications"
                 aria-expanded={isNotificationsOpen}
                 className="relative rounded-full text-ink-gray-6 hover:text-ink-gray-8"
@@ -297,13 +324,12 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
                   </span>
                 )}
               </Button>
-              {isNotificationsOpen && <NotificationPanel onClose={() => setIsNotificationsOpen(false)} />}
+              {isNotificationsOpen && <NotificationPanel onClose={() => { setIsNotificationsOpen(false); notificationButton.current?.focus(); }} />}
             </div>
 
             <div
               id="user-profile-trigger"
-              className="relative"
-              onClick={() => setIsProfileOpen(!isProfileOpen)}
+              className="sm:relative"
             >
               {/* Just the avatar now — no pill, no border, no name beside it.
                   The name was the button's only accessible text, so it is carried
@@ -323,6 +349,8 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
                 <button
                   type="button"
                   className="flex cursor-pointer items-center rounded-[var(--radius-card)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-surface-gray-10 active:scale-[0.98]"
+                  ref={profileButton}
+                  onClick={() => { setIsProfileOpen(value => !value); setIsNotificationsOpen(false); }}
                   aria-expanded={isProfileOpen}
                   aria-label={`Account menu for ${currentUser.name}`}
                 >
@@ -339,7 +367,7 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
                   /* Same fix as the notification panel: `surface-panel` has no
                      background of its own, which is correct for a card on the
                      page and wrong for a menu floating over it. */
-                  className="animate-menu-in surface-panel absolute right-0 top-full z-[100] mt-2 w-64 overflow-hidden rounded-2xl bg-[var(--color-surface-elevation-1)] py-1 shadow-elevation-2xl"
+                  className="animate-menu-in surface-panel app-header-panel absolute top-full z-[100] mt-2 sm:right-0 sm:w-64 rounded-2xl bg-[var(--color-surface-elevation-1)] py-1 shadow-elevation-2xl"
                   onClick={(e) => e.stopPropagation()}
                 >
                     <div className="border-b px-4 py-3">
@@ -449,7 +477,7 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
         <div className="mx-3 mt-2 shrink-0 lg:mx-5 xl:mx-6">
           <div
             className={cn(
-              'relative z-[40] flex h-8 items-center justify-between rounded-2xl border border-[var(--color-outline-gray-2)] bg-[var(--color-surface-base)] px-2',
+              'app-page-toolbar relative z-[40] flex min-h-8 items-center justify-between rounded-2xl border border-[var(--color-outline-gray-2)] bg-[var(--color-surface-base)] px-2',
               capClass,
             )}
           >
@@ -458,11 +486,13 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
                 size="icon"
                 variant="ghost"
                 onClick={toggleCollapse}
-                title={isCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
-                aria-label={isCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
+                title={sidebarLabel}
+                aria-label={sidebarLabel}
+                aria-expanded={isDesktop ? !isCollapsed : isDrawerOpen}
+                aria-haspopup={isDesktop ? undefined : "dialog"}
                 className="rounded-full text-ink-gray-6 hover:text-ink-gray-8"
               >
-                {isCollapsed ? <PanelLeft className="h-3.5 w-3.5" /> : <ChevronLeft className="h-3.5 w-3.5" />}
+                {(!isDesktop || isCollapsed) ? <PanelLeft className="h-3.5 w-3.5" /> : <ChevronLeft className="h-3.5 w-3.5" />}
               </Button>
               <h1 className="block min-w-0 truncate text-xl text-ink-gray-8">{currentLabel}</h1>
             </div>
@@ -484,7 +514,7 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
             a page, because a cashier's panels (catalog, cart, totals) have to
             stay put while only the lists inside them move. The gutter stays
             12 / 20 / 24 either way. */}
-        <main className="flex flex-1 flex-col overflow-hidden bg-transparent">
+        <main className="flex min-h-0 flex-1 flex-col overflow-hidden bg-transparent">
           {isPosRoute ? (
             <div className="min-h-0 flex-1 p-3 pt-2 lg:p-5 lg:pt-2 xl:p-6 xl:pt-2">
               {children}

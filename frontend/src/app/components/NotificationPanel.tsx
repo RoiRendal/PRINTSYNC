@@ -47,11 +47,11 @@ export const NotificationPanel = React.forwardRef<
        token they share. */
     <div
       ref={ref}
-      className="animate-menu-in surface-panel absolute right-0 top-full z-[100] mt-2 w-80 overflow-hidden rounded-2xl bg-[var(--color-surface-elevation-1)] shadow-elevation-2xl sm:w-96"
+      className="animate-menu-in surface-panel app-header-panel absolute top-full z-[100] mt-2 sm:right-0 sm:w-96 rounded-2xl bg-[var(--color-surface-elevation-1)] shadow-elevation-2xl"
       onClick={(e) => e.stopPropagation()}
     >
       {/* Header */}
-      <div className="flex items-center justify-between border-b px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 border-b px-4 py-3">
         <div className="flex items-center gap-2">
           <Bell className="h-4 w-4 text-ink-gray-6" aria-hidden="true" />
           <h3 className="text-sm font-semibold text-ink-gray-8">Notifications</h3>

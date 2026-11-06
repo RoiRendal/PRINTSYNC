@@ -35,7 +35,7 @@ export const Sidebar = ({
    * empty column, which is the state ERPNext's own sidebar skeleton covers.
    */
   isNavLoading?: boolean;
-  onToggleMinimize: () => void;
+  onToggleMinimize?: () => void;
   className?: string;
   onNavigate?: () => void;
 }) => {
@@ -73,7 +73,7 @@ export const Sidebar = ({
          inline style rather than a class because a class would fight the
          responsive `hidden lg:flex` the parent passes for the collapsed mobile
          case. */
-      style={{ width: isCollapsed ? 0 : isMinimized ? MINIMIZED_WIDTH : EXPANDED_WIDTH }}
+      style={{ width: onToggleMinimize ? (isCollapsed ? 0 : isMinimized ? MINIMIZED_WIDTH : EXPANDED_WIDTH) : '100%' }}
       className={cn(
         /* Full-height column on the left edge of the shell. It carries the
            right border that separates it from the header/toolbar/body stack, so
@@ -204,7 +204,7 @@ export const Sidebar = ({
             No divider above it and no text label: the chevron alone, which is what
             keeps a layout control quiet until it is looked for. Its name still
             says what it does, via `aria-label` and `title`. */}
-        <div
+        {onToggleMinimize && <div
           className={cn(
             'flex shrink-0 items-center p-1.5',
             isMinimized ? 'justify-center' : 'justify-end',
@@ -221,7 +221,7 @@ export const Sidebar = ({
           >
             {isMinimized ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
           </Button>
-        </div>
+        </div>}
       </div>
     </aside>
   );
