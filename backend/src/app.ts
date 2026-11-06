@@ -102,6 +102,8 @@ function resolveLandingDir(): string | null {
  *   the business logo. Those are public URLs on the Supabase Storage host (see
  *   `getPublicUrl` in `services/imageAssetService.ts`), not paths on this origin.
  *   The failure mode is quiet — the page renders and the images are simply blank.
+ *   The design upload preview also uses a local `blob:` URL, so that scheme is
+ *   allowed for images here rather than weakening any other resource directive.
  * - **`upgrade-insecure-requests`** is only ever meaningful over plain HTTP, which
  *   means local testing. In production Render terminates TLS, so there is nothing
  *   to upgrade, and leaving it on locally makes the browser rewrite asset URLs to
@@ -136,7 +138,7 @@ function contentSecurityPolicyDirectives() {
   const supabaseOrigin = env.SUPABASE_URL ? new URL(env.SUPABASE_URL).origin : null;
 
   return {
-    imgSrc: ["'self'", 'data:', ...(supabaseOrigin ? [supabaseOrigin] : [])],
+    imgSrc: ["'self'", 'data:', 'blob:', ...(supabaseOrigin ? [supabaseOrigin] : [])],
     upgradeInsecureRequests: env.NODE_ENV === 'production' ? [] : null,
   };
 }
