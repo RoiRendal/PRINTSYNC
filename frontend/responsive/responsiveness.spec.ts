@@ -57,6 +57,25 @@ for (const width of [320, 390, 768, 1023, 1024, 1440]) {
   });
 }
 
+for (const width of [320, 390]) {
+  test('dashboard intake date labels do not overlap at ' + width + 'px', async ({ page }) => {
+    await page.setViewportSize({ width, height: 860 });
+    await fixtureApi(page, 'admin');
+    await page.goto('/dashboard');
+    const labels = page.getByRole('application').last().locator('text').filter({ hasText: /^(Oct|Nov) \d+$/ });
+    await expect(labels.first()).toBeVisible();
+    const positions = await labels.evaluateAll(elements => elements.map(element => {
+      const box = element.getBoundingClientRect();
+      return { x: box.x, width: box.width, text: element.textContent };
+    }));
+    expect(positions.length).toBeGreaterThan(0);
+    for (let index = 1; index < positions.length; index++) {
+      expect(positions[index - 1].x + positions[index - 1].width).toBeLessThanOrEqual(positions[index].x + 1);
+    }
+    await fitsWidth(page);
+  });
+}
+
 test.describe('touch workflows', () => {
   test.use({ isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } });
 

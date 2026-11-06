@@ -224,12 +224,8 @@ export default function Dashboard() {
         />
       </div>
 
-      {/*
-        The intake chart gets a row of its own, below the two cards rather than
-        beside them. Fourteen day labels do not fit in a third of the page, and
-        recharts' answer to that is to thin them — which on a daily series reads as
-        missing days rather than a tighter axis. Full width, every day is labelled.
-      */}
+      {/* The full-width intake chart keeps its daily bars; Recharts thins date
+          labels as needed when the card is narrow. */}
       <OrderIntakeCard series={summary.intake14} />
     </div>
   );
