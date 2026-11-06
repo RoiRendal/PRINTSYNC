@@ -65,20 +65,9 @@ export function OrderIntakeCard({ series }: { series: Array<{ date: string; coun
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                 <CartesianGrid stroke="rgba(142,142,147,0.24)" strokeDasharray="4 4" vertical={false} />
-                {/*
-                  `interval={0}` forces every one of the 14 ticks. Left to itself
-                  recharts drops labels it thinks will collide, which is how the axis
-                  came to read "Oct 11" and then "Oct 14" — the three days between
-                  them were there, unlabelled, and a reader counting bars could not
-                  tell which was which.
-
-                  It only works because the card is now full width (see the page):
-                  at a third of the row, 14 labels cannot fit at any font size that
-                  is still readable. The two changes are one change.
-                */}
                 <XAxis
                   dataKey="label"
-                  interval={0}
+                  minTickGap={12}
                   axisLine={false}
                   tickLine={false}
                   tick={{ fontSize: 11, fill: colors.axis }}
