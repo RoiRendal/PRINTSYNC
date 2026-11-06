@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { RefreshCw, Trash2 } from '../../../shared/components/ui/icons';
 import { InlineAlert } from '../../../shared/components/feedback/InlineAlert';
 import { ErrorState } from '../../../shared/components/feedback/ErrorState';
 import { TableSkeleton } from '../../../shared/components/feedback/TableSkeleton';
 import {
   Button,
+  ButtonLink,
   Card,
   CardContent,
   CardHeader,
@@ -417,17 +417,13 @@ function recordLabel(record: InsightHistoryRecord): string {
 /**
  * The way back to the section this history belongs to.
  *
- * Plain text and no glyph — the same rule `BackToAnalyticsLink` follows. It
- * leads to the section rather than the index because that is where the reader
- * came from: the panel's "View History" button sits on the section screen.
+ * A secondary button-style link to the section rather than the index, because
+ * that is where the reader came from: "View History" sits on the section screen.
  */
 function BackLink({ to, label }: { to: string; label: string }) {
   return (
-    <Link
-      to={to}
-      className="inline-block rounded-md text-xs text-ink-gray-6 underline-offset-2 hover:text-ink-gray-8 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-surface-gray-10"
-    >
+    <ButtonLink to={to}>
       {label}
-    </Link>
+    </ButtonLink>
   );
 }
