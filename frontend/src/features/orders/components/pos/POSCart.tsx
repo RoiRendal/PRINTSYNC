@@ -249,11 +249,14 @@ export function POSCart({
             promise date is the exact defect the due date was added to fix, so its
             absence is worth saying out loud rather than hiding behind a click.
           */}
-          <button
+          <Button
             type="button"
+            variant="secondary"
+            fullWidth
             onClick={() => setIsOrderDetailsOpen(true)}
-            className="mt-1 flex w-full cursor-pointer items-center gap-3 text-left"
-            aria-label="Edit sale details"
+            className={hasCustomer ? 'mt-1 h-auto min-h-10 justify-between px-3 py-2 text-left' : 'mt-1'}
+            aria-label={hasCustomer ? 'Edit sale details' : posMode === 'custom' ? 'Add customer, notes and due date' : 'Add customer'}
+            aria-haspopup="dialog"
           >
             {hasCustomer ? (
               <>
@@ -268,11 +271,11 @@ export function POSCart({
                 <span className="shrink-0 text-sm font-regular text-surface-gray-10 dark:text-app-accent-soft">Edit</span>
               </>
             ) : (
-              <span className="min-w-0 flex-1 truncate text-sm font-regular text-surface-gray-10 dark:text-app-accent-soft">
+              <span className="min-w-0 truncate text-center text-sm font-regular text-surface-gray-10 dark:text-app-accent-soft">
                 {posMode === 'custom' ? 'Add customer, notes and due date' : 'Add customer'}
               </span>
             )}
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -308,13 +311,6 @@ export function POSCart({
           cart.map((item, idx) => (
             <div key={`${item.id}-${idx}`} className="rounded-[var(--radius-card)] border p-2.5">
               <div className="flex gap-3">
-                <div className="h-11 w-11 flex-shrink-0 overflow-hidden rounded-[0.75rem] bg-[var(--color-surface-base)] dark:bg-[var(--app-tint-gray)]">
-                  {item.designId ? (
-                    <img src={designs.find(d => d.id === item.designId)?.imageUrl} alt="Selected design" className="h-full w-full object-cover" />
-                  ) : item.imageUrl ? (
-                    <img src={item.imageUrl} alt={item.name} className="h-full w-full object-cover" />
-                  ) : null}
-                </div>
                 <div className="flex min-w-0 flex-1 flex-col">
                   <div className="flex items-start justify-between gap-2">
                     {/*
@@ -431,15 +427,17 @@ export function POSCart({
             guaranteed by the breakdown unfolding ITSELF when it first appears
             (`moneyWasLive` above) — a default, not a cage.
           */}
-          <button
+          <Button
             type="button"
+            variant="secondary"
+            fullWidth
             onClick={() => setIsBreakdownOpen((open) => !open)}
-            className="cursor-pointer text-sm font-regular text-ink-gray-6 hover:text-ink-gray-8"
+            aria-expanded={isBreakdownOpen}
           >
             {isBreakdownOpen ? 'Hide details' : 'Details'}
-          </button>
+          </Button>
           {isBreakdownOpen && (
-            <>
+            <div id="pos-breakdown" className="space-y-1.5">
               <div className="flex justify-between text-sm tabular-nums text-ink-gray-6"><span className="font-regular">Subtotal</span><span className="text-ink-gray-8">{currencySymbol}{subtotal.toFixed(2)}</span></div>
               {/*
                 Shown only when there is one, and read-only: a line discount is set
@@ -517,7 +515,7 @@ export function POSCart({
                 />
               </div>
               <div className="flex justify-between text-sm tabular-nums text-ink-gray-6"><span className="font-regular">VAT ({totals.vatRatePercent}%)</span><span className="text-ink-gray-8">{currencySymbol}{tax.toFixed(2)}</span></div>
-            </>
+            </div>
           )}
           {/*
             R25, applied to the till: a figure is never coloured. This Total used

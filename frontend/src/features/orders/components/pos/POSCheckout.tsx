@@ -174,15 +174,15 @@ export function POSCheckout({
     <SurfaceCard className="flex w-full min-w-0 shrink-0 flex-col overflow-hidden p-0 xl:h-full xl:shrink">
       <div className="shrink-0 border-b border-[var(--color-outline-gray-1)] p-4">
         <div className="flex items-center justify-between gap-3">
-          <button
+          <Button
             type="button"
+            variant="secondary"
             onClick={checkoutSuccess ? onNext : onBack}
             disabled={isSubmitting}
-            className="flex cursor-pointer items-center gap-1.5 text-sm font-regular text-ink-gray-6 hover:text-ink-gray-8 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <ChevronLeft className="h-3 w-3" aria-hidden="true" />
+            {(!checkoutSuccess || isEditing) && <ChevronLeft className="h-3 w-3" aria-hidden="true" />}
             {checkoutSuccess ? (isEditing ? 'Back to order' : 'Next sale') : 'Back to cart'}
-          </button>
+          </Button>
           <Badge variant="accent">{cart.length} items</Badge>
         </div>
       </div>

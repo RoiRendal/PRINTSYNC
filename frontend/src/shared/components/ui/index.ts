@@ -4,6 +4,7 @@ export { Badge } from './Badge';
 export type { BadgeProps, BadgeSize, BadgeVariant } from './Badge';
 export { Button } from './Button';
 export type { ButtonProps, ButtonSize, ButtonVariant } from './Button';
+export { ButtonLink } from './ButtonLink';
 export { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, SurfaceCard } from './Card';
 export type { CardPadding, CardProps, CardVariant } from './Card';
 export { Checkbox } from './Checkbox';

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { Badge, Button, Card, Skeleton } from '../../../shared/components/ui';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Badge, Button, ButtonLink, Card, Skeleton } from '../../../shared/components/ui';
 import { InlineAlert } from '../../../shared/components/feedback/InlineAlert';
 import { cn } from '../../../shared/lib/cn';
 import { useBusinessBranding } from '../../../app/providers/BusinessBrandingProvider';
@@ -287,15 +287,13 @@ export default function OrderDetailPage() {
 /**
  * The way back to the list this order was found on.
  *
- * Plain text and no glyph — the same rule the analytics history pages follow.
+ * A button-style link, keeping native navigation semantics while reading as an
+ * action users can press.
  */
 function BackLink({ to, label }: { to: string; label: string }) {
   return (
-    <Link
-      to={to}
-      className="inline-block rounded-md text-xs text-ink-gray-6 underline-offset-2 hover:text-ink-gray-8 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-surface-gray-10"
-    >
+    <ButtonLink to={to}>
       {label}
-    </Link>
+    </ButtonLink>
   );
 }
