@@ -944,6 +944,11 @@ html {
     overflow-y: auto;
     overscroll-behavior: contain;
   }
+
+  .app-date-picker {
+    max-height: calc(var(--app-viewport-height, 100dvh) - 1rem);
+    overscroll-behavior: contain;
+  }
 }
 
 @media screen and (width < 40rem) {
@@ -993,6 +998,14 @@ html {
     display: none;
   }
 
+  .record-table-container > table > thead:not(:has(.record-selection input)) {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+
   .record-table-container > table > thead th:not(.record-selection, [colspan]) {
     position: absolute;
     inline-size: 1px;
@@ -1027,8 +1040,12 @@ html {
   }
 
   .record-table-container .record-primary {
-    order: -1;
+    order: -2;
     font-weight: 600;
+  }
+
+  .record-table-container .record-summary {
+    order: -1;
   }
 
   .record-table-container tr:has(.record-selection input) .record-primary {
@@ -1078,6 +1095,10 @@ html {
   :is(.app-shell, .app-dialog-overlay) :is(button, summary) {
     min-width: 2.75rem;
   }
+  .app-dialog-overlay .app-date-picker :is(button, summary) {
+    min-width: 0;
+    min-height: 2rem;
+  }
   :is(.app-shell, .app-dialog-overlay) :is(input, select, textarea) {
     font-size: 1rem;
   }
@@ -1091,6 +1112,15 @@ html {
   .table-select-target {
     width: 2.75rem;
     height: 2.75rem;
+  }
+  :is(.app-shell, .app-dialog-overlay) .app-number-field {
+    min-width: min(100%, 10.5rem);
+  }
+  :is(.app-shell, .app-dialog-overlay) .app-number-field[data-arrow-side="left"] input {
+    padding-inline-start: 5.875rem;
+  }
+  :is(.app-shell, .app-dialog-overlay) .app-number-field[data-arrow-side="right"] input {
+    padding-inline-end: 5.875rem;
   }
   .orders-workspace tbody td { padding-block: 0.75rem; }
 }

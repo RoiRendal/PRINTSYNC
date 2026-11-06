@@ -118,7 +118,7 @@ export const NumberField = forwardRef<HTMLInputElement, NumberFieldProps>(
     const arrowPaddingClass = arrowSide === 'left' ? 'pl-[54px]' : 'pr-[54px]';
 
     return (
-      <div className={cn('relative', className)}>
+      <div className={cn('app-number-field relative', className)} data-arrow-side={arrowSide}>
         <Input
           ref={ref}
           type="number"

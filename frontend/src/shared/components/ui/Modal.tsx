@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, createContext, useContext } from 'react';
+import React, { useEffect, useRef, useState, createContext, useContext } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from './icons';
 import { cn } from '../../lib/cn';
@@ -75,6 +75,8 @@ const openDialogs: { panel: HTMLElement; depth: number }[] = [];
 const inertLocks = new Map<HTMLElement, { count: number; original: boolean }>();
 let originalOverflow = '';
 const DialogDepth = createContext(0);
+const DialogPopupRoot = createContext<HTMLDivElement | null>(null);
+export const useDialogPopupRoot = () => useContext(DialogPopupRoot);
 const topDialog = () => openDialogs.reduce<{ panel: HTMLElement; depth: number } | undefined>((top, item) => !top || item.depth >= top.depth ? item : top, undefined)?.panel;
 
 export const Modal: React.FC<ModalProps> = ({
@@ -89,12 +91,14 @@ export const Modal: React.FC<ModalProps> = ({
 }) => {
   const isDrawer = placement === 'start';
   const depth = useContext(DialogDepth);
+  const [popupRoot, setPopupRoot] = useState<HTMLDivElement | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   useEffect(() => {
     if (!isOpen || !panelRef.current) return;
     const panel = panelRef.current;
+    const overlay = panel.parentElement!;
     const previous = document.activeElement as HTMLElement | null;
     if (!openDialogs.length) originalOverflow = document.body.style.overflow;
     openDialogs.push({ panel, depth });
@@ -111,11 +115,14 @@ export const Modal: React.FC<ModalProps> = ({
     )).filter(el => el.tabIndex >= 0 && !el.closest('[hidden], [inert], [aria-hidden="true"]') && el.getClientRects().length > 0);
     const focusFirst = () => (panel.querySelector<HTMLElement>('[data-autofocus]') ?? focusable()[0] ?? panel).focus();
     if (topDialog() === panel) focusFirst();
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (topDialog() !== panel) return;
+    const handleEscape = (event: KeyboardEvent) => {
+      if (topDialog() !== panel || event.defaultPrevented) return;
       if (event.key === 'Escape' && dismissible) {
         event.preventDefault(); event.stopImmediatePropagation(); closeRef.current();
       }
+    };
+    const containTab = (event: KeyboardEvent) => {
+      if (topDialog() !== panel) return;
       if (event.key === 'Tab') {
         const items = focusable();
         const first = items[0] ?? panel;
@@ -128,12 +135,14 @@ export const Modal: React.FC<ModalProps> = ({
       }
     };
     const containFocus = (event: FocusEvent) => {
-      if (topDialog() === panel && !panel.contains(event.target as Node)) focusFirst();
+      if (topDialog() === panel && !overlay.contains(event.target as Node)) focusFirst();
     };
-    document.addEventListener('keydown', handleKeyDown, true);
+    document.addEventListener('keydown', handleEscape);
+    document.addEventListener('keydown', containTab, true);
     document.addEventListener('focusin', containFocus);
     return () => {
-      document.removeEventListener('keydown', handleKeyDown, true);
+      document.removeEventListener('keydown', handleEscape);
+      document.removeEventListener('keydown', containTab, true);
       document.removeEventListener('focusin', containFocus);
       openDialogs.splice(openDialogs.findIndex(item => item.panel === panel), 1);
       if (!openDialogs.length) document.body.style.overflow = originalOverflow;
@@ -145,17 +154,20 @@ export const Modal: React.FC<ModalProps> = ({
     };
   }, [isOpen, depth, dismissible]);
 
-  return <DialogDepth.Provider value={depth + 1}>{createPortal(
+  return <DialogDepth.Provider value={depth + 1}><DialogPopupRoot.Provider value={popupRoot}>{createPortal(
     <>
       {isOpen && (
         <div
+          ref={setPopupRoot}
           className={cn(
             'app-dialog-overlay animate-scrim-in fixed inset-x-0 top-0 z-[1000] flex bg-[var(--app-scrim-modal)]',
             isDrawer ? 'items-stretch justify-start' : 'items-center justify-center',
           )}
           style={{ zIndex: 1000 + depth * 10 }}
           onClick={dismissible ? onClose : undefined}
-          role="presentation"
+          role="dialog"
+          aria-modal="true"
+          aria-label={title}
         >
           <div
             className={cn(
@@ -166,9 +178,6 @@ export const Modal: React.FC<ModalProps> = ({
             onClick={(e) => e.stopPropagation()}
             ref={panelRef}
             tabIndex={-1}
-            role="dialog"
-            aria-modal="true"
-            aria-label={title}
           >
             {/* `items-start` is ERPNext's own `align-items: flex-start`: the 29px
                 button is shorter than the 32px title line box, so it sits high
@@ -211,5 +220,5 @@ export const Modal: React.FC<ModalProps> = ({
       )}
     </>,
     document.body,
-  )}</DialogDepth.Provider>;
+  )}</DialogPopupRoot.Provider></DialogDepth.Provider>;
 };

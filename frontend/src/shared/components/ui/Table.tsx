@@ -1,5 +1,5 @@
 import { forwardRef } from 'react';
-import type { HTMLAttributes, TableHTMLAttributes, TdHTMLAttributes, ThHTMLAttributes } from 'react';
+import type { ButtonHTMLAttributes, HTMLAttributes, TableHTMLAttributes, TdHTMLAttributes, ThHTMLAttributes } from 'react';
 import { cn } from '../../lib/cn';
 
 /**
@@ -119,6 +119,21 @@ export const TableCell = forwardRef<HTMLTableCellElement, TdHTMLAttributes<HTMLT
 ));
 
 TableCell.displayName = 'TableCell';
+
+export function TableRecordButton({ className, onClick, ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button
+      type="button"
+      className={cn('record-action', className)}
+      onClick={event => {
+        event.stopPropagation();
+        event.currentTarget.focus({ preventScroll: true });
+        onClick?.(event);
+      }}
+      {...props}
+    />
+  );
+}
 
 /**
  * The tooltip for a clipped cell: the column's own label, then the FULL value.

@@ -3,6 +3,7 @@ import type { KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '../../lib/cn';
 import { ChevronLeft, ChevronRight } from './icons';
+import { useDialogPopupRoot } from './Modal';
 
 /*
   A date field with PrintSync's own calendar, replacing the browser's
@@ -177,6 +178,7 @@ export function DateField({
 
   const inputRef = useRef<HTMLInputElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const dialogPopupRoot = useDialogPopupRoot();
 
   const today = useMemo(() => startOfDay(new Date()), []);
   const minDate = useMemo(() => (min ? parseISO(min) : null), [min]);
@@ -264,6 +266,9 @@ export function DateField({
       const rect = field.getBoundingClientRect();
       const width = panel.offsetWidth;
       const height = panel.offsetHeight;
+      const viewport = window.visualViewport;
+      const topInset = (viewport?.offsetTop ?? 0) + VIEWPORT_INSET;
+      const bottomInset = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight) - VIEWPORT_INSET;
 
       let left = rect.left;
       if (left + width > window.innerWidth - VIEWPORT_INSET) {
@@ -273,8 +278,8 @@ export function DateField({
 
       // Flip above the field when a full-height panel will not fit below it.
       let top = rect.bottom + PANEL_GAP;
-      if (top + height > window.innerHeight - VIEWPORT_INSET) {
-        top = Math.max(VIEWPORT_INSET, rect.top - height - PANEL_GAP);
+      if (top + height > bottomInset) {
+        top = Math.max(topInset, Math.min(rect.top - height - PANEL_GAP, bottomInset - height));
       }
 
       setPlacement({ top, left });
@@ -283,14 +288,18 @@ export function DateField({
     place();
     window.addEventListener('scroll', place, true);
     window.addEventListener('resize', place);
+    window.visualViewport?.addEventListener('resize', place);
+    window.visualViewport?.addEventListener('scroll', place);
     return () => {
       window.removeEventListener('scroll', place, true);
       window.removeEventListener('resize', place);
+      window.visualViewport?.removeEventListener('resize', place);
+      window.visualViewport?.removeEventListener('scroll', place);
     };
     // `view` is a dependency because the panel changes height between the days
     // grid and the shorter month/year grids, so it has to be re-placed or it
     // overhangs the bottom of the screen it was measured against.
-  }, [isOpen, view]);
+  }, [isOpen, view, dialogPopupRoot]);
 
   /** Keep DOM focus on the cursor's cell as the user arrows around the grid. */
   useEffect(() => {
@@ -512,7 +521,7 @@ export function DateField({
             role="dialog"
             aria-label={ariaLabel ? `${ariaLabel} calendar` : 'Calendar'}
             onKeyDown={onGridKeyDown}
-            className="animate-menu-in fixed z-[9999] w-[248px] overflow-hidden rounded-[var(--radius-card)] border border-[var(--color-outline-gray-1)] bg-[var(--color-surface-elevation-1)] p-1 shadow-elevation-2xl"
+            className="app-date-picker animate-menu-in fixed z-[9999] w-[248px] max-w-[calc(100vw-1rem)] overflow-y-auto rounded-[var(--radius-card)] border border-[var(--color-outline-gray-1)] bg-[var(--color-surface-elevation-1)] p-1 shadow-elevation-2xl"
             style={{
               top: placement ? `${placement.top}px` : 0,
               left: placement ? `${placement.left}px` : 0,
@@ -698,7 +707,7 @@ export function DateField({
             </div>
           </div>
         ) : null,
-        document.body,
+        dialogPopupRoot ?? document.body,
       )}
     </>
   );

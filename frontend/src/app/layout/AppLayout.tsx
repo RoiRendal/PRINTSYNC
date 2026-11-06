@@ -201,9 +201,13 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
     };
   }, [isProfileOpen, isNotificationsOpen]);
 
-  const toggleCollapse = () => {
+  const toggleCollapse = (event: React.MouseEvent<HTMLButtonElement>) => {
     if (isDesktop) setIsCollapsed(value => !value);
-    else setIsDrawerOpen(value => !value);
+    else {
+      // WebKit does not focus a button on click. The dialog restores this trigger.
+      event.currentTarget.focus({ preventScroll: true });
+      setIsDrawerOpen(value => !value);
+    }
   };
   const sidebarLabel = isDesktop ? (isCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar') : 'Open navigation';
 
@@ -280,7 +284,7 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
                 name, not lost among the buttons to its right. It is the one
                 item here that is information rather than a control, so it
                 takes the ordinary text colour and no hover treatment. */}
-            <HeaderClock />
+            <div className="hidden sm:block"><HeaderClock /></div>
             {/*
               The native `title` is the only hover text here, deliberately.
               This button used to carry both it and a `Tooltip` wrapper, so
@@ -290,7 +294,7 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
               the action out in full, so the wrapper was the one to drop.
             */}
             <details className="relative">
-              <summary aria-label={`Theme: ${theme}`} className="flex cursor-pointer list-none items-center gap-1 rounded px-1 py-1 text-sm text-ink-gray-8 focus-visible:outline focus-visible:outline-2">
+              <summary aria-label={`Theme: ${theme}`} className="flex cursor-pointer list-none items-center justify-center gap-1 rounded px-1 py-1 text-sm text-ink-gray-8 focus-visible:outline focus-visible:outline-2">
                 <ThemeIcon theme={theme} isDark={isDark} /><span className="hidden sm:inline">Theme</span>
               </summary>
               <div className="absolute right-0 z-50 mt-2 min-w-32 rounded-[var(--radius-card)] border bg-surface-elevation-1 p-1 shadow-elevation-sm">
@@ -371,6 +375,7 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
                   onClick={(e) => e.stopPropagation()}
                 >
                     <div className="border-b px-4 py-3">
+                      <div className="mb-2 sm:hidden"><HeaderClock /></div>
                       <p className="text-sm font-regular leading-tight text-ink-gray-8">
                         {currentUser?.name ?? 'Admin'}
                       </p>
