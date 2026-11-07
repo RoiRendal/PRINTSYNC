@@ -349,6 +349,9 @@ export default function Settings() {
                   value={vatDraft}
                   onChange={(raw) => setVatDraft(raw)}
                 />
+                <p className="text-xs leading-relaxed text-ink-gray-6">
+                  New POS carts start with this rate. Staff can adjust the rate for an individual cart.
+                </p>
               </div>
               <label className="block space-y-1.5" htmlFor="currency-symbol">
                 <Label as="span">Currency Symbol</Label>
@@ -366,6 +369,9 @@ export default function Settings() {
                   <option value="A$">A$ (Australian Dollar)</option>
                   <option value="C$">C$ (Canadian Dollar)</option>
                 </Select>
+                <span className="block text-xs leading-relaxed text-ink-gray-6">
+                  Shown beside prices and totals across the app; it does not convert amounts.
+                </span>
               </label>
               <div className="flex flex-wrap gap-2">
                 <Button type="button" onClick={handleSaveDefaults}>Save defaults</Button>

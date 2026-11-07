@@ -700,6 +700,20 @@ for (const width of [320, 390, 768, 1023, 1024, 1280]) {
   });
 }
 
+test.describe('settings context', () => {
+  test('explains VAT and currency defaults on phone and desktop', async ({ page }) => {
+    await fixtureApi(page, 'admin');
+
+    for (const width of [320, 390, 1280]) {
+      await page.setViewportSize({ width, height: 850 });
+      await page.goto('/settings');
+      await expect(page.getByText('New POS carts start with this rate. Staff can adjust the rate for an individual cart.')).toBeVisible();
+      await expect(page.getByText('Shown beside prices and totals across the app; it does not convert amounts.')).toBeVisible();
+      await fitsWidth(page);
+    }
+  });
+});
+
 for (const width of [320, 390]) {
   test('Orders toolbar keeps its controls touch-sized at ' + width + 'px', async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
