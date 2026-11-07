@@ -284,7 +284,13 @@ test('minimized navigation exposes link labels on keyboard focus', async ({ page
   await expect(page).toHaveURL(/\/settings$/);
 });
 
-test('admin routes retain their page identity and fit across phone, tablet, and desktop widths', async ({ page }) => {
+for (const [group, widths] of [
+  ['phone', [320, 390]],
+  ['tablet', [768, 1024]],
+  ['desktop', [1280, 1440]],
+] as const) {
+test('admin routes retain page identity and fit at ' + group + ' widths', async ({ page }) => {
+  test.setTimeout(60_000);
   const routes = [
     { path: '/dashboard', title: 'Dashboard' },
     { path: '/orders', title: 'Orders' },
@@ -311,7 +317,7 @@ test('admin routes retain their page identity and fit across phone, tablet, and 
   page.on('pageerror', (error) => runtimeErrors.push(error.message));
   await fixtureApi(page, 'admin', 'with-rows');
 
-  for (const width of [320, 768, 1280]) {
+  for (const width of widths) {
     await page.setViewportSize({ width, height: 860 });
     for (const route of routes) {
       await page.goto(route.path);
@@ -321,6 +327,7 @@ test('admin routes retain their page identity and fit across phone, tablet, and 
   }
   expect(runtimeErrors).toEqual([]);
 });
+}
 
 test.describe('branch context routing', () => {
   test('shows last-loaded warnings after list refresh failures across modules', async ({ page }) => {

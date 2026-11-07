@@ -107,7 +107,7 @@ Avoid merely shrinking desktop layouts. Keep long identifiers, names, labels, an
 
 **Insight detail dialog progress (November 7, 2026):** Corrected the malformed `maxWidth="640px"` class to `max-w-[640px]`. Focused synthetic browser checks verify the dialog is responsive at 390px and capped near 640px on desktop. All 34 responsive checks, `npm run check:full`, and Impeccable detection pass.
 
-**Admin route scan progress (November 7, 2026):** Added synthetic Chromium coverage for 20 administrative routes and view variants at 320px, 768px, and 1280px. Each route must expose its expected page title, avoid page-level horizontal overflow, and produce no uncaught page errors. All 35 responsive checks pass. Login/welcome, staff workflows, and specific modal interactions remain covered by separate focused checks.
+**Admin route scan progress (November 7, 2026):** Added synthetic Chromium coverage for 20 administrative routes and view variants at 320px, 390px, 768px, 1024px, 1280px, and 1440px. Each route must expose its expected page title, avoid page-level horizontal overflow, and produce no uncaught page errors. Scans run as separate phone, tablet, and desktop tests to keep per-test execution within its timeout. Login/welcome, staff workflows, and specific modal interactions remain covered by separate focused checks.
 
 **Dashboard action hierarchy progress (November 7, 2026):** Dashboard refresh now pairs its existing icon with a visible “Refresh” label, visually separating the action from the date and last-updated context. The existing accessible name and refresh callback remain unchanged. The 35-check responsive suite and `npm run check:full` pass; Impeccable detection reports no findings for the changed component. Device-level and live-data visual checks remain part of the broader review.
 
@@ -134,6 +134,7 @@ Avoid merely shrinking desktop layouts. Keep long identifiers, names, labels, an
 
 - [ ] Review all routed surfaces at phone, tablet, compact desktop, and standard desktop widths using synthetic data where possible.
 - [x] Scan all main admin routes and their primary view variants for correct page identity, page-level overflow, and runtime exceptions at 320px, 768px, and 1280px.
+- [x] Extend the admin route scan through 390px, the 1024px navigation transition, and 1440px desktop.
 - [ ] Check page-level horizontal overflow, text wrapping, touch targets, focus order, and keyboard operation.
 - [ ] Extend the existing responsive suite for material gaps and run the relevant checks.
 - [x] Add Audit Log responsive checks at 320, 390, 768, 1023, 1024, and 1280px for filter access, filtering behavior, and horizontal overflow.

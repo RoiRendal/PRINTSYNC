@@ -7,7 +7,7 @@ Run the suite from the repository root with `npm --prefix frontend run test:resp
 For a local WebKit run, install `webkit` the same way and append `-- --browser=webkit`.
 CI runs the Chromium suite in the frontend job.
 
-The 37 checks use two loopback servers for the production build and the static
+The 39 checks use two loopback servers for the production build and the static
 welcome page. The browser supplies synthetic admin, staff, and signed-out
 sessions, intercepts API requests, and blocks traffic outside the test origins.
 No backend credentials or database are required.
@@ -33,7 +33,7 @@ No backend credentials or database are required.
 | 6 | Audit Log action and record filters remain named, usable, and free of page overflow at 320, 390, 768, 1023, 1024, and 1280px. |
 | 1 | Add Stock focuses its required Material Name field, dismisses by Escape, and restores focus to the trigger. |
 | 2 | Generated insight detail dialog stays within 640px on phone and desktop, and has no page overflow. |
-| 1 | Twenty admin routes and view variants preserve the expected title, avoid page overflow, and raise no runtime exceptions at 320, 768, and 1280px. |
+| 3 | The same twenty admin routes and view variants preserve title, overflow, and runtime-error expectations at 320/390px, 768/1024px, and 1280/1440px, split into phone/tablet/desktop runs. |
 | 1 | Customer create failure at phone width announces the server error and preserves entered values in the open dialog. |
 | 1 | Calendar due-date refusal at phone width announces the error and allows a corrected retry from the same dialog. |
 
@@ -81,6 +81,9 @@ No backend credentials or database are required.
 - On November 7, 2026, the focused calendar move-refusal check passed at 390px.
   A synthetic 409 response leaves the dialog and selected date available; a
   corrected retry then succeeds. No real API write was made.
+- On November 7, 2026, all three expanded admin route scans passed. Twenty
+  routes and variants were checked at six widths (320, 390, 768, 1024, 1280,
+  and 1440px) for page identity, page overflow, and uncaught runtime errors.
 
 - On November 7, 2026, all 19 Chromium responsive checks passed after adding
   synthetic branch-context routing coverage. `npm run check:full` also passed;
