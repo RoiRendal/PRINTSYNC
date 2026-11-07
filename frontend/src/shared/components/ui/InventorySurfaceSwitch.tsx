@@ -44,12 +44,8 @@ export function InventorySurfaceSwitch({
       // `useUrlFilter` deletes on its clear value, so passing the default back
       // is what clears the param — passing '' would store `?surface=`.
       onChange={onChange}
-      /*
-        `self-start` keeps the track at its own width. The toolbar header is a
-        column, whose default `align-items: stretch` would otherwise pull the
-        track across the whole card with the pills bunched at one end.
-      */
-      className="self-start"
+      fill
+      className="w-full"
       options={[
         { value: 'inventory', label: 'Stocks' },
         { value: 'designs', label: 'Designs' },

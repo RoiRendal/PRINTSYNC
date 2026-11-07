@@ -272,21 +272,20 @@ export function POSCart({
             variant="secondary"
             fullWidth
             onClick={() => setIsOrderDetailsOpen(true)}
-            className={hasCustomer ? 'mt-1 h-auto min-h-10 justify-between px-3 py-2 text-left' : 'mt-1'}
+            className={hasCustomer ? 'mt-1 h-auto min-h-10 justify-center px-3 py-2 text-center' : 'mt-1'}
             aria-label={hasCustomer ? 'Edit sale details' : posMode === 'custom' ? 'Add customer, notes and due date' : 'Add customer'}
             aria-haspopup="dialog"
           >
             {hasCustomer ? (
               <>
-                <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink-gray-8">
+                <span className="min-w-0 truncate text-sm font-medium text-ink-gray-8">
                   {customerName}
                 </span>
                 {posMode === 'custom' && (
                   <span className="shrink-0 text-sm font-regular tabular-nums text-ink-gray-6">
-                    {dueDate ? `Due ${dueDate}` : 'No due date'}
+                    ({dueDate ? `Due ${dueDate}` : 'No due date'})
                   </span>
                 )}
-                <span className="shrink-0 text-sm font-regular text-surface-gray-10 dark:text-app-accent-soft">Edit</span>
               </>
             ) : (
               <span className="min-w-0 truncate text-center text-sm font-regular text-surface-gray-10 dark:text-app-accent-soft">
