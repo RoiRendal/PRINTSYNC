@@ -14,10 +14,11 @@ export function POSDesignSelectorModal({ isOpen, designs, onSelect, onClose }: P
     <Modal isOpen={isOpen} onClose={onClose} title="Select Design Template" maxWidth="max-w-4xl">
       <div className="space-y-4">
         <div className="grid max-h-[60vh] grid-cols-2 gap-3 overflow-y-auto pr-2 scrollbar-hide md:grid-cols-4 lg:grid-cols-5">
-          {designs.map(design => (
+          {designs.map((design, index) => (
             <button
               key={design.id}
               type="button"
+              data-autofocus={index === 0 || undefined}
               onClick={() => onSelect(design.id)}
               className="overflow-hidden rounded-[var(--radius-card)] border text-left hover:border-[var(--color-outline-gray-5)]"
             >

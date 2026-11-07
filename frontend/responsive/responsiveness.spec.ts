@@ -406,6 +406,32 @@ test.describe('touch workflows', () => {
     }
   });
 
+  test('POS design selector focuses the first template and restores the cart trigger', async ({ page }) => {
+    await fixtureApi(page, 'staff', 'with-rows');
+    await page.setViewportSize({ width: 320, height: 850 });
+    await page.goto('/pos');
+    await page.getByRole('radio', { name: 'Custom' }).click();
+    await page.getByRole('button', { name: new RegExp(item.name) }).click();
+    await page.getByRole('button', { name: /Review basket/ }).click();
+
+    for (const width of [320, 768, 1280]) {
+      await page.setViewportSize({ width, height: 850 });
+      const trigger = page.getByRole('button', { name: 'Select design', exact: true });
+      await trigger.click();
+      const dialog = page.getByRole('dialog', { name: 'Select Design Template' });
+      const firstTemplate = dialog.getByRole('button', { name: new RegExp(design.name) });
+      await expect(firstTemplate).toBeFocused();
+      const bounds = await dialog.locator('.surface-modal').boundingBox();
+      expect(bounds).not.toBeNull();
+      expect(bounds!.x).toBeGreaterThanOrEqual(0);
+      expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width);
+      await fitsWidth(page);
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+      await expect(trigger).toBeFocused();
+    }
+  });
+
   test('short landscape keeps both the edit form and its actions reachable', async ({ page }) => {
     await page.setViewportSize({ width: 844, height: 390 });
     await fixtureApi(page, 'admin');
