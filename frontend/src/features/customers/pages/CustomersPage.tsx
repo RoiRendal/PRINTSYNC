@@ -391,8 +391,9 @@ export default function CustomersPage() {
             </CardContent>
           </Card>
 
-      <Modal isOpen={isModalOpen} onClose={closeModal} title={editingId ? 'Edit Customer' : 'Add Customer'} maxWidth="max-w-lg">
+      <Modal isOpen={isModalOpen} onClose={closeModal} title={editingId ? 'Edit Customer' : 'Add Customer'} maxWidth="max-w-lg" dismissible={!isSaving}>
         <form onSubmit={submitForm} className="space-y-4">
+          {isSaving && <p role="status" className="text-sm text-ink-gray-6">Saving customer…</p>}
           {actionError && <InlineAlert message={actionError} onDismiss={() => setActionError(null)} />}
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             <label className="block space-y-1.5"><Label as="span" required>Full name</Label><Input className="max-sm:h-11" required value={form.name} onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))} placeholder="Full name" /></label>

@@ -943,8 +943,10 @@ test('empty list messages distinguish no data from no search matches', async ({ 
 test('customer save failure is announced and preserves the entered form values', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await fixtureApi(page, 'admin');
+  let resumeSave!: () => void;
   await page.route('**/api/v1/customers', async route => {
     if (route.request().method() === 'POST') {
+      await new Promise<void>(resolve => { resumeSave = resolve; });
       return route.fulfill({ status: 409, json: { error: { message: 'A customer with this phone number already exists.' } } });
     }
     return route.fallback();
@@ -954,12 +956,24 @@ test('customer save failure is announced and preserves the entered form values',
   const dialog = page.getByRole('dialog', { name: 'Add Customer' });
   await dialog.getByRole('textbox', { name: 'Full name' }).fill('Duplicate phone test');
   await dialog.getByRole('textbox', { name: 'Phone number' }).fill('09123456789');
-  await dialog.getByRole('button', { name: 'Add Customer' }).click();
+  const addButton = dialog.getByRole('button', { name: 'Add Customer' });
+  await Promise.all([
+    page.waitForRequest(request => request.url().endsWith('/api/v1/customers') && request.method() === 'POST'),
+    addButton.click(),
+  ]);
+  await expect(dialog.getByRole('status')).toHaveText('Saving customer…');
+  await expect(dialog.getByRole('button', { name: 'Close modal' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('textbox', { name: 'Full name' })).toHaveValue('Duplicate phone test');
+  resumeSave();
   const alert = dialog.getByRole('alert');
   await expect(alert).toContainText('A customer with this phone number already exists.');
   await expect(dialog.getByRole('textbox', { name: 'Full name' })).toHaveValue('Duplicate phone test');
   await expect(dialog.getByRole('textbox', { name: 'Phone number' })).toHaveValue('09123456789');
   await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
 });
 
 test('calendar move refusal stays announced and allows a corrected retry', async ({ page }) => {

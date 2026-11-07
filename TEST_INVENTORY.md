@@ -35,7 +35,7 @@ No backend credentials or database are required.
 | 2 | Add Stock focuses its required Material Name field, labels and sizes the image chooser, fits the preview to phone widths, keeps submit reachable, dismisses by Escape, and restores focus to the trigger at 320px and 390px. |
 | 2 | Generated insight detail dialog stays within 640px on phone and desktop, and has no page overflow. |
 | 3 | The same twenty admin routes and view variants preserve title, overflow, and runtime-error expectations at 320/390px, 768/1024px, and 1280/1440px, split into phone/tablet/desktop runs. |
-| 1 | Customer create failure at phone width announces the server error and preserves entered values in the open dialog. |
+| 1 | Customer create save remains open during the pending request, rejects Escape dismissal, announces saving and refusal states, and preserves entered values. |
 | 1 | Calendar due-date confirmation starts on Cancel, Escape returns to its originating day cell, and a refused move stays announced and allows a corrected retry. |
 | 2 | Mobile calendar day buttons meet 44px targets and populated/empty day dialogs fit and show the expected content at 320px and 390px. |
 | 1 | POS payment refusal at phone width preserves the basket and retries the identical item payload with the same idempotency key before success. |
@@ -170,4 +170,4 @@ No backend credentials or database are required.
 - On November 7, 2026, all 56 Chromium responsive checks passed after correcting order phase progression to use the shared lifecycle and adding work-phase confirmation focus coverage. `npm run check:full` passed; Impeccable returned no findings for the changed phase components. The browser suite used synthetic API responses and made no real writes.
 
 - On November 7, 2026, the focused order phase browser check passed after verifying 44px navigation targets at 320px and 390px, desktop sizing at 1280px, correct adjacent phases, and dialog focus return.
-pm run check:full passed; Impeccable returned no findings for the phase control.
+- On November 7, 2026, the focused Customer save-failure check passed with a deferred synthetic refusal, verifying pending-save feedback, blocked Escape dismissal, an announced API error, and retained form values. No backend write was made.
