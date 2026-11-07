@@ -11,10 +11,10 @@ import { EmptyState } from '../../../shared/components/feedback/EmptyState';
 import { ErrorState } from '../../../shared/components/feedback/ErrorState';
 import { InlineAlert } from '../../../shared/components/feedback/InlineAlert';
 import { TableSkeleton } from '../../../shared/components/feedback/TableSkeleton';
-import { useUrlFilter } from '../../../shared/hooks/useUrlFilter';
+import { usePersistentView } from '../../../shared/hooks/usePersistentView';
 import { useRefocusOnChange } from '../../../shared/hooks/useRefocusOnChange';
 import { useRowSelection } from '../../../shared/hooks/useRowSelection';
-import { Button, Card, CardContent, CardHeader, Checkbox, DeleteConfirmModal, ImageGrid, ImageGridCard, Input, InventorySurfaceSwitch, Label, Modal, Pagination, SearchInput, Skeleton, StatusLabel, SurfaceCard, ViewSelect, parseViewShape, Select } from '../../../shared/components/ui';
+import { Button, Card, CardContent, CardHeader, Checkbox, DeleteConfirmModal, ImageGrid, ImageGridCard, Input, InventorySurfaceSwitch, Label, Modal, Pagination, SearchInput, Skeleton, StatusLabel, SurfaceCard, ViewSelect, Select } from '../../../shared/components/ui';
 import type { InventorySurface, ViewShape } from '../../../shared/components/ui';
 import { DesignTable } from './DesignTable';
 import { MONTH_NAMES, monthFromSelectValue, monthLabel } from '../../../shared/lib/months';
@@ -168,8 +168,7 @@ export function DesignRepository({
    */
   // The clear value IS the default (see the stock surface): choosing the grid
   // removes the param rather than storing `?designView=image`.
-  const [designViewParam, setDesignViewParam] = useUrlFilter('designView', DEFAULT_DESIGN_VIEW);
-  const designView = parseViewShape(designViewParam, DEFAULT_DESIGN_VIEW);
+  const [designView, setDesignViewParam] = usePersistentView('designView', 'designs', DEFAULT_DESIGN_VIEW, ['list', 'image'] as const);
 
   // Switching shape rebuilds the header that holds the picker, so focus is put
   // back on the rebuilt one. Same reason as the stock surface.

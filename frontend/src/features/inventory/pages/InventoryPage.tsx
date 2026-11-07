@@ -11,9 +11,10 @@ import { useFilteredInventory } from '../hooks/useFilteredInventory';
 import { useAuthStore } from '../../../app/stores/useAuthStore';
 import { useInventory } from '../../../app/stores/useInventoryStore';
 import { useUrlFilter } from '../../../shared/hooks/useUrlFilter';
+import { usePersistentView } from '../../../shared/hooks/usePersistentView';
 import { useRefocusOnChange } from '../../../shared/hooks/useRefocusOnChange';
 import { useRowSelection } from '../../../shared/hooks/useRowSelection';
-import { DeleteConfirmModal, Modal, Pagination, parseViewShape } from '../../../shared/components/ui';
+import { DeleteConfirmModal, Modal, Pagination } from '../../../shared/components/ui';
 import type { ViewShape } from '../../../shared/components/ui';
 import { ApiError } from '../../../shared/api/errors';
 import type { CreateInventoryItem, InventoryItem } from '../types';
@@ -64,8 +65,7 @@ export default function Inventory() {
   // The clear value IS the default, so choosing the default removes the param
   // rather than storing `?stockView=list`. `useUrlFilter` deletes on its clear
   // value, so the two must be the same string or the URL collects noise.
-  const [stockViewParam, setStockViewParam] = useUrlFilter('stockView', DEFAULT_STOCK_VIEW);
-  const stockView = parseViewShape(stockViewParam, DEFAULT_STOCK_VIEW);
+  const [stockView, setStockViewParam] = usePersistentView('stockView', 'stock', DEFAULT_STOCK_VIEW, ['list', 'image'] as const);
 
   // Switching shape unmounts the toolbar that held the picker, so focus is
   // restored to the rebuilt one. See the hook for why it cannot live in the

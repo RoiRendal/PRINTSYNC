@@ -23,9 +23,9 @@ import { useOrders } from '../../../app/stores/useOrderStore';
 import { useCatalog } from '../../../app/stores/useCatalogStore';
 import { emitDataChange } from '../../../shared/store/dataEvents';
 import { ErrorState } from '../../../shared/components/feedback/ErrorState';
-import { Button, Modal, parseViewShape } from '../../../shared/components/ui';
+import { Button, Modal } from '../../../shared/components/ui';
 import type { ViewShape } from '../../../shared/components/ui';
-import { useUrlFilter } from '../../../shared/hooks/useUrlFilter';
+import { usePersistentView } from '../../../shared/hooks/usePersistentView';
 
 /**
  * Which shape the till's catalogue is drawn in.
@@ -115,8 +115,7 @@ export default function POS() {
    * do. An unrecognised value falls back to the tiles rather than an empty
    * screen: a stale bookmark must still show the shelf.
    */
-  const [catalogViewParam, setCatalogViewParam] = useUrlFilter('view', DEFAULT_CATALOG_VIEW);
-  const catalogView = parseViewShape(catalogViewParam, DEFAULT_CATALOG_VIEW);
+  const [catalogView, setCatalogViewParam] = usePersistentView('view', 'pos-catalog', DEFAULT_CATALOG_VIEW, ['list', 'image'] as const);
   const [posMode, setPosMode] = useState<PosMode>(() => basket.editingOrderId || basket.cart.some(item => item.isCustom) ? 'custom' : 'retail');
   const [pendingConfirmation, setPendingConfirmation] = useState<POSConfirmation | null>(null);
   /**

@@ -3,7 +3,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ErrorState } from '../../../shared/components/feedback/ErrorState';
 import { TableSkeleton } from '../../../shared/components/feedback/TableSkeleton';
 import { InlineAlert } from '../../../shared/components/feedback/InlineAlert';
-import { DeleteConfirmModal, Pagination, parseViewShape } from '../../../shared/components/ui';
+import { DeleteConfirmModal, Pagination } from '../../../shared/components/ui';
 import { useRowSelection } from '../../../shared/hooks/useRowSelection';
 import { OrderDetailModal } from '../components/orders/OrderDetailModal';
 import { OrdersTable } from '../components/orders/OrdersTable';
@@ -14,6 +14,7 @@ import { RetailSalesTable } from '../components/orders/RetailSalesTable';
 import { useOrderFilters } from '../hooks/useOrderFilters';
 import { useOrders } from '../../../app/stores/useOrderStore';
 import { useUrlFilter } from '../../../shared/hooks/useUrlFilter';
+import { usePersistentView } from '../../../shared/hooks/usePersistentView';
 import { parseDateKey, toDateKey, today } from '../../../shared/lib/calendar';
 import type { Order, OrderStatus } from '../types';
 import type { ScheduleFilter } from '../components/orders/orderFilterOptions';
@@ -305,8 +306,7 @@ export default function Orders() {
    * bookmark carrying `?layout=image` falls back to the table instead of handing
    * the page a shape it has no renderer for.
    */
-  const [layoutParam, setLayout] = useUrlFilter('layout', 'list');
-  const layout = parseViewShape(layoutParam, 'list', ORDER_VIEW_SHAPES);
+  const [layout, setLayout] = usePersistentView('layout', 'orders-layout', 'list', ORDER_VIEW_SHAPES);
   const isCalendar = layout === 'month' || layout === 'week';
   /*
    * Which date places a job on the grid. `due` is the default and is therefore
