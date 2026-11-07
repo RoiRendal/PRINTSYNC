@@ -712,6 +712,28 @@ test.describe('settings context', () => {
       await fitsWidth(page);
     }
   });
+
+  test('business identity save failures appear beside identity fields', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await fixtureApi(page, 'admin');
+    await page.route('**/api/v1/settings', async route => {
+      if (route.request().method() === 'PATCH') {
+        return route.fulfill({ status: 409, json: { error: { message: 'Business identity could not be saved right now.' } } });
+      }
+      return route.fallback();
+    });
+    await page.goto('/settings');
+    const identitySave = page.getByRole('button', { name: 'Save identity' });
+    const identityFields = identitySave.locator('xpath=../..');
+    const logoArea = page.getByRole('button', { name: 'Upload image' }).locator('xpath=../..');
+    await page.getByRole('textbox', { name: 'Company name' }).fill('Updated IC Printing Services');
+    await page.getByRole('textbox', { name: /Address/ }).fill('Balayan, Batangas');
+    await identitySave.click();
+    await expect(identityFields.getByRole('alert')).toContainText('Business identity could not be saved right now.');
+    await expect(logoArea.getByRole('alert')).toHaveCount(0);
+    await expect(page.getByRole('textbox', { name: 'Company name' })).toHaveValue('Updated IC Printing Services');
+    await expect(page.getByRole('textbox', { name: /Address/ })).toHaveValue('Balayan, Batangas');
+  });
 });
 
 test('user form focuses staff identity and keeps its actions reachable across widths', async ({ page }) => {

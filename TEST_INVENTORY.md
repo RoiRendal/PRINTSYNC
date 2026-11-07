@@ -7,7 +7,7 @@ Run the suite from the repository root with `npm --prefix frontend run test:resp
 For a local WebKit run, install `webkit` the same way and append `-- --browser=webkit`.
 CI runs the Chromium suite in the frontend job.
 
-The 57 checks use two loopback servers for the production build and the static
+The 58 checks use two loopback servers for the production build and the static
 welcome page. The browser supplies synthetic admin, staff, and signed-out
 sessions, intercepts API requests, and blocks traffic outside the test origins.
 No backend credentials or database are required.
@@ -46,6 +46,7 @@ No backend credentials or database are required.
 | 2 | Orders list toolbar controls stay visible, at least 44px tall, and within the viewport at 320px and 390px. |
 | 2 | Customers toolbar and form, Inventory table/gallery toolbars, and the Design Repository toolbar meet 44px minimum phone target heights at 320px and 390px. |
 | 1 | Settings explains the effect of VAT and currency defaults and fits at 320px, 390px, and 1280px. |
+| 1 | Refused Settings identity save shows its error beside identity controls, not the logo uploader, and keeps the edited name and address. |
 | 1 | Users create form focuses the required identity field, contains its dialog, exposes the role access summary, keeps submission reachable, and restores trigger focus at 320px, 768px, and 1280px. |
 | 1 | Design create/edit dialogs focus Design Name, fit and keep actions reachable, and restore trigger focus at 320px, 768px, and 1280px. |
 | 1 | Order phase confirmation shows the correct adjacent lifecycle phases, focuses Cancel, restores focus on Escape, and keeps both direction controls 44px square at 320px and 390px (desktop focus check at 1280px). |
@@ -173,3 +174,4 @@ No backend credentials or database are required.
 - On November 7, 2026, the focused order phase browser check passed after verifying 44px navigation targets at 320px and 390px, desktop sizing at 1280px, correct adjacent phases, and dialog focus return.
 - On November 7, 2026, the focused Customer save-failure check passed with a deferred synthetic refusal, verifying pending-save feedback, blocked Escape dismissal, an announced API error, and retained form values. No backend write was made.
 - On November 7, 2026, all 57 responsive Chromium checks passed, including the Customer edit refusal case. Customer create/edit checks used synthetic API responses and made no backend writes.
+- On November 7, 2026, all 58 responsive Chromium checks and `npm run check:full` passed after verifying Settings identity save-error placement. Impeccable returned no findings for Settings. The synthetic refused update made no backend write.
