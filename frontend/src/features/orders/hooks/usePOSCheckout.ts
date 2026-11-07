@@ -16,6 +16,7 @@ import type {
   CheckoutFailureOutcome,
   ReconciliationOutcome,
 } from '../components/pos/POSCheckout';
+import type { Transaction } from '@printsync/shared-types';
 
 /**
  * What the cashier is told when a checkout's fate had to be investigated.
@@ -25,14 +26,94 @@ import type {
  * as a failure with a note attached.
  */
 const RECONCILIATION_MESSAGE: Record<CheckoutFailureOutcome['kind'], string> = {
-  'not-committed':
-    'The sale did not reach the server, so nothing was charged and no stock was taken. You can try again.',
   unknown:
-    'The till could not reach the server to check. Trying again will not charge twice — the same reference is reused, so a repeat is recognised as the same sale.',
+    'The till could not confirm whether the sale completed. The original checkout is saved with its reference; retry that same checkout to reconcile it. Do not change the basket or customer details.',
 };
 
 /** Persisted so a cashier does not re-pick Cash/Card on every sale. */
 const LAST_PAYMENT_METHOD_KEY = 'printsync:last-payment-method';
+
+function documentFromAttempt(payload: CreatePaymentTransaction, transactionId: string, soldBy?: string): PrintableDocument {
+  const cart: CartItem[] = payload.items.map((item) => ({
+    id: item.itemId ?? item.name,
+    sku: '',
+    name: item.name,
+    category: '',
+    stock: 0,
+    reorderLevel: 0,
+    price: item.unitPrice,
+    costPrice: 0,
+    uom: 'pc',
+    imageUrl: null,
+    createdAt: '',
+    updatedAt: '',
+    qty: item.quantity,
+    cataloguePrice: item.unitPrice,
+    lineDiscount: item.lineDiscount ?? 0,
+  }));
+  const afterDiscount = payload.subtotal - payload.discount;
+  const vatRatePercent = afterDiscount > 0 ? payload.tax / afterDiscount * 100 : 0;
+  const totals: CartTotals = {
+    subtotal: payload.subtotal,
+    lineDiscounts: cart.reduce((sum, item) => sum + (item.lineDiscount ?? 0), 0),
+    cartDiscount: Math.max(0, payload.discount - cart.reduce((sum, item) => sum + (item.lineDiscount ?? 0), 0)),
+    discount: payload.discount,
+    afterDiscount,
+    printingCost: 0,
+    tax: payload.tax,
+    total: payload.total,
+    vatRatePercent,
+  };
+  return documentFromSale({
+    cart,
+    totals,
+    paymentMethod: payload.paymentMethod === 'Card' ? 'Card' : 'Cash',
+    customerName: payload.customer,
+    transactionId,
+    soldBy,
+  });
+}
+
+function documentFromTransaction(transaction: Transaction, soldBy?: string): PrintableDocument {
+  const cart: CartItem[] = transaction.items.map((item) => ({
+    id: item.itemId ?? item.name,
+    sku: '',
+    name: item.name,
+    category: '',
+    stock: 0,
+    reorderLevel: 0,
+    price: item.unitPrice,
+    costPrice: 0,
+    uom: 'pc',
+    imageUrl: null,
+    createdAt: '',
+    updatedAt: '',
+    qty: item.quantity,
+    cataloguePrice: item.unitPrice,
+    lineDiscount: item.lineDiscount ?? 0,
+  }));
+  const lineDiscounts = cart.reduce((sum, item) => sum + (item.lineDiscount ?? 0), 0);
+  const discount = transaction.discount;
+  const afterDiscount = transaction.subtotal - discount;
+  return documentFromSale({
+    cart,
+    totals: {
+      subtotal: transaction.subtotal,
+      lineDiscounts,
+      cartDiscount: Math.max(0, discount - lineDiscounts),
+      discount,
+      afterDiscount,
+      printingCost: 0,
+      tax: transaction.tax,
+      total: transaction.total,
+      vatRatePercent: afterDiscount > 0 ? transaction.tax / afterDiscount * 100 : 0,
+    },
+    paymentMethod: transaction.paymentMethod === 'Card' ? 'Card' : 'Cash',
+    customerName: transaction.customer,
+    transactionId: transaction.id,
+    soldBy,
+  });
+}
 
 export interface UsePOSCheckoutOptions {
   cart: CartItem[];
@@ -40,6 +121,9 @@ export interface UsePOSCheckoutOptions {
   posMode: PosMode;
   customerName: string;
   customerId: string | null;
+  customerPhone: string;
+  customerEmail: string;
+  allowDuplicateCustomer: boolean;
   /**
    * The signed-in cashier's email, stamped onto the receipt as `Sold by`.
    *
@@ -66,9 +150,14 @@ export interface UsePOSCheckoutOptions {
    * visible there). The hook only *applies* it — begin on a fresh retail
    * attempt, peek to reconcile a dropped one, complete once a sale is known.
    */
-  beginAttempt: () => string;
+  beginAttempt: (payload: Omit<CreatePaymentTransaction, 'idempotencyKey'>) => string;
   peekAttempt: () => string | null;
   completeAttempt: () => void;
+  getAttemptPayload: () => CreatePaymentTransaction | null;
+  markAttemptResolved: () => void;
+  beginOrderAttempt: (payload: CreateOrder) => CreateOrder;
+  completeOrderAttempt: () => void;
+  resolveOrderRejection: () => void;
 
   /** Side-effecting collaborators, injected so the hook stays testable. */
   createPayment: (payload: CreatePaymentTransaction) => Promise<PaymentTransaction>;
@@ -162,6 +251,19 @@ export function usePOSCheckout(options: UsePOSCheckoutOptions): POSCheckoutContr
     // open. The idempotency key would make it harmless, but there is no reason to
     // send it at all.
     if (isSubmitting || checkoutSuccess) return;
+    if (!options.customerId && !options.customerName.trim() && (options.customerPhone.trim() || options.customerEmail.trim())) {
+      setCheckoutError({ message: 'Enter a customer name to save contact details.', stock: null });
+      return;
+    }
+    if (!options.customerId && options.customerEmail.trim()) {
+      const emailField = document.createElement('input');
+      emailField.type = 'email';
+      emailField.value = options.customerEmail.trim();
+      if (!emailField.checkValidity()) {
+        setCheckoutError({ message: 'Enter a valid customer email address.', stock: null });
+        return;
+      }
+    }
     if (options.posMode === 'custom' && !options.customerName) {
       setCheckoutError({ message: 'Please enter customer name for custom orders.', stock: null });
       return;
@@ -197,9 +299,7 @@ export function usePOSCheckout(options: UsePOSCheckoutOptions): POSCheckoutContr
         // One key per attempt, reused for every retry of it, so the server
         // recognises a repeat and replays the original sale instead of charging
         // again. See `useCheckoutAttemptKey`.
-        const idempotencyKey = options.beginAttempt();
-
-        const createdTransaction = await options.createPayment({
+        const currentPayload = {
           items: saleCart.map((item) => ({
             itemId: item.id,
             name: item.name,
@@ -224,37 +324,39 @@ export function usePOSCheckout(options: UsePOSCheckoutOptions): POSCheckoutContr
            */
           customer: options.customerName.trim() || undefined,
           customerId: options.customerId ?? undefined,
+          customerPhone: !options.customerId ? options.customerPhone.trim() || undefined : undefined,
+          customerEmail: !options.customerId ? options.customerEmail.trim() || undefined : undefined,
+          allowDuplicateCustomer: options.allowDuplicateCustomer,
+        } satisfies Omit<CreatePaymentTransaction, 'idempotencyKey'>;
+        const idempotencyKey = options.beginAttempt(currentPayload);
+        // After a reload, a pending attempt always reuses the exact immutable
+        // request that was stored before the first network call.
+        const payload = options.getAttemptPayload() ?? { ...currentPayload, idempotencyKey };
+        const createdTransaction = await options.createPayment({
+          ...payload,
           // No `status`: the contract omits it because the server owns it — the
           // sale RPC writes `completed`, and only the void endpoint may set
           // `voided`. Sending one would claim authority the till does not have.
-          idempotencyKey,
         });
         // INVARIANT 3 — the sale is known landed; retire the key so the next
         // checkout is a genuinely new sale.
+        const completedPayload = options.getAttemptPayload() ?? { ...payload, idempotencyKey };
         options.completeAttempt();
         options.recordCommitted(createdTransaction);
         // A retail sale decrements stock server-side; the catalogue, stock alerts
         // and analytics re-read without a page reload.
         emitDataChange('inventory');
         options.recordCompletedSale(
-          documentFromSale({
-            cart: saleCart,
-            totals: saleTotals,
-            paymentMethod: paymentMethod,
-            customerName: options.customerName,
-            // The sale the server just wrote. This is what goes on the paper:
-            // the receipt's reference used to be a browser-minted timestamp that
-            // existed nowhere in the database, so a customer returning with the
-            // slip could not be looked up by it.
-            transactionId: createdTransaction.id,
-            soldBy: options.soldBy,
-          }),
+          documentFromAttempt(completedPayload, createdTransaction.id, options.soldBy),
         );
         saleCompleted = true;
       } else {
         const preparedOrder: CreateOrder = {
           customer: options.customerName,
           customerId: options.customerId ?? undefined,
+          customerPhone: !options.customerId ? options.customerPhone.trim() || undefined : undefined,
+          customerEmail: !options.customerId ? options.customerEmail.trim() || undefined : undefined,
+          allowDuplicateCustomer: options.allowDuplicateCustomer,
           // `item` and `quantity` are not sent: the contract omits them because
           // the API derives both from `lineItems` (orders.service.ts), and a
           // second copy here could only ever disagree with that derivation.
@@ -329,7 +431,9 @@ export function usePOSCheckout(options: UsePOSCheckoutOptions): POSCheckoutContr
             documentFromSale({ cart: saleCart, totals: saleTotals, paymentMethod: paymentMethod, customerName: options.customerName, orderId: updated.id, soldBy: options.soldBy }),
           );
         } else {
-          const created = await options.addOrder(preparedOrder);
+          const safeOrder = options.beginOrderAttempt(preparedOrder);
+          const created = await options.addOrder(safeOrder);
+          options.completeOrderAttempt();
           options.recordCompletedSale(
             documentFromSale({ cart: saleCart, totals: saleTotals, paymentMethod: paymentMethod, customerName: options.customerName, orderId: created.id, soldBy: options.soldBy }),
           );
@@ -354,30 +458,29 @@ export function usePOSCheckout(options: UsePOSCheckoutOptions): POSCheckoutContr
         const outcome = await options.reconcileAttempt(attemptKey);
         if (outcome.kind === 'committed') {
           // INVARIANT 3 — a reconciled sale is a real sale; retire the key.
+          const completedPayload = options.getAttemptPayload();
           options.completeAttempt();
           options.recordCompletedSale(
-            documentFromSale({
-              cart: saleCart,
-              totals: saleTotals,
-              paymentMethod: paymentMethod,
-              customerName: options.customerName,
-              // The sale committed — we just never saw the response. The
-              // reconciler found it and hands back its id, so the receipt for a
-              // recovered sale carries the same reference as any other.
-              transactionId: outcome.reference,
-              soldBy: options.soldBy,
-            }),
+            completedPayload
+              ? documentFromAttempt(completedPayload, outcome.reference, options.soldBy)
+              : documentFromTransaction(outcome.transaction, options.soldBy),
           );
           saleCompleted = true;
           saleRecovered = true;
         } else {
           reconciliation = outcome;
         }
+      } else if (attemptKey && isServerRejection(error)) {
+        options.markAttemptResolved();
       }
+      if (options.posMode === 'custom' && !options.editingOrderId && isServerRejection(error)) options.resolveOrderRejection();
 
       if (!saleCompleted) {
+        const legacyAttemptMessage = attemptKey && !options.getAttemptPayload()
+          ? `Checkout ${attemptKey} was started by an older version that did not save its request details. Do not retry or start another sale until a manager verifies this reference in Sales History.`
+          : null;
         setCheckoutError({
-          message: reconciliation
+          message: legacyAttemptMessage ?? (reconciliation
             ? RECONCILIATION_MESSAGE[reconciliation.kind]
             : shortfall
               ? `Only ${shortfall.available} left in stock for "${shortfall.itemName}" — ${shortfall.requested} requested.`
@@ -385,7 +488,9 @@ export function usePOSCheckout(options: UsePOSCheckoutOptions): POSCheckoutContr
                 ? 'Someone else changed this order while you were editing it, so your changes were not saved. Close this and reopen the order to see their version.'
                 : error instanceof ApiError
                   ? error.message
-                  : 'The transaction could not be completed.',
+                  : options.posMode === 'custom' && !options.editingOrderId
+                    ? 'The order may have been saved. Retry without changing its details; the same request key will prevent a duplicate order.'
+                  : 'The transaction could not be completed.'),
           stock: shortfall,
           reconciliation,
         });

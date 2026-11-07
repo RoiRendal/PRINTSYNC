@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { CheckCircle2, ChevronLeft } from '../../../../shared/components/ui/icons';
-import type { InsufficientStockDetails } from '@printsync/shared-types';
+import type { InsufficientStockDetails, Transaction } from '@printsync/shared-types';
 import type { CartItem } from '../../types';
 import type { CartTotals } from '../../hooks/useCartTotals';
 import { Badge, Button, Label, NumberField, SegmentedControl, SurfaceCard } from '../../../../shared/components/ui';
@@ -21,8 +21,7 @@ import { cn } from '../../../../shared/lib/cn';
  * mistake this UI can make.
  */
 export type ReconciliationOutcome =
-  | { kind: 'committed'; reference: string }
-  | { kind: 'not-committed' }
+  | { kind: 'committed'; reference: string; transaction: Transaction }
   | { kind: 'unknown' };
 
 /**
@@ -55,28 +54,20 @@ export interface CheckoutError {
 }
 
 /**
- * How to present a reconciled checkout that did *not* commit.
+ * How to present a checkout whose commit status remains unknown.
  *
- * The wording carries the weight here. "Nothing was charged, safe to try again"
- * and "we could not confirm, do not ring it up again" are the same shape of event
- * to the code and completely different instructions to a cashier, so they must
- * not be allowed to collapse into one generic message — hence a distinct tone and
- * heading for each rather than one shared "something went wrong" panel.
+ * A null lookup is not proof that an in-flight request cannot still commit. The
+ * till must preserve the original attempt and tell the cashier to retry that same
+ * frozen payload, rather than asserting that nothing was charged.
  */
 const RECONCILIATION_PANEL: Record<
   CheckoutFailureOutcome['kind'],
   { heading: string; tone: InlineAlertTone }
 > = {
-  'not-committed': {
-    heading: 'Nothing was charged — safe to try again',
-    tone: 'error',
-  },
   unknown: {
-    // Retrying is genuinely safe here, because the attempt key survives a
-    // failure: the retry either replays the sale that committed or creates the
-    // one that did not. Saying "check History first" would be overcautious and
-    // would slow the till down for no benefit.
-    heading: 'Could not confirm — retrying is safe',
+    // A missing row at lookup time does not prove the original request will not
+    // arrive later. Only retry the exact frozen attempt under its saved key.
+    heading: 'Could not confirm — retry the same checkout only',
     tone: 'warning',
   },
 };
@@ -178,7 +169,7 @@ export function POSCheckout({
             type="button"
             variant="secondary"
             onClick={checkoutSuccess ? onNext : onBack}
-            disabled={isSubmitting}
+            disabled={isSubmitting || reconciliation?.kind === 'unknown'}
           >
             {(!checkoutSuccess || isEditing) && <ChevronLeft className="h-3 w-3" aria-hidden="true" />}
             {checkoutSuccess ? (isEditing ? 'Back to order' : 'Next sale') : 'Back to cart'}
@@ -272,7 +263,7 @@ export function POSCheckout({
                 <SegmentedControl
                   aria-label="Payment method"
                   fill
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || reconciliation?.kind === 'unknown'}
                   value={paymentMethod}
                   onChange={onPaymentMethodChange}
                   options={[
@@ -382,7 +373,7 @@ export function POSCheckout({
           </div>
 
           <div className="flex gap-3">
-            <Button type="button" variant="secondary" fullWidth disabled={isSubmitting} onClick={onBack}>Cancel</Button>
+            <Button type="button" variant="secondary" fullWidth disabled={isSubmitting || reconciliation?.kind === 'unknown'} onClick={onBack}>Cancel</Button>
             {/*
               Disabled while a sale is in flight. The idempotency key already
               makes a repeat harmless, but stopping the second request at the

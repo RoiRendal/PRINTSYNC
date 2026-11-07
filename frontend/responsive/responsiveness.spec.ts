@@ -166,13 +166,47 @@ test.describe('touch workflows', () => {
     await expect(review).toBeVisible();
   });
 
+  test('POS finds customers beyond the first page and protects linked contacts', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 850 });
+    await fixtureApi(page, 'staff');
+    await page.route('**/api/v1/customers?*', async (route) => {
+      const pageNumber = Number(new URL(route.request().url()).searchParams.get('page'));
+      const customers = pageNumber === 1
+        ? Array.from({ length: 100 }, (_, index) => ({ id: `customer-${index}`, name: `Customer ${index}`, phone: '', email: '', notes: '', createdAt: '', updatedAt: '' }))
+        : [{ id: 'customer-101', name: 'Pat Santos', phone: '09123456789', email: 'pat@example.test', notes: '', createdAt: '', updatedAt: '' }];
+      await route.fulfill({ json: { data: { data: customers, page: pageNumber, limit: 100, total: 101 } } });
+    });
+    await page.goto('/pos');
+    await page.getByRole('button', { name: 'Add customer', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Customer' });
+    const name = dialog.getByRole('textbox', { name: 'Customer name' });
+    await expect(name).toBeEnabled();
+    await name.fill('Pat Santos');
+    await page.getByRole('button', { name: /Pat Santos/ }).click();
+    const phone = dialog.getByLabel('Phone number');
+    const email = dialog.getByLabel('Email address');
+    await expect(phone).toHaveValue('09123456789');
+    await expect(email).toHaveValue('pat@example.test');
+    await expect(phone).toHaveAttribute('readonly', '');
+    await expect(email).toHaveAttribute('readonly', '');
+    await name.fill('Another customer');
+    await expect(phone).toBeEditable();
+    await expect(phone).toHaveValue('');
+    await phone.fill('09abc123456789123');
+    await expect(phone).toHaveValue('09123456789');
+    await email.fill('new@example.test');
+    await name.fill('Another customer revised');
+    await expect(phone).toHaveValue('09123456789');
+    await expect(email).toHaveValue('new@example.test');
+  });
+
   test('short landscape keeps both the edit form and its actions reachable', async ({ page }) => {
     await page.setViewportSize({ width: 844, height: 390 });
     await fixtureApi(page, 'admin');
     await page.goto('/inventory');
     await page.getByRole('button', { name: 'Add Stock' }).tap();
-    const dialog = page.getByRole('dialog', { name: 'Add New Stock' });
-    const material = dialog.getByRole('textbox', { name: 'Material Name' });
+    const dialog = page.getByRole('dialog', { name: 'Add New Item' });
+    const material = dialog.getByRole('textbox', { name: /Material Name/ });
     await material.fill('Fixture material');
     expect(await material.evaluate(el => getComputedStyle(el).fontSize)).toBe('16px');
     const price = dialog.getByRole('spinbutton', { name: 'Unit Price (₱)', exact: true });
@@ -207,9 +241,9 @@ test.describe('touch workflows', () => {
     await page.goto('/login');
     await expect(page.getByRole('heading', { name: 'Sign in to PRINTSYNC' })).toBeVisible();
     await page.getByRole('textbox', { name: 'Email' }).fill('fixture@example.test');
-    await page.getByLabel('Password', { exact: true }).fill('invalid-password');
+    await page.getByLabel(/Password/).fill('invalid-password');
     await page.getByRole('button', { name: 'Show password' }).press('Enter');
-    await expect(page.getByLabel('Password', { exact: true })).toHaveAttribute('type', 'text');
+    await expect(page.getByLabel(/Password/)).toHaveAttribute('type', 'text');
     await page.getByRole('button', { name: 'Sign in', exact: true }).press('Enter');
     const error = page.getByText('Email or password does not match.');
     await error.scrollIntoViewIfNeeded();

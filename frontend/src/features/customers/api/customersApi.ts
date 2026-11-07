@@ -1,10 +1,20 @@
 import { apiClient, type ApiClient } from '../../../shared/api/client';
 import type { PaginatedResponse } from '@printsync/shared-types';
 import type { CreateCustomer, Customer, UpdateCustomer } from '@printsync/shared-types';
+import { ApiError } from '../../../shared/api/errors';
 
 export function createCustomersApi(client: ApiClient = apiClient) {
   return {
     list: (query?: { page?: number; limit?: number }) => client.get<PaginatedResponse<Customer>>('/customers', query),
+    listAll: async (): Promise<Customer[]> => {
+      const customers: Customer[] = [];
+      for (let page = 1; page <= 100; page += 1) {
+        const response = await client.get<PaginatedResponse<Customer>>('/customers', { page, limit: 100 });
+        customers.push(...response.data);
+        if (customers.length >= response.total || response.data.length < 100) return customers;
+      }
+      throw new ApiError('The customer directory is too large to load. Contact your administrator.', 503);
+    },
     /**
      * One customer by id — the order's contact prompt after a phase move.
      *

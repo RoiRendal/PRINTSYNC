@@ -62,6 +62,9 @@ export interface TransactionInput {
   /** Optional: a retail sale is legitimately anonymous. */
   customer?: string | undefined;
   customerId?: string | undefined;
+  customerPhone?: string | undefined;
+  customerEmail?: string | undefined;
+  allowDuplicateCustomer?: boolean | undefined;
 }
 
 const transactionSelect =
@@ -262,8 +265,8 @@ function isInsufficientStockDetails(value: unknown): value is InsufficientStockD
  * succeeded a minute earlier — so it is a 409, and it carries the numbers the POS
  * needs to point at the offending cart line rather than showing a bare banner.
  */
-function mapCreateFailure(error: { message?: string; details?: string | null } | null): AppError {
-  const message = error?.message ?? 'The transaction could not be created.';
+function mapCreateFailure(error: { code?: string | null; message?: string; details?: string | null } | null): AppError {
+  const message = databaseFailureMessage(error, 'The transaction could not be created. Please try again.', 'pos_create_sale');
 
   if (typeof error?.details === 'string' && error.details.length > 0) {
     try {
@@ -277,7 +280,7 @@ function mapCreateFailure(error: { message?: string; details?: string | null } |
     }
   }
 
-  return new AppError(400, 'TRANSACTION_CREATE_FAILED', message);
+  return new AppError(error?.code === 'P0001' ? 400 : 503, 'TRANSACTION_CREATE_FAILED', message);
 }
 
 export async function createTransaction(
@@ -286,7 +289,7 @@ export async function createTransaction(
   actorId: string,
   branchId: string,
 ): Promise<TransactionRecord> {
-  const { data, error } = await supabase.rpc('create_transaction_with_payment', {
+  const { data, error } = await supabase.rpc('pos_create_sale', { p_args: {
     p_subtotal: input.subtotal,
     p_discount: input.discount,
     p_tax: input.tax,
@@ -307,9 +310,15 @@ export async function createTransaction(
     // the sale, the branch whose stock is deducted, and the branch on the audit row.
     // Required by the RPC as of 20261002000400.
     ...auditRpcArguments(branchId),
-  });
+  }, p_phone: input.customerPhone ?? null, p_email: input.customerEmail ?? null, p_allow_duplicate: input.allowDuplicateCustomer ?? false });
   if (error || !data) throw mapCreateFailure(error);
-  return getTransaction(supabase, String((data as Record<string, unknown>).id), branchId);
+  try {
+    return await getTransaction(supabase, String((data as Record<string, unknown>).id), branchId);
+  } catch {
+    // The RPC may already have committed. A 5xx makes the till reconcile the
+    // idempotency key instead of treating this read failure as a declined sale.
+    throw new AppError(503, 'TRANSACTION_READ_AFTER_COMMIT_FAILED', 'The sale was recorded, but its details could not be loaded. Checking the sale status.');
+  }
 }
 
 export async function voidTransaction(supabase: SupabaseClient, id: string, actorId: string, branchId: string): Promise<TransactionRecord> {

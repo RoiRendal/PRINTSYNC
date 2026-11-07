@@ -1,4 +1,5 @@
-import { DateField, Label, Modal, Textarea } from '../../../../shared/components/ui';
+import { Button, Checkbox, DateField, Input, Label, Modal, Textarea } from '../../../../shared/components/ui';
+import { InlineAlert } from '../../../../shared/components/feedback/InlineAlert';
 import { CustomerSelector } from '../../../customers/components/CustomerSelector';
 import type { Customer } from '../../../customers/types';
 import type { PosMode } from '../../hooks/usePOSCart';
@@ -7,8 +8,15 @@ interface POSOrderDetailsModalProps {
   isOpen: boolean;
   posMode: PosMode;
   customers: Customer[];
+  customersLoading: boolean;
+  customersError: string | null;
+  onRefreshCustomers: () => void;
   customerId: string | null;
   customerName: string;
+  customerPhone: string;
+  customerEmail: string;
+  allowDuplicateCustomer: boolean;
+  onAllowDuplicateCustomerChange: (value: boolean) => void;
   orderNotes: string;
   dueDate: string;
   /**
@@ -16,7 +24,9 @@ interface POSOrderDetailsModalProps {
    * `CustomerSelector` reports them — a name typed by hand has no id, and a name
    * picked from the list has both.
    */
-  onCustomerChange: (customerId: string | null, customerName: string) => void;
+  onCustomerChange: (customerId: string | null, customerName: string, customerPhone: string, customerEmail: string) => void;
+  onCustomerPhoneChange: (value: string) => void;
+  onCustomerEmailChange: (value: string) => void;
   onOrderNotesChange: (value: string) => void;
   onDueDateChange: (value: string) => void;
   onClose: () => void;
@@ -44,16 +54,29 @@ export function POSOrderDetailsModal({
   isOpen,
   posMode,
   customers,
+  customersLoading,
+  customersError,
+  onRefreshCustomers,
   customerId,
   customerName,
+  customerPhone,
+  customerEmail,
+  allowDuplicateCustomer,
+  onAllowDuplicateCustomerChange,
   orderNotes,
   dueDate,
   onCustomerChange,
+  onCustomerPhoneChange,
+  onCustomerEmailChange,
   onOrderNotesChange,
   onDueDateChange,
   onClose,
 }: POSOrderDetailsModalProps) {
   const isCustom = posMode === 'custom';
+  const linkedCustomer = customerId ? customers.find((customer) => customer.id === customerId) : undefined;
+  const matchingName = customerId === null && customerName.trim() !== '' && customers.some((customer) => customer.name.trim().toLowerCase() === customerName.trim().toLowerCase());
+  const displayedPhone = customerId !== null ? linkedCustomer?.phone ?? '' : customerPhone;
+  const displayedEmail = customerId !== null ? linkedCustomer?.email ?? '' : customerEmail;
 
   return (
     <Modal
@@ -67,13 +90,49 @@ export function POSOrderDetailsModal({
         field group → group 16px (`space-y-4`). Not the app's 20px page rhythm.
       */}
       <div className="space-y-4">
+        {customersError && <div className="space-y-2"><InlineAlert message={customersError} /><Button type="button" variant="secondary" onClick={onRefreshCustomers}>Retry loading customers</Button></div>}
         <label className="block space-y-1.5">
           <Label as="span" required={isCustom}>Customer</Label>
           <CustomerSelector
             customers={customers}
             customerId={customerId}
             customerName={customerName}
+            customerPhone={customerPhone}
+            customerEmail={customerEmail}
+            disabled={customersLoading || customersError !== null}
             onChange={onCustomerChange}
+          />
+        </label>
+
+        {customerId !== null && !linkedCustomer && !customersLoading && !customersError && (
+          <InlineAlert message="This customer is no longer available in this branch. Clear the selection and choose another customer." />
+        )}
+
+        {matchingName && <label className="flex items-center gap-2 text-sm text-ink-gray-8"><Checkbox checked={allowDuplicateCustomer} onChange={(event) => onAllowDuplicateCustomerChange(event.target.checked)} />This is a different customer with the same name</label>}
+
+        <label className="block space-y-1.5">
+          <Label as="span">Phone number</Label>
+          <Input
+            type="tel"
+            inputMode="numeric"
+            pattern="[0-9]{0,11}"
+            value={displayedPhone}
+            readOnly={customerId !== null}
+            onChange={(event) => onCustomerPhoneChange(event.target.value.replace(/\D/g, '').slice(0, 11))}
+            placeholder="11-digit phone number"
+            autoComplete="tel"
+          />
+        </label>
+
+        <label className="block space-y-1.5">
+          <Label as="span">Email address</Label>
+          <Input
+            type="email"
+            value={displayedEmail}
+            readOnly={customerId !== null}
+            onChange={(event) => onCustomerEmailChange(event.target.value)}
+            placeholder="Email address"
+            autoComplete="email"
           />
         </label>
 

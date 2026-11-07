@@ -22,7 +22,7 @@ export const customersRouter = Router();
 
 const customerSchema = z.object({
   name: z.string().trim().min(1),
-  phone: z.string().trim().default(''),
+  phone: z.string().trim().regex(/^\d{0,11}$/).default(''),
   email: z.string().trim().email().or(z.literal('')).default(''),
   notes: z.string().trim().default(''),
 });

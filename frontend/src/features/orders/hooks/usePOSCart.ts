@@ -25,6 +25,8 @@ export interface POSCartController {
   vatRatePercent: number;
   customerName: string;
   customerId: string | null;
+  customerPhone: string;
+  customerEmail: string;
   orderNotes: string;
   /**
    * The date the job is promised to the customer, as `YYYY-MM-DD`, or `''` for
@@ -50,6 +52,8 @@ export interface POSCartController {
   isDesignModalOpen: boolean;
   setCustomerName: (name: string) => void;
   setCustomerId: (id: string | null) => void;
+  setCustomerPhone: (phone: string) => void;
+  setCustomerEmail: (email: string) => void;
   setOrderNotes: (notes: string) => void;
   setDueDate: (date: string) => void;
   setCartDiscount: (discount: number) => void;
@@ -141,7 +145,7 @@ export interface POSCartController {
  *     an item removed after a discount was typed in would otherwise leave a
  *     negative total on screen.
  */
-type Draft = Pick<POSCartController, "cart" | "cartDiscount" | "vatRatePercent" | "customerName" | "customerId" | "orderNotes" | "dueDate" | "editingOrderId" | "editingOrderVersion">;
+type Draft = Pick<POSCartController, "cart" | "cartDiscount" | "vatRatePercent" | "customerName" | "customerId" | "customerPhone" | "customerEmail" | "orderNotes" | "dueDate" | "editingOrderId" | "editingOrderVersion">;
 const drafts = new Map<string, Draft>();
 const storageKey = (key: string) => 'printsync:pos-draft:v1:' + key;
 function readDraft(key?: string): (Draft & { savedAt: number }) | undefined {
@@ -151,15 +155,19 @@ function readDraft(key?: string): (Draft & { savedAt: number }) | undefined {
     const d = entry?.draft;
     if (!d || !Number.isFinite(entry.savedAt) || !Array.isArray(d.cart) ||
       !['customerName', 'orderNotes', 'dueDate'].every(k => typeof d[k] === 'string') ||
+      !['customerPhone', 'customerEmail'].every(k => d[k] === undefined || typeof d[k] === 'string') ||
       !['customerId', 'editingOrderId', 'editingOrderVersion'].every(k => d[k] === null || typeof d[k] === 'string') ||
       !Number.isFinite(d.cartDiscount) || !Number.isFinite(d.vatRatePercent) ||
       !d.cart.every((item: CartItem) => item && typeof item.id === 'string' && typeof item.name === 'string' && Number.isFinite(item.price) && item.price >= 0 && Number.isFinite(item.qty) && item.qty > 0)) return;
-    return { ...d, savedAt: entry.savedAt };
+    return { ...d, customerPhone: d.customerPhone ?? '', customerEmail: d.customerEmail ?? '', savedAt: entry.savedAt };
   } catch { return; }
 }
 
 export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions): POSCartController {
-  const [saved] = useState(() => draftKey ? drafts.get(draftKey) : undefined);
+  const [saved] = useState(() => {
+    const draft = draftKey ? drafts.get(draftKey) : undefined;
+    return draft ? { ...draft, customerPhone: draft.customerPhone ?? '', customerEmail: draft.customerEmail ?? '' } : undefined;
+  });
   const [recovery, setRecovery] = useState(() => saved ? undefined : readDraft(draftKey));
   const [draftStorageError, setDraftStorageError] = useState(false);
   const spent = useRef(false);
@@ -168,6 +176,8 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
   const [vatRatePercent, setVatRatePercent] = useState(saved?.vatRatePercent ?? vatRate);
   const [customerName, setCustomerName] = useState(saved?.customerName ?? '');
   const [customerId, setCustomerId] = useState<string | null>(saved?.customerId ?? null);
+  const [customerPhone, setCustomerPhone] = useState(saved?.customerPhone ?? '');
+  const [customerEmail, setCustomerEmail] = useState(saved?.customerEmail ?? '');
   const [orderNotes, setOrderNotes] = useState(saved?.orderNotes ?? '');
   const [dueDate, setDueDate] = useState(saved?.dueDate ?? '');
   const [editingOrderId, setEditingOrderId] = useState<string | null>(saved?.editingOrderId ?? null);
@@ -177,14 +187,14 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
 
   useEffect(() => {
     if (!draftKey || spent.current || recovery) return;
-    const draft = { cart, cartDiscount, vatRatePercent, customerName, customerId, orderNotes, dueDate, editingOrderId, editingOrderVersion };
+    const draft = { cart, cartDiscount, vatRatePercent, customerName, customerId, customerPhone, customerEmail, orderNotes, dueDate, editingOrderId, editingOrderVersion };
     drafts.set(draftKey, draft);
     try {
       if (cart.length || customerName || orderNotes || editingOrderId) localStorage.setItem(storageKey(draftKey), JSON.stringify({ savedAt: Date.now(), draft }));
       else localStorage.removeItem(storageKey(draftKey));
       setDraftStorageError(false);
     } catch { setDraftStorageError(true); }
-  }, [recovery, draftKey, cart, cartDiscount, vatRatePercent, customerName, customerId, orderNotes, dueDate, editingOrderId, editingOrderVersion]);
+  }, [recovery, draftKey, cart, cartDiscount, vatRatePercent, customerName, customerId, customerPhone, customerEmail, orderNotes, dueDate, editingOrderId, editingOrderVersion]);
   const forgetDraft = () => {
     spent.current = true;
     if (draftKey) { drafts.delete(draftKey); try { localStorage.removeItem(storageKey(draftKey)); } catch { setDraftStorageError(true); } }
@@ -193,7 +203,7 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
   const restoreDraft = (): PosMode => {
     if (!recovery) return 'retail';
     setCart(recovery.cart); setCartDiscount(recovery.cartDiscount); setVatRatePercent(recovery.vatRatePercent);
-    setCustomerName(recovery.customerName); setCustomerId(recovery.customerId); setOrderNotes(recovery.orderNotes);
+    setCustomerName(recovery.customerName); setCustomerId(recovery.customerId); setCustomerPhone(recovery.customerPhone); setCustomerEmail(recovery.customerEmail); setOrderNotes(recovery.orderNotes);
     setDueDate(recovery.dueDate); setEditingOrderId(recovery.editingOrderId); setEditingOrderVersion(recovery.editingOrderVersion);
     setRecovery(undefined);
     return recovery.editingOrderId || recovery.cart.some(item => item.isCustom) ? 'custom' : 'retail';
@@ -462,6 +472,8 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
 
     setCustomerName(order.customer);
     setCustomerId(order.customerId ?? null);
+    setCustomerPhone('');
+    setCustomerEmail('');
     setOrderNotes(order.notes || '');
     /*
      * The order's existing promise date, so reopening a job shows the date it
@@ -491,6 +503,8 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
   const resetForModeSwitch = useCallback(() => {
     spent.current = false;
     setCustomerName('');
+    setCustomerPhone('');
+    setCustomerEmail('');
     setOrderNotes('');
     setCart([]);
     setEditingOrderId(null);
@@ -503,6 +517,8 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
 
   const resetCart = useCallback(() => {
     setCustomerName('');
+    setCustomerPhone('');
+    setCustomerEmail('');
     setOrderNotes('');
     setCart([]);
     setCartDiscount(0);
@@ -514,6 +530,8 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
   const clearAfterSale = useCallback(() => {
     setCart([]);
     setCustomerName('');
+    setCustomerPhone('');
+    setCustomerEmail('');
     setCustomerId(null);
     setOrderNotes('');
     setDueDate('');
@@ -528,6 +546,8 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
     vatRatePercent,
     customerName,
     customerId,
+    customerPhone,
+    customerEmail,
     orderNotes,
     dueDate,
     editingOrderId,
@@ -535,6 +555,8 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
     isDesignModalOpen,
     setCustomerName,
     setCustomerId,
+    setCustomerPhone,
+    setCustomerEmail,
     setOrderNotes,
     setDueDate,
     setCartDiscount,

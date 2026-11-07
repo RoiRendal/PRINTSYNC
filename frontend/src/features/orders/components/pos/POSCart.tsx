@@ -15,8 +15,15 @@ interface POSCartProps {
   posMode: 'retail' | 'custom';
   editingOrderId: string | null;
   customers: Customer[];
+  customersLoading: boolean;
+  customersError: string | null;
+  onRefreshCustomers: () => void;
   customerId: string | null;
   customerName: string;
+  customerPhone: string;
+  customerEmail: string;
+  allowDuplicateCustomer: boolean;
+  onAllowDuplicateCustomerChange: (value: boolean) => void;
   orderNotes: string;
   /**
    * The job's promised date, `YYYY-MM-DD`, or `''` for "none set".
@@ -31,6 +38,8 @@ interface POSCartProps {
   currencySymbol: string;
   onCustomerNameChange: (value: string) => void;
   onCustomerIdChange: (id: string | null) => void;
+  onCustomerPhoneChange: (value: string) => void;
+  onCustomerEmailChange: (value: string) => void;
   onOrderNotesChange: (value: string) => void;
   onDueDateChange: (value: string) => void;
   onCartDiscountChange: (value: number) => void;
@@ -74,8 +83,15 @@ export function POSCart({
   posMode,
   editingOrderId,
   customers,
+  customersLoading,
+  customersError,
+  onRefreshCustomers,
   customerId,
   customerName,
+  customerPhone,
+  customerEmail,
+  allowDuplicateCustomer,
+  onAllowDuplicateCustomerChange,
   orderNotes,
   dueDate,
   cartDiscount,
@@ -84,6 +100,8 @@ export function POSCart({
   currencySymbol,
   onCustomerNameChange,
   onCustomerIdChange,
+  onCustomerPhoneChange,
+  onCustomerEmailChange,
   onOrderNotesChange,
   onDueDateChange,
   onCartDiscountChange,
@@ -608,11 +626,20 @@ export function POSCart({
         isOpen={isOrderDetailsOpen}
         posMode={posMode}
         customers={customers}
+        customersLoading={customersLoading}
+        customersError={customersError}
+        onRefreshCustomers={onRefreshCustomers}
         customerId={customerId}
         customerName={customerName}
+        customerPhone={customerPhone}
+        customerEmail={customerEmail}
+        allowDuplicateCustomer={allowDuplicateCustomer}
+        onAllowDuplicateCustomerChange={onAllowDuplicateCustomerChange}
         orderNotes={orderNotes}
         dueDate={dueDate}
-        onCustomerChange={(id, name) => { onCustomerIdChange(id); onCustomerNameChange(name); }}
+        onCustomerChange={(id, name, phone, email) => { onCustomerIdChange(id); onCustomerNameChange(name); onCustomerPhoneChange(phone); onCustomerEmailChange(email); onAllowDuplicateCustomerChange(false); }}
+        onCustomerPhoneChange={onCustomerPhoneChange}
+        onCustomerEmailChange={onCustomerEmailChange}
         onOrderNotesChange={onOrderNotesChange}
         onDueDateChange={onDueDateChange}
         onClose={() => setIsOrderDetailsOpen(false)}
