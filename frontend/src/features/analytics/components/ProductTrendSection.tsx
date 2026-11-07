@@ -185,19 +185,21 @@ export function ProductTrendSection({
       title="Product Trend Identification"
       description={`How each product's demand moves across ${periodNoun[trendPeriod]}s.`}
       controls={
-        <div className="space-y-2">
-          <PeriodSelector value={trendPeriod} onChange={onTrendPeriodChange} prefix="trend" />
-          {options.length > 0 && (
-            <MultiSelectMenu
-              values={selection}
-              options={options}
-              onChange={setPicked}
-              max={TREND_MAX_SERIES}
-              ariaLabel="Products to chart"
-              countLabel={(count) => `${count} products`}
-            />
-          )}
-          {inProgressSegment && <p className="text-2xs text-ink-gray-6">In progress — sales so far, not the full period.</p>}
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            {options.length > 0 && (
+              <MultiSelectMenu
+                values={selection}
+                options={options}
+                onChange={setPicked}
+                max={TREND_MAX_SERIES}
+                ariaLabel="Products to chart"
+                countLabel={(count) => `${count} products`}
+              />
+            )}
+            <PeriodSelector value={trendPeriod} onChange={onTrendPeriodChange} prefix="trend" />
+          </div>
+          {inProgressSegment && <p className="mt-2 text-2xs text-ink-gray-6">In progress — sales so far, not the full period.</p>}
         </div>
       }
     >
