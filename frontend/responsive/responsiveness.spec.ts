@@ -358,6 +358,31 @@ test.describe('touch workflows', () => {
     await expect(email).toHaveValue('new@example.test');
   });
 
+  test('POS customer details focuses customer search and restores the counter trigger', async ({ page }) => {
+    await fixtureApi(page, 'staff');
+    await page.setViewportSize({ width: 320, height: 850 });
+    await page.goto('/pos');
+    await page.getByRole('button', { name: new RegExp(item.name) }).click();
+    await page.getByRole('button', { name: /Review basket/ }).click();
+
+    for (const width of [320, 390, 768, 1280]) {
+      await page.setViewportSize({ width, height: 850 });
+      const trigger = page.getByRole('button', { name: 'Add customer', exact: true });
+      await trigger.click();
+      const dialog = page.getByRole('dialog', { name: 'Customer' });
+      const customerField = dialog.getByRole('textbox', { name: 'Customer name' });
+      await expect(customerField).toBeFocused();
+      const bounds = await dialog.locator('.surface-modal').boundingBox();
+      expect(bounds).not.toBeNull();
+      expect(bounds!.x).toBeGreaterThanOrEqual(0);
+      expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width);
+      await fitsWidth(page);
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+      await expect(trigger).toBeFocused();
+    }
+  });
+
   test('short landscape keeps both the edit form and its actions reachable', async ({ page }) => {
     await page.setViewportSize({ width: 844, height: 390 });
     await fixtureApi(page, 'admin');
