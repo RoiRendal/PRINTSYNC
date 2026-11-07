@@ -14,7 +14,7 @@ import { TableSkeleton } from '../../../shared/components/feedback/TableSkeleton
 import { usePersistentView } from '../../../shared/hooks/usePersistentView';
 import { useRefocusOnChange } from '../../../shared/hooks/useRefocusOnChange';
 import { useRowSelection } from '../../../shared/hooks/useRowSelection';
-import { Button, Card, CardContent, CardHeader, Checkbox, DeleteConfirmModal, ImageGrid, ImageGridCard, Input, InventorySurfaceSwitch, Label, Modal, Pagination, SearchInput, Skeleton, StatusLabel, SurfaceCard, ViewSelect, Select } from '../../../shared/components/ui';
+import { Button, Card, CardContent, CardHeader, Checkbox, DeleteConfirmModal, ImageGrid, ImageGridCard, ImageGridCardAction, Input, InventorySurfaceSwitch, Label, Modal, Pagination, SearchInput, Skeleton, StatusLabel, SurfaceCard, ViewSelect, Select } from '../../../shared/components/ui';
 import type { InventorySurface, ViewShape } from '../../../shared/components/ui';
 import { DesignTable } from './DesignTable';
 import { MONTH_NAMES, monthFromSelectValue, monthLabel } from '../../../shared/lib/months';
@@ -471,8 +471,8 @@ export function DesignRepository({
               both surfaces put it in, so switching between Stocks and Designs
               does not move the control. Then search, refresh, delete, add.
             */}
-            <ViewSelect value={designView} onChange={setDesignViewParam} ariaLabel="Design view" />
-            <SearchInput className={TOOLBAR_SEARCH_WIDTH_CLASS} value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+            <ViewSelect value={designView} onChange={setDesignViewParam} ariaLabel="Design view" className="max-sm:min-h-11 max-sm:h-11" />
+            <SearchInput className={`${TOOLBAR_SEARCH_WIDTH_CLASS} max-sm:h-11`} value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
             <Button
               type="button"
               variant="secondary"
@@ -480,16 +480,16 @@ export function DesignRepository({
               onClick={() => refresh()}
               aria-label="Refresh"
               title="Refresh"
-              className="shrink-0"
+              className="shrink-0 max-sm:h-11 max-sm:min-w-11 max-sm:w-auto max-sm:px-3"
             >
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden max-sm:inline">Refresh</span>
             </Button>
             {/*
-              The repository's only delete control, and the same square the stock
-              table carries: icon-only and gray (the tone of Cancel) so it does
-              not advertise itself as destructive at a glance — the confirmation
-              dialog does that work. Disabled until something is ticked, with the
-              reason in the hover title.
+              The repository's only delete control, and the same secondary
+              treatment the stock table carries. Its phone label stays visible
+              without hover, while the confirmation dialog handles the destructive
+              detail after the user chooses the action.
             */}
             <Button
               type="button"
@@ -499,15 +499,15 @@ export function DesignRepository({
               onClick={openDeleteSelected}
               aria-label={selection.count > 0 ? `Delete ${selection.count} selected design${selection.count === 1 ? '' : 's'}` : 'Delete selected designs'}
               title={selection.count === 0 ? 'Tick the rows you want to delete first.' : `Delete ${selection.count} design${selection.count === 1 ? '' : 's'}`}
-              className="shrink-0"
+              className="shrink-0 max-sm:h-11 max-sm:min-w-11 max-sm:w-auto max-sm:px-3"
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden max-sm:inline">Delete</span>
             </Button>
             {/*
-              A bare plus, to the right of delete and matching its geometry
-              exactly: the words live in the accessible name, and the primary
-              fill stays because uploading is still this screen's one dominant
-              action (R23).
+              The primary upload action keeps a compact icon on desktop and adds
+              a visible label on touch layouts, where hover titles are unavailable.
+              Its accessible name stays explicit at every width.
             */}
             <Button
               type="button"
@@ -516,9 +516,10 @@ export function DesignRepository({
               onClick={openAddModal}
               aria-label="Upload Design"
               title="Upload Design"
-              className="shrink-0"
+              className="shrink-0 max-sm:h-11 max-sm:min-w-11 max-sm:w-auto max-sm:px-3"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden max-sm:inline">Upload Design</span>
             </Button>
           </div>
         </CardHeader>
@@ -574,15 +575,13 @@ export function DesignRepository({
                     </span>
                   }
                 >
-                  <div
-                    className="cursor-pointer"
+                  <ImageGridCardAction
                     onClick={() => openEditModal(design)}
+                    aria-label={`Edit design ${design.name}`}
                     title={`${design.name} — click to edit`}
                   >
-                    <div className="min-w-0">
-                      <h3 className="truncate text-sm font-semibold text-ink-gray-8">{design.name}</h3>
-                      <p className="mt-1 text-2xs text-ink-gray-6">Added {design.createdAt}</p>
-                    </div>
+                    <span className="block min-w-0 truncate text-sm font-semibold text-ink-gray-8">{design.name}</span>
+                    <span className="mt-1 block text-2xs text-ink-gray-6">Added {design.createdAt}</span>
                     {/*
                       Category first, then the owner's month — the same order the
                       table's columns use, and the order the two were asked for.
@@ -591,13 +590,13 @@ export function DesignRepository({
                       artwork a blank tag reads as clutter, and the card has no
                       spare width for a label that says nothing.
                     */}
-                    <div className="mt-2 flex flex-wrap gap-1">
+                    <span className="mt-2 flex flex-wrap gap-1">
                       <StatusLabel tone="gray" className="text-2xs">{design.category}</StatusLabel>
                       {design.month !== null && (
                         <StatusLabel tone="gray" className="text-2xs">{monthLabel(design.month)}</StatusLabel>
                       )}
-                    </div>
-                  </div>
+                    </span>
+                  </ImageGridCardAction>
                 </ImageGridCard>
               ))}
             </ImageGrid>
@@ -640,7 +639,7 @@ export function DesignRepository({
             </div>
 
             <div className="space-y-4">
-              <label className="block space-y-1.5"><Label as="span" required>Design Name</Label><Input required type="text" placeholder="Modern Minimalist Logo" value={newDesign.name} onChange={(e) => setNewDesign({ ...newDesign, name: e.target.value })} /></label>
+              <label className="block space-y-1.5"><Label as="span" required>Design Name</Label><Input data-autofocus required type="text" placeholder="Modern Minimalist Logo" value={newDesign.name} onChange={(e) => setNewDesign({ ...newDesign, name: e.target.value })} /></label>
               <label className="block space-y-1.5"><Label as="span" required>Category</Label><Select required value={newDesign.category} onChange={(e) => setNewDesign({ ...newDesign, category: e.target.value })}><option value="">Select Category</option>{DESIGN_CATEGORIES.map((category) => <option key={category} value={category}>{category}</option>)}</Select></label>
               <MonthField id="design-month-add" value={newDesign.month} onChange={(month) => setNewDesign({ ...newDesign, month })} />
             </div>
@@ -673,7 +672,7 @@ export function DesignRepository({
               </div>
 
               <div className="space-y-4">
-                <label className="block space-y-1.5"><Label as="span" required>Design Name</Label><Input required type="text" value={editDesignData.name} onChange={(e) => setEditDesignData({ ...editDesignData, name: e.target.value })} /></label>
+                <label className="block space-y-1.5"><Label as="span" required>Design Name</Label><Input data-autofocus required type="text" value={editDesignData.name} onChange={(e) => setEditDesignData({ ...editDesignData, name: e.target.value })} /></label>
                 <label className="block space-y-1.5"><Label as="span" required>Category</Label><Select required value={editDesignData.category} onChange={(e) => setEditDesignData({ ...editDesignData, category: e.target.value })}><option value="">Select Category</option>{editCategories(editDesignData.category).map((category) => <option key={category} value={category}>{category}</option>)}</Select></label>
                 <MonthField id="design-month-edit" value={editDesignData.month} onChange={(month) => setEditDesignData({ ...editDesignData, month })} />
                 {/*

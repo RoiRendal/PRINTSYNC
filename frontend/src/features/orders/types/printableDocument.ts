@@ -130,6 +130,8 @@ export interface PrintableDocument {
      * narrow slip is a second thing to read past.
      */
     payments?: Array<{ method: 'Cash' | 'Card' | 'Other'; amount: number }>;
+    /** True when payment rows could not be read before the ticket was printed. */
+    paymentDetailsUnavailable?: boolean;
   };
   /**
    * Set when the sale behind this document was reversed.

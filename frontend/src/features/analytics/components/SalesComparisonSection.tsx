@@ -29,6 +29,7 @@ import { InsightPanel } from './InsightPanel';
 import { useInsightState } from './insightHistory';
 import { PeriodSelector } from './PeriodSelector';
 import { SectionCard } from './SectionCard';
+import { withBranchScope } from '../../../shared/lib/branchScope';
 
 interface SalesComparisonSectionProps {
   salesTimeline: SalesTimeline | null;
@@ -133,7 +134,7 @@ export function SalesComparisonSection({
   return (
     <div className="space-y-5">
       <SectionCard
-        title="Comparative Sales Performance"
+        title="Sales Performance"
         description={`Compare two ${noun}s by revenue using real transaction data.`}
         controls={<PeriodSelector value={salesPeriod} onChange={onSalesPeriodChange} prefix="sales" />}
       >
@@ -162,7 +163,10 @@ export function SalesComparisonSection({
       </SectionCard>
 
       {hasComparablePeriods && !isLoading && !error && (
-        <SectionCard title="Sales Comparison Chart" description="Revenue for each of the selected timelines.">
+        <SectionCard
+          title="Sales Comparison Chart"
+          description="Revenue for each selected timeline. Timeline A is the baseline; Difference and Growth show how Timeline B compares."
+        >
           <div className="mb-4">
             <StatTileRow columns={4}>
               <StatTile label="Total A" value={money.format(totalA)} />
@@ -209,7 +213,7 @@ export function SalesComparisonSection({
             onGenerate={generateSalesInsight}
             onClear={salesInsight.clear}
             onViewEntry={salesInsight.view}
-            onViewHistory={() => navigate('/analytics/sales/history')}
+            onViewHistory={() => navigate(withBranchScope('/analytics/sales/history', branchScope))}
             historyError={salesInsight.historyError}
           />
         </SectionCard>

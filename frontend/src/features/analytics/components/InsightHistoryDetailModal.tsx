@@ -24,7 +24,7 @@ export function InsightHistoryDetailModal({
       isOpen={record !== null}
       onClose={onClose}
       title="Generated insight"
-      maxWidth="640px"
+      maxWidth="max-w-[640px]"
       footer={
         <div className="flex justify-end">
           <Button type="button" onClick={onClose}>

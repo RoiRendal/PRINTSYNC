@@ -57,9 +57,9 @@ export function OrderVisualAssets({ order, activeLineItem }: OrderVisualAssetsPr
 
   return (
     <section className="space-y-2">
-      <h4 className="label-caps text-ink-gray-6">
+      <h3 className="label-caps text-ink-gray-6">
         Visual Assets
-      </h4>
+      </h3>
       {isCustom ? (
         /*
           Product left, Custom design right — side by side again, at the Boss's

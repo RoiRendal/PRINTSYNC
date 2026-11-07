@@ -8,6 +8,7 @@ import {
   CardHeader,
   Checkbox,
   ImageGrid,
+  ImageGridCardAction,
   ImageGridCard,
   SearchInput,
   StatusLabel,
@@ -175,51 +176,54 @@ export function UserImageGrid({
                     </span>
                   }
                 >
-                  <div
-                    className="cursor-pointer"
+                  <ImageGridCardAction
                     onClick={() => onEditUser(user)}
+                    aria-label={`Edit ${user.name}`}
                     title={`${user.name} — click to edit`}
                   >
                     {/*
                       Name, position and role on one line, mirroring the stock
-                      card's name / SKU / category row. The name is the heading
-                      because that is what identifies a person; the role badge
-                      sits at the trailing edge where the stock card puts its
-                      category, so the two cards scan the same way.
+                      card's name / SKU / category row. The name leads the
+                      identity button; the role badge sits at the trailing edge
+                      where the stock card puts its category, so the two cards
+                      scan the same way.
                     */}
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <h3 className="truncate text-sm font-semibold text-ink-gray-8">{user.name}</h3>
-                        <p className="mt-1 truncate text-2xs text-ink-gray-6">{user.position || '—'}</p>
-                      </div>
+                    <span className="flex items-start justify-between gap-2">
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-semibold text-ink-gray-8">{user.name}</span>
+                        <span className="mt-1 block truncate text-2xs text-ink-gray-6">{user.position || '—'}</span>
+                      </span>
                       <StatusLabel tone={user.role === 'admin' ? 'purple' : 'accent'} className="shrink-0 text-2xs">
                         {user.role}
                       </StatusLabel>
-                    </div>
+                    </span>
                     {/*
                       Branch on the same divided line the stock card gives its
                       stock figure — the one fact that differs between two
                       same-named staff, and the one the table also reports.
-                      Nothing here is a button: the card is the target, exactly
-                      as a row is.
+                      The branch stays inside the same edit button as the rest
+                      of the profile details, so the whole text area remains a
+                      single predictable target.
                     */}
-                    <div className="mt-3 flex items-baseline justify-between gap-2 border-t border-[var(--color-outline-gray-1)] pt-2">
+                    <span className="mt-3 flex items-baseline justify-between gap-2 border-t border-[var(--color-outline-gray-1)] pt-2">
                       <span className="truncate text-2xs text-ink-gray-6">
                         {user.email}
                       </span>
                       <span className="shrink-0 text-2xs text-ink-gray-8">
                         {branchName(user.branchId)}
                       </span>
-                    </div>
-                  </div>
+                    </span>
+                  </ImageGridCardAction>
                 </ImageGridCard>
               ))}
             </ImageGrid>
           ) : (
             <div className="rounded-[var(--radius-card)] border border-dashed py-20">
               <EmptyState
-                title="No users found"
-                message="Try adjusting your search or add a new user."
+                title={searchTerm.trim() ? 'No users match your search.' : 'No users to display.'}
+                message={searchTerm.trim()
+                  ? 'Try a different name, email, phone number, or position.'
+                  : 'Create a user account to add staff access.'}
                 className="gap-3"
               />
             </div>

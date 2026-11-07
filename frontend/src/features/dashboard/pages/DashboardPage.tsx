@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { ErrorState } from '../../../shared/components/feedback/ErrorState';
 import { TileRowSkeleton } from '../../../shared/components/feedback/TileRowSkeleton';
 import { InlineAlert } from '../../../shared/components/feedback/InlineAlert';
@@ -8,6 +9,8 @@ import { useBranches } from '../../../shared/hooks/useBranches';
 import { useUrlFilter } from '../../../shared/hooks/useUrlFilter';
 import { useOrdersSummary } from '../../orders/hooks/useOrdersSummary';
 import { DashboardContextLine } from '../components/DashboardContextLine';
+import { BranchScopeBar } from '../../../shared/components/BranchScopeBar';
+import { withBranchScope } from '../../../shared/lib/branchScope';
 import { MoneyCard } from '../components/MoneyCard';
 import { OrderIntakeCard } from '../components/OrderIntakeCard';
 import { StockWatchCard } from '../components/StockWatchCard';
@@ -76,9 +79,10 @@ function countFor(summary: OrdersSummary, status: OrderStatus): number {
 }
 
 /** The loading form: the same bands, in the same rhythm, with nothing in them. */
-function DashboardSkeleton() {
+function DashboardSkeleton({ scopeBar }: { scopeBar: ReactNode }) {
   return (
     <div className="space-y-5">
+      {scopeBar}
       <TileRowSkeleton columns={4} />
       <Card padding="lg">
         <Skeleton className="h-4 w-32" />
@@ -126,6 +130,14 @@ export default function Dashboard() {
    * conditional.
    */
   const { branches } = useBranches();
+  const scopeBar = isHeadOffice ? (
+    <BranchScopeBar
+      value={branchScope}
+      onChange={(next) => setBranchParam(next ?? '')}
+      branches={branches}
+      ownBranchId={currentUser?.branchId ?? null}
+    />
+  ) : null;
 
   const { summary, error, isLoading, refresh } = useOrdersSummary(branchScope);
   /*
@@ -135,7 +147,7 @@ export default function Dashboard() {
    */
   const { currencySymbol } = useBusinessBranding();
 
-  if (isLoading && !summary) return <DashboardSkeleton />;
+  if (isLoading && !summary) return <DashboardSkeleton scopeBar={scopeBar} />;
 
   /*
    * No data at all — say so plainly. Deliberately no zeros: a screen of zeros looks
@@ -143,12 +155,15 @@ export default function Dashboard() {
    */
   if (!summary) {
     return (
-      <ErrorState
-        title="Workspace unavailable"
-        message={error ?? 'The workspace counts could not be loaded.'}
-        onRetry={refresh}
-        className="min-h-64"
-      />
+      <div className="space-y-5">
+        {scopeBar}
+        <ErrorState
+          title="Workspace unavailable"
+          message={error ?? 'The workspace counts could not be loaded.'}
+          onRetry={refresh}
+          className="min-h-64"
+        />
+      </div>
     );
   }
 
@@ -159,22 +174,20 @@ export default function Dashboard() {
    * counted two shops and opened one is the defect this page exists to prevent, so
    * the scope is appended once, here, rather than remembered at each call site.
    */
-  const withBranch = (path: string) =>
-    branchScope ? `${path}${path.includes('?') ? '&' : '?'}branch=${encodeURIComponent(branchScope)}` : path;
-
   const todayTiles: Array<{ label: string; value: number; to: string }> = [
-    { label: 'Due today', value: summary.dueToday, to: withBranch('/orders?due=today') },
-    { label: 'Overdue', value: summary.overdue, to: withBranch('/orders?overdue=true') },
+    { label: 'Due today', value: summary.dueToday, to: withBranchScope('/orders?due=today', branchScope) },
+    { label: 'Overdue', value: summary.overdue, to: withBranchScope('/orders?overdue=true', branchScope) },
     {
       label: 'Ready for pickup',
       value: countFor(summary, 'Ready for Pickup'),
-      to: withBranch(`/orders?status=${encodeURIComponent('Ready for Pickup')}`),
+      to: withBranchScope(`/orders?status=${encodeURIComponent('Ready for Pickup')}`, branchScope),
     },
-    { label: 'Open jobs', value: summary.open, to: withBranch('/orders?open=true') },
+    { label: 'Open jobs', value: summary.open, to: withBranchScope('/orders?open=true', branchScope) },
   ];
 
   return (
     <div className="space-y-5">
+      {scopeBar}
       {/* A background reload failed but the last good counts are still on screen —
           keep them, and say they may be behind. */}
       {error && <InlineAlert message={`${error} Showing the last known counts.`} />}
@@ -183,21 +196,6 @@ export default function Dashboard() {
         shopDay={shopDay}
         asOf={summary.asOf}
         onRefresh={refresh}
-        /*
-         * Spread rather than passed as `undefined`: the repo runs with
-         * `exactOptionalPropertyTypes`, where an absent prop and an explicit
-         * `undefined` are different things.
-         */
-        {...(isHeadOffice
-          ? {
-              branchControl: {
-                value: branchScope,
-                onChange: (next: string | undefined) => setBranchParam(next ?? ''),
-                branches,
-                ownBranchId: currentUser?.branchId ?? null,
-              },
-            }
-          : {})}
       />
 
       <StatTileRow columns={4}>
@@ -214,6 +212,7 @@ export default function Dashboard() {
           totalReceivable={summary.totalReceivable}
           unpaidCount={summary.unpaidCount}
           currencySymbol={currencySymbol}
+          branchScope={branchScope}
         />
         <StockWatchCard
           items={summary.lowStockItems}

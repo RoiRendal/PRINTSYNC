@@ -28,7 +28,7 @@ export function OrderListSwitch({
       value={value}
       onChange={onChange}
       fill
-      className="w-full"
+      className="w-full [&_[role=radio]]:max-sm:min-h-11"
       options={[
         { value: 'custom', label: 'Custom Orders' },
         { value: 'retail', label: 'Retail Sales' },

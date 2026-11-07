@@ -71,7 +71,7 @@ export function OrderContactPromptDialog({ order, onClose }: OrderContactPromptD
       maxWidth="max-w-sm"
       footer={
         <div className="flex justify-end">
-          <Button type="button" variant="primary" onClick={onClose}>
+          <Button type="button" variant="primary" onClick={onClose} data-autofocus>
             Done
           </Button>
         </div>

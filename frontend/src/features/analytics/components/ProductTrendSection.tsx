@@ -40,6 +40,7 @@ import { InsightPanel } from './InsightPanel';
 import { useInsightState } from './insightHistory';
 import { PeriodSelector } from './PeriodSelector';
 import { SectionCard } from './SectionCard';
+import { withBranchScope } from '../../../shared/lib/branchScope';
 import {
   TREND_MAX_SERIES,
   TREND_PAGE_SIZE,
@@ -182,7 +183,7 @@ export function ProductTrendSection({
 
   return (
     <SectionCard
-      title="Product Trend Identification"
+      title="Product Trends"
       description={`How each product's demand moves across ${periodNoun[trendPeriod]}s.`}
       controls={
         <div>
@@ -299,7 +300,7 @@ export function ProductTrendSection({
             onGenerate={generateTrendInsight}
             onClear={trendInsight.clear}
             onViewEntry={trendInsight.view}
-            onViewHistory={() => navigate('/analytics/products/history')}
+            onViewHistory={() => navigate(withBranchScope('/analytics/products/history', branchScope))}
             historyError={trendInsight.historyError}
           />
         </>

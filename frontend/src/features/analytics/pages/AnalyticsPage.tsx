@@ -7,6 +7,7 @@ import { SectionCard } from '../components/SectionCard';
 import { money } from '../components/analytics-types';
 import { useAnalyticsOverview } from '../hooks/useAnalyticsData';
 import { useAnalyticsScope } from '../hooks/useAnalyticsScope';
+import { withBranchScope } from '../../../shared/lib/branchScope';
 
 /**
  * The analytics index: where the area is, and the way into each analysis.
@@ -67,17 +68,17 @@ export default function AnalyticsPage() {
             <StatTile
               label="Sales performance"
               value={liveSummary ? money.format(liveSummary.revenue) : '—'}
-              to="/analytics/sales"
+              to={withBranchScope('/analytics/sales', branchScope)}
             />
             <StatTile
               label="Product trends"
               value={liveSummary?.topItems[0]?.name ?? '—'}
-              to="/analytics/products"
+              to={withBranchScope('/analytics/products', branchScope)}
             />
             <StatTile
               label="Inventory forecast"
               value={liveSummary ? liveSummary.inventoryAlerts.toLocaleString() : '—'}
-              to="/analytics/forecast"
+              to={withBranchScope('/analytics/forecast', branchScope)}
             />
           </StatTileRow>
         )}

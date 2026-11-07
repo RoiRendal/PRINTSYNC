@@ -166,7 +166,7 @@ export default function App() {
                     <InsightHistory
                       feature="sales"
                       backTo="/analytics/sales"
-                      backLabel="Back to Comparative Sales Performance"
+                      backLabel="Back to Sales Performance"
                     />
                   }
                 />
@@ -176,7 +176,7 @@ export default function App() {
                     <InsightHistory
                       feature="trend"
                       backTo="/analytics/products"
-                      backLabel="Back to Product Trend Identification"
+                      backLabel="Back to Product Trends"
                     />
                   }
                 />
@@ -186,7 +186,7 @@ export default function App() {
                     <InsightHistory
                       feature="forecast"
                       backTo="/analytics/forecast"
-                      backLabel="Back to Inventory Requirements Forecast"
+                      backLabel="Back to Inventory Forecast"
                     />
                   }
                 />

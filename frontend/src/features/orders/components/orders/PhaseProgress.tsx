@@ -1,16 +1,8 @@
 import { cn } from '../../../../shared/lib/cn';
 import type { Order } from '../../types';
+import { PHASE_LIFECYCLE } from '../../utils/phaseTone';
 
-const workPhases: Order['status'][] = [
-  'Pending',
-  'In Production',
-  'Designing',
-  'Ready for Pickup',
-  'Delivered',
-  'Completed',
-];
-
-export { workPhases };
+export const workPhases = PHASE_LIFECYCLE;
 
 export function PhaseProgress({ status }: { status: Order['status'] }) {
   const activeIndex = workPhases.indexOf(status);

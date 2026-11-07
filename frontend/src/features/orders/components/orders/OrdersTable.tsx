@@ -1,6 +1,4 @@
 import { useId, useState, type ReactNode } from 'react';
-import type { Branch } from '@printsync/shared-types';
-import { ALL_BRANCHES } from '../../../../shared/components/BranchSelect';
 import { Archive, Plus, RefreshCw, Trash2 } from '../../../../shared/components/ui/icons';
 import {
   Badge,
@@ -109,22 +107,6 @@ interface OrdersTableProps {
   scheduleFilter: ScheduleFilter;
   onScheduleFilterChange: (value: ScheduleFilter) => void;
   /**
-   * The branch scope control, or `undefined` when this account may not cross
-   * branches.
-   *
-   * The Workspace's tiles link here carrying `?branch=all`, so this list can open
-   * on two shops' work. Without a visible control the reader would see a longer
-   * list and no reason for it — the same argument the schedule dropdown makes, one
-   * dimension wider. `undefined` is the staff case and the only difference between
-   * the two renderings.
-   */
-  branchControl?: {
-    value: string | undefined;
-    onChange: (value: string | undefined) => void;
-    branches: readonly Branch[];
-    ownBranchId: string | null;
-  } | undefined;
-  /**
    * The date range the page is applying, and the way to change it.
    *
    * Like the status and payment filters, the page owns the values (`dateFrom` /
@@ -189,7 +171,6 @@ export function OrdersTable({
   onUnpaidOnlyChange,
   scheduleFilter,
   onScheduleFilterChange,
-  branchControl,
   dateFrom,
   onDateFromChange,
   dateTo,
@@ -215,23 +196,22 @@ export function OrdersTable({
     dateTo ? `To: ${dateTo}` : '',
     searchTerm ? `Search: ${searchTerm}` : '',
   ].filter(Boolean);
-  const branchLabel = branchControl?.value === ALL_BRANCHES ? 'All branches' : branchControl?.branches.find(branch => branch.id === branchControl.value)?.name ?? 'My branch';
-  const hasFilters = criteria.length > 0 || !!branchControl?.value;
+  const hasFilters = criteria.length > 0;
   const clearFilters = () => {
     if (onClearFilters) { onClearFilters(); return; }
     onStatusFilterChange('All'); onUnpaidOnlyChange(false); onScheduleFilterChange('all');
-    onDateFromChange(''); onDateToChange(''); onSearchTermChange(''); branchControl?.onChange(undefined);
+    onDateFromChange(''); onDateToChange(''); onSearchTermChange('');
   };
   return (
     <Card padding="none" className="orders-workspace overflow-hidden">
       <CardHeader className="mb-0 flex-col gap-3 border-b p-4">
         <OrderListSwitch value={listView} onChange={onListViewChange} />
         <div className="flex w-full flex-wrap items-center gap-2">
-          <ViewSelect value={layout} onChange={onLayoutChange} shapes={ORDER_VIEW_SHAPES} ariaLabel="Orders view" className="shrink-0" />
-          <SearchInput className="min-w-0 flex-1 basis-48" value={searchTerm} onChange={(event) => onSearchTermChange(event.target.value)} aria-label="Search orders" />
+          <ViewSelect value={layout} onChange={onLayoutChange} shapes={ORDER_VIEW_SHAPES} ariaLabel="Orders view" className="shrink-0 max-sm:min-h-11 max-sm:h-11" />
+          <SearchInput className="min-w-0 flex-1 basis-48 max-sm:h-11" value={searchTerm} onChange={(event) => onSearchTermChange(event.target.value)} aria-label="Search orders" />
           <Select
             aria-label="Filter by status"
-            className="w-full sm:w-44"
+            className="w-full sm:w-44 max-sm:h-11"
             value={statusFilter}
             onChange={(e) => onStatusFilterChange(e.target.value as OrderStatus | 'All')}
           >
@@ -239,37 +219,18 @@ export function OrdersTable({
               <option key={option.value} value={option.value}>{option.label}</option>
             ))}
           </Select>
-          <Button aria-expanded={filtersOpen} aria-controls={filtersId} onClick={() => setFiltersOpen(open => !open)}>
-            More filters{hasFilters ? ` (${criteria.length + (branchControl?.value ? 1 : 0)})` : ''}
+          <Button className="max-sm:h-11" aria-expanded={filtersOpen} aria-controls={filtersId} onClick={() => setFiltersOpen(open => !open)}>
+            More filters{hasFilters ? ` (${criteria.length})` : ''}
           </Button>
-          <Button size="icon" onClick={onRefresh} aria-label="Refresh" title="Refresh orders" disabled={isRefreshing}>
+          <Button size="icon" className="max-sm:h-11 max-sm:w-11" onClick={onRefresh} aria-label="Refresh" title="Refresh orders" disabled={isRefreshing}>
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
           </Button>
-          <Button variant="primary" onClick={onNewOrder} aria-label="New POS Order">
+          <Button variant="primary" className="max-sm:h-11" onClick={onNewOrder} aria-label="New POS Order">
             <Plus className="h-3.5 w-3.5" aria-hidden="true" /> New order
           </Button>
         </div>
         <div id={filtersId} hidden={!filtersOpen} className="w-full">
           <div className="flex flex-wrap items-center gap-3 border-t pt-3">
-          {branchControl && (
-            <label className="flex w-full flex-col gap-1 text-sm text-ink-gray-8 sm:w-40"><span>Branch</span><Select
-              aria-label="Filter by branch"
-              title="Branch"
-              className="w-full sm:w-40"
-              value={branchControl.value ?? ''}
-              onChange={(event) =>
-                branchControl.onChange(event.target.value === '' ? undefined : event.target.value)
-              }
-            >
-              <option value="">My branch</option>
-              <option value={ALL_BRANCHES}>All branches</option>
-              {branchControl.branches.map((branch) => (
-                <option key={branch.id} value={branch.id}>
-                  {branch.id === branchControl.ownBranchId ? `${branch.name} (mine)` : branch.name}
-                </option>
-              ))}
-            </Select></label>
-          )}
           <label className="flex w-full flex-col gap-1 text-sm text-ink-gray-8 sm:w-36"><span>Payment</span><Select
             aria-label="Filter by payment"
             title="Payment status"
@@ -317,11 +278,10 @@ export function OrdersTable({
           </div>
           </div>
         </div>
-        {(hasFilters || branchControl) && (
+        {hasFilters && (
           <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 text-sm text-ink-gray-6" aria-label="Active filters">
-            {branchControl && <span>Branch: {branchLabel}</span>}
             {criteria.map(criterion => <span key={criterion}>{criterion}</span>)}
-            {hasFilters && <Button variant="ghost" onClick={clearFilters}>Clear all filters</Button>}
+            <Button variant="ghost" onClick={clearFilters}>Clear all filters</Button>
           </div>
         )}
         {selection.count > 0 && (

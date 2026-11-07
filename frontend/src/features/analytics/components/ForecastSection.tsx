@@ -39,6 +39,7 @@ import { useInsightState } from './insightHistory';
 import { StatTile, StatTileRow } from '../../../shared/components/ui';
 import { PeriodSelector } from './PeriodSelector';
 import { SectionCard } from './SectionCard';
+import { withBranchScope } from '../../../shared/lib/branchScope';
 import {
   FORECAST_MAX_SERIES,
   FORECAST_PAGE_SIZE,
@@ -229,7 +230,7 @@ export function ForecastSection({
 
   return (
     <SectionCard
-      title="Inventory Requirements Forecast"
+      title="Inventory Forecast"
       description={`Units expected over the next ${inventoryForecast?.horizonDays ?? 0} days, projected from a trend line fitted to this year's sales to date, against what is on the shelf now.`}
       controls={
         <div className="flex flex-wrap items-center gap-2">
@@ -491,7 +492,7 @@ export function ForecastSection({
             onGenerate={generateForecastInsight}
             onClear={forecastInsight.clear}
             onViewEntry={forecastInsight.view}
-            onViewHistory={() => navigate('/analytics/forecast/history')}
+            onViewHistory={() => navigate(withBranchScope('/analytics/forecast/history', branchScope))}
             historyError={forecastInsight.historyError}
           />
         </>

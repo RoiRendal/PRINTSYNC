@@ -260,7 +260,9 @@ export function UserTable({
                 ))}
                 {users.length === 0 && (
                   <TableRow className="hover:bg-transparent">
-                    <TableCell colSpan={7} className="whitespace-normal py-10 text-center text-sm text-ink-gray-6">No users match your search.</TableCell>
+                    <TableCell colSpan={7} className="whitespace-normal py-10 text-center text-sm text-ink-gray-6">
+                      {searchTerm.trim() ? 'No users match your search.' : 'No users to display.'}
+                    </TableCell>
                   </TableRow>
                 )}
               </TableBody>

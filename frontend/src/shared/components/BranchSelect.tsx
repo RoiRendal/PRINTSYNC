@@ -12,11 +12,11 @@ export interface BranchSelectProps {
   /** The signed-in account's own branch, to label its option "… (mine)". */
   ownBranchId: string | null;
   className?: string;
+  ariaLabel?: string;
 }
 
 /**
- * The head-office analytics branch picker — the ONE place in the UI a user chooses
- * which branch to look at.
+ * A shared branch-scope picker for head-office views.
  *
  * ### Why it is a dropdown and not a segmented control
  *
@@ -39,7 +39,7 @@ export interface BranchSelectProps {
  * account that may cross branches (the page decides), and the server refuses the
  * rest regardless — so this is a convenience, never the control.
  */
-export function BranchSelect({ value, onChange, branches, ownBranchId, className }: BranchSelectProps) {
+export function BranchSelect({ value, onChange, branches, ownBranchId, className, ariaLabel = 'Branch scope' }: BranchSelectProps) {
   const options: readonly DropdownOption<string>[] = [
     { value: '', label: 'My branch' },
     { value: ALL_BRANCHES, label: 'All branches' },
@@ -57,7 +57,7 @@ export function BranchSelect({ value, onChange, branches, ownBranchId, className
       value={value ?? ''}
       options={options}
       onChange={(next) => onChange(next === '' ? undefined : next)}
-      ariaLabel="Branch to report on"
+      ariaLabel={ariaLabel}
       className={className}
     />
   );

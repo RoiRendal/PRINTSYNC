@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { welcomeOrigin } from '../playwright.responsive.config';
-import { fixtureApi, item, order } from './fixtures';
+import { auditRecord, customer, design, directoryUser, fixtureApi, insightHistoryRecord, item, order } from './fixtures';
 
 async function fitsWidth(page: Page) {
   await expect.poll(() => page.evaluate(() =>
@@ -76,6 +76,55 @@ for (const width of [320, 390]) {
   });
 }
 
+for (const width of [320, 390]) {
+  test('mobile calendar day cells stay large enough to tap at ' + width + 'px', async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await fixtureApi(page, 'staff');
+    await page.goto('/orders?layout=month&cursor=2026-11-06');
+    const days = page.getByRole('button', { name: /November 2026, \d+ (order|orders)/ });
+    await expect(days.first()).toBeVisible();
+    const firstDay = await days.first().boundingBox();
+    expect(firstDay).not.toBeNull();
+    expect(firstDay!.height).toBeGreaterThanOrEqual(44);
+    expect(firstDay!.width).toBeGreaterThanOrEqual(44);
+    await fitsWidth(page);
+
+    await page.getByRole('button', { name: 'Sunday, 8 November 2026, 1 order', exact: true }).click();
+    const populatedDay = page.getByRole('dialog', { name: /November 2026/ });
+    await expect(populatedDay.getByText(order.customer, { exact: true })).toBeVisible();
+    await fitsViewport(page, populatedDay.locator('.surface-modal'));
+    await page.keyboard.press('Escape');
+
+    await page.getByRole('button', { name: 'Monday, 9 November 2026, 0 orders', exact: true }).click();
+    const emptyDay = page.getByRole('dialog', { name: /November 2026/ });
+    await expect(emptyDay.getByText('No orders here.', { exact: true })).toBeVisible();
+    await fitsViewport(page, emptyDay.locator('.surface-modal'));
+  });
+}
+
+test('calendar month jump focuses the current month and restores its title trigger', async ({ page }) => {
+  await fixtureApi(page, 'staff');
+
+  for (const width of [320, 768, 1280]) {
+    await page.setViewportSize({ width, height: 850 });
+    await page.goto('/orders?layout=month&cursor=2026-11-06');
+    const trigger = page.getByRole('button', { name: /November 2026.*jump to a month/i });
+    await trigger.click();
+    const dialog = page.getByRole('dialog', { name: 'Jump to a month' });
+    const currentMonth = dialog.getByRole('button', { name: 'November 2026', exact: true });
+    await expect(currentMonth).toBeFocused();
+    await expect(currentMonth).toHaveAttribute('aria-current', 'true');
+    const bounds = await dialog.locator('.surface-modal').boundingBox();
+    expect(bounds).not.toBeNull();
+    expect(bounds!.x).toBeGreaterThanOrEqual(0);
+    expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width);
+    await fitsWidth(page);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(trigger).toBeFocused();
+  }
+});
+
 test.describe('touch workflows', () => {
   test.use({ isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } });
 
@@ -117,6 +166,8 @@ test.describe('touch workflows', () => {
     await fixtureApi(page, 'staff');
     await page.goto('/orders?layout=month&cursor=2026-11-06');
     await page.getByRole('button', { name: /8 November 2026, 1 order/ }).tap();
+    const dayDialog = page.getByRole('dialog');
+    await expect(dayDialog.getByRole('button', { name: new RegExp(order.customer) }).first()).toBeFocused();
     await page.getByRole('button', { name: 'Move ' + order.customer + ' to another day' }).tap();
     const dialog = page.getByRole('dialog', { name: 'Move this job?' });
     const field = dialog.getByRole('textbox', { name: 'New promise date' });
@@ -133,6 +184,10 @@ test.describe('touch workflows', () => {
     ]);
     expect(save.postDataJSON().dueDate).toBe('2026-11-09');
     await expect(page.getByRole('button', { name: /9 November 2026, 1 order/ })).toBeVisible();
+
+    await page.getByRole('button', { name: /10 November 2026, 0 orders/ }).tap();
+    const emptyDayDialog = page.getByRole('dialog');
+    await expect(emptyDayDialog.getByRole('button', { name: 'Close modal' })).toBeFocused();
   });
 
   test('POS keeps its basket across rotation, resize and explicit draft restore', async ({ page }) => {
@@ -164,6 +219,139 @@ test.describe('touch workflows', () => {
     await expect(restore).toBeVisible();
     await restore.getByRole('button', { name: 'Restore draft' }).tap();
     await expect(review).toBeVisible();
+  });
+
+  test('POS payment refusal keeps the sale available for a safe retry', async ({ page }) => {
+    await fixtureApi(page, 'staff');
+    const attempts: Array<{ idempotencyKey: string; items: unknown }> = [];
+    await page.route('**/api/v1/payments/transactions', async route => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      const payload = route.request().postDataJSON();
+      attempts.push({ idempotencyKey: payload.idempotencyKey, items: payload.items });
+      if (attempts.length === 1) {
+        return route.fulfill({ status: 409, json: { error: { message: 'The payment was declined. Check the payment method and try again.' } } });
+      }
+      return route.fulfill({ json: { data: {
+        id: 'fixture-payment', status: 'completed', items: payload.items,
+        subtotal: payload.subtotal, discount: payload.discount, tax: payload.tax,
+        total: payload.total, paymentMethod: payload.paymentMethod,
+        paymentAmount: payload.paymentAmount, customer: payload.customer ?? '',
+        date: '2026-11-07T04:00:00.000Z',
+      } } });
+    });
+    await page.goto('/pos');
+    await page.getByRole('button', { name: new RegExp(item.name) }).tap();
+    await page.getByRole('button', { name: /Review basket.*1 item/ }).tap();
+    const checkout = page.locator('#pos-basket');
+    await checkout.getByRole('button', { name: 'Quick Pay' }).tap();
+    const panel = page.locator('#pos-basket');
+    const confirm = panel.getByRole('button', { name: 'Confirm & Pay' });
+    await confirm.tap();
+    await expect(panel.getByRole('alert')).toContainText('The payment was declined.');
+    await expect(panel.getByText(new RegExp(item.name))).toBeVisible();
+    await expect(confirm).toBeEnabled();
+    await confirm.tap();
+    await expect(panel.getByRole('heading', { level: 2, name: 'Transaction Successful' })).toBeVisible();
+    await expect(panel.getByRole('status').getByRole('heading', { level: 2, name: 'Transaction Successful' })).toBeVisible();
+    expect(attempts).toHaveLength(2);
+    expect(attempts[1]!.idempotencyKey).toBe(attempts[0]!.idempotencyKey);
+    expect(attempts[1]!.items).toEqual(attempts[0]!.items);
+  });
+
+  test('POS reconciles a committed sale after its payment response is lost', async ({ page }) => {
+    await fixtureApi(page, 'staff');
+    let attempt: Record<string, unknown> | null = null;
+    let paymentPosts = 0;
+    await page.route('**/api/v1/payments/transactions', async route => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      paymentPosts += 1;
+      attempt = route.request().postDataJSON();
+      return route.fulfill({ status: 503, json: { error: { message: 'The connection was interrupted.' } } });
+    });
+    await page.route('**/api/v1/payments/transactions/by-key/**', async route => {
+      const payload = attempt;
+      if (!payload) return route.fulfill({ status: 404, json: { error: { message: 'Attempt not found.' } } });
+      return route.fulfill({ json: { data: {
+        id: 'fixture-reconciled-payment', status: 'completed',
+        items: payload.items, subtotal: payload.subtotal, discount: payload.discount,
+        tax: payload.tax, total: payload.total, paymentMethod: payload.paymentMethod,
+        paymentAmount: payload.paymentAmount, customer: payload.customer ?? '',
+        date: '2026-11-07T04:00:00.000Z',
+      } } });
+    });
+    await page.goto('/pos');
+    await page.getByRole('button', { name: new RegExp(item.name) }).tap();
+    await page.getByRole('button', { name: /Review basket.*1 item/ }).tap();
+    const panel = page.locator('#pos-basket');
+    await panel.getByRole('button', { name: 'Quick Pay' }).tap();
+    await panel.getByRole('button', { name: 'Confirm & Pay' }).tap();
+    await expect(panel.getByRole('heading', { name: 'Transaction Successful' })).toBeVisible();
+    await expect(panel.getByText(/earlier attempt did go through\. Do not ring it up again\./)).toBeVisible();
+    expect(paymentPosts).toBe(1);
+  });
+
+  test('POS preserves the same checkout when payment status cannot be confirmed', async ({ page }) => {
+    await fixtureApi(page, 'staff');
+    const attempts: Array<{ idempotencyKey: string; items: unknown }> = [];
+    await page.route('**/api/v1/payments/transactions', async route => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      const payload = route.request().postDataJSON();
+      attempts.push({ idempotencyKey: payload.idempotencyKey, items: payload.items });
+      if (attempts.length === 1) {
+        return route.fulfill({ status: 503, json: { error: { message: 'The connection was interrupted.' } } });
+      }
+      return route.fulfill({ json: { data: {
+        id: 'fixture-retried-payment', status: 'completed', items: payload.items,
+        subtotal: payload.subtotal, discount: payload.discount, tax: payload.tax,
+        total: payload.total, paymentMethod: payload.paymentMethod,
+        paymentAmount: payload.paymentAmount, customer: payload.customer ?? '',
+        date: '2026-11-07T04:00:00.000Z',
+      } } });
+    });
+    await page.route('**/api/v1/payments/transactions/by-key/**', route => route.fulfill({ json: { data: null } }));
+    await page.goto('/pos');
+    await page.getByRole('button', { name: new RegExp(item.name) }).tap();
+    await page.getByRole('button', { name: /Review basket.*1 item/ }).tap();
+    const panel = page.locator('#pos-basket');
+    await panel.getByRole('button', { name: 'Quick Pay' }).tap();
+    const confirm = panel.getByRole('button', { name: 'Confirm & Pay' });
+    await confirm.tap();
+    await expect(panel.getByRole('alert')).toContainText('Could not confirm');
+    await expect(panel.getByRole('alert')).toContainText('retry the same checkout only');
+    await expect(confirm).toBeEnabled();
+    await confirm.tap();
+    await expect(panel.getByRole('heading', { name: 'Transaction Successful' })).toBeVisible();
+    expect(attempts).toHaveLength(2);
+    expect(attempts[1]!.idempotencyKey).toBe(attempts[0]!.idempotencyKey);
+    expect(attempts[1]!.items).toEqual(attempts[0]!.items);
+  });
+
+  test('POS flags the short-stock item and refreshes the catalogue after refusal', async ({ page }) => {
+    await fixtureApi(page, 'staff');
+    let catalogueReads = 0;
+    await page.route('**/api/v1/inventory*', async route => {
+      if (route.request().method() === 'GET') catalogueReads += 1;
+      return route.fallback();
+    });
+    await page.route('**/api/v1/payments/transactions', async route => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      return route.fulfill({ status: 409, json: { error: {
+        code: 'INSUFFICIENT_STOCK',
+        message: 'Insufficient stock for this sale.',
+        details: { itemId: item.id, itemName: item.name, available: 1, requested: 2 },
+      } } });
+    });
+    await page.goto('/pos');
+    await page.getByRole('button', { name: new RegExp(item.name) }).tap();
+    await page.getByRole('button', { name: /Review basket.*1 item/ }).tap();
+    const panel = page.locator('#pos-basket');
+    await panel.getByRole('button', { name: 'Quick Pay' }).tap();
+    const beforeCheckout = catalogueReads;
+    await panel.getByRole('button', { name: 'Confirm & Pay' }).tap();
+    const stockWarning = panel.getByRole('alert').filter({ hasText: 'Only 1 left in stock' });
+    await expect(stockWarning).toContainText('2 requested');
+    await expect(panel.locator('span.text-ink-red-8').filter({ hasText: item.name })).toBeVisible();
+    await expect.poll(() => catalogueReads).toBeGreaterThan(beforeCheckout);
   });
 
   test('POS finds customers beyond the first page and protects linked contacts', async ({ page }) => {
@@ -200,12 +388,148 @@ test.describe('touch workflows', () => {
     await expect(email).toHaveValue('new@example.test');
   });
 
+  test('POS customer details focuses customer search and restores the counter trigger', async ({ page }) => {
+    await fixtureApi(page, 'staff');
+    await page.setViewportSize({ width: 320, height: 850 });
+    await page.goto('/pos');
+    await page.getByRole('button', { name: new RegExp(item.name) }).click();
+    await page.getByRole('button', { name: /Review basket/ }).click();
+
+    for (const width of [320, 390, 768, 1280]) {
+      await page.setViewportSize({ width, height: 850 });
+      const trigger = page.getByRole('button', { name: 'Add customer', exact: true });
+      await trigger.click();
+      const dialog = page.getByRole('dialog', { name: 'Customer' });
+      const customerField = dialog.getByRole('textbox', { name: 'Customer name' });
+      await expect(customerField).toBeFocused();
+      const bounds = await dialog.locator('.surface-modal').boundingBox();
+      expect(bounds).not.toBeNull();
+      expect(bounds!.x).toBeGreaterThanOrEqual(0);
+      expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width);
+      await fitsWidth(page);
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+      await expect(trigger).toBeFocused();
+    }
+  });
+
+  test('POS design selector focuses the first template and restores the cart trigger', async ({ page }) => {
+    await fixtureApi(page, 'staff', 'with-rows');
+    await page.setViewportSize({ width: 320, height: 850 });
+    await page.goto('/pos');
+    await page.getByRole('radio', { name: 'Custom' }).click();
+    await page.getByRole('button', { name: new RegExp(item.name) }).click();
+    await page.getByRole('button', { name: /Review basket/ }).click();
+
+    for (const width of [320, 768, 1280]) {
+      await page.setViewportSize({ width, height: 850 });
+      const trigger = page.getByRole('button', { name: 'Select design', exact: true });
+      await trigger.click();
+      const dialog = page.getByRole('dialog', { name: 'Select Design Template' });
+      const firstTemplate = dialog.getByRole('button', { name: new RegExp(design.name) });
+      await expect(firstTemplate).toBeFocused();
+      const bounds = await dialog.locator('.surface-modal').boundingBox();
+      expect(bounds).not.toBeNull();
+      expect(bounds!.x).toBeGreaterThanOrEqual(0);
+      expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width);
+      await fitsWidth(page);
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+      await expect(trigger).toBeFocused();
+    }
+  });
+
+  test('POS item details opens on a safe quantity control and restores its cart trigger', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await fixtureApi(page, 'staff');
+    await page.goto('/pos');
+    await page.getByRole('button', { name: new RegExp(item.name) }).tap();
+    await page.getByRole('button', { name: /Review basket.*1 item/ }).tap();
+
+    const basket = page.locator('#pos-basket');
+    const trigger = basket.getByRole('button', { name: item.name, exact: true });
+    await expect(trigger).toBeVisible();
+    await trigger.tap();
+
+    const dialog = page.getByRole('dialog', { name: item.name });
+    const quantity = dialog.getByRole('button', { name: `Quantity for ${item.name}: 1. Click to type a value.` });
+    await expect(quantity).toBeFocused();
+    await fitsWidth(page);
+
+    const increase = dialog.getByRole('button', { name: `Increase ${item.name}` });
+    await page.keyboard.press('Tab');
+    await expect(increase).toBeFocused();
+    expect(await increase.evaluate((element) => getComputedStyle(element).boxShadow)).not.toBe('none');
+
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(trigger).toBeFocused();
+  });
+
+  test('POS date picker keeps its controls touch-sized and within phone viewports', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 844 });
+    await fixtureApi(page, 'staff');
+    await page.goto('/pos');
+    await page.getByRole('radio', { name: 'Custom' }).click();
+    await page.getByRole('button', { name: new RegExp(item.name) }).tap();
+    await page.getByRole('button', { name: /Review basket/ }).tap();
+    await page.getByRole('button', { name: 'Add customer, notes and due date' }).tap();
+
+    const details = page.getByRole('dialog', { name: 'Order Details' });
+    const dueDate = details.getByRole('textbox', { name: 'Due date' });
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      const inputBounds = await dueDate.boundingBox();
+      expect(inputBounds).not.toBeNull();
+      await expect.poll(async () => (await dueDate.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+
+      await dueDate.click();
+      const calendar = page.getByRole('dialog', { name: 'Due date calendar' });
+      await expect(calendar).toBeVisible();
+      const panelBounds = await calendar.boundingBox();
+      expect(panelBounds).not.toBeNull();
+      expect(panelBounds!.x).toBeGreaterThanOrEqual(0);
+      expect(panelBounds!.x + panelBounds!.width).toBeLessThanOrEqual(width);
+      await fitsWidth(page);
+
+      const assertTouchTarget = async (target: import('@playwright/test').Locator) => {
+        await expect.poll(async () => {
+          const bounds = await target.boundingBox();
+          return bounds ? Math.min(bounds.height, bounds.width) : 0;
+        }).toBeGreaterThanOrEqual(44);
+      };
+      await assertTouchTarget(calendar.getByRole('button', { name: 'Previous month' }));
+      await assertTouchTarget(calendar.getByRole('button', { name: 'Choose month' }));
+      await assertTouchTarget(calendar.getByRole('button', { name: 'Choose year' }));
+      await assertTouchTarget(calendar.getByRole('button', { name: 'Next month' }));
+      await assertTouchTarget(calendar.getByRole('button', { name: 'Today' }));
+      await assertTouchTarget(calendar.locator('button[data-day]:not(:disabled)').first());
+
+      await calendar.getByRole('button', { name: 'Choose month' }).click();
+      const monthGrid = calendar.getByRole('grid').first();
+      const selectedMonth = monthGrid.locator('button[aria-selected="true"]');
+      await expect(selectedMonth).toBeFocused();
+      await assertTouchTarget(selectedMonth);
+      await calendar.getByRole('button', { name: 'Choose year' }).click();
+      const yearGrid = calendar.getByRole('grid').first();
+      const selectedYear = yearGrid.locator('button[aria-selected="true"]');
+      await expect(selectedYear).toBeFocused();
+      await assertTouchTarget(selectedYear);
+
+      await page.keyboard.press('Escape');
+      await expect(calendar).toBeHidden();
+      await expect(dueDate).toBeFocused();
+    }
+  });
+
   test('short landscape keeps both the edit form and its actions reachable', async ({ page }) => {
     await page.setViewportSize({ width: 844, height: 390 });
     await fixtureApi(page, 'admin');
     await page.goto('/inventory');
     await page.getByRole('button', { name: 'Add Stock' }).tap();
     const dialog = page.getByRole('dialog', { name: 'Add New Item' });
+    const imageUpload = dialog.locator('input[type="file"]');
+    expect(await imageUpload.evaluate(element => (element as HTMLElement).offsetHeight)).toBeGreaterThanOrEqual(44);
     const material = dialog.getByRole('textbox', { name: /Material Name/ });
     await material.fill('Fixture material');
     expect(await material.evaluate(el => getComputedStyle(el).fontSize)).toBe('16px');
@@ -221,6 +545,37 @@ test.describe('touch workflows', () => {
     await dialog.getByRole('button', { name: 'Cancel' }).tap();
     await expect(page.getByRole('button', { name: 'Add Stock' })).toBeFocused();
   });
+
+  for (const width of [320, 390]) {
+    test('stock form focuses its required field and restores focus after Escape at ' + width + 'px', async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await fixtureApi(page, 'admin');
+      await page.goto('/inventory');
+      const addStock = page.getByRole('button', { name: 'Add Stock' });
+      await addStock.click();
+
+      const dialog = page.getByRole('dialog', { name: 'Add New Item' });
+      const materialName = dialog.getByRole('textbox', { name: /Material Name/ });
+      await expect(materialName).toBeFocused();
+      const imageUpload = dialog.locator('input[type="file"]');
+      const uploadBounds = await imageUpload.boundingBox();
+      expect(uploadBounds).not.toBeNull();
+      expect(await imageUpload.evaluate(element => (element as HTMLElement).offsetHeight)).toBeGreaterThanOrEqual(44);
+      await expect(imageUpload).toHaveAccessibleName('Item Image');
+      const preview = dialog.locator('.aspect-square');
+      const previewBounds = await preview.boundingBox();
+      expect(previewBounds).not.toBeNull();
+      expect(previewBounds!.width).toBeLessThanOrEqual(Math.min(width * 0.6, 220) + 1);
+      expect(previewBounds!.height).toBeLessThanOrEqual(Math.min(width * 0.6, 220) + 1);
+      await fitsWidth(page);
+      const save = dialog.getByRole('button', { name: 'Create Item' });
+      await save.scrollIntoViewIfNeeded();
+      await fitsViewport(page, save);
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+      await expect(addStock).toBeFocused();
+    });
+  }
 
   test('sales chart data exposes the displayed figures at phone width', async ({ page }) => {
     await fixtureApi(page, 'admin');
@@ -250,4 +605,1040 @@ test.describe('touch workflows', () => {
     await expect(error).toBeInViewport();
     await fitsWidth(page);
   });
+});
+
+test('minimized navigation exposes link labels on keyboard focus', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 850 });
+  await fixtureApi(page, 'admin');
+  await page.goto('/dashboard');
+
+  await page.getByRole('button', { name: 'Minimize sidebar' }).click();
+  const settingsLink = page.getByRole('navigation').getByRole('link', { name: 'Settings' });
+  const tooltip = page.getByRole('tooltip', { name: 'Settings' });
+  await settingsLink.hover();
+  await expect(tooltip).toBeVisible();
+  await settingsLink.focus();
+  await expect(settingsLink).toBeFocused();
+  await expect(tooltip).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/settings$/);
+});
+
+for (const theme of ['light', 'dark'] as const) {
+  test('keyboard focus ring is rendered on the inventory toolbar in ' + theme + ' theme', async ({ page }) => {
+    await page.addInitScript((selectedTheme) => localStorage.setItem('theme', selectedTheme), theme);
+    await fixtureApi(page, 'admin', 'with-rows');
+    await page.goto('/inventory');
+    const refresh = page.getByRole('button', { name: 'Refresh' });
+    await expect(refresh).toBeEnabled();
+    await refresh.focus();
+    await expect(refresh).toBeFocused();
+    const focusStyle = await refresh.evaluate(element => ({
+      ring: getComputedStyle(element).boxShadow,
+      theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light',
+      focusVisible: element.matches(':focus-visible'),
+    }));
+    expect(focusStyle.theme).toBe(theme);
+    expect(focusStyle.focusVisible).toBe(true);
+    expect(focusStyle.ring).not.toBe('none');
+  });
+}
+
+for (const [group, widths] of [
+  ['phone', [320, 390]],
+  ['tablet', [768, 1024]],
+  ['desktop', [1280, 1440]],
+] as const) {
+test('admin routes retain page identity and fit at ' + group + ' widths', async ({ page }) => {
+  test.setTimeout(60_000);
+  const routes = [
+    { path: '/dashboard', title: 'Dashboard' },
+    { path: '/orders', title: 'Orders' },
+    { path: '/orders?layout=month&cursor=2026-11-06', title: 'Orders' },
+    { path: '/orders?view=retail', title: 'Orders' },
+    { path: '/orders?view=archived', title: 'Orders' },
+    {
+      path: '/orders/fixture-order',
+      title: 'Order Production Detail',
+      subsectionTitles: ['Job Specifications', 'Visual Assets', 'Update Work Phase', 'Payment History'],
+    },
+    { path: '/inventory', title: 'Inventory' },
+    { path: '/inventory?surface=designs', title: 'Inventory' },
+    { path: '/pos', title: 'Point of Sale' },
+    { path: '/analytics', title: 'Analytics' },
+    {
+      path: '/analytics/sales',
+      title: 'Sales Performance',
+      sectionTitle: 'Sales Performance',
+      sectionDescription: 'Revenue for each selected timeline. Timeline A is the baseline; Difference and Growth show how Timeline B compares.',
+    },
+    { path: '/analytics/products', title: 'Product Trends', sectionTitle: 'Product Trends' },
+    { path: '/analytics/forecast', title: 'Inventory Forecast', sectionTitle: 'Inventory Forecast' },
+    { path: '/analytics/sales/history', title: 'Sales Performance History' },
+    { path: '/analytics/products/history', title: 'Product Trends History' },
+    { path: '/analytics/forecast/history', title: 'Inventory Forecast History' },
+    { path: '/customers', title: 'Customers' },
+    { path: '/users', title: 'Users' },
+    { path: '/audit', title: 'Audit Log' },
+    { path: '/settings', title: 'Settings' },
+  ];
+  const runtimeErrors: string[] = [];
+  page.on('pageerror', (error) => runtimeErrors.push(error.message));
+  await fixtureApi(page, 'admin', 'with-rows');
+
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 860 });
+    for (const route of routes) {
+      await page.goto(route.path);
+      await expect(page.getByRole('heading', { level: 1, name: route.title, exact: true })).toBeVisible();
+      if ('sectionTitle' in route) {
+        await expect(page.getByRole('heading', { level: 2, name: route.sectionTitle, exact: true })).toBeVisible();
+      }
+      if (route.subsectionTitles) {
+        for (const subsection of route.subsectionTitles) {
+          await expect(page.getByRole('heading', { level: 3, name: subsection, exact: true })).toBeVisible();
+        }
+      }
+      if (route.sectionDescription) {
+        await expect(page.getByText(route.sectionDescription, { exact: true })).toBeVisible();
+      }
+      await fitsWidth(page);
+    }
+  }
+  expect(runtimeErrors).toEqual([]);
+});
+}
+
+test('page and card headings follow the shell heading hierarchy', async ({ page }) => {
+  await fixtureApi(page, 'admin', 'with-rows');
+  const routes = [
+    { path: '/dashboard', title: 'Dashboard', sections: ['Needs attention', 'Order intake'] },
+    { path: '/analytics', title: 'Analytics', sections: ['Operational Summary', 'Analyses'] },
+    { path: '/analytics/sales', title: 'Sales Performance', sections: ['Sales Performance', 'Sales Comparison Chart'] },
+    { path: '/analytics/products', title: 'Product Trends', sections: ['Product Trends'] },
+    { path: '/analytics/forecast', title: 'Inventory Forecast', sections: ['Inventory Forecast'] },
+    { path: '/settings', title: 'Settings', sections: ['Business identity', 'Business Defaults', 'Appearance', 'Data Export', 'Notifications'] },
+  ];
+
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: 850 });
+    for (const route of routes) {
+      await page.goto(route.path);
+      await expect(page.getByRole('heading', { level: 1, name: route.title, exact: true })).toBeVisible();
+      for (const section of route.sections) {
+        await expect(page.getByRole('heading', { level: 2, name: section, exact: true })).toBeVisible();
+      }
+      if (route.path === '/settings') {
+        await expect(page.getByRole('heading', { level: 3, name: 'Current Defaults', exact: true })).toBeVisible();
+      }
+      await fitsWidth(page);
+    }
+  }
+});
+
+test('staff routes remain usable across devices and admin-only deep links return to the permitted Orders page', async ({ page }) => {
+  test.setTimeout(60_000);
+  const allowedRoutes = [
+    { path: '/dashboard', title: 'Dashboard' },
+    { path: '/orders', title: 'Orders' },
+    { path: '/orders/fixture-order', title: 'Order Production Detail' },
+    { path: '/inventory', title: 'Inventory' },
+    { path: '/pos', title: 'Point of Sale' },
+    { path: '/customers', title: 'Customers' },
+  ];
+  const adminOnlyRoutes = ['/analytics', '/users', '/audit', '/settings'];
+  const runtimeErrors: string[] = [];
+  page.on('pageerror', error => runtimeErrors.push(error.message));
+  await fixtureApi(page, 'staff', 'with-rows');
+
+  for (const width of [320, 390, 768, 1280]) {
+    await page.setViewportSize({ width, height: 850 });
+    for (const route of allowedRoutes) {
+      await page.goto(route.path);
+      await expect(page.getByRole('heading', { level: 1, name: route.title, exact: true })).toBeVisible();
+      await fitsWidth(page);
+      await expect(page.getByRole('link', { name: 'Analytics', exact: true })).toHaveCount(0);
+      await expect(page.getByRole('link', { name: 'Users', exact: true })).toHaveCount(0);
+      await expect(page.getByRole('link', { name: 'Audit Log', exact: true })).toHaveCount(0);
+      await expect(page.getByRole('link', { name: 'Settings', exact: true })).toHaveCount(0);
+    }
+    for (const path of adminOnlyRoutes) {
+      await page.goto(path);
+      await expect(page).toHaveURL(/\/orders$/);
+      await expect(page.getByRole('heading', { level: 1, name: 'Orders', exact: true })).toBeVisible();
+      await fitsWidth(page);
+    }
+  }
+  expect(runtimeErrors).toEqual([]);
+});
+
+test.describe('branch context routing', () => {
+  test('shows last-loaded warnings after list refresh failures across modules', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 850 });
+    await fixtureApi(page, 'admin', 'with-rows');
+
+    const cases = [
+      { route: '/orders', endpoint: '/api/v1/orders', row: order.customer, warning: 'Showing the last loaded orders.' },
+      { route: '/customers', endpoint: '/api/v1/customers', row: customer.name, warning: 'Showing the last loaded customers.' },
+      { route: '/users', endpoint: '/api/v1/users', row: directoryUser.name, warning: 'Showing the last loaded users.' },
+      { route: '/audit', endpoint: '/api/v1/audit-logs', row: auditRecord.entityName!, warning: 'Showing the last loaded audit events.' },
+      { route: '/analytics/sales/history', endpoint: '/api/v1/analytics/insights', row: insightHistoryRecord.report.overview, warning: 'Showing the last loaded history.' },
+    ];
+
+    for (const testCase of cases) {
+      let failRefresh = false;
+      const failHandler = async (route: import('@playwright/test').Route) => {
+        if (new URL(route.request().url()).pathname !== testCase.endpoint) return route.fallback();
+        if (!failRefresh) return route.fallback();
+        return route.fulfill({ status: 503, json: { error: { message: 'The list could not be refreshed.' } } });
+      };
+      await page.route('**/api/v1/**', failHandler);
+      await page.goto(testCase.route);
+      await expect(page.getByText(testCase.row, { exact: true })).toBeVisible();
+      failRefresh = true;
+      await page.getByRole('button', { name: 'Refresh' }).click();
+      await expect(page.getByRole('alert')).toContainText(testCase.warning);
+      await expect(page.getByText(testCase.row, { exact: true })).toBeVisible();
+      await page.unroute('**/api/v1/**', failHandler);
+    }
+  });
+
+  test('keeps loaded stock and actions visible after refresh fails', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 850 });
+    await fixtureApi(page, 'admin');
+    let failInventoryReads = false;
+    await page.route('**/api/v1/inventory*', route =>
+      failInventoryReads
+        ? route.fulfill({ status: 503, json: { error: { message: 'Stock could not be refreshed.' } } })
+        : route.fallback(),
+    );
+    await page.goto('/inventory');
+
+    const itemRow = page.getByRole('row').filter({ hasText: item.sku });
+    await expect(itemRow).toBeVisible();
+    failInventoryReads = true;
+    await page.getByRole('button', { name: 'Refresh' }).click();
+
+    await expect(page.getByRole('alert')).toContainText('Showing the last loaded stock.');
+    await expect(itemRow).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add Stock' })).toBeVisible();
+  });
+
+  test('keeps branch scope visible while dashboard and inventory are loading or failing', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 850 });
+    await fixtureApi(page, 'admin');
+
+    let releaseSummary: () => void = () => {};
+    const summaryGate = new Promise<void>(resolve => { releaseSummary = resolve; });
+    await page.route('**/api/v1/orders/summary*', async route => {
+      await summaryGate;
+      await route.fallback();
+    });
+    await page.goto('/dashboard?branch=all');
+    await expect(page.getByRole('button', { name: 'Branch scope' })).toBeVisible();
+    releaseSummary();
+    await expect(page.getByText('Due today', { exact: true })).toBeVisible();
+
+    await page.unroute('**/api/v1/orders/summary*');
+    await page.route('**/api/v1/inventory*', route =>
+      route.fulfill({ status: 503, json: { error: { message: 'Temporary inventory failure.' } } }),
+    );
+    await page.goto('/inventory?branch=all');
+    await expect(page.getByRole('button', { name: 'Branch scope' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible();
+  });
+
+  test('shows the same labeled branch scope control across operational reports', async ({ page }) => {
+    await fixtureApi(page, 'admin');
+
+    for (const width of [320, 768, 1280]) {
+      await page.setViewportSize({ width, height: 850 });
+      for (const route of ['/dashboard', '/orders', '/inventory', '/analytics']) {
+        await page.goto(route);
+        await expect(page.getByRole('button', { name: 'Branch scope' })).toBeVisible();
+        await expect(page.getByText('Branch', { exact: true }).first()).toBeVisible();
+        await fitsWidth(page);
+      }
+    }
+
+    await fixtureApi(page, 'staff');
+    await page.goto('/dashboard');
+    await expect(page.getByRole('button', { name: 'Branch scope' })).toHaveCount(0);
+  });
+
+  test('keeps a selected branch across dashboard links and supported sidebar pages', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await fixtureApi(page, 'admin');
+    await page.goto('/dashboard?branch=all');
+
+    await page.getByRole('link', { name: /open the unpaid list/i }).click();
+    await expect(page).toHaveURL(/\/orders\?unpaid=true&branch=all$/);
+    const navigation = page.getByRole('navigation');
+    await expect(navigation.getByRole('link', { name: 'Analytics' })).toHaveAttribute('href', '/analytics?branch=all');
+    await expect(navigation.getByRole('link', { name: 'Point of Sale' })).toHaveAttribute('href', '/pos');
+    const summaryRequest = page.waitForRequest((request) => request.url().includes('/api/v1/analytics/summary'));
+    await navigation.getByRole('link', { name: 'Analytics' }).click();
+    await expect(page).toHaveURL(/\/analytics\?branch=all$/);
+    await expect(page.getByRole('button', { name: 'Branch scope' })).toBeVisible();
+    expect((await summaryRequest).url()).toContain('branch=all');
+
+    await navigation.getByRole('link', { name: 'Inventory' }).click();
+    await expect(page).toHaveURL(/\/inventory\?branch=all$/);
+  });
+
+  test('carries branch context from a nested analytics page to another module', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await fixtureApi(page, 'admin');
+    await page.goto('/analytics/sales?branch=all');
+
+    await page.getByRole('navigation').getByRole('link', { name: 'Inventory' }).click();
+    await expect(page).toHaveURL(/\/inventory\?branch=all$/);
+  });
+
+  test('keeps the selected branch when returning from an analytics report', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await fixtureApi(page, 'admin');
+    await page.goto('/analytics/sales?branch=all');
+
+    const branchPicker = page.getByRole('button', { name: 'Branch scope' });
+    await expect(branchPicker).toBeVisible();
+    await branchPicker.click();
+    await page.getByRole('menuitemradio', { name: 'Nasugbu' }).click();
+    await expect(page).toHaveURL(/\/analytics\/sales\?branch=nasugbu$/);
+    await page.getByRole('link', { name: 'Back to Analytics' }).click();
+    await expect(page).toHaveURL(/\/analytics\?branch=nasugbu$/);
+  });
+
+  test('applies inventory branch scope and makes cross-branch stock read-only', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 850 });
+    await fixtureApi(page, 'admin');
+    await page.goto('/inventory?branch=all');
+    await expect(page.getByRole('button', { name: 'Branch scope' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add Stock' })).toHaveCount(0);
+    const itemRow = page.getByRole('row').filter({ hasText: item.sku });
+    await itemRow.click();
+    await expect(page.getByText('Balayan', { exact: true })).toBeVisible();
+
+    const inventoryRequest = page.waitForRequest(request => request.url().includes('/api/v1/inventory?') && request.url().includes('branch=nasugbu'));
+    await page.goto('/inventory?branch=nasugbu');
+    expect((await inventoryRequest).url()).toContain('branch=nasugbu');
+    await expect(page.getByRole('button', { name: 'Add Stock' })).toHaveCount(0);
+
+    await page.goto('/inventory');
+    await expect(page.getByRole('button', { name: 'Add Stock' })).toBeVisible();
+  });
+});
+
+for (const width of [320, 390, 768, 1023, 1024, 1280]) {
+  test('audit filters remain reachable without horizontal overflow at ' + width + 'px', async ({ page }) => {
+    await page.setViewportSize({ width, height: 860 });
+    await fixtureApi(page, 'admin', 'with-rows');
+    await page.goto('/audit');
+    const actionFilter = page.getByRole('combobox', { name: 'Filter by audit action' });
+    const entityFilter = page.getByRole('combobox', { name: 'Filter by record type' });
+    await expect(actionFilter).toBeVisible();
+    await expect(entityFilter).toBeVisible();
+    await fitsWidth(page);
+    await actionFilter.selectOption({ label: 'Order created' });
+    await expect(actionFilter).toHaveValue('order.created');
+    await entityFilter.selectOption({ label: 'Order' });
+    await expect(entityFilter).toHaveValue('order');
+    await expect(page.getByText('Fixture audit order', { exact: true })).toBeVisible();
+  });
+}
+
+test.describe('settings context', () => {
+  test('explains VAT and currency defaults on phone and desktop', async ({ page }) => {
+    await fixtureApi(page, 'admin');
+
+    for (const width of [320, 390, 1280]) {
+      await page.setViewportSize({ width, height: 850 });
+      await page.goto('/settings');
+      await expect(page.getByText('New POS carts start with this rate. Staff can adjust the rate for an individual cart.')).toBeVisible();
+      await expect(page.getByText('Shown beside prices and totals across the app; it does not convert amounts.')).toBeVisible();
+      await fitsWidth(page);
+    }
+  });
+
+  test('business identity save failures appear beside identity fields', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await fixtureApi(page, 'admin');
+    await page.route('**/api/v1/settings', async route => {
+      if (route.request().method() === 'PATCH') {
+        return route.fulfill({ status: 409, json: { error: { message: 'Business identity could not be saved right now.' } } });
+      }
+      return route.fallback();
+    });
+    await page.goto('/settings');
+    const identitySave = page.getByRole('button', { name: 'Save identity' });
+    const identityFields = identitySave.locator('xpath=../..');
+    const logoArea = page.getByRole('button', { name: 'Upload image' }).locator('xpath=../..');
+    await page.getByRole('textbox', { name: 'Company name' }).fill('Updated IC Printing Services');
+    await page.getByRole('textbox', { name: /Address/ }).fill('Balayan, Batangas');
+    await identitySave.click();
+    await expect(identityFields.getByRole('alert')).toContainText('Business identity could not be saved right now.');
+    await expect(logoArea.getByRole('alert')).toHaveCount(0);
+    await expect(page.getByRole('textbox', { name: 'Company name' })).toHaveValue('Updated IC Printing Services');
+    await expect(page.getByRole('textbox', { name: /Address/ })).toHaveValue('Balayan, Batangas');
+  });
+});
+
+test('user form focuses staff identity and keeps its actions reachable across widths', async ({ page }) => {
+  await fixtureApi(page, 'admin');
+
+  for (const width of [320, 768, 1280]) {
+    await page.setViewportSize({ width, height: 850 });
+    await page.goto('/users');
+    const addUser = page.getByRole('button', { name: 'Add User' });
+    await addUser.click();
+
+    const dialog = page.getByRole('dialog', { name: 'Create User' });
+    const identity = dialog.getByRole('textbox', { name: /Staff identity/ });
+    await expect(identity).toBeFocused();
+    await expect(dialog.getByText('Staff Page Access', { exact: true })).toBeVisible();
+    const panel = dialog.locator('.surface-modal');
+    const panelBounds = await panel.boundingBox();
+    expect(panelBounds).not.toBeNull();
+    expect(panelBounds!.x).toBeGreaterThanOrEqual(0);
+    expect(panelBounds!.x + panelBounds!.width).toBeLessThanOrEqual(width);
+
+    const create = dialog.getByRole('button', { name: 'Create User', exact: true });
+    await create.scrollIntoViewIfNeeded();
+    await fitsViewport(page, create);
+    await fitsWidth(page);
+
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(addUser).toBeFocused();
+  }
+});
+
+test('user save blocks dismissal while pending and retains fields after refusal', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fixtureApi(page, 'admin');
+
+  let releaseSave!: () => void;
+  const savePending = new Promise<void>(resolve => { releaseSave = resolve; });
+  await page.route('**/api/v1/users', async route => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    await savePending;
+    return route.fulfill({
+      status: 409,
+      json: { error: { message: 'An account with this email already exists.' } },
+    });
+  });
+
+  await page.goto('/users');
+  const addUser = page.getByRole('button', { name: 'Add User' });
+  await addUser.click();
+  const dialog = page.getByRole('dialog', { name: 'Create User' });
+  await dialog.getByRole('textbox', { name: /Staff identity/ }).fill('Avery Print Staff');
+  await dialog.getByRole('textbox', { name: /Email/ }).fill('avery@example.test');
+  await dialog.getByRole('textbox', { name: /Phone/ }).fill('09171234567');
+  await dialog.getByLabel(/Branch/).selectOption({ label: 'Balayan' });
+  await dialog.getByRole('textbox', { name: 'Position' }).fill('Print Staff');
+  await dialog.locator('input[type="password"]').fill('AverySecure!2026');
+
+  const create = dialog.getByRole('button', { name: 'Create User', exact: true });
+  const requestStarted = page.waitForRequest(request => request.url().includes('/api/v1/users') && request.method() === 'POST');
+  await create.click();
+  await requestStarted;
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+  await expect(dialog.getByRole('button', { name: /Close/ })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeVisible();
+
+  releaseSave();
+  await expect(dialog.getByRole('alert')).toContainText('An account with this email already exists.');
+  await expect(dialog.getByRole('textbox', { name: /Staff identity/ })).toHaveValue('Avery Print Staff');
+  await expect(dialog.getByRole('textbox', { name: /Email/ })).toHaveValue('avery@example.test');
+  await expect(dialog.getByRole('textbox', { name: /Phone/ })).toHaveValue('09171234567');
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeEnabled();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(addUser).toBeFocused();
+});
+
+test('profile photo crop focuses Cancel, supports keyboard zoom, and returns to photo selection', async ({ page }) => {
+  await fixtureApi(page, 'admin', 'with-rows');
+  let photoUploads = 0;
+  await page.route('**/api/v1/users/*/photo', async route => {
+    if (route.request().method() === 'POST') photoUploads += 1;
+    return route.fallback();
+  });
+
+  for (const width of [320, 390, 768, 1280]) {
+    await page.setViewportSize({ width, height: 850 });
+    await page.goto('/users');
+    const userRecord = page.getByRole('button', { name: directoryUser.name, exact: true });
+    await userRecord.click();
+    const editDialog = page.getByRole('dialog', { name: 'Edit User' });
+    const choosePhoto = editDialog.getByRole('button', { name: 'Choose photo' });
+    await choosePhoto.focus();
+    await editDialog.getByLabel('Choose a profile photo').setInputFiles({
+      name: 'profile.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC', 'base64'),
+    });
+
+    const cropDialog = page.getByRole('dialog', { name: 'Crop photo' });
+    await expect(cropDialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+    const cropPanel = cropDialog.locator('.surface-modal');
+    const panelBounds = await cropPanel.boundingBox();
+    expect(panelBounds).not.toBeNull();
+    expect(panelBounds!.x).toBeGreaterThanOrEqual(0);
+    expect(panelBounds!.x + panelBounds!.width).toBeLessThanOrEqual(width);
+    await expect(cropDialog.getByText('profile.png')).toBeVisible();
+    const zoom = cropDialog.getByRole('slider', { name: 'Zoom' });
+    await expect(zoom).toHaveValue('1');
+    await zoom.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(zoom).toHaveValue('1.01');
+    await fitsWidth(page);
+
+    await page.keyboard.press('Escape');
+    await expect(cropDialog).toBeHidden();
+    await expect(editDialog).toBeVisible();
+    await expect(choosePhoto).toBeFocused();
+    expect(photoUploads).toBe(0);
+  }
+});
+
+test('destructive confirmation focuses Cancel and stays open during a pending request', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fixtureApi(page, 'admin', 'with-rows');
+  let markDeleteStarted!: () => void;
+  const deleteStarted = new Promise<void>(resolve => { markDeleteStarted = resolve; });
+  let releaseDelete!: () => void;
+  const pendingDelete = new Promise<void>(resolve => { releaseDelete = resolve; });
+  await page.route('**/api/v1/customers/fixture-customer', async route => {
+    if (route.request().method() !== 'DELETE') return route.fallback();
+    markDeleteStarted();
+    await pendingDelete;
+    return route.fulfill({ status: 409, json: { error: { message: 'This customer could not be deleted.' } } });
+  });
+  await page.goto('/customers');
+  await page.getByRole('checkbox', { name: `Select ${customer.name}` }).check();
+  const openConfirm = page.getByRole('button', { name: `Delete 1 selected customer` });
+  await openConfirm.click();
+
+  const dialog = page.getByRole('dialog', { name: 'Confirm Deletion' });
+  const cancel = dialog.getByRole('button', { name: 'Cancel' });
+  await expect(cancel).toBeFocused();
+  await expect(dialog.getByText(customer.name, { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(openConfirm).toBeFocused();
+
+  await page.getByRole('button', { name: `Delete 1 selected customer` }).click();
+  const reopened = page.getByRole('dialog', { name: 'Confirm Deletion' });
+  await reopened.getByRole('button', { name: 'Confirm' }).click();
+  await deleteStarted;
+  await expect(reopened.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+  await expect(reopened.getByRole('button', { name: 'Close modal' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(reopened).toBeVisible();
+
+  releaseDelete();
+  await expect(reopened.getByRole('alert')).toContainText('This customer could not be deleted.');
+  await expect(reopened.getByRole('button', { name: 'Cancel' })).toBeEnabled();
+  await reopened.getByRole('button', { name: 'Cancel' }).click();
+  await expect(reopened).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Delete 1 selected customer' })).toBeFocused();
+});
+
+test('design create and edit forms focus their required name fields and restore focus', async ({ page }) => {
+  await fixtureApi(page, 'admin', 'with-rows');
+
+  for (const width of [320, 768, 1280]) {
+    await page.setViewportSize({ width, height: 850 });
+    await page.goto('/inventory?surface=designs&designView=list');
+    const upload = page.getByRole('button', { name: 'Upload Design' });
+    await upload.click();
+
+    const addDialog = page.getByRole('dialog', { name: 'Upload New Design' });
+    await expect(addDialog.getByRole('textbox', { name: /Design Name/ })).toBeFocused();
+    const addPanel = addDialog.locator('.surface-modal');
+    const addBounds = await addPanel.boundingBox();
+    expect(addBounds).not.toBeNull();
+    expect(addBounds!.x).toBeGreaterThanOrEqual(0);
+    expect(addBounds!.x + addBounds!.width).toBeLessThanOrEqual(width);
+    await addDialog.getByRole('button', { name: 'Upload Design', exact: true }).scrollIntoViewIfNeeded();
+    await fitsViewport(page, addDialog.getByRole('button', { name: 'Upload Design', exact: true }));
+    await fitsWidth(page);
+    await page.keyboard.press('Escape');
+    await expect(addDialog).toBeHidden();
+    await expect(upload).toBeFocused();
+
+    const designRow = page.getByRole('button', { name: design.name, exact: true });
+    await designRow.click();
+    const editDialog = page.getByRole('dialog', { name: 'Edit Design' });
+    await expect(editDialog.getByRole('textbox', { name: /Design Name/ })).toBeFocused();
+    const save = editDialog.getByRole('button', { name: 'Save Changes' });
+    await save.scrollIntoViewIfNeeded();
+    await fitsViewport(page, save);
+    await fitsWidth(page);
+    await page.keyboard.press('Escape');
+    await expect(editDialog).toBeHidden();
+    await expect(designRow).toBeFocused();
+  }
+});
+
+for (const width of [320, 390]) {
+  test('Orders toolbar keeps its controls touch-sized at ' + width + 'px', async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await fixtureApi(page, 'staff', 'with-rows');
+    await page.goto('/orders');
+
+    const targets = [
+      ...await page.getByRole('radiogroup', { name: 'Order list' }).getByRole('radio').all(),
+      page.getByRole('button', { name: 'Orders view' }),
+      page.getByRole('textbox', { name: 'Search orders' }),
+      page.getByRole('combobox', { name: 'Filter by status' }),
+      page.getByRole('button', { name: /More filters/ }),
+      page.getByRole('button', { name: 'Refresh' }),
+      page.getByRole('button', { name: 'New POS Order' }),
+    ];
+    for (const target of targets) {
+      await expect(target).toBeVisible();
+      const box = await target.boundingBox();
+      expect(box, 'Each Orders toolbar control should have a rendered target').not.toBeNull();
+      expect(box!.height, 'Each Orders toolbar control should be at least 44px tall').toBeGreaterThanOrEqual(44);
+    }
+    await fitsWidth(page);
+  });
+}
+
+for (const width of [320, 390]) {
+  test('Customer and Inventory controls stay touch-sized at ' + width + 'px', async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await fixtureApi(page, 'admin', 'with-rows');
+
+    await page.goto('/customers');
+    const customerToolbarTargets = [
+      page.getByPlaceholder('Search...'),
+      page.getByRole('button', { name: 'Refresh' }),
+      page.getByRole('button', { name: 'Delete selected customers' }),
+      page.getByRole('button', { name: 'Add Customer' }),
+    ];
+    for (const target of customerToolbarTargets) {
+      await expect(target).toBeVisible();
+      const box = await target.boundingBox();
+      expect(box).not.toBeNull();
+      expect(await target.evaluate(element => (element as HTMLElement).offsetHeight)).toBeGreaterThanOrEqual(44);
+    }
+    await page.getByRole('button', { name: 'Add Customer' }).click();
+    const customerDialog = page.getByRole('dialog', { name: 'Add Customer' });
+    const customerFormTargets = [
+      customerDialog.getByRole('textbox', { name: 'Full name' }),
+      customerDialog.getByRole('textbox', { name: 'Phone number' }),
+      customerDialog.getByRole('textbox', { name: 'Email address' }),
+      customerDialog.getByRole('textbox', { name: 'Notes' }),
+      customerDialog.getByRole('button', { name: 'Cancel' }),
+      customerDialog.getByRole('button', { name: 'Add Customer' }),
+    ];
+    for (const target of customerFormTargets) {
+      const box = await target.boundingBox();
+      expect(box).not.toBeNull();
+      expect(await target.evaluate(element => (element as HTMLElement).offsetHeight)).toBeGreaterThanOrEqual(44);
+    }
+    await fitsWidth(page);
+
+    await page.goto('/inventory');
+    const inventorySurface = page.getByRole('radiogroup', { name: 'Inventory view' });
+    const inventoryToolbarTargets = [
+      ...await inventorySurface.getByRole('radio').all(),
+      page.getByRole('button', { name: 'Stock view' }),
+      page.getByRole('combobox', { name: 'Filter by stock level' }),
+      page.getByPlaceholder('Search...'),
+      page.getByRole('button', { name: 'Refresh' }),
+      page.getByRole('button', { name: 'Delete selected stock items' }),
+      page.getByRole('button', { name: 'Add Stock' }),
+    ];
+    for (const target of inventoryToolbarTargets) {
+      await expect(target).toBeVisible();
+      const box = await target.boundingBox();
+      expect(box).not.toBeNull();
+      expect(await target.evaluate(element => (element as HTMLElement).offsetHeight)).toBeGreaterThanOrEqual(44);
+    }
+    for (const label of ['Refresh', 'Delete', 'Add Stock']) {
+      await expect(page.getByText(label, { exact: true })).toBeVisible();
+    }
+    await fitsWidth(page);
+
+    await page.getByRole('button', { name: 'Stock view' }).click();
+    await page.getByRole('menuitemradio', { name: 'Image View' }).click();
+    await expect(page.getByRole('button', { name: 'Stock view' })).toBeVisible();
+    for (const target of [
+      page.getByRole('button', { name: 'Stock view' }),
+      page.getByRole('combobox', { name: 'Filter by stock level' }),
+      page.getByPlaceholder('Search...'),
+      page.getByRole('button', { name: 'Refresh' }),
+      page.getByRole('button', { name: 'Delete selected stock items' }),
+      page.getByRole('button', { name: 'Add Stock' }),
+    ]) {
+      const box = await target.boundingBox();
+      expect(box).not.toBeNull();
+      expect(await target.evaluate(element => (element as HTMLElement).offsetHeight)).toBeGreaterThanOrEqual(44);
+    }
+    for (const label of ['Refresh', 'Delete', 'Add Stock']) {
+      await expect(page.getByText(label, { exact: true })).toBeVisible();
+    }
+    await fitsWidth(page);
+
+    await page.goto('/inventory?surface=designs');
+    const designToolbarTargets = [
+      ...await page.getByRole('radiogroup', { name: 'Inventory view' }).getByRole('radio').all(),
+      page.getByRole('button', { name: 'Design view' }),
+      page.getByPlaceholder('Search...'),
+      page.getByRole('button', { name: 'Refresh' }),
+      page.getByRole('button', { name: 'Delete selected designs' }),
+      page.getByRole('button', { name: 'Upload Design' }),
+    ];
+    for (const target of designToolbarTargets) {
+      await expect(target).toBeVisible();
+      const box = await target.boundingBox();
+      expect(box).not.toBeNull();
+      expect(await target.evaluate(element => (element as HTMLElement).offsetHeight)).toBeGreaterThanOrEqual(44);
+    }
+    for (const label of ['Refresh', 'Delete', 'Upload Design']) {
+      await expect(page.getByText(label, { exact: true })).toBeVisible();
+    }
+    await fitsWidth(page);
+  });
+}
+
+for (const width of [390, 1280]) {
+  test('generated insight detail dialog respects its responsive maximum at ' + width + 'px', async ({ page }) => {
+    await page.setViewportSize({ width, height: 860 });
+    await fixtureApi(page, 'admin', 'with-rows');
+    await page.goto('/analytics/sales/history');
+    await page.getByRole('button', { name: insightHistoryRecord.report.overview, exact: true }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Generated insight' });
+    await expect(dialog).toBeVisible();
+    const panel = dialog.locator('.surface-modal');
+    if (width > 640) {
+      await expect.poll(async () => (await panel.boundingBox())?.width ?? 0).toBeGreaterThan(639);
+    }
+    const bounds = await panel.boundingBox();
+    expect(bounds).not.toBeNull();
+    expect(bounds!.width).toBeLessThanOrEqual(640);
+    if (width > 640) expect(bounds!.width).toBeGreaterThan(639);
+    await fitsWidth(page);
+  });
+}
+
+test('empty list messages distinguish no data from no search matches', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 850 });
+  await fixtureApi(page, 'admin', 'empty');
+
+  await page.goto('/customers');
+  await expect(page.getByText('No customers yet.', { exact: true })).toBeVisible();
+  await page.locator('input[placeholder="Search..."]').fill('no such customer');
+  await expect(page.getByText('No customers match your search.', { exact: true })).toBeVisible();
+
+  await page.goto('/users');
+  await expect(page.getByText('No users to display.', { exact: true })).toBeVisible();
+  await page.locator('input[placeholder="Search..."]').fill('no such user');
+  await expect(page.getByText('No users match your search.', { exact: true })).toBeVisible();
+  await page.locator('input[placeholder="Search..."]').fill('');
+  await page.goto('/users?usersView=image');
+  await expect(page.getByText('No users to display.', { exact: true })).toBeVisible();
+
+  await page.goto('/audit');
+  await expect(page.getByText('No audit events yet.', { exact: true })).toBeVisible();
+  await page.locator('input[placeholder="Search..."]').fill('no such audit event');
+  await expect(page.getByText('No audit events match your search or filters.', { exact: true })).toBeVisible();
+});
+
+test('Users image cards open for keyboard users and restore focus after Escape', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fixtureApi(page, 'admin', 'with-rows');
+  await page.goto('/users?usersView=image');
+
+  const editButton = page.getByRole('button', { name: `Edit ${directoryUser.name}` });
+  await expect(editButton).toBeVisible();
+  await fitsWidth(page);
+  await editButton.focus();
+  await expect(editButton).toBeFocused();
+  expect(await editButton.evaluate((element) => getComputedStyle(element).boxShadow)).not.toBe('none');
+  await page.keyboard.press('Enter');
+
+  const dialog = page.getByRole('dialog', { name: 'Edit User' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('textbox', { name: 'Staff identity' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(editButton).toBeFocused();
+});
+
+test('Design image cards open for keyboard users and restore focus after Escape', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fixtureApi(page, 'admin', 'with-rows');
+  await page.goto('/inventory?surface=designs');
+
+  const editButton = page.getByRole('button', { name: `Edit design ${design.name}` });
+  await expect(editButton).toBeVisible();
+  await fitsWidth(page);
+  await editButton.focus();
+  await expect(editButton).toBeFocused();
+  expect(await editButton.evaluate((element) => getComputedStyle(element).boxShadow)).not.toBe('none');
+  await page.keyboard.press('Enter');
+
+  const dialog = page.getByRole('dialog', { name: 'Edit Design' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('textbox', { name: /Design Name/ })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(editButton).toBeFocused();
+});
+
+test('customer save failure is announced and preserves the entered form values', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fixtureApi(page, 'admin');
+  let resumeSave!: () => void;
+  await page.route('**/api/v1/customers', async route => {
+    if (route.request().method() === 'POST') {
+      await new Promise<void>(resolve => { resumeSave = resolve; });
+      return route.fulfill({ status: 409, json: { error: { message: 'A customer with this phone number already exists.' } } });
+    }
+    return route.fallback();
+  });
+  await page.goto('/customers');
+  await page.getByRole('button', { name: 'Add Customer' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add Customer' });
+  await dialog.getByRole('textbox', { name: 'Full name' }).fill('Duplicate phone test');
+  await dialog.getByRole('textbox', { name: 'Phone number' }).fill('09123456789');
+  const addButton = dialog.getByRole('button', { name: 'Add Customer' });
+  await Promise.all([
+    page.waitForRequest(request => request.url().endsWith('/api/v1/customers') && request.method() === 'POST'),
+    addButton.click(),
+  ]);
+  await expect(dialog.getByRole('status')).toHaveText('Saving customer…');
+  await expect(dialog.getByRole('button', { name: 'Close modal' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('textbox', { name: 'Full name' })).toHaveValue('Duplicate phone test');
+  resumeSave();
+  const alert = dialog.getByRole('alert');
+  await expect(alert).toContainText('A customer with this phone number already exists.');
+  await expect(dialog.getByRole('textbox', { name: 'Full name' })).toHaveValue('Duplicate phone test');
+  await expect(dialog.getByRole('textbox', { name: 'Phone number' })).toHaveValue('09123456789');
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+});
+
+test('customer edit refusal keeps the edited values available for correction', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fixtureApi(page, 'admin', 'with-rows');
+  await page.route('**/api/v1/customers/**', async route => {
+    if (route.request().method() === 'PATCH') {
+      return route.fulfill({ status: 409, json: { error: { message: 'A customer with this phone number already exists.' } } });
+    }
+    return route.fallback();
+  });
+  await page.goto('/customers');
+  await page.getByRole('button', { name: 'Fixture Customer' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Edit Customer' });
+  await dialog.getByRole('textbox', { name: 'Full name' }).fill('Edited Customer Name');
+  await dialog.getByRole('textbox', { name: 'Phone number' }).fill('09111111111');
+  await dialog.getByRole('button', { name: 'Save Changes' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('A customer with this phone number already exists.');
+  await expect(dialog.getByRole('textbox', { name: 'Full name' })).toHaveValue('Edited Customer Name');
+  await expect(dialog.getByRole('textbox', { name: 'Phone number' })).toHaveValue('09111111111');
+  await expect(dialog).toBeVisible();
+});
+
+test('customer name validation rejects whitespace before sending a request', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fixtureApi(page, 'admin');
+  let createRequests = 0;
+  await page.route('**/api/v1/customers', async route => {
+    if (route.request().method() === 'POST') createRequests += 1;
+    return route.fallback();
+  });
+  await page.goto('/customers');
+  await page.getByRole('button', { name: 'Add Customer' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add Customer' });
+  const name = dialog.getByRole('textbox', { name: 'Full name' });
+  await name.fill('   ');
+  await dialog.getByRole('button', { name: 'Add Customer' }).click();
+  await expect(name).toBeFocused();
+  expect(await name.evaluate((element: HTMLInputElement) => element.validity.valid)).toBe(false);
+  expect(await name.evaluate((element: HTMLInputElement) => element.validationMessage)).toBe('Enter a customer name.');
+  expect(createRequests).toBe(0);
+  await expect(dialog).toBeVisible();
+});
+
+test('customer create and edit dialogs focus Full name and restore their opening controls', async ({ page }) => {
+  await fixtureApi(page, 'admin', 'with-rows');
+
+  for (const width of [320, 768, 1280]) {
+    await page.setViewportSize({ width, height: 850 });
+    await page.goto('/customers');
+    const addCustomer = page.getByRole('button', { name: 'Add Customer' });
+    await addCustomer.click();
+
+    const createDialog = page.getByRole('dialog', { name: 'Add Customer' });
+    const createName = createDialog.getByRole('textbox', { name: 'Full name' });
+    await expect(createName).toBeFocused();
+    const createBounds = await createDialog.locator('.surface-modal').boundingBox();
+    expect(createBounds).not.toBeNull();
+    expect(createBounds!.x).toBeGreaterThanOrEqual(0);
+    expect(createBounds!.x + createBounds!.width).toBeLessThanOrEqual(width);
+    await page.keyboard.press('Escape');
+    await expect(createDialog).toBeHidden();
+    await expect(addCustomer).toBeFocused();
+
+    const customerRecord = page.getByRole('button', { name: customer.name, exact: true });
+    await customerRecord.click();
+    const editDialog = page.getByRole('dialog', { name: 'Edit Customer' });
+    await expect(editDialog.getByRole('textbox', { name: 'Full name' })).toBeFocused();
+    const editBounds = await editDialog.locator('.surface-modal').boundingBox();
+    expect(editBounds).not.toBeNull();
+    expect(editBounds!.x).toBeGreaterThanOrEqual(0);
+    expect(editBounds!.x + editBounds!.width).toBeLessThanOrEqual(width);
+    await page.keyboard.press('Escape');
+    await expect(editDialog).toBeHidden();
+    await expect(customerRecord).toBeFocused();
+    await fitsWidth(page);
+  }
+});
+
+test('calendar move refusal stays announced and allows a corrected retry', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fixtureApi(page, 'staff');
+  let refuseFirstMove = true;
+  await page.route('**/api/v1/orders/' + order.id, async route => {
+    if (route.request().method() === 'PATCH' && refuseFirstMove) {
+      refuseFirstMove = false;
+      return route.fulfill({ status: 409, json: { error: { message: 'This order was updated by another user. Review the current date and try again.' } } });
+    }
+    return route.fallback();
+  });
+  await page.goto('/orders?layout=month&cursor=2026-11-06');
+  const dayCell = page.getByRole('button', { name: /8 November 2026, 1 order/ });
+  await dayCell.click();
+  const moveTrigger = page.getByRole('button', { name: 'Move ' + order.customer + ' to another day' });
+  await moveTrigger.click();
+  const dialog = page.getByRole('dialog', { name: 'Move this job?' });
+  const cancel = dialog.getByRole('button', { name: 'Cancel' });
+  await expect(cancel).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(dayCell).toBeFocused();
+  await dayCell.click();
+  const reopenedMoveTrigger = page.getByRole('button', { name: 'Move ' + order.customer + ' to another day' });
+  await reopenedMoveTrigger.click();
+  const field = dialog.getByRole('textbox', { name: 'New promise date' });
+  await field.fill('2026-11-09');
+  await dialog.getByRole('button', { name: 'Move job' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('Review the current date and try again.');
+  await expect(field).toHaveValue('2026-11-09');
+  await expect(dialog).toBeVisible();
+  await field.fill('2026-11-10');
+  const [retry] = await Promise.all([
+    page.waitForRequest(request => request.method() === 'PATCH' && request.url().endsWith('/orders/' + order.id)),
+    dialog.getByRole('button', { name: 'Move job' }).click(),
+  ]);
+  expect(retry.postDataJSON().dueDate).toBe('2026-11-10');
+  await expect(dialog).toBeHidden();
+});
+
+test('work phase confirmation starts on Cancel and restores focus', async ({ page }) => {
+  await fixtureApi(page, 'admin', 'with-rows');
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 850 });
+    await page.goto('/orders/' + order.id);
+    const dialog = page.getByRole('dialog', { name: 'Update Work Phase' });
+
+    const nextPhase = page.getByRole('button', { name: 'Move to the next phase' });
+    const previousPhase = page.getByRole('button', { name: 'Move to the previous phase' });
+    if (width < 640) {
+      for (const control of [previousPhase, nextPhase]) {
+        await expect(control).toHaveCSS('width', '44px');
+        await expect(control).toHaveCSS('height', '44px');
+      }
+    }
+    await nextPhase.click();
+    let cancel = dialog.getByRole('button', { name: 'Cancel' });
+    await expect(cancel).toBeFocused();
+    await expect(dialog).toContainText('In Production');
+    await expect(dialog).toContainText('Ready for Pickup');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(nextPhase).toBeFocused();
+
+    await previousPhase.click();
+    cancel = dialog.getByRole('button', { name: 'Cancel' });
+    await expect(cancel).toBeFocused();
+    await expect(dialog).toContainText('In Production');
+    await expect(dialog).toContainText('Designing');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(previousPhase).toBeFocused();
+  }
+
+  await page.getByRole('button', { name: 'Move to the next phase' }).click();
+  const confirmation = page.getByRole('dialog', { name: 'Update Work Phase' });
+  await confirmation.getByRole('button', { name: 'Confirm' }).click();
+  const contactPrompt = page.getByRole('dialog', { name: 'Contact the Customer' });
+  await expect(contactPrompt.getByRole('button', { name: 'Done' })).toBeFocused();
+  await expect(contactPrompt).toContainText('No email or phone number on file for this customer.');
+  await page.keyboard.press('Escape');
+  await expect(contactPrompt).toBeHidden();
+});
+
+test('job ticket waits for payment details and marks a failed read before printing', async ({ page }) => {
+  await fixtureApi(page, 'admin', 'with-rows');
+  let ticketReads = 0;
+  let ticketOpened = false;
+  let markTicketReadStarted!: () => void;
+  const ticketReadStarted = new Promise<void>((resolve) => { markTicketReadStarted = resolve; });
+  let releaseTicketRead!: () => void;
+  const pendingTicketRead = new Promise<void>((resolve) => { releaseTicketRead = resolve; });
+
+  await page.route('**/api/v1/order-payments/fixture-order', async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    if (!ticketOpened) return route.fulfill({ json: { data: [] } });
+    ticketReads += 1;
+    if (ticketReads === 1) {
+      markTicketReadStarted();
+      await pendingTicketRead;
+      return route.fulfill({ status: 503, json: { error: { message: 'Payment history is unavailable.' } } });
+    }
+    return route.fulfill({ json: { data: [{
+      id: 'fixture-order-payment',
+      orderId: order.id,
+      amount: 250,
+      method: 'Cash',
+      notes: '',
+      change: 0,
+      createdAt: '2026-11-06T04:00:00Z',
+    }] } });
+  });
+
+  await page.goto('/orders/' + order.id);
+  await expect(page.getByRole('button', { name: 'Print Job Ticket' })).toBeVisible();
+  await expect(page.getByText('No payments recorded yet.', { exact: true })).toBeVisible();
+  ticketOpened = true;
+  await page.getByRole('button', { name: 'Print Job Ticket' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Job Ticket' });
+  await ticketReadStarted;
+  await expect(dialog.getByRole('status', { name: 'Loading payment history' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Print Job Ticket' })).toHaveCount(0);
+
+  releaseTicketRead();
+  await expect(dialog.getByRole('alert')).toContainText('Retry to include the recorded payment methods');
+  await expect(dialog).toContainText('Payment method details unavailable. Verify the payment history.');
+  await expect(dialog.getByRole('button', { name: 'Print Job Ticket' })).toBeVisible();
+
+  await dialog.getByRole('button', { name: 'Retry payment history' }).click();
+  await expect.poll(() => ticketReads).toBe(2);
+  await expect(dialog.getByRole('alert')).toHaveCount(0);
+  await expect(dialog).toContainText('Cash payment');
+  await expect(dialog).not.toContainText('Payment method details unavailable.');
+  await expect(dialog.getByRole('button', { name: 'Print Job Ticket' })).toBeVisible();
 });

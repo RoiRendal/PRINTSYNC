@@ -439,17 +439,20 @@ export default function UserManagement() {
 
   return (
     <div className="space-y-5">
+      {userError && users.length > 0 && (
+        <InlineAlert message={`${userError} Showing the last loaded users.`} />
+      )}
       {usersView === 'image' ? (
         <UserImageGrid users={filteredUsers} {...sharedViewProps} />
       ) : (
         <UserTable users={filteredUsers} {...sharedViewProps} />
       )}
 
-      <Modal isOpen={isModalOpen} onClose={closeModal} title={editingUserId ? 'Edit User' : 'Create User'} maxWidth="max-w-2xl">
+      <Modal isOpen={isModalOpen} onClose={closeModal} dismissible={!isSaving} title={editingUserId ? 'Edit User' : 'Create User'} maxWidth="max-w-2xl">
         <form onSubmit={submitForm} className="space-y-4">
           {actionError && <InlineAlert message={actionError} onDismiss={() => setActionError(null)} />}
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <label className="block space-y-1.5"><Label as="span" required>Staff identity</Label><Input required value={form.name} onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))} placeholder="Staff identity" /></label>
+            <label className="block space-y-1.5"><Label as="span" required>Staff identity</Label><Input data-autofocus required value={form.name} onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))} placeholder="Staff identity" /></label>
             <label className="block space-y-1.5"><Label as="span" required>Email</Label><Input required type="email" value={form.email} onChange={(e) => setForm((prev) => ({ ...prev, email: e.target.value }))} placeholder="Email" /></label>
             <label className="block space-y-1.5"><Label as="span" required>Phone number</Label><Input required type="tel" inputMode="numeric" maxLength={11} pattern="[0-9]{1,11}" value={form.phone} onChange={(e) => setForm((prev) => ({ ...prev, phone: e.target.value.replace(/\D/g, '').slice(0, 11) }))} placeholder="11-digit phone number" /></label>
             <label className="block space-y-1.5">

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import type { InventoryItem, Order } from '@printsync/shared-types';
+import type { AuditLogRecord, Customer, Design, InsightHistoryRecord, InventoryItem, Order, UserSummary } from '@printsync/shared-types';
 import { appOrigin, welcomeOrigin } from '../playwright.responsive.config';
 
 export const item: InventoryItem = {
@@ -15,6 +15,19 @@ export const item: InventoryItem = {
   imageUrl: null,
   createdAt: '2026-11-05T04:00:00Z',
   updatedAt: '2026-11-05T04:00:00Z',
+  branchId: 'balayan',
+};
+
+export const design: Design = {
+  id: 'fixture-design',
+  name: 'Holiday Print',
+  category: 'Holiday',
+  month: 12,
+  imageUrl: 'https://fixtures.invalid/holiday-print.png',
+  createdAt: '2026-11-05',
+  updatedAt: '2026-11-05T04:00:00Z',
+  assetType: 'image/png',
+  assetSizeBytes: 1200,
 };
 
 export const order: Order = {
@@ -34,6 +47,62 @@ export const order: Order = {
   updatedAt: '2026-11-05T04:00:00Z',
 };
 
+export const customer: Customer = {
+  id: 'fixture-customer',
+  name: 'Fixture Customer',
+  phone: '09123456789',
+  email: 'customer@example.test',
+  notes: '',
+  createdAt: '2026-11-05T04:00:00Z',
+  updatedAt: '2026-11-05T04:00:00Z',
+};
+
+export const directoryUser: UserSummary = {
+  id: 'fixture-staff',
+  name: 'Fixture Staff Member',
+  email: 'staff@example.test',
+  phone: '09987654321',
+  role: 'staff',
+  position: 'Print operator',
+  branchId: 'balayan',
+  canViewAllBranches: false,
+  imageUrl: null,
+  createdAt: '2026-11-05T04:00:00Z',
+  access: ['orders', 'inventory'],
+};
+
+export const auditRecord: AuditLogRecord = {
+  id: 'fixture-audit',
+  actorId: 'admin',
+  actorName: 'Fixture Admin',
+  action: 'order.created',
+  entityType: 'order',
+  entityId: order.id,
+  entityName: 'Fixture audit order',
+  branchId: 'balayan',
+  branchName: 'Balayan',
+  metadata: {},
+  ipAddress: null,
+  userAgent: null,
+  createdAt: '2026-11-05T04:00:00Z',
+};
+
+export const insightHistoryRecord: InsightHistoryRecord = {
+  id: 'fixture-insight',
+  feature: 'sales',
+  report: {
+    overview: 'Fixture sales overview',
+    keyFindings: ['Finding one', 'Finding two', 'Finding three'],
+    riskWatchout: 'No unusual risk.',
+    recommendedAction: 'Review current sales.',
+    confidence: 0.9,
+  },
+  branchId: null,
+  createdBy: 'admin',
+  createdByName: 'Fixture Admin',
+  createdAt: '2026-11-05T04:00:00Z',
+};
+
 const settings = {
   businessName: 'IC Printing Services',
   address: 'Balayan',
@@ -46,7 +115,7 @@ function paginated<T>(data: T[]) {
   return { data, page: 1, limit: 20, total: data.length };
 }
 
-export async function fixtureApi(page: Page, role: 'admin' | 'staff' | 'signed-out') {
+export async function fixtureApi(page: Page, role: 'admin' | 'staff' | 'signed-out', scenario: 'empty' | 'with-rows' = 'empty') {
   const staffPermissions = ['orders.read', 'orders.update', 'inventory.read', 'customers.read', 'pos.read', 'payments.read', 'settings.read'];
   const adminPermissions = ['analytics.read', 'dashboard.read', 'audit.read', 'users.manage', 'inventory.manage'];
   let currentOrder = { ...order };
@@ -65,8 +134,7 @@ export async function fixtureApi(page: Page, role: 'admin' | 'staff' | 'signed-o
       return route.fulfill({ status: 401, json: { error: { message: 'Invalid session' } } });
     }
     if (request.method() === 'PATCH' && path === '/orders/' + order.id) {
-      const { dueDate } = request.postDataJSON();
-      currentOrder = { ...currentOrder, dueDate };
+      currentOrder = { ...currentOrder, ...request.postDataJSON() };
       return respond(currentOrder);
     }
     if (request.method() !== 'GET') return route.abort();
@@ -85,6 +153,12 @@ export async function fixtureApi(page: Page, role: 'admin' | 'staff' | 'signed-o
         return respond([{ id: 'balayan', name: 'Balayan' }, { id: 'nasugbu', name: 'Nasugbu' }]);
       case '/inventory':
         return respond(paginated([item]));
+      case '/designs':
+        return respond(paginated(scenario === 'with-rows' ? [design] : []));
+      case '/customers':
+        return respond(paginated(scenario === 'with-rows' ? [customer] : []));
+      case '/users':
+        return respond(paginated(scenario === 'with-rows' ? [directoryUser] : []));
       case '/orders':
         return respond(paginated([currentOrder]));
       case '/orders/summary':
@@ -101,15 +175,68 @@ export async function fixtureApi(page: Page, role: 'admin' | 'staff' | 'signed-o
         });
       case '/orders/' + order.id:
         return respond(currentOrder);
+      case '/order-payments/' + order.id:
+        return respond([]);
       case '/orders/calendar':
         return respond({ events: [currentOrder], undated: { count: 0, events: [] }, anchor: 'due' });
+      case '/audit-logs':
+        return respond({ items: scenario === 'with-rows' ? [auditRecord] : [], total: scenario === 'with-rows' ? 1 : 0, page: 1, pageSize: 20 });
+      case '/analytics/summary':
+        return respond({
+          range: { from: '2026-01-01', to: '2026-11-07' },
+          revenue: 2750,
+          transactionCount: 6,
+          orderCount: 4,
+          averageTransactionValue: 458.33,
+          salesByDay: [],
+          ordersByStatus: [],
+          topItems: [{ name: item.name, quantity: 2, revenue: 500 }],
+          inventoryAlerts: 1,
+        });
+      case '/analytics/branch-comparison': {
+        const branch = (branchId: string, code: string, name: string, revenue: number) => ({
+          branchId,
+          code,
+          name,
+          revenue,
+          transactionCount: 3,
+          orderCount: 2,
+          averageTransactionValue: revenue / 3,
+          salesByDay: [],
+          topItems: [],
+        });
+        return respond({
+          range: { from: '2026-01-01', to: '2026-11-07' },
+          branches: [branch('balayan', 'BAL', 'Balayan', 1800), branch('nasugbu', 'NAS', 'Nasugbu', 950)],
+          combined: {
+            revenue: 2750,
+            transactionCount: 6,
+            orderCount: 4,
+            averageTransactionValue: 458.33,
+            salesByDay: [],
+            topItems: [],
+          },
+        });
+      }
+      case '/analytics/product-trends':
+        return respond({
+          range: { from: '2026-01-01', to: '2026-11-07' },
+          bucket: 'month',
+          buckets: [],
+        });
+      case '/analytics/inventory-forecast':
+        return respond({
+          range: { from: '2026-01-01', to: '2026-11-07' },
+          horizonDays: 30,
+          items: [],
+        });
       case '/analytics/sales-timeline':
         return respond({ buckets: [
           { label: 'September 2026', revenue: 1245, transactionCount: 3 },
           { label: 'October 2026', revenue: 2750, transactionCount: 6 },
         ] });
       case '/analytics/insights':
-        return respond({ items: [], total: 0 });
+        return respond({ items: scenario === 'with-rows' ? [insightHistoryRecord] : [], total: scenario === 'with-rows' ? 1 : 0, page: 1, pageSize: 20 });
       case '/events':
         return route.fulfill({ contentType: 'text/event-stream', body: 'event: connected\ndata: {}\n\n' });
       default:

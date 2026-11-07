@@ -68,7 +68,7 @@ export function CalendarDayDialog({
         <p className="py-6 text-center text-sm text-ink-gray-6">No orders here.</p>
       ) : (
         <ul className="space-y-0.5">
-          {events.map((event) => {
+          {events.map((event, index) => {
             const overdue = isOverdue(event, todayKey);
             return (
               /*
@@ -82,6 +82,7 @@ export function CalendarDayDialog({
                 <button
                   type="button"
                   onClick={() => onOpen(event)}
+                  data-autofocus={index === 0 || undefined}
                   className="flex min-w-0 flex-1 items-center gap-3 rounded-[var(--radius-button)] px-2 py-1.5 text-left hover:bg-[var(--app-state-hover)]"
                 >
                   <span className="min-w-0 flex-1">

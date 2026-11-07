@@ -66,7 +66,7 @@ export function OrderDueDateConfirmDialog({
        */
       footer={
         <>
-          <Button type="button" variant="secondary" onClick={onClose} disabled={isSaving}>
+          <Button data-autofocus type="button" variant="secondary" onClick={onClose} disabled={isSaving}>
             Cancel
           </Button>
           <Button

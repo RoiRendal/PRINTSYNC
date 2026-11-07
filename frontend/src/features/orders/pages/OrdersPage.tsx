@@ -20,6 +20,7 @@ import type { Order, OrderStatus } from '../types';
 import type { ScheduleFilter } from '../components/orders/orderFilterOptions';
 import { useAuth } from '../../../app/stores/useAuthStore';
 import { useBranches } from '../../../shared/hooks/useBranches';
+import { BranchScopeBar } from '../../../shared/components/BranchScopeBar';
 import type { OrderCalendarAnchor, OrderCalendarEvent } from '@printsync/shared-types';
 
 export default function Orders() {
@@ -346,6 +347,14 @@ export default function Orders() {
 
   return (
     <div className="space-y-5">
+      {isHeadOffice && !isArchived && !isRetail && (
+        <BranchScopeBar
+          value={branchScope}
+          onChange={(next) => setBranchParam(next ?? '')}
+          branches={branches}
+          ownBranchId={currentUser?.branchId ?? null}
+        />
+      )}
       {/*
         Every way of narrowing and of choosing a list now lives in the table's
         own toolbar: the list switch in a row of its own above the toolbar row,
@@ -385,6 +394,9 @@ export default function Orders() {
         />
       ) : (
         <>
+          {!isCalendar && error && orders.length > 0 && (
+            <InlineAlert message={`${error} Showing the last loaded orders.`} />
+          )}
           {statusMessage && <InlineAlert message={statusMessage} onDismiss={dismissStatusMessage} />}
 
           {/*
@@ -467,16 +479,6 @@ export default function Orders() {
                 // and clearable.
                 scheduleFilter={scheduleFilter}
                 onScheduleFilterChange={setScheduleFilter}
-                {...(isHeadOffice
-                  ? {
-                      branchControl: {
-                        value: branchScope,
-                        onChange: (next: string | undefined) => setBranchParam(next ?? ''),
-                        branches,
-                        ownBranchId: currentUser?.branchId ?? null,
-                      },
-                    }
-                  : {})}
                 // The date range's values stay on the page — they feed
                 // `useOrderFilters` below alongside the search term — but the
                 // controls now live in the table's toolbar, beside the search

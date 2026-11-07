@@ -47,6 +47,7 @@ function toItem(row: Record<string, unknown>): InventoryItem {
     imageUrl: row.image_url ? String(row.image_url) : null,
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
+    branchId: String(row.branch_id),
   };
 }
 
@@ -78,7 +79,7 @@ export async function listInventory(
    */
   let query = supabase
     .from('inventory_items')
-    .select('id, sku, name, category, stock, reorder_level, price, cost_price, uom, image_url, created_at, updated_at', { count: 'exact' })
+    .select('id, sku, name, category, stock, reorder_level, price, cost_price, uom, image_url, created_at, updated_at, branch_id', { count: 'exact' })
     .order('name');
   /*
    * `null` is the head-office combined view, allowed only through
@@ -114,7 +115,7 @@ export async function createInventoryItem(
       // caller's shelf. A stock item cannot exist without a shop that holds it.
       branch_id: branchId,
     })
-    .select('id, sku, name, category, stock, reorder_level, price, cost_price, uom, image_url, created_at, updated_at')
+    .select('id, sku, name, category, stock, reorder_level, price, cost_price, uom, image_url, created_at, updated_at, branch_id')
     .single();
   if (error || !data) throw new AppError(400, 'INVENTORY_CREATE_FAILED', 'The inventory item could not be created.');
   return toItem(data);
@@ -152,7 +153,7 @@ export async function updateInventoryItem(
     })
     .eq('id', id)
     .eq('branch_id', branchId)
-    .select('id, sku, name, category, stock, reorder_level, price, cost_price, uom, image_url, created_at, updated_at')
+    .select('id, sku, name, category, stock, reorder_level, price, cost_price, uom, image_url, created_at, updated_at, branch_id')
     .single();
   if (error || !data) throw new AppError(404, 'INVENTORY_NOT_FOUND', 'The inventory item was not found.');
   return toItem(data);
@@ -308,7 +309,7 @@ export async function exportInventory(supabase: SupabaseClient, branchId: string
   const rows = await fetchAllPages(async (start, end) => {
     const { data, error } = await supabase
       .from('inventory_items')
-      .select('id, sku, name, category, stock, reorder_level, price, cost_price, uom, image_url, created_at, updated_at')
+      .select('id, sku, name, category, stock, reorder_level, price, cost_price, uom, image_url, created_at, updated_at, branch_id')
       .eq('branch_id', branchId)
       .order('name', { ascending: true })
       .order('id', { ascending: true })

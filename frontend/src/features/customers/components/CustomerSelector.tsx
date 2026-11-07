@@ -208,6 +208,7 @@ export function CustomerSelector({ customers, customerId, customerName, customer
           onFocus={openList}
           placeholder="Search or type new customer..."
           aria-label="Customer name"
+          data-autofocus
           autoComplete="off"
         />
         {query && !disabled && (

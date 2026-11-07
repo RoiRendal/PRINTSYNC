@@ -126,7 +126,7 @@ export function InventoryTable({
             Below `sm` this row is a column, so the picker takes its own line
             instead of squeezing the search box.
           */}
-          <ViewSelect value={view} onChange={onViewChange} ariaLabel="Stock view" />
+          <ViewSelect value={view} onChange={onViewChange} ariaLabel="Stock view" className="max-sm:min-h-11 max-sm:h-11" />
           {/*
             The low-stock filter sits beside the view picker, at the leading
             edge and just left of the search box — the Audit Log's dropdown
@@ -136,7 +136,7 @@ export function InventoryTable({
           */}
           <Select
             aria-label="Filter by stock level"
-            className="w-full sm:w-40"
+            className="w-full sm:w-40 max-sm:h-11"
             value={lowStockOnly ? 'low' : 'all'}
             onChange={(e) => onLowStockOnlyChange(e.target.value === 'low')}
           >
@@ -145,7 +145,7 @@ export function InventoryTable({
             ))}
           </Select>
           <SearchInput
-            className={TOOLBAR_SEARCH_WIDTH_CLASS}
+            className={`${TOOLBAR_SEARCH_WIDTH_CLASS} max-sm:h-11`}
             value={searchTerm}
             onChange={(e) => onSearchTermChange(e.target.value)}
           />
@@ -161,15 +161,16 @@ export function InventoryTable({
             aria-label="Refresh"
             title="Refresh"
             disabled={isRefreshing}
-            className="shrink-0"
+            className="shrink-0 max-sm:h-11 max-sm:min-w-11 max-sm:w-auto max-sm:px-3"
           >
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden max-sm:inline">Refresh</span>
           </Button>
           {/*
-            Icon-only, gray, square — the same tone as Cancel. The hover title is
-            the only place the user sees *why* it is disabled, so the affordance
-            is discoverable rather than appearing out of nowhere once a row is
-            ticked.
+            Secondary and gray — matching Cancel — so deletion stays available
+            without competing with Add Stock. The hover title explains why it is
+            disabled before any row is selected; the phone label keeps the action
+            identifiable when hover is unavailable.
           */}
           {!readOnly && <Button
             type="button"
@@ -179,17 +180,15 @@ export function InventoryTable({
             onClick={onDeleteSelected}
             aria-label={selection.count > 0 ? `Delete ${selection.count} selected stock item${selection.count === 1 ? '' : 's'}` : 'Delete selected stock items'}
             title={selection.count === 0 ? 'Tick the rows you want to delete first.' : `Delete ${selection.count} stock item${selection.count === 1 ? '' : 's'}`}
-            className="shrink-0"
+            className="shrink-0 max-sm:h-11 max-sm:min-w-11 max-sm:w-auto max-sm:px-3"
           >
             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden max-sm:inline">Delete</span>
           </Button>}
           {/*
-            A bare plus, sitting to the right of the delete square and matching
-            its geometry exactly (both `size="icon"`, both a 14px glyph). The plus
-            IS the affordance now; the words moved into the accessible name, so a
-            screen reader still hears "Add Stock". The primary fill stays — adding
-            stock is still this screen's one dominant action (R23), and only the
-            label was dropped, not the weight.
+            The primary add action keeps a compact icon on desktop and adds a
+            visible label on touch layouts, where hover titles are unavailable.
+            Its accessible name stays explicit at every width.
           */}
           {!readOnly && <Button
             type="button"
@@ -199,9 +198,10 @@ export function InventoryTable({
             aria-label="Add Stock"
             title="Add Stock"
             id="add-stock-btn"
-            className="shrink-0"
+            className="shrink-0 max-sm:h-11 max-sm:min-w-11 max-sm:w-auto max-sm:px-3"
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden max-sm:inline">Add Stock</span>
           </Button>}
         </div>
       </CardHeader>

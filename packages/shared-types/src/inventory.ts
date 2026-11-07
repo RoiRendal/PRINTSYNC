@@ -18,6 +18,8 @@ export interface InventoryItem {
   imageUrl: string | null;
   createdAt: string;
   updatedAt: string;
+  /** Owning branch, included on reads so cross-branch lists can identify stock. */
+  branchId?: string;
 }
 
 /**
@@ -36,7 +38,7 @@ export interface InventoryItem {
  */
 export type CreateInventoryItem = Omit<
   InventoryItem,
-  'id' | 'createdAt' | 'updatedAt' | 'sku' | 'uom'
+  'id' | 'createdAt' | 'updatedAt' | 'sku' | 'uom' | 'branchId'
 > & {
   sku?: string;
   uom?: string;

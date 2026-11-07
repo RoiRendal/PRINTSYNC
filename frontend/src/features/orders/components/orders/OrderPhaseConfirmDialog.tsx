@@ -71,7 +71,7 @@ export function OrderPhaseConfirmDialog({
       maxWidth="max-w-sm"
       footer={
         <>
-          <Button type="button" variant="secondary" onClick={onClose}>
+          <Button data-autofocus type="button" variant="secondary" onClick={onClose}>
             Cancel
           </Button>
           <Button type="button" variant="primary" onClick={onConfirm}>

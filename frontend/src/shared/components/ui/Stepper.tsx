@@ -27,6 +27,8 @@ export interface StepperProps {
   onSetValue: (next: number) => void;
   min?: number;
   max?: number;
+  /** Focus the neutral quantity value when the parent dialog opens. */
+  focusValueOnOpen?: boolean;
   /**
    * Stretches the control to its container: the two buttons move to the edges
    * and the value takes the space between them.
@@ -79,6 +81,7 @@ export function Stepper({
   onSetValue,
   min = 0,
   max,
+  focusValueOnOpen = false,
   fullWidth = false,
   className,
 }: StepperProps) {
@@ -166,9 +169,10 @@ export function Stepper({
         <button
           type="button"
           onClick={() => setDraft(String(value))}
+          data-autofocus={focusValueOnOpen || undefined}
           aria-label={`Quantity for ${ariaLabel}: ${value}. Click to type a value.`}
           className={cn(
-            'h-7 cursor-pointer rounded-[var(--radius-button)] text-center tabular-nums text-sm text-ink-gray-8 hover:bg-[var(--color-surface-gray-3)]',
+            'h-7 cursor-pointer rounded-[var(--radius-button)] text-center tabular-nums text-sm text-ink-gray-8 hover:bg-[var(--color-surface-gray-3)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-outline-gray-5)] focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-zinc-950',
             fullWidth ? 'flex-1' : 'w-12',
           )}
         >

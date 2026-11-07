@@ -7,7 +7,7 @@ Run the suite from the repository root with `npm --prefix frontend run test:resp
 For a local WebKit run, install `webkit` the same way and append `-- --browser=webkit`.
 CI runs the Chromium suite in the frontend job.
 
-The 15 checks use two loopback servers for the production build and the static
+The 73 checks use two loopback servers for the production build and the static
 welcome page. The browser supplies synthetic admin, staff, and signed-out
 sessions, intercepts API requests, and blocks traffic outside the test origins.
 No backend credentials or database are required.
@@ -17,15 +17,142 @@ No backend credentials or database are required.
 | 6 | Shell and stock list at 320, 390, 768, 1023, 1024, and 1440px. Drawer focus, Escape, touch targets, header panel bounds, and page width. |
 | 2 | Dashboard intake chart date labels at 320px and 390px. |
 | 1 | Staff navigation and read-only stock details, full record values, and order selection and activation. |
-| 1 | Phone calendar day counts, keyboard focus inside the date picker, and rescheduling through the existing confirmation. |
+| 1 | Phone calendar day counts, focus on the first job in a populated day dialog, keyboard focus inside the date picker, and rescheduling through the existing confirmation. |
+| 1 | Calendar month jump focuses the displayed month, fits at 320, 768, and 1280px, avoids overflow, and restores focus to its title trigger after Escape. |
 | 1 | POS basket and checkout action through rotation, the 1279/1280px transition, and explicit draft restore. |
 | 1 | POS customer lookup beyond page one, readonly linked contact details, strict phone digits/length, and contact preservation while editing a new customer's name. |
+| 1 | POS customer details focuses search, fits at 320, 390, 768, and 1280px, has no page overflow, and restores focus to its basket trigger after Escape. |
+| 1 | POS design selection focuses the first available template, fits at 320, 768, and 1280px, avoids overflow, and restores focus to the cart control after Escape. |
+| 1 | Dashboard, Analytics, and Settings card headings follow the shell h1 with h2 sections and a nested h3, at phone and desktop widths. |
 | 1 | Short landscape stock form, numeric input, reachable actions, and focus restoration. |
 | 1 | Sales chart data disclosure at phone width. |
 | 1 | Public welcome sign-in link and short-landscape sign-in validation. |
+| 4 | Branch context on dashboard order links, supported sidebar destinations, Analytics picker changes, API requests, report return links, and consistent labeled scope control across Dashboard, Orders, Inventory, and Analytics; verifies the POS sidebar destination drops shared branch scope. |
+| 1 | Customers, Users (table and image views), and Audit Log empty states with and without a search query. |
+| 1 | Inventory branch scope request, read-only controls for combined/other-branch stock, row ownership detail, and own-branch management action. |
+| 1 | Minimized sidebar tooltip appears on hover and keyboard focus; Enter activates the focused link. |
+| 2 | Inventory toolbar keyboard focus matches `:focus-visible` and has a computed focus ring in explicit light and dark themes. |
+| 1 | Branch scope remains visible during Dashboard loading and Inventory load-error states. |
+| 1 | Inventory retains loaded stock and management actions after a refresh error and labels the data as last loaded. |
+| 1 | Customers, Users, Orders, Audit Log, and Insight History retain loaded rows and show stale-data warnings after refresh failures. |
+| 6 | Audit Log action and record filters remain named, usable, and free of page overflow at 320, 390, 768, 1023, 1024, and 1280px. |
+| 2 | Add Stock focuses its required Material Name field, labels and sizes the image chooser, fits the preview to phone widths, keeps submit reachable, dismisses by Escape, and restores focus to the trigger at 320px and 390px. |
+| 2 | Generated insight detail dialog stays within 640px on phone and desktop, and has no page overflow. |
+| 3 | The same twenty admin routes and view variants preserve title, overflow, and runtime-error expectations at 320/390px, 768/1024px, and 1280/1440px, split into phone/tablet/desktop runs; Order Detail checks its section heading hierarchy. |
+| 1 | Staff routes retain page identity and avoid horizontal overflow at 320, 390, 768, and 1280px; admin-only deep links return to the permitted Orders page and stay out of the staff navigation. |
+| 1 | Customer create save remains open during the pending request, rejects Escape dismissal, announces saving and refusal states, and preserves entered values. |
+| 1 | Customer edit refusal announces the server error and preserves edited values for correction. |
+| 1 | Customer name validation rejects whitespace-only input with a native message before any request is sent. |
+| 1 | Customer create/edit dialogs focus the required Full name field, fit at 320, 768, and 1280px, and restore focus to their opener after Escape. |
+| 1 | Calendar due-date confirmation starts on Cancel, Escape returns to its originating day cell, and a refused move stays announced and allows a corrected retry. |
+| 2 | Mobile calendar day buttons meet 44px targets and populated/empty day dialogs fit and show the expected content at 320px and 390px. |
+| 1 | POS payment refusal at phone width preserves the basket and retries the identical item payload with the same idempotency key before success. |
+| 1 | POS reconciles a committed sale after its payment response is lost, warns staff not to ring it up again, and does not repost. |
+| 1 | POS keeps an unresolved checkout retryable with the same idempotency key and item payload. |
+| 1 | POS identifies the short-stock line and refreshes the catalogue after an insufficient-stock refusal. |
+| 2 | Orders list toolbar controls stay visible, at least 44px tall, and within the viewport at 320px and 390px. |
+| 2 | Customers toolbar and form, Inventory table/gallery toolbars, and the Design Repository toolbar meet 44px minimum phone target heights at 320px and 390px; stock/design actions have visible narrow-screen labels. |
+| 1 | Settings explains the effect of VAT and currency defaults and fits at 320px, 390px, and 1280px. |
+| 1 | Refused Settings identity save shows its error beside identity controls, not the logo uploader, and keeps the edited name and address. |
+| 1 | Users create form focuses the required identity field, contains its dialog, exposes the role access summary, keeps submission reachable, and restores trigger focus at 320px, 768px, and 1280px. |
+| 1 | Profile photo crop focuses Cancel, supports keyboard zoom, fits at phone/tablet/desktop widths, closes with Escape, restores focus to Choose photo, and does not upload on cancellation. |
+| 1 | Destructive confirmation focuses Cancel, dismisses safely before a request, blocks Escape and header dismissal while busy, retains refusal feedback, and restores focus at 390px. |
+| 1 | Design create/edit dialogs focus Design Name, fit and keep actions reachable, and restore trigger focus at 320px, 768px, and 1280px. |
+| 1 | Order phase confirmation shows the correct adjacent lifecycle phases, focuses Cancel, restores focus on Escape, and keeps both direction controls 44px square at 320px and 390px (desktop focus check at 1280px); successful synthetic phase change opens the contact prompt focused on Done with the no-contact fallback. |
+| 1 | Job Ticket waits for order payment history, shows retry and marks missing payment details on a printable fallback after failure, then displays the payment rows after retry; action is named Print Job Ticket. |
+| 1 | POS item details focuses the safe quantity value, shows keyboard focus on the next stepper action, fits at phone width, and restores focus to its cart-line trigger after Escape. |
+| 1 | Users image view exposes each profile edit action as a keyboard button with a visible focus ring, opens the edit dialog on Enter, and restores focus after Escape at phone width. |
+| 1 | Design image view exposes each edit action as a keyboard button with a visible focus ring, opens the edit dialog on Enter, and restores focus after Escape at phone width. |
+| 1 | Shared DateField provides 44px phone controls, stays inside 320px and 390px viewports, moves focus into month/year grids, and returns focus to its input on Escape. |
+| 1 | User create save blocks Escape and header dismissal while pending, retains entered staff fields and announces a synthetic server refusal, then dismisses normally with trigger focus restoration. |
+
+- On November 7, 2026, all 73 responsive Chromium checks and `npm run
+  check:full` passed after verifying pending User save dismissal protection and
+  refused-save recovery. The deferred 409 response was synthetic; no user was
+  created or updated.
 
 ## Repository and integration checks
 
+- On November 7, 2026, all 20 responsive Chromium checks passed after adding
+  Inventory branch-scope and misleading-empty-state coverage. `npm run
+  check:full` passed, and `impeccable detect --json` returned no findings for
+  the changed UI; checks used synthetic API responses.
+- On November 7, 2026, the branch-scope placement update passed the full
+  21-check Chromium suite, npm run check:full, and Impeccable detection. Its
+  focused responsive check verifies the control at phone, tablet, and desktop
+  widths across four pages, checks for horizontal overflow, and confirms staff
+  do not see it.
+- On November 7, 2026, all 23 Chromium responsive checks passed after adding
+  minimized-navigation tooltip and branch-scope loading/error coverage. npm run
+  check:full passed, and Impeccable detection returned no findings for that
+  changed UI.
+- On November 7, 2026, all 24 Chromium responsive checks passed, including the
+  failed-refresh Inventory state. npm run check:full passed and Impeccable
+  detection returned no findings.
+- On November 7, 2026, all 25 Chromium responsive checks passed, including
+  last-loaded warnings after refresh failures across five list modules.
+  `npm run check:full` passed and Impeccable detection returned no findings.
+- On November 7, 2026, all 31 Chromium responsive checks passed, including
+  named Audit Log filters and filtering behavior at six phone-to-desktop widths.
+  `npm run check:full` passed and Impeccable detection returned no findings.
+- On November 7, 2026, all 32 Chromium responsive checks passed, including
+  Add Stock dialog focus entry, Escape dismissal, and trigger focus restoration.
+  `npm run check:full` passed and Impeccable detection returned no findings.
+- On November 7, 2026, all 34 Chromium responsive checks passed, including
+  generated insight detail dialog dimensions at 390px and 1280px. `npm run
+  check:full` passed and Impeccable detection returned no findings.
+- On November 7, 2026, all 35 Chromium responsive checks passed, including
+  page identity, page overflow, and runtime error checks across 20 admin routes
+  and view variants at 320px, 768px, and 1280px.
+- On November 7, 2026, all 35 Chromium responsive checks and `npm run
+  check:full` passed after making the Dashboard's Refresh action visible beside
+  its existing icon. No new test was needed because the change preserves the
+  already-covered route and refresh interaction; Impeccable detection reported
+  no findings for the changed component.
+- On November 7, 2026, the focused Customer save-failure check passed at 390px.
+  It uses a synthetic 409 response and confirms the existing role=alert,
+  retained dialog, and preserved form values. It made no real API write.
+- On November 7, 2026, the focused calendar move-refusal check passed at 390px.
+  A synthetic 409 response leaves the dialog and selected date available; a
+  corrected retry then succeeds. No real API write was made.
+- On November 7, 2026, all three expanded admin route scans passed. Twenty
+  routes and variants were checked at six widths (320, 390, 768, 1024, 1280,
+  and 1440px) for page identity, page overflow, and uncaught runtime errors.
+- On November 7, 2026, both mobile calendar checks passed at 320px and 390px.
+  Day buttons meet 44px width/height; populated and empty day dialogs show the
+  expected content and remain within the viewport.
+- On November 7, 2026, the three POS recovery checks passed in focused Chromium
+  runs. They use intercepted API responses to verify committed-sale
+  reconciliation, same-key retry after an unresolved status, and short-stock
+  feedback/catalogue refresh; no real writes were made.
+- On November 7, 2026, all 47 Chromium responsive checks passed, including the
+  POS recovery cases above. The suite used synthetic API responses and made no
+  real database writes.
+- On November 7, 2026, both Orders toolbar target checks passed at 320px and
+  390px. A 390px rendered capture confirmed the wrapping; toolbar controls meet
+  44px height without page overflow.
+- On November 7, 2026, `npm run check:full` passed after the Orders touch-target
+  update, including schema and static gates plus frontend and backend production
+  builds. `impeccable detect --json` returned no findings for the changed UI.
+- On November 7, 2026, the Customer and Inventory touch-target checks passed at
+  320px and 390px, including the Customer create dialog, stock table/gallery,
+  and Design Repository. Each interaction used synthetic API fixtures.
+- On November 7, 2026, all 51 Chromium responsive checks passed after the
+  Customer and Inventory touch-target updates. `npm run check:full` passed,
+  including frontend and backend production builds, and Impeccable detection
+  returned no findings for the changed UI targets.
+- On November 7, 2026, the two Inventory form checks passed at 320px and 390px.
+  They verify the labeled 44px image chooser, reduced preview bounds, submit
+  action reachability, required-field focus, Escape dismissal, and focus return;
+  the short-landscape form/save check also passed.
+- On November 7, 2026, all 52 Chromium responsive checks passed and
+  `npm run check:full` passed after the Inventory form refinement. Impeccable
+  found only existing Geist overused-font warnings in unchanged base font
+  declarations.
+
+- On November 7, 2026, all 19 Chromium responsive checks passed after adding
+  synthetic branch-context routing coverage. `npm run check:full` also passed;
+  these UI checks used loopback servers and synthetic API responses only.
 - On November 7, 2026, the POS customer lookup/contact check passed in
   Chromium. The SQL transaction test passed against the isolated local database
   `codex_pos_validation_20261107`, including rollback, retry replay for sales and
@@ -46,5 +173,44 @@ No backend credentials or database are required.
   stack completed a card sale after the first response was dropped. The
   transaction lookup returned the committed payment, inventory decreased once,
   and the receipt rendered to PDF through the browser print styles.
+- On November 7, 2026, all 53 responsive Chromium checks passed after adding the
+  Settings VAT/currency guidance check at 320px, 390px, and 1280px. The first
+  full run transiently showed the application error screen in both focus-ring
+  cases; those passed on isolated and clean full reruns. `npm run check:full`
+  passed.
+- On November 7, 2026, all 54 responsive Chromium checks passed after verifying
+  the Users create dialog at phone, tablet, and desktop widths. `npm run
+  check:full` passed. One run concurrent with the repository build had a focus-
+  ring case encounter the app error screen; the standalone full suite passed.
+- On November 7, 2026, all 55 responsive Chromium checks passed after verifying
+  Design create and edit dialogs across phone, tablet, and desktop widths.
+  `npm run check:full` passed; the suite was run separately from the build to
+  avoid modifying its served artifacts during browser execution.
 - Physical iPhone Safari and Android Chrome checks remain open, including the
   software keyboard and device rotation.
+
+- On November 7, 2026, all 56 Chromium responsive checks passed after correcting order phase progression to use the shared lifecycle and adding work-phase confirmation focus coverage. `npm run check:full` passed; Impeccable returned no findings for the changed phase components. The browser suite used synthetic API responses and made no real writes.
+
+- On November 7, 2026, the focused order phase browser check passed after verifying 44px navigation targets at 320px and 390px, desktop sizing at 1280px, correct adjacent phases, and dialog focus return.
+- On November 7, 2026, the focused Customer save-failure check passed with a deferred synthetic refusal, verifying pending-save feedback, blocked Escape dismissal, an announced API error, and retained form values. No backend write was made.
+- On November 7, 2026, all 57 responsive Chromium checks passed, including the Customer edit refusal case. Customer create/edit checks used synthetic API responses and made no backend writes.
+- On November 7, 2026, all 58 responsive Chromium checks and `npm run check:full` passed after verifying Settings identity save-error placement. Impeccable returned no findings for Settings. The synthetic refused update made no backend write.
+- On November 7, 2026, all 59 responsive Chromium checks passed, including Customer whitespace-only name validation. `npm run check:full` passed, and the synthetic case sent no backend request for invalid input.
+- On November 7, 2026, all 66 responsive Chromium checks and `npm run check:full` passed after aligning Analytics report headings, shell titles, and history links. The synthetic route scan confirmed matching card and shell titles at phone, tablet, and desktop widths; no real data was used.
+- On November 7, 2026, all 67 responsive Chromium checks and `npm run check:full` passed after changing shared card headings to `h2`. The focused scan verified `h1` → `h2` on Dashboard, Analytics, and Settings, plus a nested `h3`, at 320px and 1280px. API data remained synthetic.
+- On November 7, 2026, all 67 responsive Chromium checks and `npm run check:full` passed after showing labels on Inventory and Design Repository actions at phone widths. The existing toolbar checks cover all three surfaces at 320px and 390px with synthetic API data.
+- On November 7, 2026, all 67 responsive Chromium checks and `npm run check:full` passed after explaining that Timeline A is the Sales Performance baseline and Difference/Growth compare Timeline B against it. The route scan verifies that description at phone, tablet, and desktop widths using synthetic data.
+- On November 7, 2026, all 67 responsive Chromium checks and `npm run check:full` passed after correcting Order Detail section heading levels. The route scan verifies the h1 → h2 → h3 hierarchy at phone, tablet, and desktop widths using synthetic data.
+- On November 7, 2026, all 67 responsive Chromium checks passed after asserting the POS completion title is an h2 inside the live status region. `npm run check:full` passed, and the Impeccable detector returned no findings for the changed targets. Payment calls used synthetic API responses and made no backend writes.
+- On November 7, 2026, all 67 responsive Chromium checks and `npm run check:full` passed after verifying the post-phase contact prompt focuses Done and explains missing customer contact details. The successful phase update was synthetic and made no backend write; Impeccable returned no findings for changed UI targets.
+- On November 7, 2026, the focused Job Ticket check passed for pending payment history, failed-read warning and printable fallback, and successful retry. The run uses synthetic responses and makes no backend writes.
+- On November 7, 2026, all 68 responsive Chromium checks and `npm run check:full` passed after adding Job Ticket payment-read loading, failure, print-warning, and retry coverage. Impeccable reported no findings for the changed targets; all payment responses were synthetic.
+- On November 7, 2026, all 68 responsive Chromium checks and `npm run check:full` passed after verifying populated and empty calendar day-dialog focus. The date move remained synthetic; Impeccable returned no findings for the changed targets.
+- On November 7, 2026, all 69 responsive Chromium checks and `npm run check:full` passed after adding POS item-details safe initial focus, visible keyboard focus, phone-width fit, and Escape focus return coverage. The cart remained synthetic and unchanged.
+- On November 7, 2026, the focused Users image-view keyboard check passed for a visible focus ring, Enter activation, initial edit-field focus, and Escape focus return at 390px. User data remained synthetic.
+- On November 7, 2026, all 70 responsive Chromium checks and `npm run check:full` passed after exposing Users image-view profile editing to keyboard users. The check covers visible focus, Enter activation, initial edit-field focus, Escape focus return, and phone-width fit with synthetic user data; Impeccable reported no findings for the changed targets.
+- On November 7, 2026, focused Users and Design image-view keyboard checks passed for visible focus, Enter activation, initial edit-field focus, and Escape focus return at 390px. The records and artwork responses remained synthetic.
+- On November 7, 2026, the focused shared DateField check passed at 320px and 390px for 44px controls, popup bounds, month/year focus handoff, and Escape focus return without closing Order Details. POS responses remained synthetic.
+- On November 7, 2026, all 72 responsive Chromium checks and `npm run check:full` passed after improving shared DateField phone targets and month/year keyboard focus. Impeccable reported no findings for the changed targets; the browser suite used synthetic data.
+- On November 7, 2026, all 71 responsive Chromium checks and `npm run check:full` passed after sharing the keyboard-accessible edit action across Users and Design Image Views. Impeccable reported no findings for the changed targets; the responsive checks used synthetic data.
+- On November 7, 2026, the calendar touch-rescheduling check verified initial keyboard focus on the first job in the populated day dialog before using its move action. The order update remained synthetic.

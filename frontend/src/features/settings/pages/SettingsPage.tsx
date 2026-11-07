@@ -63,6 +63,7 @@ export default function Settings() {
   const [currencyDraft, setCurrencyDraft] = useState(currencySymbol);
   const [logoUploadError, setLogoUploadError] = useState('');
   const [isUploadingLogo, setIsUploadingLogo] = useState(false);
+  const [identityError, setIdentityError] = useState('');
   const [defaultsError, setDefaultsError] = useState('');
   const [exportError, setExportError] = useState('');
   /**
@@ -101,6 +102,7 @@ export default function Settings() {
   }, [currencySymbol]);
 
   const handleSaveCompanyName = async () => {
+    setIdentityError('');
     try {
       // Address is saved alongside the name because they are one record on screen
       // and one heading on a receipt. Two buttons would let a manager update the
@@ -108,7 +110,7 @@ export default function Settings() {
       await setBusinessDisplayName(companyDraft);
       await setBusinessAddress(addressDraft);
     } catch (error) {
-      setLogoUploadError(error instanceof Error ? error.message : 'Business name could not be saved.');
+      setIdentityError(error instanceof Error ? error.message : 'Business identity could not be saved.');
     }
   };
 
@@ -273,18 +275,20 @@ export default function Settings() {
                 type="button"
                 variant="secondary"
                 onClick={() => {
+                  setIdentityError('');
                   setCompanyDraft(DEFAULT_BUSINESS_DISPLAY_NAME);
                   setAddressDraft('');
                   void setBusinessDisplayName(DEFAULT_BUSINESS_DISPLAY_NAME)
                     .then(() => setBusinessAddress(''))
                     .catch((error: unknown) => {
-                      setLogoUploadError(error instanceof Error ? error.message : 'Business name could not be reset.');
+                      setIdentityError(error instanceof Error ? error.message : 'Business identity could not be reset.');
                     });
                 }}
               >
                 Reset default
               </Button>
             </div>
+            {identityError && <InlineAlert variant="inline" message={identityError} />}
           </div>
 
           <SurfaceCard className="p-4">
@@ -349,6 +353,9 @@ export default function Settings() {
                   value={vatDraft}
                   onChange={(raw) => setVatDraft(raw)}
                 />
+                <p className="text-xs leading-relaxed text-ink-gray-6">
+                  New POS carts start with this rate. Staff can adjust the rate for an individual cart.
+                </p>
               </div>
               <label className="block space-y-1.5" htmlFor="currency-symbol">
                 <Label as="span">Currency Symbol</Label>
@@ -366,6 +373,9 @@ export default function Settings() {
                   <option value="A$">A$ (Australian Dollar)</option>
                   <option value="C$">C$ (Canadian Dollar)</option>
                 </Select>
+                <span className="block text-xs leading-relaxed text-ink-gray-6">
+                  Shown beside prices and totals across the app; it does not convert amounts.
+                </span>
               </label>
               <div className="flex flex-wrap gap-2">
                 <Button type="button" onClick={handleSaveDefaults}>Save defaults</Button>
