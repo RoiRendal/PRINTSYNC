@@ -188,7 +188,7 @@ export function InventoryFormModal({
           <div className="space-y-4">
             <label className="block space-y-1.5">
               <Label as="span" required>Material Name</Label>
-              <Input required type="text" placeholder="Premium Cotton T-shirt (Black)" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} />
+              <Input data-autofocus required type="text" placeholder="Premium Cotton T-shirt (Black)" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} />
             </label>
             <label className="block space-y-1.5">
               <Label as="span" required>Category</Label>

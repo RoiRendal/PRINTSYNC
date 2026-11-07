@@ -27,6 +27,7 @@
 | Resolved P2 | Inventory discarded already loaded rows and toolbar after a failed refresh, without identifying them as stale. | Inventory stock list and gallery | Keep the last successful data and controls visible; announce that the shown stock is the last loaded result. |
 | Resolved P2 | Several other list pages retain rows after a failed refresh but do not visibly say those rows may be stale. | Customers, Users, Orders, Audit Log, Insight History | Show a concise stale-data warning while preserving the last loaded rows and existing initial-load error states. |
 | Resolved P2 | Audit Log action and record filters had no accessible names and sat in a separate, non-wrapping toolbar group. | Audit Log toolbar | Give both filters descriptive accessible names and put search, refresh, and filters in one wrapping toolbar; verify at phone, tablet, and desktop widths. |
+| Resolved P2 | Keyboard focus entered the optional image upload before the required material name in the Add Stock dialog. | Inventory create/edit form | Move initial dialog focus to the required Material Name field and verify dismissal restores focus to the trigger. |
 | P1 | Page hierarchy and control placement differ across modules; Inventory has several competing surface/view/filter/action controls. | Dashboard, Orders, Inventory, Analytics, Customers, Users, Audit, Settings | Inspect page headers and action rows, then standardize the location and spacing of context, filters, primary actions, and content without weakening task-specific workflows. |
 | Resolved P2 | Minimized desktop navigation relied on native hover titles, which did not reliably expose labels to keyboard users. | App shell/sidebar | Use the shared portal tooltip for both hover and keyboard focus; keep accessible link names and the labeled mobile drawer. |
 | P2 | Analytics measures and consequential settings choices have limited contextual help. | Analytics, POS, Settings | Add short explanations where they reduce uncertainty, after inspecting current labels and workflows. |
@@ -99,6 +100,8 @@ Avoid merely shrinking desktop layouts. Keep long identifiers, names, labels, an
 
 **Audit toolbar progress (November 7, 2026):** Audit filters now have programmatic names and share a wrapping toolbar with search and refresh. Synthetic Chromium checks select both filters and confirm no page overflow at 320, 390, 768, 1023, 1024, and 1280px. After this change, the complete 31-check suite, full repository checks, production build, and Impeccable detection pass.
 
+**Inventory form keyboard progress (November 7, 2026):** The Add Stock dialog now moves initial focus to the required Material Name field rather than the optional image upload. A browser check verifies focus entry, Escape dismissal, and focus restoration to the trigger on a phone viewport. All 32 responsive checks, `npm run check:full`, and Impeccable detection pass.
+
 ### Phase 3 — Forms, tables, dialogs, and feedback
 
 - [ ] Inspect representative create/edit forms, data tables, confirmations, menus, and responsive dialogs across modules.
@@ -106,6 +109,7 @@ Avoid merely shrinking desktop layouts. Keep long identifiers, names, labels, an
 - [x] Add synthetic browser coverage for empty and search-no-match states on those pages.
 - [x] Ensure Inventory distinguishes branch scope and prevents cross-branch stock writes in the interface.
 - [ ] Fix concrete inconsistencies in labels, validation, state feedback, focus handling, and error recovery.
+- [x] Focus the required Material Name field when Add Stock opens, then restore focus to its trigger when dismissed by Escape.
 - [x] Name the Audit Log filters for assistive technology and keep them operable in a wrapping toolbar at phone, tablet, and desktop widths.
 - [x] Preserve stock-list access after a failed refresh and identify the retained data as last loaded.
 - [x] Preserve loaded rows and show stale-data warnings after refresh failures on Customers, Users, Orders, Audit Log, and Insight History.

@@ -222,6 +222,21 @@ test.describe('touch workflows', () => {
     await expect(page.getByRole('button', { name: 'Add Stock' })).toBeFocused();
   });
 
+  test('stock form focuses its required field and restores focus after Escape', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await fixtureApi(page, 'admin');
+    await page.goto('/inventory');
+    const addStock = page.getByRole('button', { name: 'Add Stock' });
+    await addStock.click();
+
+    const dialog = page.getByRole('dialog', { name: 'Add New Item' });
+    const materialName = dialog.getByRole('textbox', { name: /Material Name/ });
+    await expect(materialName).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(addStock).toBeFocused();
+  });
+
   test('sales chart data exposes the displayed figures at phone width', async ({ page }) => {
     await fixtureApi(page, 'admin');
     await page.goto('/analytics/sales');
