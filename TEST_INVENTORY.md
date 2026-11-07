@@ -7,7 +7,7 @@ Run the suite from the repository root with `npm --prefix frontend run test:resp
 For a local WebKit run, install `webkit` the same way and append `-- --browser=webkit`.
 CI runs the Chromium suite in the frontend job.
 
-The 51 checks use two loopback servers for the production build and the static
+The 52 checks use two loopback servers for the production build and the static
 welcome page. The browser supplies synthetic admin, staff, and signed-out
 sessions, intercepts API requests, and blocks traffic outside the test origins.
 No backend credentials or database are required.
@@ -32,7 +32,7 @@ No backend credentials or database are required.
 | 1 | Inventory retains loaded stock and management actions after a refresh error and labels the data as last loaded. |
 | 1 | Customers, Users, Orders, Audit Log, and Insight History retain loaded rows and show stale-data warnings after refresh failures. |
 | 6 | Audit Log action and record filters remain named, usable, and free of page overflow at 320, 390, 768, 1023, 1024, and 1280px. |
-| 1 | Add Stock focuses its required Material Name field, dismisses by Escape, and restores focus to the trigger. |
+| 2 | Add Stock focuses its required Material Name field, labels and sizes the image chooser, fits the preview to phone widths, keeps submit reachable, dismisses by Escape, and restores focus to the trigger at 320px and 390px. |
 | 2 | Generated insight detail dialog stays within 640px on phone and desktop, and has no page overflow. |
 | 3 | The same twenty admin routes and view variants preserve title, overflow, and runtime-error expectations at 320/390px, 768/1024px, and 1280/1440px, split into phone/tablet/desktop runs. |
 | 1 | Customer create failure at phone width announces the server error and preserves entered values in the open dialog. |
@@ -115,6 +115,14 @@ No backend credentials or database are required.
   Customer and Inventory touch-target updates. `npm run check:full` passed,
   including frontend and backend production builds, and Impeccable detection
   returned no findings for the changed UI targets.
+- On November 7, 2026, the two Inventory form checks passed at 320px and 390px.
+  They verify the labeled 44px image chooser, reduced preview bounds, submit
+  action reachability, required-field focus, Escape dismissal, and focus return;
+  the short-landscape form/save check also passed.
+- On November 7, 2026, all 52 Chromium responsive checks passed and
+  `npm run check:full` passed after the Inventory form refinement. Impeccable
+  found only existing Geist overused-font warnings in unchanged base font
+  declarations.
 
 - On November 7, 2026, all 19 Chromium responsive checks passed after adding
   synthetic branch-context routing coverage. `npm run check:full` also passed;

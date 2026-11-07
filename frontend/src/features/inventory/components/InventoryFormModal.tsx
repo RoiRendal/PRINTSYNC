@@ -167,8 +167,8 @@ export function InventoryFormModal({
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
           <div className="space-y-3">
-            <Label>Item Image</Label>
-            <div className="flex aspect-square max-h-[min(42vh,380px)] w-full items-center justify-center overflow-hidden rounded-[var(--radius-card)] border">
+            <Label htmlFor="inventory-image-upload">Item Image</Label>
+            <div className="mx-auto flex aspect-square max-h-[min(42vh,380px)] w-full items-center justify-center overflow-hidden rounded-[var(--radius-card)] border max-sm:max-w-[min(60vw,220px)]">
               {previewUrl ?? formData.imageUrl ? (
                 <img src={previewUrl ?? formData.imageUrl} alt={formData.name || 'Item preview'} className="h-full w-full object-contain" />
               ) : (
@@ -178,7 +178,7 @@ export function InventoryFormModal({
                 </div>
               )}
             </div>
-            <Input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="h-auto cursor-pointer py-2 text-xs file:mr-3 file:rounded-full file:border-0 file:bg-surface-gray-10 file:px-3 file:py-1.5 file:text-2xs file:font-regular file:text-[var(--color-ink-base)]" onChange={(event) => handleAssetSelected(event.target.files?.[0])} />
+            <Input id="inventory-image-upload" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="h-auto cursor-pointer py-2 text-xs file:mr-3 file:rounded-full file:border-0 file:bg-surface-gray-10 file:px-3 file:py-1.5 file:text-2xs file:font-regular file:text-[var(--color-ink-base)]" onChange={(event) => handleAssetSelected(event.target.files?.[0])} />
             {selectedAsset && <p className="text-2xs text-ink-gray-6">Selected: {selectedAsset.name}</p>}
             {assetError && <InlineAlert variant="inline" message={assetError} />}
             {(previewUrl || formData.imageUrl) && <Button type="button" variant="danger" fullWidth onClick={clearImage}>Remove Image</Button>}

@@ -1092,6 +1092,9 @@ html {
   :is(.app-shell, .app-dialog-overlay) :is(button, summary, select, input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"])) {
     min-height: 2.75rem;
   }
+  :is(.app-shell, .app-dialog-overlay) input[type="file"] {
+    min-height: 2.75rem;
+  }
   :is(.app-shell, .app-dialog-overlay) :is(button, summary) {
     min-width: 2.75rem;
   }

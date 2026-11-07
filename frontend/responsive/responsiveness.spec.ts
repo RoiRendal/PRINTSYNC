@@ -364,6 +364,8 @@ test.describe('touch workflows', () => {
     await page.goto('/inventory');
     await page.getByRole('button', { name: 'Add Stock' }).tap();
     const dialog = page.getByRole('dialog', { name: 'Add New Item' });
+    const imageUpload = dialog.locator('input[type="file"]');
+    expect(await imageUpload.evaluate(element => (element as HTMLElement).offsetHeight)).toBeGreaterThanOrEqual(44);
     const material = dialog.getByRole('textbox', { name: /Material Name/ });
     await material.fill('Fixture material');
     expect(await material.evaluate(el => getComputedStyle(el).fontSize)).toBe('16px');
@@ -380,20 +382,36 @@ test.describe('touch workflows', () => {
     await expect(page.getByRole('button', { name: 'Add Stock' })).toBeFocused();
   });
 
-  test('stock form focuses its required field and restores focus after Escape', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await fixtureApi(page, 'admin');
-    await page.goto('/inventory');
-    const addStock = page.getByRole('button', { name: 'Add Stock' });
-    await addStock.click();
+  for (const width of [320, 390]) {
+    test('stock form focuses its required field and restores focus after Escape at ' + width + 'px', async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await fixtureApi(page, 'admin');
+      await page.goto('/inventory');
+      const addStock = page.getByRole('button', { name: 'Add Stock' });
+      await addStock.click();
 
-    const dialog = page.getByRole('dialog', { name: 'Add New Item' });
-    const materialName = dialog.getByRole('textbox', { name: /Material Name/ });
-    await expect(materialName).toBeFocused();
-    await page.keyboard.press('Escape');
-    await expect(dialog).toBeHidden();
-    await expect(addStock).toBeFocused();
-  });
+      const dialog = page.getByRole('dialog', { name: 'Add New Item' });
+      const materialName = dialog.getByRole('textbox', { name: /Material Name/ });
+      await expect(materialName).toBeFocused();
+      const imageUpload = dialog.locator('input[type="file"]');
+      const uploadBounds = await imageUpload.boundingBox();
+      expect(uploadBounds).not.toBeNull();
+      expect(await imageUpload.evaluate(element => (element as HTMLElement).offsetHeight)).toBeGreaterThanOrEqual(44);
+      await expect(imageUpload).toHaveAccessibleName('Item Image');
+      const preview = dialog.locator('.aspect-square');
+      const previewBounds = await preview.boundingBox();
+      expect(previewBounds).not.toBeNull();
+      expect(previewBounds!.width).toBeLessThanOrEqual(Math.min(width * 0.6, 220) + 1);
+      expect(previewBounds!.height).toBeLessThanOrEqual(Math.min(width * 0.6, 220) + 1);
+      await fitsWidth(page);
+      const save = dialog.getByRole('button', { name: 'Create Item' });
+      await save.scrollIntoViewIfNeeded();
+      await fitsViewport(page, save);
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+      await expect(addStock).toBeFocused();
+    });
+  }
 
   test('sales chart data exposes the displayed figures at phone width', async ({ page }) => {
     await fixtureApi(page, 'admin');
