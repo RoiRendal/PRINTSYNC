@@ -9,7 +9,10 @@ interface CustomerSelectorProps {
   customers: Customer[];
   customerId: string | null;
   customerName: string;
-  onChange: (customerId: string | null, customerName: string) => void;
+  customerPhone?: string;
+  customerEmail?: string;
+  disabled?: boolean;
+  onChange: (customerId: string | null, customerName: string, customerPhone: string, customerEmail: string) => void;
 }
 
 /** Where the list should sit, in VIEWPORT coordinates. */
@@ -19,7 +22,7 @@ interface ListAnchor {
   width: number;
 }
 
-export function CustomerSelector({ customers, customerId, customerName, onChange }: CustomerSelectorProps) {
+export function CustomerSelector({ customers, customerId, customerName, customerPhone = '', customerEmail = '', disabled = false, onChange }: CustomerSelectorProps) {
   const [query, setQuery] = useState(customerName);
   const [isOpen, setIsOpen] = useState(false);
   /**
@@ -59,6 +62,8 @@ export function CustomerSelector({ customers, customerId, customerName, onChange
   useEffect(() => {
     setQuery(customerName);
   }, [customerName]);
+
+  useEffect(() => { if (disabled) setIsOpen(false); }, [disabled]);
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -153,7 +158,7 @@ export function CustomerSelector({ customers, customerId, customerName, onChange
   const selectedCustomer = customerId ? customers.find((c) => c.id === customerId) : null;
 
   const handleSelect = (customer: Customer) => {
-    onChange(customer.id, customer.name);
+    onChange(customer.id, customer.name, customer.phone ?? '', customer.email ?? '');
     setQuery(customer.name);
     setIsOpen(false);
   };
@@ -162,14 +167,16 @@ export function CustomerSelector({ customers, customerId, customerName, onChange
     setQuery(value);
     openList();
     if (selectedCustomer && value !== selectedCustomer.name) {
-      onChange(null, value);
+      onChange(null, value, '', '');
     } else if (!selectedCustomer) {
-      onChange(null, value);
+      // Editing a new, unlinked customer's name must not erase contact details
+      // already entered for that same draft customer.
+      onChange(null, value, customerPhone, customerEmail);
     }
   };
 
   const handleClear = () => {
-    onChange(null, '');
+    onChange(null, '', '', '');
     setQuery('');
     setIsOpen(false);
   };
@@ -194,6 +201,7 @@ export function CustomerSelector({ customers, customerId, customerName, onChange
       <div className="relative">
         <Input
           ref={inputRef}
+          disabled={disabled}
           className="pl-2 pr-8 text-xs"
           value={query}
           onChange={(e) => handleInputChange(e.target.value)}
@@ -202,7 +210,7 @@ export function CustomerSelector({ customers, customerId, customerName, onChange
           aria-label="Customer name"
           autoComplete="off"
         />
-        {query && (
+        {query && !disabled && (
           <button
             type="button"
             onClick={handleClear}

@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useBusinessBranding } from '../../../app/providers/BusinessBrandingProvider';
 import { useAuthStore } from '../../../app/stores/useAuthStore';
 import { useDesigns } from '../../../app/stores/useDesignStore';
-import { useCustomers } from '../../../app/stores/useCustomerStore';
+import { usePOSCustomers } from '../hooks/usePOSCustomers';
 import { paymentsApi } from '../api/paymentsApi';
 import { POSCart } from '../components/pos/POSCart';
 import { POSCatalog } from '../components/pos/POSCatalog';
@@ -12,6 +12,7 @@ import { ReceiptModal } from '../components/pos/ReceiptModal';
 import { POSDesignSelectorModal } from '../components/pos/POSDesignSelectorModal';
 import { useCartTotals } from '../hooks/useCartTotals';
 import { useCheckoutAttemptKey } from '../hooks/useCheckoutAttemptKey';
+import { usePOSOrderAttemptKey } from '../hooks/usePOSOrderAttemptKey';
 import { ALL_CATEGORIES, useFilteredProducts } from '../hooks/useFilteredProducts';
 import { printDocument, usePOSReceipts } from '../hooks/usePOSReceipts';
 import { usePOSCart, type PosMode } from '../hooks/usePOSCart';
@@ -63,7 +64,7 @@ export default function POS() {
   } = useCatalog();
   const { designs } = useDesigns();
   const { addOrder, orders, updateOrder } = useOrders();
-  const { customers } = useCustomers();
+  const { customers, loading: customersLoading, error: customersError, refresh: refreshCustomers } = usePOSCustomers();
   // The cashier, for the receipt's `Sold by` line.
   const currentUser = useAuthStore((state) => state.currentUser);
   const { vatRate, currencySymbol } = useBusinessBranding();
@@ -89,6 +90,8 @@ export default function POS() {
     vatRatePercent,
     customerName,
     customerId,
+    customerPhone,
+    customerEmail,
     orderNotes,
     dueDate,
     editingOrderId,
@@ -107,6 +110,8 @@ export default function POS() {
    */
   const { recordCommitted, recordReconciled } = usePOSTransactions({ inventory });
   const [searchTerm, setSearchTerm] = useState('');
+  const [allowDuplicateCustomer, setAllowDuplicateCustomer] = useState(false);
+  useEffect(() => { setAllowDuplicateCustomer(false); }, [customerName, customerId]);
   const [activeCategory, setActiveCategory] = useState(ALL_CATEGORIES);
   /*
    * The catalogue's shape, in the URL and written back to it — the shared
@@ -180,8 +185,11 @@ export default function POS() {
    * clamps to is unchanged.
    */
   const cartSignature = useMemo(
-    () => cart.map((item) => `${item.id}:${item.qty}:${item.designId ?? ''}`).join('|'),
-    [cart],
+    () => JSON.stringify({
+      cart: cart.map((item) => ({ id: item.id, qty: item.qty, designId: item.designId ?? null, price: item.price, lineDiscount: item.lineDiscount ?? 0 })),
+      customerName: customerName.trim(), customerId, customerPhone, customerEmail: customerEmail.trim(), allowDuplicateCustomer,
+    }),
+    [cart, customerName, customerId, customerPhone, customerEmail, allowDuplicateCustomer],
   );
 
   /*
@@ -190,7 +198,9 @@ export default function POS() {
    * key — that is what lets a retry after a dropped response come back as the
    * original sale instead of a second charge.
    */
-  const { beginAttempt, peekAttempt, completeAttempt } = useCheckoutAttemptKey(cartSignature, currentUser ? `${currentUser.id}:${currentUser.branchId ?? 'unassigned'}` : undefined);
+  const { beginAttempt, peekAttempt, completeAttempt, getAttemptPayload, markAttemptResolved } = useCheckoutAttemptKey(cartSignature, currentUser ? `${currentUser.id}:${currentUser.branchId ?? 'unassigned'}` : undefined);
+  const orderSignature = useMemo(() => JSON.stringify({ cart, customerName, customerId, customerPhone, customerEmail, allowDuplicateCustomer, orderNotes, dueDate, cartDiscount, vatRatePercent }), [cart, customerName, customerId, customerPhone, customerEmail, allowDuplicateCustomer, orderNotes, dueDate, cartDiscount, vatRatePercent]);
+  const orderAttempt = usePOSOrderAttemptKey(orderSignature, currentUser ? `${currentUser.id}:${currentUser.branchId ?? 'unassigned'}` : undefined);
 
   /*
    * R6 moved the sales-and-orders timeline to the Orders page, and with it the
@@ -248,15 +258,16 @@ export default function POS() {
   /**
    * Asks the server whether the attempt that just failed actually committed.
    *
-   * Three outcomes, and the third is the one that matters. If the lookup itself
-   * fails, falling back to "nothing was charged" would be exactly the answer that
-   * leads to a second charge — so an unanswerable question is reported as an
-   * unanswerable question, not as a negative.
+   * A missing row and a failed lookup are both uncertain: the original request
+   * may still arrive after the query. Only a found transaction proves completion.
    */
   const reconcileAttempt = async (key: string): Promise<ReconciliationOutcome> => {
     try {
       const committed = await paymentsApi.findByIdempotencyKey(key);
-      if (!committed) return { kind: 'not-committed' };
+      // Absence at this instant is not proof the original HTTP request can no
+      // longer reach the server. Keep the attempt pending and retry its exact
+      // frozen payload under the same idempotency key.
+      if (!committed) return { kind: 'unknown' };
 
       // The sale exists. Adopt it, so the history table and the stock figures
       // describe what actually happened rather than what the till believed.
@@ -264,7 +275,7 @@ export default function POS() {
       // The sale exists; the history table and the stock figures now describe
       // what actually happened rather than what the till believed.
       emitDataChange('inventory');
-      return { kind: 'committed', reference: committed.id };
+      return { kind: 'committed', reference: committed.id, transaction: committed };
     } catch {
       return { kind: 'unknown' };
     }
@@ -353,6 +364,9 @@ export default function POS() {
     posMode,
     customerName,
     customerId,
+    customerPhone,
+    customerEmail,
+    allowDuplicateCustomer,
     // Who is standing at the till, frozen onto the receipt as `Sold by`.
     soldBy: currentUser?.email,
     orderNotes,
@@ -363,6 +377,11 @@ export default function POS() {
     beginAttempt,
     peekAttempt,
     completeAttempt,
+    getAttemptPayload,
+    markAttemptResolved,
+    beginOrderAttempt: orderAttempt.beginAttempt,
+    completeOrderAttempt: orderAttempt.completeAttempt,
+    resolveOrderRejection: orderAttempt.resolveRejection,
     createPayment: paymentsApi.create,
     addOrder,
     updateOrder,
@@ -550,8 +569,15 @@ export default function POS() {
             posMode={posMode}
             editingOrderId={editingOrderId}
             customers={customers}
+            customersLoading={customersLoading}
+            customersError={customersError}
+            onRefreshCustomers={refreshCustomers}
             customerId={customerId}
             customerName={customerName}
+            customerPhone={customerPhone}
+            customerEmail={customerEmail}
+            allowDuplicateCustomer={allowDuplicateCustomer}
+            onAllowDuplicateCustomerChange={setAllowDuplicateCustomer}
             orderNotes={orderNotes}
             dueDate={dueDate}
             cartDiscount={cartDiscount}
@@ -560,6 +586,8 @@ export default function POS() {
             currencySymbol={currencySymbol}
             onCustomerNameChange={basket.setCustomerName}
             onCustomerIdChange={basket.setCustomerId}
+            onCustomerPhoneChange={basket.setCustomerPhone}
+            onCustomerEmailChange={basket.setCustomerEmail}
             onOrderNotesChange={basket.setOrderNotes}
             onDueDateChange={basket.setDueDate}
             onCartDiscountChange={basket.setCartDiscount}

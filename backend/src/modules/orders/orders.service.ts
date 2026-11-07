@@ -127,6 +127,10 @@ export interface OrderInput {
   notes?: string | undefined;
   isCustom?: boolean | undefined;
   customerId?: string | undefined;
+  customerPhone?: string | undefined;
+  customerEmail?: string | undefined;
+  allowDuplicateCustomer?: boolean | undefined;
+  idempotencyKey?: string | undefined;
   dueDate?: string | undefined;
   vatRate?: number | undefined;
   cartDiscount?: number | undefined;
@@ -140,6 +144,9 @@ export interface OrderUpdateInput {
   notes?: string | undefined;
   isCustom?: boolean | undefined;
   customerId?: string | undefined;
+  customerPhone?: string | undefined;
+  customerEmail?: string | undefined;
+  allowDuplicateCustomer?: boolean | undefined;
   dueDate?: string | undefined;
   vatRate?: number | undefined;
   cartDiscount?: number | undefined;
@@ -943,7 +950,7 @@ export async function getOrder(supabase: SupabaseClient, id: string, branchId?: 
 }
 
 export async function createOrder(supabase: SupabaseClient, input: OrderInput, actorId: string, branchId: string): Promise<OrderRecord> {
-  const { data, error } = await supabase.rpc('create_order_with_items', {
+  const { data, error } = await supabase.rpc('pos_create_order', { p_args: {
     p_customer: input.customer,
     p_status: input.status ?? 'Pending',
     p_amount: input.amount,
@@ -964,7 +971,7 @@ export async function createOrder(supabase: SupabaseClient, input: OrderInput, a
     // under and the branch whose stock it reserves, and it is written on the audit
     // row too. Required by the RPC as of 20261002000400.
     ...auditRpcArguments(branchId),
-  });
+  }, p_phone: input.customerPhone ?? null, p_email: input.customerEmail ?? null, p_allow_duplicate: input.allowDuplicateCustomer ?? false, p_idempotency_key: input.idempotencyKey ?? null });
   if (error || !data) {
     /*
      * The RPC's own refusals ("Not enough stock for …") reach the caller; a
@@ -974,12 +981,16 @@ export async function createOrder(supabase: SupabaseClient, input: OrderInput, a
      * constraint names on the till's screen.
      */
     throw new AppError(
-      400,
+      error?.code === 'P0001' ? 400 : 503,
       'ORDER_CREATE_FAILED',
       databaseFailureMessage(error, 'The order could not be created. Please try again.', 'create_order_with_items'),
     );
   }
-  return getOrder(supabase, String((data as Record<string, unknown>).id), branchId);
+  try {
+    return await getOrder(supabase, String((data as Record<string, unknown>).id), branchId);
+  } catch {
+    throw new AppError(503, 'ORDER_READ_AFTER_COMMIT_FAILED', 'The order was saved, but its details could not be loaded. Retry the same request to retrieve it.');
+  }
 }
 
 function isOrderConflictDetails(value: unknown): value is OrderConflictDetails {
@@ -1018,7 +1029,7 @@ function mapUpdateFailure(error: { code?: string | null; message?: string | null
     }
   }
 
-  return new AppError(400, 'ORDER_UPDATE_FAILED', message);
+  return new AppError(error?.code === 'P0001' ? 400 : 503, 'ORDER_UPDATE_FAILED', message);
 }
 
 /**
@@ -1143,7 +1154,7 @@ export async function updateOrder(
      * refuses if the row moved in between.
      */
     if (existing.status !== EDITABLE_STATUS) throw phaseLockedError(existing.status);
-    const { data, error } = await supabase.rpc('replace_order_with_items', {
+    const { data, error } = await supabase.rpc('pos_replace_order', { p_args: {
       p_order_id: id,
       p_customer: input.customer ?? existing.customer,
       p_status: input.status ?? existing.status,
@@ -1152,7 +1163,7 @@ export async function updateOrder(
       p_is_custom: input.isCustom ?? existing.isCustom,
       p_items: input.lineItems,
       p_actor_id: actorId,
-      p_customer_id: input.customerId ?? existing.customerId ?? null,
+      p_customer_id: input.customer !== undefined ? input.customerId ?? null : existing.customerId ?? null,
       p_due_date: input.dueDate ?? existing.dueDate ?? null,
       // The rate and the cart discount travel with the line items they priced.
       // The RPC coalesces them into the row, so a caller that leaves them out
@@ -1167,7 +1178,7 @@ export async function updateOrder(
       // `orders.routes.ts`, which has to tell the two apart. `p_branch_id` is in
       // the helper's result (it is the order's branch and the audit row's branch).
       ...auditRpcArguments(branchId),
-    });
+    }, p_phone: input.customerPhone ?? null, p_email: input.customerEmail ?? null, p_allow_duplicate: input.allowDuplicateCustomer ?? false });
     if (error || !data) throw mapUpdateFailure(error);
     return getOrder(supabase, id, branchId);
   }

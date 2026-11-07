@@ -1,8 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Customer, PaginationParams, PaginatedResponse } from '@printsync/shared-types';
 import { AppError } from '../../shared/errors.js';
-import { escapeLikePattern } from '../../shared/likePattern.js';
-import { logger } from '../../shared/logger.js';
 import { calculateRange, createPaginatedResponse } from '../../shared/pagination.js';
 
 export type { Customer };
@@ -40,6 +38,7 @@ export async function listCustomers(
     // for that filtered set rather than for the whole table.
     .eq('branch_id', branchId)
     .order('name')
+    .order('id')
     .range(start, end);
   if (error) throw new AppError(503, 'CUSTOMERS_LOOKUP_FAILED', 'Customers could not be loaded.');
   return createPaginatedResponse(data.map((row) => toCustomer(row)), count ?? 0, params.page, params.limit);
@@ -160,92 +159,5 @@ export async function deleteCustomer(supabase: SupabaseClient, id: string, branc
   }
   if (!data || data.length === 0) {
     throw new AppError(404, 'CUSTOMER_NOT_FOUND', 'The customer no longer exists.');
-  }
-}
-
-/**
- * The id of the branch customer whose name matches `name`, or `null`.
- *
- * Case- and whitespace-insensitive on purpose. A cashier who types
- * "juan dela cruz" at the till means the "Juan Dela Cruz" the manager added last
- * week, and creating a second row for the same person is exactly the duplicate
- * this lookup exists to prevent. `created_at` orders the match so that, if a
- * branch already carries duplicates, the same one is always chosen.
- *
- * The pattern escaping lives in `shared/likePattern.ts` now — the insight
- * history's search needs the same treatment, and a second private copy is how
- * one of the two quietly loses it.
- */
-async function findCustomerIdByName(supabase: SupabaseClient, branchId: string, name: string): Promise<string | null> {
-  const { data, error } = await supabase
-    .from('customers')
-    .select('id')
-    .eq('branch_id', branchId)
-    .ilike('name', escapeLikePattern(name))
-    .order('created_at', { ascending: true })
-    .limit(1)
-    .maybeSingle();
-  if (error) throw new AppError(503, 'CUSTOMERS_LOOKUP_FAILED', 'Customers could not be loaded.');
-  return data ? String((data as Record<string, unknown>).id) : null;
-}
-
-/** The customer a sale should be filed against, and whether this call created it. */
-export interface ResolvedCustomer {
-  customerId: string;
-  /** `true` when the record did not exist and was written by this call. */
-  created: boolean;
-}
-
-/**
- * Resolves the customer a sale is filed against, creating the record when the
- * till typed a name that is not in the list yet.
- *
- * ### Why the server does this rather than the till
- *
- * The POS lets a cashier type a name instead of picking from the list, and the
- * shop wants that person to become a real customer rather than text on a
- * receipt. The cashier **cannot** create one: the till is operated by `staff`,
- * who hold `customers.read` but not `customers.manage`, so a create from their
- * account is a 403. Resolving here means the sale carries a linked customer
- * without widening what a cashier may do anywhere else in the app.
- *
- * ### An explicit id wins; a blank name resolves to nothing
- *
- * A name the cashier picked from the list arrives as an id and is passed
- * straight through. A retail walk-in with no name is legitimately anonymous, so
- * it resolves to `null` and the sale keeps whatever it was sent — the same
- * "empty means empty" rule the sale RPCs already apply.
- *
- * ### It never fails the sale
- *
- * A lookup or insert that fails is logged and reported as `null`, not thrown.
- * The customer is a convenience: the name is still stored on the sale as text,
- * so nothing is lost by leaving it unlinked, and a sale that has been paid for
- * must never be refused because the customer behind it could not be filed. The
- * caller can still audit a `created: true` result.
- */
-export async function resolveCustomerForSale(
-  supabase: SupabaseClient,
-  branchId: string,
-  input: { customerId?: string | undefined; customer?: string | undefined },
-): Promise<ResolvedCustomer | null> {
-  if (input.customerId) return { customerId: input.customerId, created: false };
-
-  const name = input.customer?.trim() ?? '';
-  if (!name) return null;
-
-  try {
-    const existingId = await findCustomerIdByName(supabase, branchId, name);
-    if (existingId) return { customerId: existingId, created: false };
-
-    const created = await createCustomer(supabase, branchId, { name });
-    return { customerId: created.id, created: true };
-  } catch (error) {
-    logger.warn('Could not link a customer to a sale; the sale keeps the name as text', {
-      branchId,
-      name,
-      message: error instanceof Error ? error.message : String(error),
-    });
-    return null;
   }
 }

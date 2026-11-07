@@ -151,11 +151,17 @@ export type CreateOrder = Omit<
   'id' | 'date' | 'updatedAt' | 'totalPaid' | 'balanceDue' | 'payments' | 'item' | 'quantity' | 'dueDate'
 > & {
   lineItems: OrderLineItem[];
+  /** Contact details used when POS resolves a typed name to a customer record. */
+  customerPhone?: string;
+  customerEmail?: string;
+  allowDuplicateCustomer?: boolean;
+  /** POS create retry key; the API replays the order for the same key. */
+  idempotencyKey?: string;
   /** `YYYY-MM-DD` — the day the job is promised to the customer. */
   dueDate: string;
 };
 
-export type UpdateOrder = Partial<CreateOrder>;
+export type UpdateOrder = Partial<Omit<CreateOrder, 'idempotencyKey'>>;
 
 export interface OrderPayment {
   id: string;

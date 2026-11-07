@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
+import type { CreatePaymentTransaction } from '../api/paymentsApi';
 
 /**
  * A fresh key for one checkout attempt.
@@ -28,7 +29,7 @@ export interface CheckoutAttemptKey {
    * is what makes the retry safe: the server recognises the repeat and replays
    * the original sale instead of charging the customer a second time.
    */
-  beginAttempt: () => string;
+  beginAttempt: (payload: Omit<CreatePaymentTransaction, 'idempotencyKey'>) => string;
   /**
    * The key of the most recent attempt, or `null` if there has not been one.
    *
@@ -45,6 +46,12 @@ export interface CheckoutAttemptKey {
    * second charge.
    */
   completeAttempt: () => void;
+  /** The payload frozen before the request, retained for reload recovery. */
+  getAttemptPayload: () => CreatePaymentTransaction | null;
+  /** True when a previous request may have reached the server. */
+  hasPendingAttempt: () => boolean;
+  /** Marks a server-confirmed rejection or absence, while keeping retry key. */
+  markAttemptResolved: () => void;
 }
 
 /**
@@ -64,17 +71,31 @@ export interface CheckoutAttemptKey {
  * component re-renders. `POSPage` builds it for exactly that reason.
  */
 const attemptStorageKey = (key: string) => 'printsync:pos-attempt:v1:' + key;
-function loadAttempt(key?: string): { signature: string; key: string } | undefined {
+interface SavedAttempt { signature: string; key: string; payload?: Omit<CreatePaymentTransaction, 'idempotencyKey'>; pending?: boolean }
+function loadAttempt(key?: string): SavedAttempt | undefined {
   if (!key) return;
   try {
     const value = JSON.parse(localStorage.getItem(attemptStorageKey(key)) ?? 'null');
-    if (typeof value?.signature === 'string' && typeof value?.key === 'string' && /^[0-9a-f-]{36}$/i.test(value.key)) return value;
+    if (typeof value?.signature === 'string' && typeof value?.key === 'string' && /^[0-9a-f-]{36}$/i.test(value.key)) {
+      // Earlier builds stored only the cart signature and key. Treat those as
+      // uncertain, payload-less attempts; a present legacy key must be checked
+      // against the server before another sale can use it.
+      return { ...value, pending: typeof value.pending === 'boolean' ? value.pending : true };
+    }
   } catch { /* The next attempt must save its key before sending payment. */ }
 }
-const attempts = new Map<string, { signature: string; key: string }>();
+const attempts = new Map<string, SavedAttempt>();
 
 export function useCheckoutAttemptKey(cartSignature: string, draftKey?: string): CheckoutAttemptKey {
   const keyRef = useRef<string | null>(null);
+  const attemptRef = useRef<SavedAttempt | null>(null);
+  const initializedForKey = useRef<string | undefined>(undefined);
+  if (initializedForKey.current !== draftKey) {
+    const saved = draftKey ? (attempts.get(draftKey) ?? loadAttempt(draftKey)) : undefined;
+    attemptRef.current = saved ?? null;
+    keyRef.current = saved?.signature === cartSignature ? saved.key : null;
+    initializedForKey.current = draftKey;
+  }
 
   /*
    * Clearing on a signature change is what implements "a different cart is a
@@ -82,27 +103,59 @@ export function useCheckoutAttemptKey(cartSignature: string, draftKey?: string):
    */
   useEffect(() => {
     const saved = draftKey ? (attempts.get(draftKey) ?? loadAttempt(draftKey)) : undefined;
+    // Keep uncertain attempts even when the draft changed: those keys must be
+    // reconciled before any different sale can be submitted.
+    attemptRef.current = saved ?? null;
     keyRef.current = saved?.signature === cartSignature ? saved.key : null;
-    if (draftKey && !keyRef.current) attempts.delete(draftKey);
+    if (draftKey && !saved) attempts.delete(draftKey);
   }, [cartSignature, draftKey]);
 
-  const beginAttempt = useCallback((): string => {
+  const beginAttempt = useCallback((payload: Omit<CreatePaymentTransaction, 'idempotencyKey'>): string => {
+    const existing = attemptRef.current;
+    if (existing?.pending) {
+      if (!existing.payload) throw new Error('A previous checkout has no saved request. Reconcile it before starting another sale.');
+      if (existing.signature !== cartSignature) throw new Error('A previous checkout attempt must be reconciled before changing this sale.');
+      if (draftKey) {
+        localStorage.setItem(attemptStorageKey(draftKey), JSON.stringify(existing));
+        attempts.set(draftKey, existing);
+      }
+      return existing.key;
+    }
     const key = keyRef.current ?? createIdempotencyKey();
     keyRef.current = key;
+    const saved: SavedAttempt = { signature: cartSignature, key, payload, pending: true };
+    attemptRef.current = saved;
     if (draftKey) {
       // Save before the request: a restored basket must retry the same sale.
-      localStorage.setItem(attemptStorageKey(draftKey), JSON.stringify({ signature: cartSignature, key }));
-      attempts.set(draftKey, { signature: cartSignature, key });
+      localStorage.setItem(attemptStorageKey(draftKey), JSON.stringify(saved));
+      attempts.set(draftKey, saved);
     }
     return key;
   }, [cartSignature, draftKey]);
 
-  const peekAttempt = useCallback((): string | null => keyRef.current, []);
+  const peekAttempt = useCallback((): string | null => attemptRef.current?.key ?? keyRef.current, []);
+
+  const markAttemptResolved = useCallback((): void => {
+    const attempt = attemptRef.current;
+    if (!attempt) return;
+    const resolved = { ...attempt, pending: false };
+    attemptRef.current = resolved;
+    if (draftKey) {
+      try { localStorage.setItem(attemptStorageKey(draftKey), JSON.stringify(resolved)); } catch { /* Keep the in-memory idempotency key. */ }
+      attempts.set(draftKey, resolved);
+    }
+  }, [draftKey]);
+
+  const getAttemptPayload = useCallback((): CreatePaymentTransaction | null => {
+    const attempt = attemptRef.current;
+    return attempt?.payload ? { ...attempt.payload, idempotencyKey: attempt.key } : null;
+  }, []);
+  const hasPendingAttempt = useCallback((): boolean => attemptRef.current?.pending === true, []);
 
   const completeAttempt = useCallback((): void => {
     keyRef.current = null;
     if (draftKey) { attempts.delete(draftKey); try { localStorage.removeItem(attemptStorageKey(draftKey)); } catch { /* The in-memory key is cleared. */ } }
   }, [draftKey]);
 
-  return { beginAttempt, peekAttempt, completeAttempt };
+  return { beginAttempt, peekAttempt, completeAttempt, getAttemptPayload, hasPendingAttempt, markAttemptResolved };
 }

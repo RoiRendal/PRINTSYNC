@@ -7,7 +7,7 @@ Run the suite from the repository root with `npm --prefix frontend run test:resp
 For a local WebKit run, install `webkit` the same way and append `-- --browser=webkit`.
 CI runs the Chromium suite in the frontend job.
 
-The 12 checks use two loopback servers for the production build and the static
+The 15 checks use two loopback servers for the production build and the static
 welcome page. The browser supplies synthetic admin, staff, and signed-out
 sessions, intercepts API requests, and blocks traffic outside the test origins.
 No backend credentials or database are required.
@@ -15,15 +15,28 @@ No backend credentials or database are required.
 | Checks | Coverage |
 | --- | --- |
 | 6 | Shell and stock list at 320, 390, 768, 1023, 1024, and 1440px. Drawer focus, Escape, touch targets, header panel bounds, and page width. |
+| 2 | Dashboard intake chart date labels at 320px and 390px. |
 | 1 | Staff navigation and read-only stock details, full record values, and order selection and activation. |
 | 1 | Phone calendar day counts, keyboard focus inside the date picker, and rescheduling through the existing confirmation. |
 | 1 | POS basket and checkout action through rotation, the 1279/1280px transition, and explicit draft restore. |
+| 1 | POS customer lookup beyond page one, readonly linked contact details, strict phone digits/length, and contact preservation while editing a new customer's name. |
 | 1 | Short landscape stock form, numeric input, reachable actions, and focus restoration. |
 | 1 | Sales chart data disclosure at phone width. |
 | 1 | Public welcome sign-in link and short-landscape sign-in validation. |
 
 ## Repository and integration checks
 
+- On November 7, 2026, the POS customer lookup/contact check passed in
+  Chromium. The SQL transaction test passed against the isolated local database
+  `codex_pos_validation_20261107`, including rollback, retry replay for sales and
+  orders, contact preservation, branch/name matching and phone validation; the
+  production database was not used. Eight concurrent same-name resolutions
+  yielded one customer and seven explicit duplicate refusals.
+- On November 7, 2026, the first full Chromium run exposed stale responsive
+  selectors for required-field asterisks and the renamed stock dialog. Those
+  selectors were updated, and the full 15-check Chromium suite then passed twice.
+- On November 7, 2026, `npm run check:full` and the strict migration replay
+  passed after the POS customer-contact changes.
 - On November 6, 2026, all 12 responsive checks passed locally in Chromium and
   WebKit. The full repository check and strict migration replay also passed.
 - `npm run check:full` runs the schema snapshot check, type checks, static

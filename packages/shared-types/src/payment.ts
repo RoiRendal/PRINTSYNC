@@ -58,6 +58,10 @@ export type CreateTransaction = Omit<Transaction, 'id' | 'date' | 'status' | 'cu
    * here would force every caller to send an empty string to say "no customer".
    */
   customer?: string;
+  /** Contact details used when POS resolves a typed name to a customer record. */
+  customerPhone?: string;
+  customerEmail?: string;
+  allowDuplicateCustomer?: boolean;
 };
 
 /**
