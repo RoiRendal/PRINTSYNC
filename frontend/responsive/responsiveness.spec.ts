@@ -270,6 +270,30 @@ test('minimized navigation exposes link labels on keyboard focus', async ({ page
 });
 
 test.describe('branch context routing', () => {
+  test('keeps branch scope visible while dashboard and inventory are loading or failing', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 850 });
+    await fixtureApi(page, 'admin');
+
+    let releaseSummary: () => void = () => {};
+    const summaryGate = new Promise<void>(resolve => { releaseSummary = resolve; });
+    await page.route('**/api/v1/orders/summary*', async route => {
+      await summaryGate;
+      await route.fallback();
+    });
+    await page.goto('/dashboard?branch=all');
+    await expect(page.getByRole('button', { name: 'Branch scope' })).toBeVisible();
+    releaseSummary();
+    await expect(page.getByText('Due today', { exact: true })).toBeVisible();
+
+    await page.unroute('**/api/v1/orders/summary*');
+    await page.route('**/api/v1/inventory*', route =>
+      route.fulfill({ status: 503, json: { error: { message: 'Temporary inventory failure.' } } }),
+    );
+    await page.goto('/inventory?branch=all');
+    await expect(page.getByRole('button', { name: 'Branch scope' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible();
+  });
+
   test('shows the same labeled branch scope control across operational reports', async ({ page }) => {
     await fixtureApi(page, 'admin');
 

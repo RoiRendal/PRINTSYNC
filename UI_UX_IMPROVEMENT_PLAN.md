@@ -23,6 +23,7 @@
 | Resolved P1 | Branch scope was not URL-backed or consistently retained through Analytics and sidebar navigation. | Dashboard, Orders, Inventory, Analytics, sidebar links | Analytics is URL-backed; sidebar destinations retain scope; POS remains assigned-branch-only. Inventory applies the scope and makes cross-branch reads view-only. |
 | Resolved P1 | Inventory branch context was present in the URL but ignored by its read request, and cross-branch rows had no ownership in the response contract. | Inventory API, shared inventory type, stock list/gallery | Apply the URL scope to list reads, expose branch ownership, show the branch on read-only item details, and prevent cross-branch edits. |
 | Resolved P1 | Branch scope control was subtle on Dashboard, hidden in Orders filters, and placed in separate cards on Analytics and Inventory. | Dashboard, Orders, Analytics, Inventory | Place the same labeled branch scope bar ahead of page content across these four head-office views; keep POS, Retail Sales, and Archived Records behavior intact. |
+| Resolved P2 | Dashboard and Inventory hid branch scope while loading or after an initial data error. | Dashboard, Inventory | Keep the scope control in the same position above loading placeholders and error feedback. |
 | P1 | Page hierarchy and control placement differ across modules; Inventory has several competing surface/view/filter/action controls. | Dashboard, Orders, Inventory, Analytics, Customers, Users, Audit, Settings | Inspect page headers and action rows, then standardize the location and spacing of context, filters, primary actions, and content without weakening task-specific workflows. |
 | Resolved P2 | Minimized desktop navigation relied on native hover titles, which did not reliably expose labels to keyboard users. | App shell/sidebar | Use the shared portal tooltip for both hover and keyboard focus; keep accessible link names and the labeled mobile drawer. |
 | P2 | Analytics measures and consequential settings choices have limited contextual help. | Analytics, POS, Settings | Add short explanations where they reduce uncertainty, after inspecting current labels and workflows. |
@@ -81,13 +82,14 @@ Avoid merely shrinking desktop layouts. Keep long identifiers, names, labels, an
 
 - [x] Compare branch-scope placement across Dashboard, Orders, Inventory, and Analytics.
 - [x] Use one shared, visible branch-scope bar across those views while retaining their page-specific filters and actions.
+- [x] Keep branch scope available through Dashboard loading and Inventory loading/error feedback.
 - [x] Review compact navigation keyboard and touch discoverability; expose minimized link labels on hover and focus.
 - [ ] Compare page title, other context, filter, and primary-action rows across daily work, oversight, and administration pages.
 - [ ] Implement further reusable refinements that establish predictable placement and spacing.
 
-**Phase 2 progress (November 7, 2026):** Head-office branch scope now sits in a consistently labeled row above page content on Dashboard, custom Orders, Inventory, and Analytics. It is not rendered for POS, Retail Sales, Archived Records, or staff. The synthetic responsive check verifies the control and visible label at 320, 768, and 1280px across the four views, confirms no horizontal overflow, and confirms staff do not see the control. The full 22-check suite, npm run check:full, and Impeccable detector all pass.
+**Phase 2 progress (November 7, 2026):** Head-office branch scope now sits in a consistently labeled row above page content on Dashboard, custom Orders, Inventory, and Analytics. It is not rendered for POS, Retail Sales, Archived Records, or staff. Synthetic responsive checks verify the control and visible label at 320, 768, and 1280px across the four views, confirm no horizontal overflow, confirm staff do not see the control, and confirm Dashboard and Inventory preserve it during loading/error states. The full 23-check suite, npm run check:full, and Impeccable detector all pass.
 
-**Navigation progress (November 7, 2026):** Minimized links now use the shared portal tooltip on hover and keyboard focus. The browser test verifies both triggers and Enter navigation. Mobile continues to use the labeled drawer rather than the minimized rail. The full 22-check suite, npm run check:full, and Impeccable detector all pass after the change.
+**Navigation progress (November 7, 2026):** Minimized links now use the shared portal tooltip on hover and keyboard focus. The browser test verifies both triggers and Enter navigation. Mobile continues to use the labeled drawer rather than the minimized rail. The full 22-check suite, npm run check:full, and Impeccable detector all passed after that change.
 
 ### Phase 3 — Forms, tables, dialogs, and feedback
 

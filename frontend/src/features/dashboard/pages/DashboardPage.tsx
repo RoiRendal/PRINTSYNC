@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { ErrorState } from '../../../shared/components/feedback/ErrorState';
 import { TileRowSkeleton } from '../../../shared/components/feedback/TileRowSkeleton';
 import { InlineAlert } from '../../../shared/components/feedback/InlineAlert';
@@ -78,9 +79,10 @@ function countFor(summary: OrdersSummary, status: OrderStatus): number {
 }
 
 /** The loading form: the same bands, in the same rhythm, with nothing in them. */
-function DashboardSkeleton() {
+function DashboardSkeleton({ scopeBar }: { scopeBar: ReactNode }) {
   return (
     <div className="space-y-5">
+      {scopeBar}
       <TileRowSkeleton columns={4} />
       <Card padding="lg">
         <Skeleton className="h-4 w-32" />
@@ -128,6 +130,14 @@ export default function Dashboard() {
    * conditional.
    */
   const { branches } = useBranches();
+  const scopeBar = isHeadOffice ? (
+    <BranchScopeBar
+      value={branchScope}
+      onChange={(next) => setBranchParam(next ?? '')}
+      branches={branches}
+      ownBranchId={currentUser?.branchId ?? null}
+    />
+  ) : null;
 
   const { summary, error, isLoading, refresh } = useOrdersSummary(branchScope);
   /*
@@ -137,7 +147,7 @@ export default function Dashboard() {
    */
   const { currencySymbol } = useBusinessBranding();
 
-  if (isLoading && !summary) return <DashboardSkeleton />;
+  if (isLoading && !summary) return <DashboardSkeleton scopeBar={scopeBar} />;
 
   /*
    * No data at all — say so plainly. Deliberately no zeros: a screen of zeros looks
@@ -145,12 +155,15 @@ export default function Dashboard() {
    */
   if (!summary) {
     return (
-      <ErrorState
-        title="Workspace unavailable"
-        message={error ?? 'The workspace counts could not be loaded.'}
-        onRetry={refresh}
-        className="min-h-64"
-      />
+      <div className="space-y-5">
+        {scopeBar}
+        <ErrorState
+          title="Workspace unavailable"
+          message={error ?? 'The workspace counts could not be loaded.'}
+          onRetry={refresh}
+          className="min-h-64"
+        />
+      </div>
     );
   }
 
@@ -174,14 +187,7 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-5">
-      {isHeadOffice && (
-        <BranchScopeBar
-          value={branchScope}
-          onChange={(next) => setBranchParam(next ?? '')}
-          branches={branches}
-          ownBranchId={currentUser?.branchId ?? null}
-        />
-      )}
+      {scopeBar}
       {/* A background reload failed but the last good counts are still on screen —
           keep them, and say they may be behind. */}
       {error && <InlineAlert message={`${error} Showing the last known counts.`} />}

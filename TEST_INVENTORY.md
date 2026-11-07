@@ -7,7 +7,7 @@ Run the suite from the repository root with `npm --prefix frontend run test:resp
 For a local WebKit run, install `webkit` the same way and append `-- --browser=webkit`.
 CI runs the Chromium suite in the frontend job.
 
-The 22 checks use two loopback servers for the production build and the static
+The 23 checks use two loopback servers for the production build and the static
 welcome page. The browser supplies synthetic admin, staff, and signed-out
 sessions, intercepts API requests, and blocks traffic outside the test origins.
 No backend credentials or database are required.
@@ -28,6 +28,7 @@ No backend credentials or database are required.
 
 | 1 | Inventory branch scope request, read-only controls for combined/other-branch stock, row ownership detail, and own-branch management action. |
 | 1 | Minimized sidebar tooltip appears on hover and keyboard focus; Enter activates the focused link. |
+| 1 | Branch scope remains visible during Dashboard loading and Inventory load-error states. |
 
 ## Repository and integration checks
 
@@ -40,9 +41,10 @@ No backend credentials or database are required.
   focused responsive check verifies the control at phone, tablet, and desktop
   widths across four pages, checks for horizontal overflow, and confirms staff
   do not see it.
-- On November 7, 2026, all 22 Chromium responsive checks passed after adding
-  the minimized-navigation tooltip check. npm run check:full passed, and
-  Impeccable detection returned no findings for the changed UI.
+- On November 7, 2026, all 23 Chromium responsive checks passed after adding
+  minimized-navigation tooltip and branch-scope loading/error coverage. npm run
+  check:full passed, and Impeccable detection returned no findings for the
+  changed UI.
 
 - On November 7, 2026, all 19 Chromium responsive checks passed after adding
   synthetic branch-context routing coverage. `npm run check:full` also passed;

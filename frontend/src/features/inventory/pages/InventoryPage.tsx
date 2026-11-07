@@ -53,6 +53,9 @@ export default function Inventory() {
   const isOwnBranchScope = !branchScope || branchScope === currentUser?.branchId;
   const readOnly = !canManageStock || !isOwnBranchScope;
   const viewMode: 'inventory' | 'designs' = surfaceParam === 'designs' ? 'designs' : 'inventory';
+  const scopeBar = isHeadOffice && viewMode === 'inventory'
+    ? <BranchScopeBar value={branchScope} onChange={(next) => setBranchParam(next ?? '')} branches={branches} ownBranchId={currentUser?.branchId ?? null} />
+    : null;
   const [searchTerm, setSearchTerm] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
@@ -203,18 +206,26 @@ export default function Inventory() {
    */
   if (viewMode === 'inventory') {
     if (isLoading && items.length === 0) {
-      return stockView === 'image'
-        ? <ImageGridSkeleton label="stock items" className="min-h-64" />
-        : <TableSkeleton columns={5} className="min-h-64" />;
+      return (
+        <div className="space-y-5">
+          {scopeBar}
+          {stockView === 'image'
+            ? <ImageGridSkeleton label="stock items" className="min-h-64" />
+            : <TableSkeleton columns={5} className="min-h-64" />}
+        </div>
+      );
     }
-    if (error) return <ErrorState message={error} onRetry={refresh} className="min-h-64" />;
+    if (error) return (
+      <div className="space-y-5">
+        {scopeBar}
+        <ErrorState message={error} onRetry={refresh} className="min-h-64" />
+      </div>
+    );
   }
 
   return (
     <div className="space-y-5">
-      {isHeadOffice && (
-        <BranchScopeBar value={branchScope} onChange={(next) => setBranchParam(next ?? '')} branches={branches} ownBranchId={currentUser?.branchId ?? null} />
-      )}
+      {scopeBar}
       {mutationError && (
         <InlineAlert message={mutationError} onDismiss={() => setMutationError(null)} />
       )}
