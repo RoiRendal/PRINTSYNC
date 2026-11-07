@@ -215,7 +215,7 @@ export default function Inventory() {
         </div>
       );
     }
-    if (error) return (
+    if (error && items.length === 0) return (
       <div className="space-y-5">
         {scopeBar}
         <ErrorState message={error} onRetry={refresh} className="min-h-64" />
@@ -226,6 +226,9 @@ export default function Inventory() {
   return (
     <div className="space-y-5">
       {scopeBar}
+      {error && items.length > 0 && (
+        <InlineAlert message={`${error} Showing the last loaded stock.`} />
+      )}
       {mutationError && (
         <InlineAlert message={mutationError} onDismiss={() => setMutationError(null)} />
       )}

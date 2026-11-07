@@ -7,7 +7,7 @@ Run the suite from the repository root with `npm --prefix frontend run test:resp
 For a local WebKit run, install `webkit` the same way and append `-- --browser=webkit`.
 CI runs the Chromium suite in the frontend job.
 
-The 23 checks use two loopback servers for the production build and the static
+The 24 checks use two loopback servers for the production build and the static
 welcome page. The browser supplies synthetic admin, staff, and signed-out
 sessions, intercepts API requests, and blocks traffic outside the test origins.
 No backend credentials or database are required.
@@ -25,10 +25,10 @@ No backend credentials or database are required.
 | 1 | Public welcome sign-in link and short-landscape sign-in validation. |
 | 4 | Branch context on dashboard order links, supported sidebar destinations, Analytics picker changes, API requests, report return links, and consistent labeled scope control across Dashboard, Orders, Inventory, and Analytics; verifies the POS sidebar destination drops shared branch scope. |
 | 1 | Customers, Users (table and image views), and Audit Log empty states with and without a search query. |
-
 | 1 | Inventory branch scope request, read-only controls for combined/other-branch stock, row ownership detail, and own-branch management action. |
 | 1 | Minimized sidebar tooltip appears on hover and keyboard focus; Enter activates the focused link. |
 | 1 | Branch scope remains visible during Dashboard loading and Inventory load-error states. |
+| 1 | Inventory retains loaded stock and management actions after a refresh error and labels the data as last loaded. |
 
 ## Repository and integration checks
 
@@ -43,8 +43,11 @@ No backend credentials or database are required.
   do not see it.
 - On November 7, 2026, all 23 Chromium responsive checks passed after adding
   minimized-navigation tooltip and branch-scope loading/error coverage. npm run
-  check:full passed, and Impeccable detection returned no findings for the
+  check:full passed, and Impeccable detection returned no findings for that
   changed UI.
+- On November 7, 2026, all 24 Chromium responsive checks passed, including the
+  failed-refresh Inventory state. npm run check:full passed and Impeccable
+  detection returned no findings.
 
 - On November 7, 2026, all 19 Chromium responsive checks passed after adding
   synthetic branch-context routing coverage. `npm run check:full` also passed;

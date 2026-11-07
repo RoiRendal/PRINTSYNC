@@ -270,6 +270,27 @@ test('minimized navigation exposes link labels on keyboard focus', async ({ page
 });
 
 test.describe('branch context routing', () => {
+  test('keeps loaded stock and actions visible after refresh fails', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 850 });
+    await fixtureApi(page, 'admin');
+    let failInventoryReads = false;
+    await page.route('**/api/v1/inventory*', route =>
+      failInventoryReads
+        ? route.fulfill({ status: 503, json: { error: { message: 'Stock could not be refreshed.' } } })
+        : route.fallback(),
+    );
+    await page.goto('/inventory');
+
+    const itemRow = page.getByRole('row').filter({ hasText: item.sku });
+    await expect(itemRow).toBeVisible();
+    failInventoryReads = true;
+    await page.getByRole('button', { name: 'Refresh' }).click();
+
+    await expect(page.getByRole('alert')).toContainText('Showing the last loaded stock.');
+    await expect(itemRow).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add Stock' })).toBeVisible();
+  });
+
   test('keeps branch scope visible while dashboard and inventory are loading or failing', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 850 });
     await fixtureApi(page, 'admin');
