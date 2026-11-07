@@ -102,7 +102,8 @@ export function stockFigureClass(item: StockThresholds): string | null {
  * figure helper. `null` there meant "the caller picks its own ink", which is
  * fine for text and wrong for a pill: a pill's ink has to be chosen against its
  * own fill, and each fill carries exactly one legible ink. So the healthy case
- * names its fill too — the raised surface, the same token the POS badge uses.
+ * names its fill too — green for healthy stock, the same green family used by
+ * the app's status pills.
  *
  * ⚠ **The amber pill is a REVERSAL, and the reversal is the manager's.** Two
  * earlier treatments were rejected in writing: amber text ("I almost thought it
@@ -139,17 +140,14 @@ export function stockFigureClass(item: StockThresholds): string | null {
  * badge is opaque: a figure that has to be read cannot depend on what is behind
  * it. Both fills are solid colours, not washes.
  *
- * The two TOKEN fills carry no `dark:` step — each is a ROLE token that already
- * holds a dark value (`--color-app-low-stock` is redefined under `.dark`), exactly
- * as `stockFigureClass` documents for its own token, so two call sites cannot
- * drift. The healthy branch's `dark:text-zinc-100` is an INK step and answers a
- * different question, so it is not a second answer to the same one.
+ * The amber fill is a ROLE token that already holds a dark value. Healthy green
+ * uses the shared surface and ink tokens used by the app's green status pills.
  */
 export function stockPillClass(item: StockThresholds): string {
   const level = stockLevel(item);
   if (level === 'out') return PILL_BASE + ' bg-red-600 text-white';
   if (level === 'low') return PILL_BASE + ' bg-app-low-stock text-app-low-stock-ink';
-  return PILL_BASE + 'bg-[var(--color-surface-elevation-1)] text-ink-gray-8';
+  return PILL_BASE + ' border border-[var(--color-outline-gray-1)] bg-[var(--color-surface-green-2)] text-ink-green-8';
 }
 
 /**

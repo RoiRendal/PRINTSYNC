@@ -193,7 +193,7 @@ export function UserImageGrid({
                         <span className="block truncate text-sm font-semibold text-ink-gray-8">{user.name}</span>
                         <span className="mt-1 block truncate text-2xs text-ink-gray-6">{user.position || '—'}</span>
                       </span>
-                      <StatusLabel tone={user.role === 'admin' ? 'purple' : 'accent'} className="shrink-0 text-2xs">
+                      <StatusLabel tone={user.role === 'admin' ? 'purple' : 'blue'} className="shrink-0 text-2xs">
                         {user.role}
                       </StatusLabel>
                     </span>

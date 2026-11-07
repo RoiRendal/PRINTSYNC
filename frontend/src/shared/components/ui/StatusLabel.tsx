@@ -3,10 +3,8 @@ import { cn } from '../../lib/cn';
 import type { BadgeVariant } from './Badge';
 
 /**
- * Maps the app's status tone to the label's text colour. It shares the
- * vocabulary of `Badge` on purpose: a status must have exactly one colour
- * mapping across the app, whether it is drawn as a pill, a dot or plain text, so
- * the two can never drift apart.
+ * Maps the app's status tone to the label's pill treatment. It shares the
+ * vocabulary of `Badge` on purpose, so table labels and badges cannot drift.
  *
  * This file still holds no status-to-tone helper. A work phase's colour is a
  * product decision, and it lives with the domain that owns it
@@ -19,22 +17,21 @@ import type { BadgeVariant } from './Badge';
  * and asked for six phases in six distinct colours; the mapping was written then,
  * in the domain, with the "no two phases alike" condition pinned by a test.
  *
- * Red is the app's inline alert red (`text-ink-red-8`) rather than Badge's
- * darker `text-red-700`, so a row cannot show two different reds side by side —
- * the Orders table places this label next to the overdue date, which is that
- * same red. No phase uses it: red means late, everywhere.
+ * Red keeps the app's inline alert red (`text-ink-red-8`) so a row cannot show
+ * two different reds side by side — the Orders table places this label next to
+ * the overdue date, which is that same red. No phase uses it: red means late.
  */
 const toneClasses: Record<BadgeVariant, string> = {
-  neutral: 'text-ink-gray-6',
-  gray: 'text-ink-gray-6',
-  accent: 'text-surface-gray-10 dark:text-app-accent-soft',
-  green: 'text-ink-green-8',
-  red: 'text-ink-red-8',
-  orange: 'text-ink-orange-8',
-  purple: 'text-ink-purple-7',
-  blue: 'text-ink-blue-8',
-  teal: 'text-ink-teal-8',
-  yellow: 'text-ink-yellow-8',
+  neutral: 'border-[var(--color-outline-gray-1)] bg-[var(--app-tint-neutral)] text-ink-gray-6',
+  gray: 'border-[var(--color-outline-gray-1)] bg-[var(--app-tint-gray)] text-ink-gray-6',
+  accent: 'border-[var(--color-outline-gray-1)] bg-[var(--color-surface-gray-3)] text-surface-gray-10 dark:text-app-accent-soft',
+  green: 'border-[var(--color-outline-gray-1)] bg-[var(--color-surface-green-2)] text-ink-green-8',
+  red: 'border-[var(--color-outline-gray-1)] bg-[var(--color-surface-red-2)] text-ink-red-8',
+  orange: 'border-[var(--color-outline-gray-1)] bg-[var(--color-surface-orange-2)] text-ink-orange-8',
+  purple: 'border-[var(--color-outline-gray-1)] bg-[var(--color-surface-purple-2)] text-ink-purple-7',
+  blue: 'border-[var(--color-outline-gray-1)] bg-[var(--color-surface-blue-2)] text-ink-blue-8',
+  teal: 'border-[var(--color-outline-gray-1)] bg-[var(--color-surface-teal-2)] text-ink-teal-8',
+  yellow: 'border-[var(--color-outline-gray-1)] bg-[var(--color-surface-yellow-2)] text-ink-yellow-8',
 };
 
 export interface StatusLabelProps extends HTMLAttributes<HTMLSpanElement> {
@@ -43,17 +40,15 @@ export interface StatusLabelProps extends HTMLAttributes<HTMLSpanElement> {
 }
 
 /**
- * A status rendered as a coloured label — the in-table replacement for the bold
- * `Badge` pill.
+ * A status rendered as a compact colored pill in tables.
  *
  * It sets no font weight or size of its own: the label inherits the cell's type,
- * so a row keeps one font, one size and one weight, and the only signal is the
- * text colour. An earlier version prefixed a small indicator dot; that was
- * removed on review, so colour alone now carries the tone.
+ * so a row keeps one font, one size and one weight. The pill's fill and border
+ * carry the tone without changing the table's typography.
  */
 export function StatusLabel({ tone = 'neutral', className, children, ...props }: StatusLabelProps) {
   return (
-    <span className={cn(toneClasses[tone], className)} {...props}>
+    <span className={cn('inline-flex items-center rounded-[var(--radius-pill)] border px-2 py-0.5', toneClasses[tone], className)} {...props}>
       {children}
     </span>
   );
