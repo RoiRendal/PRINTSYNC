@@ -459,6 +459,27 @@ for (const width of [320, 390, 768, 1023, 1024, 1280]) {
   });
 }
 
+for (const width of [390, 1280]) {
+  test('generated insight detail dialog respects its responsive maximum at ' + width + 'px', async ({ page }) => {
+    await page.setViewportSize({ width, height: 860 });
+    await fixtureApi(page, 'admin', 'with-rows');
+    await page.goto('/analytics/sales/history');
+    await page.getByRole('button', { name: insightHistoryRecord.report.overview, exact: true }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Generated insight' });
+    await expect(dialog).toBeVisible();
+    const panel = dialog.locator('.surface-modal');
+    if (width > 640) {
+      await expect.poll(async () => (await panel.boundingBox())?.width ?? 0).toBeGreaterThan(639);
+    }
+    const bounds = await panel.boundingBox();
+    expect(bounds).not.toBeNull();
+    expect(bounds!.width).toBeLessThanOrEqual(640);
+    if (width > 640) expect(bounds!.width).toBeGreaterThan(639);
+    await fitsWidth(page);
+  });
+}
+
 test('empty list messages distinguish no data from no search matches', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 850 });
   await fixtureApi(page, 'admin', 'empty');

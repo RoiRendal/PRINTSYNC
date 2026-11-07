@@ -7,7 +7,7 @@ Run the suite from the repository root with `npm --prefix frontend run test:resp
 For a local WebKit run, install `webkit` the same way and append `-- --browser=webkit`.
 CI runs the Chromium suite in the frontend job.
 
-The 32 checks use two loopback servers for the production build and the static
+The 34 checks use two loopback servers for the production build and the static
 welcome page. The browser supplies synthetic admin, staff, and signed-out
 sessions, intercepts API requests, and blocks traffic outside the test origins.
 No backend credentials or database are required.
@@ -32,6 +32,7 @@ No backend credentials or database are required.
 | 1 | Customers, Users, Orders, Audit Log, and Insight History retain loaded rows and show stale-data warnings after refresh failures. |
 | 6 | Audit Log action and record filters remain named, usable, and free of page overflow at 320, 390, 768, 1023, 1024, and 1280px. |
 | 1 | Add Stock focuses its required Material Name field, dismisses by Escape, and restores focus to the trigger. |
+| 2 | Generated insight detail dialog stays within 640px on phone and desktop, and has no page overflow. |
 
 ## Repository and integration checks
 
@@ -60,6 +61,9 @@ No backend credentials or database are required.
 - On November 7, 2026, all 32 Chromium responsive checks passed, including
   Add Stock dialog focus entry, Escape dismissal, and trigger focus restoration.
   `npm run check:full` passed and Impeccable detection returned no findings.
+- On November 7, 2026, all 34 Chromium responsive checks passed, including
+  generated insight detail dialog dimensions at 390px and 1280px. `npm run
+  check:full` passed and Impeccable detection returned no findings.
 
 - On November 7, 2026, all 19 Chromium responsive checks passed after adding
   synthetic branch-context routing coverage. `npm run check:full` also passed;
