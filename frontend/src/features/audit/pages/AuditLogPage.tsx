@@ -185,6 +185,7 @@ export default function AuditLogPage() {
     if (!query) return rows;
     return rows.filter((row) => row.haystack.includes(query));
   }, [rows, search]);
+  const hasActiveFilters = Boolean(search.trim() || actionFilter || entityTypeFilter);
 
   /* Audit Log is the one list table with no checkbox column — nothing in the log
      is deletable — so the skeleton drops the select column with it. */
@@ -353,7 +354,9 @@ export default function AuditLogPage() {
                       {filteredRows.length === 0 && (
                         <TableRow className="hover:bg-transparent">
                           <TableCell colSpan={6} className="whitespace-normal py-10 text-center text-sm text-ink-gray-6">
-                            No audit events match your search or filters.
+                            {hasActiveFilters
+                              ? 'No audit events match your search or filters.'
+                              : 'No audit events yet.'}
                           </TableCell>
                         </TableRow>
                       )}

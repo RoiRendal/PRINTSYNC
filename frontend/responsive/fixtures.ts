@@ -15,6 +15,7 @@ export const item: InventoryItem = {
   imageUrl: null,
   createdAt: '2026-11-05T04:00:00Z',
   updatedAt: '2026-11-05T04:00:00Z',
+  branchId: 'balayan',
 };
 
 export const order: Order = {
@@ -103,6 +104,8 @@ export async function fixtureApi(page: Page, role: 'admin' | 'staff' | 'signed-o
         return respond(currentOrder);
       case '/orders/calendar':
         return respond({ events: [currentOrder], undated: { count: 0, events: [] }, anchor: 'due' });
+      case '/audit-logs':
+        return respond({ items: [], total: 0, page: 1, pageSize: 20 });
       case '/analytics/summary':
         return respond({
           range: { from: '2026-01-01', to: '2026-11-07' },
@@ -140,6 +143,18 @@ export async function fixtureApi(page: Page, role: 'admin' | 'staff' | 'signed-o
           },
         });
       }
+      case '/analytics/product-trends':
+        return respond({
+          range: { from: '2026-01-01', to: '2026-11-07' },
+          bucket: 'month',
+          buckets: [],
+        });
+      case '/analytics/inventory-forecast':
+        return respond({
+          range: { from: '2026-01-01', to: '2026-11-07' },
+          horizonDays: 30,
+          items: [],
+        });
       case '/analytics/sales-timeline':
         return respond({ buckets: [
           { label: 'September 2026', revenue: 1245, transactionCount: 3 },

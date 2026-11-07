@@ -295,4 +295,45 @@ test.describe('branch context routing', () => {
     await page.getByRole('link', { name: 'Back to Analytics' }).click();
     await expect(page).toHaveURL(/\/analytics\?branch=nasugbu$/);
   });
+
+  test('applies inventory branch scope and makes cross-branch stock read-only', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 850 });
+    await fixtureApi(page, 'admin');
+    await page.goto('/inventory?branch=all');
+    await expect(page.getByRole('button', { name: 'Branch to report on' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add Stock' })).toHaveCount(0);
+    const itemRow = page.getByRole('row').filter({ hasText: item.sku });
+    await itemRow.click();
+    await expect(page.getByText('Balayan', { exact: true })).toBeVisible();
+
+    const inventoryRequest = page.waitForRequest(request => request.url().includes('/api/v1/inventory?') && request.url().includes('branch=nasugbu'));
+    await page.goto('/inventory?branch=nasugbu');
+    expect((await inventoryRequest).url()).toContain('branch=nasugbu');
+    await expect(page.getByRole('button', { name: 'Add Stock' })).toHaveCount(0);
+
+    await page.goto('/inventory');
+    await expect(page.getByRole('button', { name: 'Add Stock' })).toBeVisible();
+  });
+});
+
+test('empty list messages distinguish no data from no search matches', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 850 });
+  await fixtureApi(page, 'admin');
+
+  await page.goto('/customers');
+  await expect(page.getByText('No customers yet.', { exact: true })).toBeVisible();
+  await page.locator('input[placeholder="Search..."]').fill('no such customer');
+  await expect(page.getByText('No customers match your search.', { exact: true })).toBeVisible();
+
+  await page.goto('/users');
+  await expect(page.getByText('No users to display.', { exact: true })).toBeVisible();
+  await page.locator('input[placeholder="Search..."]').fill('no such user');
+  await expect(page.getByText('No users match your search.', { exact: true })).toBeVisible();
+  await page.goto('/users?usersView=image');
+  await expect(page.getByText('No users to display.', { exact: true })).toBeVisible();
+
+  await page.goto('/audit');
+  await expect(page.getByText('No audit events yet.', { exact: true })).toBeVisible();
+  await page.locator('input[placeholder="Search..."]').fill('no such audit event');
+  await expect(page.getByText('No audit events match your search or filters.', { exact: true })).toBeVisible();
 });

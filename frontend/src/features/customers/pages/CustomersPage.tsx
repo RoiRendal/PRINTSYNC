@@ -365,7 +365,9 @@ export default function CustomersPage() {
                       ))}
                       {filtered.length === 0 && (
                         <TableRow className="hover:bg-transparent">
-                          <TableCell colSpan={5} className="whitespace-normal py-10 text-center text-sm text-ink-gray-6">No customers match your search.</TableCell>
+                          <TableCell colSpan={5} className="whitespace-normal py-10 text-center text-sm text-ink-gray-6">
+                            {search.trim() ? 'No customers match your search.' : 'No customers yet.'}
+                          </TableCell>
                         </TableRow>
                       )}
                     </TableBody>

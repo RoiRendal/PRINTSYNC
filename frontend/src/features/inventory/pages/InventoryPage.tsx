@@ -18,6 +18,10 @@ import { DeleteConfirmModal, Modal, Pagination } from '../../../shared/component
 import type { ViewShape } from '../../../shared/components/ui';
 import { ApiError } from '../../../shared/api/errors';
 import type { CreateInventoryItem, InventoryItem } from '../types';
+import { useAuth } from '../../../app/stores/useAuthStore';
+import { useBranches } from '../../../shared/hooks/useBranches';
+import { BranchSelect } from '../../../shared/components/BranchSelect';
+import { SurfaceCard, Label } from '../../../shared/components/ui';
 
 /**
  * Which shape the stock list is drawn in.
@@ -30,6 +34,9 @@ const DEFAULT_STOCK_VIEW: ViewShape = 'list';
 
 export default function Inventory() {
   const canManageStock = useAuthStore(state => state.permissions.includes('inventory.manage'));
+  const { currentUser } = useAuth();
+  const isHeadOffice = currentUser?.canViewAllBranches === true;
+  const { branches } = useBranches();
   const [viewingItem, setViewingItem] = useState<InventoryItem | null>(null);
   const { items, total, page, limit, isLoading, error, refresh, goToPage, addItem, updateItem, deleteItem, setFilters } = useInventory();
   /*
@@ -42,6 +49,10 @@ export default function Inventory() {
    * `inventory` is the default and clears the param, so `/inventory` stays clean.
    */
   const [surfaceParam, setSurfaceParam] = useUrlFilter('surface', 'inventory');
+  const [branchParam, setBranchParam] = useUrlFilter('branch', '');
+  const branchScope = branchParam || undefined;
+  const isOwnBranchScope = !branchScope || branchScope === currentUser?.branchId;
+  const readOnly = !canManageStock || !isOwnBranchScope;
   const viewMode: 'inventory' | 'designs' = surfaceParam === 'designs' ? 'designs' : 'inventory';
   const [searchTerm, setSearchTerm] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -83,8 +94,8 @@ export default function Inventory() {
    * calling it from a render loop would refetch the list in a storm; this does not.
    */
   useEffect(() => {
-    setFilters(lowStockOnly ? { lowStock: 1 } : {});
-  }, [lowStockOnly, setFilters]);
+    setFilters({ ...(lowStockOnly ? { lowStock: 1 as const } : {}), ...(branchScope ? { branch: branchScope } : {}) });
+  }, [lowStockOnly, branchScope, setFilters]);
 
   const { filteredItems, categories } = useFilteredInventory(items, searchTerm);
 
@@ -96,7 +107,7 @@ export default function Inventory() {
   const selection = useRowSelection(useMemo(() => filteredItems.map((item) => item.id), [filteredItems]));
 
   const handleOpenModal = (item?: InventoryItem) => {
-    if (!canManageStock) {
+    if (readOnly) {
       if (item) setViewingItem(item);
       return;
     }
@@ -124,6 +135,7 @@ export default function Inventory() {
   };
 
   const handleDeleteSelected = () => {
+    if (readOnly) return;
     const targets = filteredItems.filter((item) => selection.selectedIds.has(item.id));
     if (targets.length === 0) return;
     setItemsToDelete(targets);
@@ -201,6 +213,12 @@ export default function Inventory() {
 
   return (
     <div className="space-y-5">
+      {isHeadOffice && (
+        <SurfaceCard className="flex flex-col gap-2 p-3 md:flex-row md:items-center">
+          <Label as="span" className="flex items-center gap-2 px-1">Branch</Label>
+          <BranchSelect value={branchScope} onChange={(next) => setBranchParam(next ?? '')} branches={branches} ownBranchId={currentUser?.branchId ?? null} />
+        </SurfaceCard>
+      )}
       {mutationError && (
         <InlineAlert message={mutationError} onDismiss={() => setMutationError(null)} />
       )}
@@ -243,7 +261,7 @@ export default function Inventory() {
               onLowStockOnlyChange={(next) => setLowStockParam(next ? '1' : '')}
               onRefresh={refresh}
               isRefreshing={isLoading}
-              readOnly={!canManageStock}
+              readOnly={readOnly}
               onAddItem={() => handleOpenModal()}
               onEditItem={(item) => handleOpenModal(item)}
               onDeleteSelected={handleDeleteSelected}
@@ -263,7 +281,7 @@ export default function Inventory() {
               onLowStockOnlyChange={(next) => setLowStockParam(next ? '1' : '')}
               onRefresh={refresh}
               isRefreshing={isLoading}
-              readOnly={!canManageStock}
+              readOnly={readOnly}
               onAddItem={() => handleOpenModal()}
               onEditItem={(item) => handleOpenModal(item)}
               onDeleteSelected={handleDeleteSelected}
@@ -279,7 +297,7 @@ export default function Inventory() {
       )}
 
       <InventoryFormModal
-        isOpen={canManageStock && isModalOpen}
+        isOpen={!readOnly && isModalOpen}
         editingItem={editingItem}
         categories={categories}
         mutationError={mutationError}
@@ -296,12 +314,13 @@ export default function Inventory() {
             <dt>Stock</dt><dd>{viewingItem.stock} {viewingItem.uom}</dd>
             <dt>Reorder level</dt><dd>{viewingItem.reorderLevel}</dd>
             <dt>Price</dt><dd>₱{viewingItem.price.toFixed(2)}</dd>
+            {isHeadOffice && <><dt>Branch</dt><dd>{branches.find(branch => branch.id === viewingItem.branchId)?.name ?? 'Unknown branch'}</dd></>}
           </dl>
         )}
       </Modal>
 
       <DeleteConfirmModal
-        isOpen={canManageStock && isDeleteModalOpen}
+        isOpen={!readOnly && isDeleteModalOpen}
         itemLabels={itemsToDelete.map((item) => item.name)}
         isBusy={isDeleting}
         onClose={() => { setIsDeleteModalOpen(false); setItemsToDelete([]); }}

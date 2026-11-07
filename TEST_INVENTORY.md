@@ -7,7 +7,7 @@ Run the suite from the repository root with `npm --prefix frontend run test:resp
 For a local WebKit run, install `webkit` the same way and append `-- --browser=webkit`.
 CI runs the Chromium suite in the frontend job.
 
-The 18 checks use two loopback servers for the production build and the static
+The 20 checks use two loopback servers for the production build and the static
 welcome page. The browser supplies synthetic admin, staff, and signed-out
 sessions, intercepts API requests, and blocks traffic outside the test origins.
 No backend credentials or database are required.
@@ -24,10 +24,18 @@ No backend credentials or database are required.
 | 1 | Sales chart data disclosure at phone width. |
 | 1 | Public welcome sign-in link and short-landscape sign-in validation. |
 | 3 | Branch context on dashboard order links, supported sidebar destinations, Analytics picker changes, API requests, and report return links; verifies the POS sidebar destination drops shared branch scope. |
+| 1 | Customers, Users (table and image views), and Audit Log empty states with and without a search query. |
+
+| 1 | Inventory branch scope request, read-only controls for combined/other-branch stock, row ownership detail, and own-branch management action. |
 
 ## Repository and integration checks
 
-- On November 7, 2026, all 18 Chromium responsive checks passed after adding
+- On November 7, 2026, all 20 responsive Chromium checks passed after adding
+  Inventory branch-scope and misleading-empty-state coverage. `npm run
+  check:full` passed, and `impeccable detect --json` returned no findings for
+  the changed UI; checks used synthetic API responses.
+
+- On November 7, 2026, all 19 Chromium responsive checks passed after adding
   synthetic branch-context routing coverage. `npm run check:full` also passed;
   these UI checks used loopback servers and synthetic API responses only.
 - On November 7, 2026, the POS customer lookup/contact check passed in

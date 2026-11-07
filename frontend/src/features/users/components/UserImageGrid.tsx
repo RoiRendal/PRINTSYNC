@@ -218,8 +218,10 @@ export function UserImageGrid({
           ) : (
             <div className="rounded-[var(--radius-card)] border border-dashed py-20">
               <EmptyState
-                title="No users found"
-                message="Try adjusting your search or add a new user."
+                title={searchTerm.trim() ? 'No users match your search.' : 'No users to display.'}
+                message={searchTerm.trim()
+                  ? 'Try a different name, email, phone number, or position.'
+                  : 'Create a user account to add staff access.'}
                 className="gap-3"
               />
             </div>

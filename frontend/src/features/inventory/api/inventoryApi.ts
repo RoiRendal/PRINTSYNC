@@ -12,7 +12,7 @@ import type { CreateInventoryItem, InventoryItem, UpdateInventoryItem } from '..
  * server turns the filter on only for `1`/`true`. Omitting the key means "show
  * everything", which is how the filter is cleared.
  */
-export type InventoryListFilters = { lowStock?: 1 };
+export type InventoryListFilters = { lowStock?: 1; branch?: string };
 
 /**
  * Uploads a stock photo and returns its Storage URL.
