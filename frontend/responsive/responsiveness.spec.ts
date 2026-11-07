@@ -426,6 +426,24 @@ test.describe('branch context routing', () => {
   });
 });
 
+for (const width of [320, 390, 768, 1023, 1024, 1280]) {
+  test('audit filters remain reachable without horizontal overflow at ' + width + 'px', async ({ page }) => {
+    await page.setViewportSize({ width, height: 860 });
+    await fixtureApi(page, 'admin', 'with-rows');
+    await page.goto('/audit');
+    const actionFilter = page.getByRole('combobox', { name: 'Filter by audit action' });
+    const entityFilter = page.getByRole('combobox', { name: 'Filter by record type' });
+    await expect(actionFilter).toBeVisible();
+    await expect(entityFilter).toBeVisible();
+    await fitsWidth(page);
+    await actionFilter.selectOption({ label: 'Order created' });
+    await expect(actionFilter).toHaveValue('order.created');
+    await entityFilter.selectOption({ label: 'Order' });
+    await expect(entityFilter).toHaveValue('order');
+    await expect(page.getByText('Fixture audit order', { exact: true })).toBeVisible();
+  });
+}
+
 test('empty list messages distinguish no data from no search matches', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 850 });
   await fixtureApi(page, 'admin', 'empty');
@@ -439,6 +457,7 @@ test('empty list messages distinguish no data from no search matches', async ({ 
   await expect(page.getByText('No users to display.', { exact: true })).toBeVisible();
   await page.locator('input[placeholder="Search..."]').fill('no such user');
   await expect(page.getByText('No users match your search.', { exact: true })).toBeVisible();
+  await page.locator('input[placeholder="Search..."]').fill('');
   await page.goto('/users?usersView=image');
   await expect(page.getByText('No users to display.', { exact: true })).toBeVisible();
 

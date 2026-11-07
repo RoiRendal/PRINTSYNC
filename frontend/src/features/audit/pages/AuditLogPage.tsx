@@ -211,37 +211,28 @@ export default function AuditLogPage() {
         <InlineAlert message={`${error} Showing the last loaded audit events.`} />
       )}
       <Card padding="none" className="overflow-hidden">
-            <CardHeader className="mb-0 flex-col gap-3 border-b p-4 md:flex-row md:items-center md:justify-end">
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <CardHeader className="mb-0 flex-col gap-3 border-b p-4">
+              <div className={TOOLBAR_ROW_CLASS}>
                 {/*
-                  Search and Refresh are one group, then the two filters — the
-                  refresh sits on the right of the search box, the position this
-                  page's toolbar controls take. It is disabled while a load is in
-                  flight because, unlike the other list tables whose whole toolbar
-                  is replaced by a skeleton, this header stays on screen: the
-                  button is the only thing that can report that a fetch is running.
-
-                  The wrapper is the shared toolbar row now. It used to be a bare
-                  `flex w-full gap-2` with a `sm:max-w-xs` cap and no `sm:flex-row`
-                  — so on a mid-width screen the search box and Refresh stacked
-                  into two rows instead of sitting side by side, while every other
-                  table's toolbar stayed one row.
+                  Search, refresh, and both filters share one wrapping toolbar.
+                  Search leads, refresh stays beside it, and filters follow; on
+                  narrow screens the controls wrap instead of forcing two full-
+                  width selects into the same row. Refresh remains available
+                  while rows are visible and reports its state by disabling.
                 */}
-                <div className={TOOLBAR_ROW_CLASS}>
-                  <SearchInput className={TOOLBAR_SEARCH_WIDTH_CLASS} value={search} onChange={(e) => setSearch(e.target.value)} />
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="icon"
-                    disabled={isLoading}
-                    onClick={() => refresh()}
-                    aria-label="Refresh"
-                    title="Refresh"
-                    className="shrink-0"
-                  >
-                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                  </Button>
-                </div>
+                <SearchInput className={TOOLBAR_SEARCH_WIDTH_CLASS} value={search} onChange={(e) => setSearch(e.target.value)} />
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="icon"
+                  disabled={isLoading}
+                  onClick={() => refresh()}
+                  aria-label="Refresh"
+                  title="Refresh"
+                  className="shrink-0"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                </Button>
                 {/*
                   Both filter lists are generated from the label maps, so an
                   action that can be shown can also be filtered for. They used to
@@ -249,18 +240,26 @@ export default function AuditLogPage() {
                   entity types — a user looking at a "Design file uploaded" row
                   had no way to narrow the log down to it.
                 */}
-                <div className="flex gap-2">
-                  <Select value={actionFilter} onChange={(e) => { setActionFilter(e.target.value); setPage(1); }}>
-                    {ACTION_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>{opt.label}</option>
-                    ))}
-                  </Select>
-                  <Select value={entityTypeFilter} onChange={(e) => { setEntityTypeFilter(e.target.value); setPage(1); }}>
-                    {ENTITY_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>{opt.label}</option>
-                    ))}
-                  </Select>
-                </div>
+                <Select
+                  aria-label="Filter by audit action"
+                  className={TOOLBAR_SEARCH_WIDTH_CLASS}
+                  value={actionFilter}
+                  onChange={(e) => { setActionFilter(e.target.value); setPage(1); }}
+                >
+                  {ACTION_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                  ))}
+                </Select>
+                <Select
+                  aria-label="Filter by record type"
+                  className={TOOLBAR_SEARCH_WIDTH_CLASS}
+                  value={entityTypeFilter}
+                  onChange={(e) => { setEntityTypeFilter(e.target.value); setPage(1); }}
+                >
+                  {ENTITY_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                  ))}
+                </Select>
               </div>
             </CardHeader>
             <CardContent className="p-0">

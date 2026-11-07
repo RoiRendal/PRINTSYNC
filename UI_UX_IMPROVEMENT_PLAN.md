@@ -26,6 +26,7 @@
 | Resolved P2 | Dashboard and Inventory hid branch scope while loading or after an initial data error. | Dashboard, Inventory | Keep the scope control in the same position above loading placeholders and error feedback. |
 | Resolved P2 | Inventory discarded already loaded rows and toolbar after a failed refresh, without identifying them as stale. | Inventory stock list and gallery | Keep the last successful data and controls visible; announce that the shown stock is the last loaded result. |
 | Resolved P2 | Several other list pages retain rows after a failed refresh but do not visibly say those rows may be stale. | Customers, Users, Orders, Audit Log, Insight History | Show a concise stale-data warning while preserving the last loaded rows and existing initial-load error states. |
+| Resolved P2 | Audit Log action and record filters had no accessible names and sat in a separate, non-wrapping toolbar group. | Audit Log toolbar | Give both filters descriptive accessible names and put search, refresh, and filters in one wrapping toolbar; verify at phone, tablet, and desktop widths. |
 | P1 | Page hierarchy and control placement differ across modules; Inventory has several competing surface/view/filter/action controls. | Dashboard, Orders, Inventory, Analytics, Customers, Users, Audit, Settings | Inspect page headers and action rows, then standardize the location and spacing of context, filters, primary actions, and content without weakening task-specific workflows. |
 | Resolved P2 | Minimized desktop navigation relied on native hover titles, which did not reliably expose labels to keyboard users. | App shell/sidebar | Use the shared portal tooltip for both hover and keyboard focus; keep accessible link names and the labeled mobile drawer. |
 | P2 | Analytics measures and consequential settings choices have limited contextual help. | Analytics, POS, Settings | Add short explanations where they reduce uncertainty, after inspecting current labels and workflows. |
@@ -90,11 +91,13 @@ Avoid merely shrinking desktop layouts. Keep long identifiers, names, labels, an
 - [ ] Compare page title, other context, filter, and primary-action rows across daily work, oversight, and administration pages.
 - [ ] Implement further reusable refinements that establish predictable placement and spacing.
 
-**Phase 2 progress (November 7, 2026):** Head-office branch scope now sits in a consistently labeled row above page content on Dashboard, custom Orders, Inventory, and Analytics. It is not rendered for POS, Retail Sales, Archived Records, or staff. Synthetic responsive checks verify the control and visible label at 320, 768, and 1280px across the four views, confirm no horizontal overflow, confirm staff do not see the control, and confirm Dashboard and Inventory preserve it during loading/error states. Inventory and five additional list pages retain loaded rows and label them as last loaded after refresh errors. The full 25-check suite, `npm run check:full`, and Impeccable detector pass.
+**Phase 2 progress (November 7, 2026):** Head-office branch scope now sits in a consistently labeled row above page content on Dashboard, custom Orders, Inventory, and Analytics. It is not rendered for POS, Retail Sales, Archived Records, or staff. Synthetic responsive checks verify the control and visible label at 320, 768, and 1280px across the four views, confirm no horizontal overflow, confirm staff do not see the control, and confirm Dashboard and Inventory preserve it during loading/error states. Inventory and five additional list pages retain loaded rows and label them as last loaded after refresh errors. The suite subsequently grew to 31 checks with Audit Log toolbar coverage.
 
 **Navigation progress (November 7, 2026):** Minimized links now use the shared portal tooltip on hover and keyboard focus. The browser test verifies both triggers and Enter navigation. Mobile continues to use the labeled drawer rather than the minimized rail. The full 22-check suite, npm run check:full, and Impeccable detector all passed after that change.
 
 **Stale-list feedback progress (November 7, 2026):** Customers, Users, Orders, Audit Log, and Insight History now retain their last loaded rows and show an inline stale-data warning after refresh failures. Existing blocking errors remain for pages without loaded data. A synthetic browser test covers all five modules; the full 25-check suite and `npm run check:full` passed, and Impeccable detection returned no findings. The checks use synthetic data and do not exercise backend writes.
+
+**Audit toolbar progress (November 7, 2026):** Audit filters now have programmatic names and share a wrapping toolbar with search and refresh. Synthetic Chromium checks select both filters and confirm no page overflow at 320, 390, 768, 1023, 1024, and 1280px. After this change, the complete 31-check suite, full repository checks, production build, and Impeccable detection pass.
 
 ### Phase 3 — Forms, tables, dialogs, and feedback
 
@@ -103,6 +106,7 @@ Avoid merely shrinking desktop layouts. Keep long identifiers, names, labels, an
 - [x] Add synthetic browser coverage for empty and search-no-match states on those pages.
 - [x] Ensure Inventory distinguishes branch scope and prevents cross-branch stock writes in the interface.
 - [ ] Fix concrete inconsistencies in labels, validation, state feedback, focus handling, and error recovery.
+- [x] Name the Audit Log filters for assistive technology and keep them operable in a wrapping toolbar at phone, tablet, and desktop widths.
 - [x] Preserve stock-list access after a failed refresh and identify the retained data as last loaded.
 - [x] Preserve loaded rows and show stale-data warnings after refresh failures on Customers, Users, Orders, Audit Log, and Insight History.
 - [ ] Keep business rules and backend contracts unchanged.
@@ -112,6 +116,7 @@ Avoid merely shrinking desktop layouts. Keep long identifiers, names, labels, an
 - [ ] Review all routed surfaces at phone, tablet, compact desktop, and standard desktop widths using synthetic data where possible.
 - [ ] Check page-level horizontal overflow, text wrapping, touch targets, focus order, and keyboard operation.
 - [ ] Extend the existing responsive suite for material gaps and run the relevant checks.
+- [x] Add Audit Log responsive checks at 320, 390, 768, 1023, 1024, and 1280px for filter access, filtering behavior, and horizontal overflow.
 - [x] Run `npm run check:full` and the responsive suite for the completed implementation slice(s).
 
 ### Phase 5 — Deployment readiness and handoff
