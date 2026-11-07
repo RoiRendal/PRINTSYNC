@@ -117,7 +117,7 @@ export function getPageAccessKey(path: string): PageAccessKey | undefined {
 const NESTED_PAGE_LABELS: Record<string, string> = {
   '/analytics/sales': 'Sales Performance',
   '/analytics/products': 'Product Trends',
-  '/analytics/forecast': 'Forecast',
+  '/analytics/forecast': 'Inventory Forecast',
   /*
    * The history pages are one level deeper again. They are listed rather than
    * derived because this map is exact-match: a path missing from it does not
@@ -128,7 +128,7 @@ const NESTED_PAGE_LABELS: Record<string, string> = {
    */
   '/analytics/sales/history': 'Sales Performance History',
   '/analytics/products/history': 'Product Trends History',
-  '/analytics/forecast/history': 'Forecast History',
+  '/analytics/forecast/history': 'Inventory Forecast History',
 };
 
 /**

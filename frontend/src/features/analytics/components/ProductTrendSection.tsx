@@ -183,7 +183,7 @@ export function ProductTrendSection({
 
   return (
     <SectionCard
-      title="Product Trend Identification"
+      title="Product Trends"
       description={`How each product's demand moves across ${periodNoun[trendPeriod]}s.`}
       controls={
         <div>

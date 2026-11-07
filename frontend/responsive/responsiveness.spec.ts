@@ -572,12 +572,12 @@ test('admin routes retain page identity and fit at ' + group + ' widths', async 
     { path: '/inventory?surface=designs', title: 'Inventory' },
     { path: '/pos', title: 'Point of Sale' },
     { path: '/analytics', title: 'Analytics' },
-    { path: '/analytics/sales', title: 'Sales Performance' },
-    { path: '/analytics/products', title: 'Product Trends' },
-    { path: '/analytics/forecast', title: 'Forecast' },
+    { path: '/analytics/sales', title: 'Sales Performance', sectionTitle: 'Sales Performance' },
+    { path: '/analytics/products', title: 'Product Trends', sectionTitle: 'Product Trends' },
+    { path: '/analytics/forecast', title: 'Inventory Forecast', sectionTitle: 'Inventory Forecast' },
     { path: '/analytics/sales/history', title: 'Sales Performance History' },
     { path: '/analytics/products/history', title: 'Product Trends History' },
-    { path: '/analytics/forecast/history', title: 'Forecast History' },
+    { path: '/analytics/forecast/history', title: 'Inventory Forecast History' },
     { path: '/customers', title: 'Customers' },
     { path: '/users', title: 'Users' },
     { path: '/audit', title: 'Audit Log' },
@@ -592,6 +592,9 @@ test('admin routes retain page identity and fit at ' + group + ' widths', async 
     for (const route of routes) {
       await page.goto(route.path);
       await expect(page.getByRole('heading', { level: 1, name: route.title, exact: true })).toBeVisible();
+      if ('sectionTitle' in route) {
+        await expect(page.getByRole('heading', { level: 3, name: route.sectionTitle, exact: true })).toBeVisible();
+      }
       await fitsWidth(page);
     }
   }

@@ -134,7 +134,7 @@ export function SalesComparisonSection({
   return (
     <div className="space-y-5">
       <SectionCard
-        title="Comparative Sales Performance"
+        title="Sales Performance"
         description={`Compare two ${noun}s by revenue using real transaction data.`}
         controls={<PeriodSelector value={salesPeriod} onChange={onSalesPeriodChange} prefix="sales" />}
       >

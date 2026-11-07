@@ -230,7 +230,7 @@ export function ForecastSection({
 
   return (
     <SectionCard
-      title="Inventory Requirements Forecast"
+      title="Inventory Forecast"
       description={`Units expected over the next ${inventoryForecast?.horizonDays ?? 0} days, projected from a trend line fitted to this year's sales to date, against what is on the shelf now.`}
       controls={
         <div className="flex flex-wrap items-center gap-2">
