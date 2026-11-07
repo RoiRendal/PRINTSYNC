@@ -1,8 +1,7 @@
 import { Outlet } from 'react-router-dom';
-import { Label, SurfaceCard } from '../../../shared/components/ui';
 import { useAuth } from '../../../app/stores/useAuthStore';
 import { useBranches } from '../../../shared/hooks/useBranches';
-import { BranchSelect } from '../../../shared/components/BranchSelect';
+import { BranchScopeBar } from '../../../shared/components/BranchScopeBar';
 import type { AnalyticsScope } from '../hooks/useAnalyticsScope';
 import { useUrlFilter } from '../../../shared/hooks/useUrlFilter';
 
@@ -49,15 +48,12 @@ export default function AnalyticsLayout() {
   return (
     <div className="space-y-5 pb-8">
       {isHeadOffice && (
-        <SurfaceCard className="flex flex-col gap-2 p-3 md:flex-row md:items-center">
-          <Label as="span" className="flex items-center gap-2 px-1">Branch</Label>
-          <BranchSelect
-            value={branchScope}
-            onChange={setBranchScope}
-            branches={branches}
-            ownBranchId={currentUser?.branchId ?? null}
-          />
-        </SurfaceCard>
+        <BranchScopeBar
+          value={branchScope}
+          onChange={setBranchScope}
+          branches={branches}
+          ownBranchId={currentUser?.branchId ?? null}
+        />
       )}
 
       <Outlet context={{ branchScope, setBranchScope } satisfies AnalyticsScope} />

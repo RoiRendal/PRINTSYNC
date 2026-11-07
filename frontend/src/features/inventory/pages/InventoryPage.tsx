@@ -20,8 +20,7 @@ import { ApiError } from '../../../shared/api/errors';
 import type { CreateInventoryItem, InventoryItem } from '../types';
 import { useAuth } from '../../../app/stores/useAuthStore';
 import { useBranches } from '../../../shared/hooks/useBranches';
-import { BranchSelect } from '../../../shared/components/BranchSelect';
-import { SurfaceCard, Label } from '../../../shared/components/ui';
+import { BranchScopeBar } from '../../../shared/components/BranchScopeBar';
 
 /**
  * Which shape the stock list is drawn in.
@@ -214,10 +213,7 @@ export default function Inventory() {
   return (
     <div className="space-y-5">
       {isHeadOffice && (
-        <SurfaceCard className="flex flex-col gap-2 p-3 md:flex-row md:items-center">
-          <Label as="span" className="flex items-center gap-2 px-1">Branch</Label>
-          <BranchSelect value={branchScope} onChange={(next) => setBranchParam(next ?? '')} branches={branches} ownBranchId={currentUser?.branchId ?? null} />
-        </SurfaceCard>
+        <BranchScopeBar value={branchScope} onChange={(next) => setBranchParam(next ?? '')} branches={branches} ownBranchId={currentUser?.branchId ?? null} />
       )}
       {mutationError && (
         <InlineAlert message={mutationError} onDismiss={() => setMutationError(null)} />

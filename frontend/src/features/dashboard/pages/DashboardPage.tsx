@@ -8,6 +8,7 @@ import { useBranches } from '../../../shared/hooks/useBranches';
 import { useUrlFilter } from '../../../shared/hooks/useUrlFilter';
 import { useOrdersSummary } from '../../orders/hooks/useOrdersSummary';
 import { DashboardContextLine } from '../components/DashboardContextLine';
+import { BranchScopeBar } from '../../../shared/components/BranchScopeBar';
 import { withBranchScope } from '../../../shared/lib/branchScope';
 import { MoneyCard } from '../components/MoneyCard';
 import { OrderIntakeCard } from '../components/OrderIntakeCard';
@@ -173,6 +174,14 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-5">
+      {isHeadOffice && (
+        <BranchScopeBar
+          value={branchScope}
+          onChange={(next) => setBranchParam(next ?? '')}
+          branches={branches}
+          ownBranchId={currentUser?.branchId ?? null}
+        />
+      )}
       {/* A background reload failed but the last good counts are still on screen —
           keep them, and say they may be behind. */}
       {error && <InlineAlert message={`${error} Showing the last known counts.`} />}
@@ -181,21 +190,6 @@ export default function Dashboard() {
         shopDay={shopDay}
         asOf={summary.asOf}
         onRefresh={refresh}
-        /*
-         * Spread rather than passed as `undefined`: the repo runs with
-         * `exactOptionalPropertyTypes`, where an absent prop and an explicit
-         * `undefined` are different things.
-         */
-        {...(isHeadOffice
-          ? {
-              branchControl: {
-                value: branchScope,
-                onChange: (next: string | undefined) => setBranchParam(next ?? ''),
-                branches,
-                ownBranchId: currentUser?.branchId ?? null,
-              },
-            }
-          : {})}
       />
 
       <StatTileRow columns={4}>

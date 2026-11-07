@@ -253,6 +253,24 @@ test.describe('touch workflows', () => {
 });
 
 test.describe('branch context routing', () => {
+  test('shows the same labeled branch scope control across operational reports', async ({ page }) => {
+    await fixtureApi(page, 'admin');
+
+    for (const width of [320, 768, 1280]) {
+      await page.setViewportSize({ width, height: 850 });
+      for (const route of ['/dashboard', '/orders', '/inventory', '/analytics']) {
+        await page.goto(route);
+        await expect(page.getByRole('button', { name: 'Branch scope' })).toBeVisible();
+        await expect(page.getByText('Branch', { exact: true }).first()).toBeVisible();
+        await fitsWidth(page);
+      }
+    }
+
+    await fixtureApi(page, 'staff');
+    await page.goto('/dashboard');
+    await expect(page.getByRole('button', { name: 'Branch scope' })).toHaveCount(0);
+  });
+
   test('keeps a selected branch across dashboard links and supported sidebar pages', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await fixtureApi(page, 'admin');
@@ -266,7 +284,7 @@ test.describe('branch context routing', () => {
     const summaryRequest = page.waitForRequest((request) => request.url().includes('/api/v1/analytics/summary'));
     await navigation.getByRole('link', { name: 'Analytics' }).click();
     await expect(page).toHaveURL(/\/analytics\?branch=all$/);
-    await expect(page.getByRole('button', { name: 'Branch to report on' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Branch scope' })).toBeVisible();
     expect((await summaryRequest).url()).toContain('branch=all');
 
     await navigation.getByRole('link', { name: 'Inventory' }).click();
@@ -287,7 +305,7 @@ test.describe('branch context routing', () => {
     await fixtureApi(page, 'admin');
     await page.goto('/analytics/sales?branch=all');
 
-    const branchPicker = page.getByRole('button', { name: 'Branch to report on' });
+    const branchPicker = page.getByRole('button', { name: 'Branch scope' });
     await expect(branchPicker).toBeVisible();
     await branchPicker.click();
     await page.getByRole('menuitemradio', { name: 'Nasugbu' }).click();
@@ -300,7 +318,7 @@ test.describe('branch context routing', () => {
     await page.setViewportSize({ width: 1280, height: 850 });
     await fixtureApi(page, 'admin');
     await page.goto('/inventory?branch=all');
-    await expect(page.getByRole('button', { name: 'Branch to report on' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Branch scope' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Add Stock' })).toHaveCount(0);
     const itemRow = page.getByRole('row').filter({ hasText: item.sku });
     await itemRow.click();
