@@ -640,7 +640,7 @@ export function DesignRepository({
             </div>
 
             <div className="space-y-4">
-              <label className="block space-y-1.5"><Label as="span" required>Design Name</Label><Input required type="text" placeholder="Modern Minimalist Logo" value={newDesign.name} onChange={(e) => setNewDesign({ ...newDesign, name: e.target.value })} /></label>
+              <label className="block space-y-1.5"><Label as="span" required>Design Name</Label><Input data-autofocus required type="text" placeholder="Modern Minimalist Logo" value={newDesign.name} onChange={(e) => setNewDesign({ ...newDesign, name: e.target.value })} /></label>
               <label className="block space-y-1.5"><Label as="span" required>Category</Label><Select required value={newDesign.category} onChange={(e) => setNewDesign({ ...newDesign, category: e.target.value })}><option value="">Select Category</option>{DESIGN_CATEGORIES.map((category) => <option key={category} value={category}>{category}</option>)}</Select></label>
               <MonthField id="design-month-add" value={newDesign.month} onChange={(month) => setNewDesign({ ...newDesign, month })} />
             </div>
@@ -673,7 +673,7 @@ export function DesignRepository({
               </div>
 
               <div className="space-y-4">
-                <label className="block space-y-1.5"><Label as="span" required>Design Name</Label><Input required type="text" value={editDesignData.name} onChange={(e) => setEditDesignData({ ...editDesignData, name: e.target.value })} /></label>
+                <label className="block space-y-1.5"><Label as="span" required>Design Name</Label><Input data-autofocus required type="text" value={editDesignData.name} onChange={(e) => setEditDesignData({ ...editDesignData, name: e.target.value })} /></label>
                 <label className="block space-y-1.5"><Label as="span" required>Category</Label><Select required value={editDesignData.category} onChange={(e) => setEditDesignData({ ...editDesignData, category: e.target.value })}><option value="">Select Category</option>{editCategories(editDesignData.category).map((category) => <option key={category} value={category}>{category}</option>)}</Select></label>
                 <MonthField id="design-month-edit" value={editDesignData.month} onChange={(month) => setEditDesignData({ ...editDesignData, month })} />
                 {/*

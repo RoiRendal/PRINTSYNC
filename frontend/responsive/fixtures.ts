@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import type { AuditLogRecord, Customer, InsightHistoryRecord, InventoryItem, Order, UserSummary } from '@printsync/shared-types';
+import type { AuditLogRecord, Customer, Design, InsightHistoryRecord, InventoryItem, Order, UserSummary } from '@printsync/shared-types';
 import { appOrigin, welcomeOrigin } from '../playwright.responsive.config';
 
 export const item: InventoryItem = {
@@ -16,6 +16,18 @@ export const item: InventoryItem = {
   createdAt: '2026-11-05T04:00:00Z',
   updatedAt: '2026-11-05T04:00:00Z',
   branchId: 'balayan',
+};
+
+export const design: Design = {
+  id: 'fixture-design',
+  name: 'Holiday Print',
+  category: 'Holiday',
+  month: 12,
+  imageUrl: 'https://fixtures.invalid/holiday-print.png',
+  createdAt: '2026-11-05',
+  updatedAt: '2026-11-05T04:00:00Z',
+  assetType: 'image/png',
+  assetSizeBytes: 1200,
 };
 
 export const order: Order = {
@@ -142,6 +154,8 @@ export async function fixtureApi(page: Page, role: 'admin' | 'staff' | 'signed-o
         return respond([{ id: 'balayan', name: 'Balayan' }, { id: 'nasugbu', name: 'Nasugbu' }]);
       case '/inventory':
         return respond(paginated([item]));
+      case '/designs':
+        return respond(paginated(scenario === 'with-rows' ? [design] : []));
       case '/customers':
         return respond(paginated(scenario === 'with-rows' ? [customer] : []));
       case '/users':

@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { welcomeOrigin } from '../playwright.responsive.config';
-import { auditRecord, customer, directoryUser, fixtureApi, insightHistoryRecord, item, order } from './fixtures';
+import { auditRecord, customer, design, directoryUser, fixtureApi, insightHistoryRecord, item, order } from './fixtures';
 
 async function fitsWidth(page: Page) {
   await expect.poll(() => page.evaluate(() =>
@@ -741,6 +741,43 @@ test('user form focuses staff identity and keeps its actions reachable across wi
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await expect(addUser).toBeFocused();
+  }
+});
+
+test('design create and edit forms focus their required name fields and restore focus', async ({ page }) => {
+  await fixtureApi(page, 'admin', 'with-rows');
+
+  for (const width of [320, 768, 1280]) {
+    await page.setViewportSize({ width, height: 850 });
+    await page.goto('/inventory?surface=designs&designView=list');
+    const upload = page.getByRole('button', { name: 'Upload Design' });
+    await upload.click();
+
+    const addDialog = page.getByRole('dialog', { name: 'Upload New Design' });
+    await expect(addDialog.getByRole('textbox', { name: /Design Name/ })).toBeFocused();
+    const addPanel = addDialog.locator('.surface-modal');
+    const addBounds = await addPanel.boundingBox();
+    expect(addBounds).not.toBeNull();
+    expect(addBounds!.x).toBeGreaterThanOrEqual(0);
+    expect(addBounds!.x + addBounds!.width).toBeLessThanOrEqual(width);
+    await addDialog.getByRole('button', { name: 'Upload Design', exact: true }).scrollIntoViewIfNeeded();
+    await fitsViewport(page, addDialog.getByRole('button', { name: 'Upload Design', exact: true }));
+    await fitsWidth(page);
+    await page.keyboard.press('Escape');
+    await expect(addDialog).toBeHidden();
+    await expect(upload).toBeFocused();
+
+    const designRow = page.getByRole('button', { name: design.name, exact: true });
+    await designRow.click();
+    const editDialog = page.getByRole('dialog', { name: 'Edit Design' });
+    await expect(editDialog.getByRole('textbox', { name: /Design Name/ })).toBeFocused();
+    const save = editDialog.getByRole('button', { name: 'Save Changes' });
+    await save.scrollIntoViewIfNeeded();
+    await fitsViewport(page, save);
+    await fitsWidth(page);
+    await page.keyboard.press('Escape');
+    await expect(editDialog).toBeHidden();
+    await expect(designRow).toBeFocused();
   }
 });
 
