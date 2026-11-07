@@ -24,6 +24,7 @@ No backend credentials or database are required.
 | 1 | POS customer details focuses search, fits at 320, 390, 768, and 1280px, has no page overflow, and restores focus to its basket trigger after Escape. |
 | 1 | POS design selection focuses the first available template, fits at 320, 768, and 1280px, avoids overflow, and restores focus to the cart control after Escape. |
 | 1 | Dashboard, Analytics, and Settings card headings follow the shell h1 with h2 sections and a nested h3, at phone and desktop widths. |
+| 1 | Order Detail section headings follow the shell h1 and customer h2 with h3 sections at phone, tablet, and desktop widths. |
 | 1 | Inventory table, image grid, and Design Repository show action labels on narrow screens while keeping controls at least 44px high and preventing overflow. |
 | 1 | Short landscape stock form, numeric input, reachable actions, and focus restoration. |
 | 1 | Sales chart data disclosure at phone width. |
@@ -190,3 +191,4 @@ No backend credentials or database are required.
 - On November 7, 2026, all 67 responsive Chromium checks and `npm run check:full` passed after changing shared card headings to `h2`. The focused scan verified `h1` → `h2` on Dashboard, Analytics, and Settings, plus a nested `h3`, at 320px and 1280px. API data remained synthetic.
 - On November 7, 2026, all 67 responsive Chromium checks and `npm run check:full` passed after showing labels on Inventory and Design Repository actions at phone widths. The existing toolbar checks cover all three surfaces at 320px and 390px with synthetic API data.
 - On November 7, 2026, all 67 responsive Chromium checks and `npm run check:full` passed after explaining that Timeline A is the Sales Performance baseline and Difference/Growth compare Timeline B against it. The route scan verifies that description at phone, tablet, and desktop widths using synthetic data.
+- On November 7, 2026, all 67 responsive Chromium checks and `npm run check:full` passed after correcting Order Detail section heading levels. The route scan verifies the h1 → h2 → h3 hierarchy at phone, tablet, and desktop widths using synthetic data.

@@ -567,7 +567,11 @@ test('admin routes retain page identity and fit at ' + group + ' widths', async 
     { path: '/orders?layout=month&cursor=2026-11-06', title: 'Orders' },
     { path: '/orders?view=retail', title: 'Orders' },
     { path: '/orders?view=archived', title: 'Orders' },
-    { path: '/orders/fixture-order', title: 'Order Production Detail' },
+    {
+      path: '/orders/fixture-order',
+      title: 'Order Production Detail',
+      subsectionTitles: ['Job Specifications', 'Visual Assets', 'Update Work Phase', 'Payment History'],
+    },
     { path: '/inventory', title: 'Inventory' },
     { path: '/inventory?surface=designs', title: 'Inventory' },
     { path: '/pos', title: 'Point of Sale' },
@@ -599,6 +603,11 @@ test('admin routes retain page identity and fit at ' + group + ' widths', async 
       await expect(page.getByRole('heading', { level: 1, name: route.title, exact: true })).toBeVisible();
       if ('sectionTitle' in route) {
         await expect(page.getByRole('heading', { level: 2, name: route.sectionTitle, exact: true })).toBeVisible();
+      }
+      if (route.subsectionTitles) {
+        for (const subsection of route.subsectionTitles) {
+          await expect(page.getByRole('heading', { level: 3, name: subsection, exact: true })).toBeVisible();
+        }
       }
       if (route.sectionDescription) {
         await expect(page.getByText(route.sectionDescription, { exact: true })).toBeVisible();

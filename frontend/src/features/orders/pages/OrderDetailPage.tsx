@@ -247,9 +247,9 @@ export default function OrderDetailPage() {
 
         {order.notes && (
           <section className="space-y-2">
-            <h4 className="label-caps text-ink-gray-6">
+            <h3 className="label-caps text-ink-gray-6">
               Production Notes
-            </h4>
+            </h3>
             <div className="rounded-[var(--radius-card)] border p-3 text-xs italic text-ink-gray-8">
               &ldquo;{order.notes}&rdquo;
             </div>

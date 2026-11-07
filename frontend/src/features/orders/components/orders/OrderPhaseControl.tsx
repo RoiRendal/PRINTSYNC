@@ -51,7 +51,7 @@ export function OrderPhaseControl({ order, onAdvancePhase }: OrderPhaseControlPr
 
   return (
     <Card variant="raised" padding="md">
-      <h4 className="mb-3 label-caps text-ink-gray-6">{heading}</h4>
+      <h3 className="mb-3 label-caps text-ink-gray-6">{heading}</h3>
       <div className="flex items-center gap-3">
         {onAdvancePhase && (
           <Button

@@ -152,9 +152,9 @@ export function OrderPaymentPanel({ order, onRefreshOrder }: OrderPaymentPanelPr
 
   return (
     <Card variant="raised" padding="md" className="space-y-4">
-      <h4 className="label-caps text-ink-gray-6">
+      <h3 className="label-caps text-ink-gray-6">
         Payment History
-      </h4>
+      </h3>
       {paymentError && <InlineAlert message={paymentError} className="text-2xs" />}
       {paymentsLoading ? (
         <PaymentHistorySkeleton />
