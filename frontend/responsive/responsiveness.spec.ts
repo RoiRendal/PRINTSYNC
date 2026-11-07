@@ -707,6 +707,96 @@ for (const width of [320, 390]) {
   });
 }
 
+for (const width of [320, 390]) {
+  test('Customer and Inventory controls stay touch-sized at ' + width + 'px', async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await fixtureApi(page, 'admin', 'with-rows');
+
+    await page.goto('/customers');
+    const customerToolbarTargets = [
+      page.getByPlaceholder('Search...'),
+      page.getByRole('button', { name: 'Refresh' }),
+      page.getByRole('button', { name: 'Delete selected customers' }),
+      page.getByRole('button', { name: 'Add Customer' }),
+    ];
+    for (const target of customerToolbarTargets) {
+      await expect(target).toBeVisible();
+      const box = await target.boundingBox();
+      expect(box).not.toBeNull();
+      expect(await target.evaluate(element => (element as HTMLElement).offsetHeight)).toBeGreaterThanOrEqual(44);
+    }
+    await page.getByRole('button', { name: 'Add Customer' }).click();
+    const customerDialog = page.getByRole('dialog', { name: 'Add Customer' });
+    const customerFormTargets = [
+      customerDialog.getByRole('textbox', { name: 'Full name' }),
+      customerDialog.getByRole('textbox', { name: 'Phone number' }),
+      customerDialog.getByRole('textbox', { name: 'Email address' }),
+      customerDialog.getByRole('textbox', { name: 'Notes' }),
+      customerDialog.getByRole('button', { name: 'Cancel' }),
+      customerDialog.getByRole('button', { name: 'Add Customer' }),
+    ];
+    for (const target of customerFormTargets) {
+      const box = await target.boundingBox();
+      expect(box).not.toBeNull();
+      expect(await target.evaluate(element => (element as HTMLElement).offsetHeight)).toBeGreaterThanOrEqual(44);
+    }
+    await fitsWidth(page);
+
+    await page.goto('/inventory');
+    const inventorySurface = page.getByRole('radiogroup', { name: 'Inventory view' });
+    const inventoryToolbarTargets = [
+      ...await inventorySurface.getByRole('radio').all(),
+      page.getByRole('button', { name: 'Stock view' }),
+      page.getByRole('combobox', { name: 'Filter by stock level' }),
+      page.getByPlaceholder('Search...'),
+      page.getByRole('button', { name: 'Refresh' }),
+      page.getByRole('button', { name: 'Delete selected stock items' }),
+      page.getByRole('button', { name: 'Add Stock' }),
+    ];
+    for (const target of inventoryToolbarTargets) {
+      await expect(target).toBeVisible();
+      const box = await target.boundingBox();
+      expect(box).not.toBeNull();
+      expect(await target.evaluate(element => (element as HTMLElement).offsetHeight)).toBeGreaterThanOrEqual(44);
+    }
+    await fitsWidth(page);
+
+    await page.getByRole('button', { name: 'Stock view' }).click();
+    await page.getByRole('menuitemradio', { name: 'Image View' }).click();
+    await expect(page.getByRole('button', { name: 'Stock view' })).toBeVisible();
+    for (const target of [
+      page.getByRole('button', { name: 'Stock view' }),
+      page.getByRole('combobox', { name: 'Filter by stock level' }),
+      page.getByPlaceholder('Search...'),
+      page.getByRole('button', { name: 'Refresh' }),
+      page.getByRole('button', { name: 'Delete selected stock items' }),
+      page.getByRole('button', { name: 'Add Stock' }),
+    ]) {
+      const box = await target.boundingBox();
+      expect(box).not.toBeNull();
+      expect(await target.evaluate(element => (element as HTMLElement).offsetHeight)).toBeGreaterThanOrEqual(44);
+    }
+    await fitsWidth(page);
+
+    await page.goto('/inventory?surface=designs');
+    const designToolbarTargets = [
+      ...await page.getByRole('radiogroup', { name: 'Inventory view' }).getByRole('radio').all(),
+      page.getByRole('button', { name: 'Design view' }),
+      page.getByPlaceholder('Search...'),
+      page.getByRole('button', { name: 'Refresh' }),
+      page.getByRole('button', { name: 'Delete selected designs' }),
+      page.getByRole('button', { name: 'Upload Design' }),
+    ];
+    for (const target of designToolbarTargets) {
+      await expect(target).toBeVisible();
+      const box = await target.boundingBox();
+      expect(box).not.toBeNull();
+      expect(await target.evaluate(element => (element as HTMLElement).offsetHeight)).toBeGreaterThanOrEqual(44);
+    }
+    await fitsWidth(page);
+  });
+}
+
 for (const width of [390, 1280]) {
   test('generated insight detail dialog respects its responsive maximum at ' + width + 'px', async ({ page }) => {
     await page.setViewportSize({ width, height: 860 });

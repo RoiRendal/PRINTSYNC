@@ -7,7 +7,7 @@ Run the suite from the repository root with `npm --prefix frontend run test:resp
 For a local WebKit run, install `webkit` the same way and append `-- --browser=webkit`.
 CI runs the Chromium suite in the frontend job.
 
-The 49 checks use two loopback servers for the production build and the static
+The 51 checks use two loopback servers for the production build and the static
 welcome page. The browser supplies synthetic admin, staff, and signed-out
 sessions, intercepts API requests, and blocks traffic outside the test origins.
 No backend credentials or database are required.
@@ -43,6 +43,7 @@ No backend credentials or database are required.
 | 1 | POS keeps an unresolved checkout retryable with the same idempotency key and item payload. |
 | 1 | POS identifies the short-stock line and refreshes the catalogue after an insufficient-stock refusal. |
 | 2 | Orders list toolbar controls stay visible, at least 44px tall, and within the viewport at 320px and 390px. |
+| 2 | Customers toolbar and form, Inventory table/gallery toolbars, and the Design Repository toolbar meet 44px minimum phone target heights at 320px and 390px. |
 
 ## Repository and integration checks
 
@@ -107,6 +108,13 @@ No backend credentials or database are required.
 - On November 7, 2026, `npm run check:full` passed after the Orders touch-target
   update, including schema and static gates plus frontend and backend production
   builds. `impeccable detect --json` returned no findings for the changed UI.
+- On November 7, 2026, the Customer and Inventory touch-target checks passed at
+  320px and 390px, including the Customer create dialog, stock table/gallery,
+  and Design Repository. Each interaction used synthetic API fixtures.
+- On November 7, 2026, all 51 Chromium responsive checks passed after the
+  Customer and Inventory touch-target updates. `npm run check:full` passed,
+  including frontend and backend production builds, and Impeccable detection
+  returned no findings for the changed UI targets.
 
 - On November 7, 2026, all 19 Chromium responsive checks passed after adding
   synthetic branch-context routing coverage. `npm run check:full` also passed;

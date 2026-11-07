@@ -239,7 +239,7 @@ export default function CustomersPage() {
       <Card padding="none" className="overflow-hidden">
             <CardHeader className="mb-0 flex-col gap-3 border-b p-4 md:flex-row md:items-center md:justify-end">
               <div className={TOOLBAR_ROW_CLASS}>
-                <SearchInput className={TOOLBAR_SEARCH_WIDTH_CLASS} value={search} onChange={(e) => setSearch(e.target.value)} />
+                <SearchInput className={`${TOOLBAR_SEARCH_WIDTH_CLASS} max-sm:h-11`} value={search} onChange={(e) => setSearch(e.target.value)} />
                 {/*
                   Re-reads the list. To the LEFT of delete — the rule for every
                   table that has one — so the toolbar reads search, refresh,
@@ -253,7 +253,7 @@ export default function CustomersPage() {
                   aria-label="Refresh"
                   title="Refresh"
                   disabled={isLoading}
-                  className="shrink-0"
+                  className="shrink-0 max-sm:h-11 max-sm:w-11"
                 >
                   <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                 </Button>
@@ -270,7 +270,7 @@ export default function CustomersPage() {
                   onClick={openDeleteSelected}
                   aria-label={selection.count > 0 ? `Delete ${selection.count} selected customer${selection.count === 1 ? '' : 's'}` : 'Delete selected customers'}
                   title={selection.count === 0 ? 'Tick the rows you want to delete first.' : `Delete ${selection.count} customer${selection.count === 1 ? '' : 's'}`}
-                  className="shrink-0"
+                  className="shrink-0 max-sm:h-11 max-sm:w-11"
                 >
                   <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                 </Button>
@@ -287,7 +287,7 @@ export default function CustomersPage() {
                   onClick={openCreate}
                   aria-label="Add Customer"
                   title="Add Customer"
-                  className="shrink-0"
+                  className="shrink-0 max-sm:h-11 max-sm:w-11"
                 >
                   <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 </Button>
@@ -395,14 +395,14 @@ export default function CustomersPage() {
         <form onSubmit={submitForm} className="space-y-4">
           {actionError && <InlineAlert message={actionError} onDismiss={() => setActionError(null)} />}
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <label className="block space-y-1.5"><Label as="span" required>Full name</Label><Input required value={form.name} onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))} placeholder="Full name" /></label>
-            <label className="block space-y-1.5"><Label as="span">Phone number</Label><Input type="tel" inputMode="numeric" maxLength={11} pattern="[0-9]{0,11}" value={form.phone} onChange={(e) => setForm((prev) => ({ ...prev, phone: e.target.value.replace(/\D/g, '').slice(0, 11) }))} placeholder="11-digit phone number" /></label>
-            <label className="block space-y-1.5"><Label as="span">Email address</Label><Input type="email" value={form.email} onChange={(e) => setForm((prev) => ({ ...prev, email: e.target.value }))} placeholder="Email address" /></label>
-            <label className="block space-y-1.5"><Label as="span">Notes</Label><Input value={form.notes} onChange={(e) => setForm((prev) => ({ ...prev, notes: e.target.value }))} placeholder="Notes" /></label>
+            <label className="block space-y-1.5"><Label as="span" required>Full name</Label><Input className="max-sm:h-11" required value={form.name} onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))} placeholder="Full name" /></label>
+            <label className="block space-y-1.5"><Label as="span">Phone number</Label><Input className="max-sm:h-11" type="tel" inputMode="numeric" maxLength={11} pattern="[0-9]{0,11}" value={form.phone} onChange={(e) => setForm((prev) => ({ ...prev, phone: e.target.value.replace(/\D/g, '').slice(0, 11) }))} placeholder="11-digit phone number" /></label>
+            <label className="block space-y-1.5"><Label as="span">Email address</Label><Input className="max-sm:h-11" type="email" value={form.email} onChange={(e) => setForm((prev) => ({ ...prev, email: e.target.value }))} placeholder="Email address" /></label>
+            <label className="block space-y-1.5"><Label as="span">Notes</Label><Input className="max-sm:h-11" value={form.notes} onChange={(e) => setForm((prev) => ({ ...prev, notes: e.target.value }))} placeholder="Notes" /></label>
           </div>
           <div className="flex justify-end gap-2 border-t pt-4">
-            <Button type="button" variant="secondary" onClick={closeModal} disabled={isSaving}>Cancel</Button>
-            <Button type="submit" variant="primary" isLoading={isSaving}>{editingId ? 'Save Changes' : 'Add Customer'}</Button>
+            <Button className="max-sm:h-11" type="button" variant="secondary" onClick={closeModal} disabled={isSaving}>Cancel</Button>
+            <Button className="max-sm:h-11" type="submit" variant="primary" isLoading={isSaving}>{editingId ? 'Save Changes' : 'Add Customer'}</Button>
           </div>
         </form>
       </Modal>

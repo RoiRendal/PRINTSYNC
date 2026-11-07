@@ -126,7 +126,7 @@ export function InventoryTable({
             Below `sm` this row is a column, so the picker takes its own line
             instead of squeezing the search box.
           */}
-          <ViewSelect value={view} onChange={onViewChange} ariaLabel="Stock view" />
+          <ViewSelect value={view} onChange={onViewChange} ariaLabel="Stock view" className="max-sm:min-h-11 max-sm:h-11" />
           {/*
             The low-stock filter sits beside the view picker, at the leading
             edge and just left of the search box — the Audit Log's dropdown
@@ -136,7 +136,7 @@ export function InventoryTable({
           */}
           <Select
             aria-label="Filter by stock level"
-            className="w-full sm:w-40"
+            className="w-full sm:w-40 max-sm:h-11"
             value={lowStockOnly ? 'low' : 'all'}
             onChange={(e) => onLowStockOnlyChange(e.target.value === 'low')}
           >
@@ -145,7 +145,7 @@ export function InventoryTable({
             ))}
           </Select>
           <SearchInput
-            className={TOOLBAR_SEARCH_WIDTH_CLASS}
+            className={`${TOOLBAR_SEARCH_WIDTH_CLASS} max-sm:h-11`}
             value={searchTerm}
             onChange={(e) => onSearchTermChange(e.target.value)}
           />
@@ -161,7 +161,7 @@ export function InventoryTable({
             aria-label="Refresh"
             title="Refresh"
             disabled={isRefreshing}
-            className="shrink-0"
+            className="shrink-0 max-sm:h-11 max-sm:w-11"
           >
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
           </Button>
@@ -179,7 +179,7 @@ export function InventoryTable({
             onClick={onDeleteSelected}
             aria-label={selection.count > 0 ? `Delete ${selection.count} selected stock item${selection.count === 1 ? '' : 's'}` : 'Delete selected stock items'}
             title={selection.count === 0 ? 'Tick the rows you want to delete first.' : `Delete ${selection.count} stock item${selection.count === 1 ? '' : 's'}`}
-            className="shrink-0"
+            className="shrink-0 max-sm:h-11 max-sm:w-11"
           >
             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
           </Button>}
@@ -199,7 +199,7 @@ export function InventoryTable({
             aria-label="Add Stock"
             title="Add Stock"
             id="add-stock-btn"
-            className="shrink-0"
+            className="shrink-0 max-sm:h-11 max-sm:w-11"
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
           </Button>}

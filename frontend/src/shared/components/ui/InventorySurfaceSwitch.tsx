@@ -45,7 +45,7 @@ export function InventorySurfaceSwitch({
       // is what clears the param — passing '' would store `?surface=`.
       onChange={onChange}
       fill
-      className="w-full"
+      className="w-full [&_[role=radio]]:max-sm:min-h-11"
       options={[
         { value: 'inventory', label: 'Stocks' },
         { value: 'designs', label: 'Designs' },

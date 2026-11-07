@@ -471,8 +471,8 @@ export function DesignRepository({
               both surfaces put it in, so switching between Stocks and Designs
               does not move the control. Then search, refresh, delete, add.
             */}
-            <ViewSelect value={designView} onChange={setDesignViewParam} ariaLabel="Design view" />
-            <SearchInput className={TOOLBAR_SEARCH_WIDTH_CLASS} value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+            <ViewSelect value={designView} onChange={setDesignViewParam} ariaLabel="Design view" className="max-sm:min-h-11 max-sm:h-11" />
+            <SearchInput className={`${TOOLBAR_SEARCH_WIDTH_CLASS} max-sm:h-11`} value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
             <Button
               type="button"
               variant="secondary"
@@ -480,7 +480,7 @@ export function DesignRepository({
               onClick={() => refresh()}
               aria-label="Refresh"
               title="Refresh"
-              className="shrink-0"
+              className="shrink-0 max-sm:h-11 max-sm:w-11"
             >
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
@@ -499,7 +499,7 @@ export function DesignRepository({
               onClick={openDeleteSelected}
               aria-label={selection.count > 0 ? `Delete ${selection.count} selected design${selection.count === 1 ? '' : 's'}` : 'Delete selected designs'}
               title={selection.count === 0 ? 'Tick the rows you want to delete first.' : `Delete ${selection.count} design${selection.count === 1 ? '' : 's'}`}
-              className="shrink-0"
+              className="shrink-0 max-sm:h-11 max-sm:w-11"
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
@@ -516,7 +516,7 @@ export function DesignRepository({
               onClick={openAddModal}
               aria-label="Upload Design"
               title="Upload Design"
-              className="shrink-0"
+              className="shrink-0 max-sm:h-11 max-sm:w-11"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
