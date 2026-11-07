@@ -1271,6 +1271,27 @@ test('Users image cards open for keyboard users and restore focus after Escape',
   await expect(editButton).toBeFocused();
 });
 
+test('Design image cards open for keyboard users and restore focus after Escape', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fixtureApi(page, 'admin', 'with-rows');
+  await page.goto('/inventory?surface=designs');
+
+  const editButton = page.getByRole('button', { name: `Edit design ${design.name}` });
+  await expect(editButton).toBeVisible();
+  await fitsWidth(page);
+  await editButton.focus();
+  await expect(editButton).toBeFocused();
+  expect(await editButton.evaluate((element) => getComputedStyle(element).boxShadow)).not.toBe('none');
+  await page.keyboard.press('Enter');
+
+  const dialog = page.getByRole('dialog', { name: 'Edit Design' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('textbox', { name: /Design Name/ })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(editButton).toBeFocused();
+});
+
 test('customer save failure is announced and preserves the entered form values', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await fixtureApi(page, 'admin');

@@ -1,5 +1,5 @@
 import { forwardRef } from 'react';
-import type { HTMLAttributes, ReactNode } from 'react';
+import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from 'react';
 import { cn } from '../../lib/cn';
 import { SurfaceCard } from './Card';
 
@@ -26,6 +26,23 @@ export const ImageGrid = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElemen
 );
 
 ImageGrid.displayName = 'ImageGrid';
+
+/** A keyboard-accessible action for the text body of an image card. */
+export const ImageGridCardAction = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement>>(
+  ({ className, type = 'button', ...props }, ref) => (
+    <button
+      ref={ref}
+      type={type}
+      className={cn(
+        'block w-full cursor-pointer appearance-none rounded-[var(--radius-button)] bg-transparent p-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-outline-gray-5)] focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-zinc-950',
+        className,
+      )}
+      {...props}
+    />
+  ),
+);
+
+ImageGridCardAction.displayName = 'ImageGridCardAction';
 
 export interface ImageGridCardProps extends HTMLAttributes<HTMLDivElement> {
   /** The photo. Empty, null and undefined all fall through to `fallbackLabel`. */

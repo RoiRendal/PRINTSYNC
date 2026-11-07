@@ -14,7 +14,7 @@ import { TableSkeleton } from '../../../shared/components/feedback/TableSkeleton
 import { usePersistentView } from '../../../shared/hooks/usePersistentView';
 import { useRefocusOnChange } from '../../../shared/hooks/useRefocusOnChange';
 import { useRowSelection } from '../../../shared/hooks/useRowSelection';
-import { Button, Card, CardContent, CardHeader, Checkbox, DeleteConfirmModal, ImageGrid, ImageGridCard, Input, InventorySurfaceSwitch, Label, Modal, Pagination, SearchInput, Skeleton, StatusLabel, SurfaceCard, ViewSelect, Select } from '../../../shared/components/ui';
+import { Button, Card, CardContent, CardHeader, Checkbox, DeleteConfirmModal, ImageGrid, ImageGridCard, ImageGridCardAction, Input, InventorySurfaceSwitch, Label, Modal, Pagination, SearchInput, Skeleton, StatusLabel, SurfaceCard, ViewSelect, Select } from '../../../shared/components/ui';
 import type { InventorySurface, ViewShape } from '../../../shared/components/ui';
 import { DesignTable } from './DesignTable';
 import { MONTH_NAMES, monthFromSelectValue, monthLabel } from '../../../shared/lib/months';
@@ -575,15 +575,13 @@ export function DesignRepository({
                     </span>
                   }
                 >
-                  <div
-                    className="cursor-pointer"
+                  <ImageGridCardAction
                     onClick={() => openEditModal(design)}
+                    aria-label={`Edit design ${design.name}`}
                     title={`${design.name} — click to edit`}
                   >
-                    <div className="min-w-0">
-                      <h3 className="truncate text-sm font-semibold text-ink-gray-8">{design.name}</h3>
-                      <p className="mt-1 text-2xs text-ink-gray-6">Added {design.createdAt}</p>
-                    </div>
+                    <span className="block min-w-0 truncate text-sm font-semibold text-ink-gray-8">{design.name}</span>
+                    <span className="mt-1 block text-2xs text-ink-gray-6">Added {design.createdAt}</span>
                     {/*
                       Category first, then the owner's month — the same order the
                       table's columns use, and the order the two were asked for.
@@ -592,13 +590,13 @@ export function DesignRepository({
                       artwork a blank tag reads as clutter, and the card has no
                       spare width for a label that says nothing.
                     */}
-                    <div className="mt-2 flex flex-wrap gap-1">
+                    <span className="mt-2 flex flex-wrap gap-1">
                       <StatusLabel tone="gray" className="text-2xs">{design.category}</StatusLabel>
                       {design.month !== null && (
                         <StatusLabel tone="gray" className="text-2xs">{monthLabel(design.month)}</StatusLabel>
                       )}
-                    </div>
-                  </div>
+                    </span>
+                  </ImageGridCardAction>
                 </ImageGridCard>
               ))}
             </ImageGrid>

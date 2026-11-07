@@ -15,7 +15,7 @@ export { DeleteConfirmModal } from './DeleteConfirmModal';
 export type { DeleteConfirmModalProps } from './DeleteConfirmModal';
 export { DropdownMenu } from './DropdownMenu';
 export type { DropdownMenuProps, DropdownOption } from './DropdownMenu';
-export { ImageGrid, ImageGridCard } from './ImageGrid';
+export { ImageGrid, ImageGridCard, ImageGridCardAction } from './ImageGrid';
 export type { ImageGridCardProps } from './ImageGrid';
 export { Input, Select, Textarea } from './Input';
 export type { InputProps, SelectProps, TextareaProps } from './Input';
