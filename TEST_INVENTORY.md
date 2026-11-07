@@ -7,7 +7,7 @@ Run the suite from the repository root with `npm --prefix frontend run test:resp
 For a local WebKit run, install `webkit` the same way and append `-- --browser=webkit`.
 CI runs the Chromium suite in the frontend job.
 
-The 55 checks use two loopback servers for the production build and the static
+The 56 checks use two loopback servers for the production build and the static
 welcome page. The browser supplies synthetic admin, staff, and signed-out
 sessions, intercepts API requests, and blocks traffic outside the test origins.
 No backend credentials or database are required.
@@ -47,6 +47,7 @@ No backend credentials or database are required.
 | 1 | Settings explains the effect of VAT and currency defaults and fits at 320px, 390px, and 1280px. |
 | 1 | Users create form focuses the required identity field, contains its dialog, exposes the role access summary, keeps submission reachable, and restores trigger focus at 320px, 768px, and 1280px. |
 | 1 | Design create/edit dialogs focus Design Name, fit and keep actions reachable, and restore trigger focus at 320px, 768px, and 1280px. |
+| 1 | Order phase confirmation shows the correct adjacent lifecycle phases, focuses Cancel, and restores focus to the direction control on Escape at 320px and 1280px. |
 
 ## Repository and integration checks
 
@@ -165,3 +166,5 @@ No backend credentials or database are required.
   avoid modifying its served artifacts during browser execution.
 - Physical iPhone Safari and Android Chrome checks remain open, including the
   software keyboard and device rotation.
+
+- On November 7, 2026, all 56 Chromium responsive checks passed after correcting order phase progression to use the shared lifecycle and adding work-phase confirmation focus coverage. `npm run check:full` passed; Impeccable returned no findings for the changed phase components. The browser suite used synthetic API responses and made no real writes.

@@ -176,6 +176,8 @@ export async function fixtureApi(page: Page, role: 'admin' | 'staff' | 'signed-o
         });
       case '/orders/' + order.id:
         return respond(currentOrder);
+      case '/order-payments/' + order.id:
+        return respond([]);
       case '/orders/calendar':
         return respond({ events: [currentOrder], undated: { count: 0, events: [] }, anchor: 'due' });
       case '/audit-logs':
