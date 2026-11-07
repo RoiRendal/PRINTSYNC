@@ -284,6 +284,44 @@ test('minimized navigation exposes link labels on keyboard focus', async ({ page
   await expect(page).toHaveURL(/\/settings$/);
 });
 
+test('admin routes retain their page identity and fit across phone, tablet, and desktop widths', async ({ page }) => {
+  const routes = [
+    { path: '/dashboard', title: 'Dashboard' },
+    { path: '/orders', title: 'Orders' },
+    { path: '/orders?layout=month&cursor=2026-11-06', title: 'Orders' },
+    { path: '/orders?view=retail', title: 'Orders' },
+    { path: '/orders?view=archived', title: 'Orders' },
+    { path: '/orders/fixture-order', title: 'Order Production Detail' },
+    { path: '/inventory', title: 'Inventory' },
+    { path: '/inventory?surface=designs', title: 'Inventory' },
+    { path: '/pos', title: 'Point of Sale' },
+    { path: '/analytics', title: 'Analytics' },
+    { path: '/analytics/sales', title: 'Sales Performance' },
+    { path: '/analytics/products', title: 'Product Trends' },
+    { path: '/analytics/forecast', title: 'Forecast' },
+    { path: '/analytics/sales/history', title: 'Sales Performance History' },
+    { path: '/analytics/products/history', title: 'Product Trends History' },
+    { path: '/analytics/forecast/history', title: 'Forecast History' },
+    { path: '/customers', title: 'Customers' },
+    { path: '/users', title: 'Users' },
+    { path: '/audit', title: 'Audit Log' },
+    { path: '/settings', title: 'Settings' },
+  ];
+  const runtimeErrors: string[] = [];
+  page.on('pageerror', (error) => runtimeErrors.push(error.message));
+  await fixtureApi(page, 'admin', 'with-rows');
+
+  for (const width of [320, 768, 1280]) {
+    await page.setViewportSize({ width, height: 860 });
+    for (const route of routes) {
+      await page.goto(route.path);
+      await expect(page.getByRole('heading', { level: 1, name: route.title, exact: true })).toBeVisible();
+      await fitsWidth(page);
+    }
+  }
+  expect(runtimeErrors).toEqual([]);
+});
+
 test.describe('branch context routing', () => {
   test('shows last-loaded warnings after list refresh failures across modules', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 850 });

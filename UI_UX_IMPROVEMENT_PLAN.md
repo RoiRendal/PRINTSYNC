@@ -29,6 +29,7 @@
 | Resolved P2 | Audit Log action and record filters had no accessible names and sat in a separate, non-wrapping toolbar group. | Audit Log toolbar | Give both filters descriptive accessible names and put search, refresh, and filters in one wrapping toolbar; verify at phone, tablet, and desktop widths. |
 | Resolved P2 | Keyboard focus entered the optional image upload before the required material name in the Add Stock dialog. | Inventory create/edit form | Move initial dialog focus to the required Material Name field and verify dismissal restores focus to the trigger. |
 | Resolved P2 | Generated Insight detail modal passed a raw pixel value as a CSS class, so its intended 640px maximum was not applied. | Analytics Insight History detail dialog | Use the valid arbitrary max-width utility and verify rendered phone and desktop dimensions. |
+| Resolved P2 | Responsive browser coverage did not confirm page identity, page overflow, or runtime exceptions across all admin routes. | Dashboard, Orders variants/detail, Inventory/Designs, POS, Analytics and histories, Customers, Users, Audit Log, Settings | Add a synthetic route scan at phone, tablet, and desktop widths; keep separate focused checks for individual interactions and layout modes. |
 | P1 | Page hierarchy and control placement differ across modules; Inventory has several competing surface/view/filter/action controls. | Dashboard, Orders, Inventory, Analytics, Customers, Users, Audit, Settings | Inspect page headers and action rows, then standardize the location and spacing of context, filters, primary actions, and content without weakening task-specific workflows. |
 | Resolved P2 | Minimized desktop navigation relied on native hover titles, which did not reliably expose labels to keyboard users. | App shell/sidebar | Use the shared portal tooltip for both hover and keyboard focus; keep accessible link names and the labeled mobile drawer. |
 | P2 | Analytics measures and consequential settings choices have limited contextual help. | Analytics, POS, Settings | Add short explanations where they reduce uncertainty, after inspecting current labels and workflows. |
@@ -105,6 +106,8 @@ Avoid merely shrinking desktop layouts. Keep long identifiers, names, labels, an
 
 **Insight detail dialog progress (November 7, 2026):** Corrected the malformed `maxWidth="640px"` class to `max-w-[640px]`. Focused synthetic browser checks verify the dialog is responsive at 390px and capped near 640px on desktop. All 34 responsive checks, `npm run check:full`, and Impeccable detection pass.
 
+**Admin route scan progress (November 7, 2026):** Added synthetic Chromium coverage for 20 administrative routes and view variants at 320px, 768px, and 1280px. Each route must expose its expected page title, avoid page-level horizontal overflow, and produce no uncaught page errors. All 35 responsive checks pass. Login/welcome, staff workflows, and specific modal interactions remain covered by separate focused checks.
+
 ### Phase 3 — Forms, tables, dialogs, and feedback
 
 - [ ] Inspect representative create/edit forms, data tables, confirmations, menus, and responsive dialogs across modules.
@@ -121,6 +124,7 @@ Avoid merely shrinking desktop layouts. Keep long identifiers, names, labels, an
 ### Phase 4 — Responsive and accessibility validation
 
 - [ ] Review all routed surfaces at phone, tablet, compact desktop, and standard desktop widths using synthetic data where possible.
+- [x] Scan all main admin routes and their primary view variants for correct page identity, page-level overflow, and runtime exceptions at 320px, 768px, and 1280px.
 - [ ] Check page-level horizontal overflow, text wrapping, touch targets, focus order, and keyboard operation.
 - [ ] Extend the existing responsive suite for material gaps and run the relevant checks.
 - [x] Add Audit Log responsive checks at 320, 390, 768, 1023, 1024, and 1280px for filter access, filtering behavior, and horizontal overflow.
