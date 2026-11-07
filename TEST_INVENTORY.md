@@ -7,7 +7,7 @@ Run the suite from the repository root with `npm --prefix frontend run test:resp
 For a local WebKit run, install `webkit` the same way and append `-- --browser=webkit`.
 CI runs the Chromium suite in the frontend job.
 
-The 71 checks use two loopback servers for the production build and the static
+The 72 checks use two loopback servers for the production build and the static
 welcome page. The browser supplies synthetic admin, staff, and signed-out
 sessions, intercepts API requests, and blocks traffic outside the test origins.
 No backend credentials or database are required.
@@ -63,6 +63,7 @@ No backend credentials or database are required.
 | 1 | POS item details focuses the safe quantity value, shows keyboard focus on the next stepper action, fits at phone width, and restores focus to its cart-line trigger after Escape. |
 | 1 | Users image view exposes each profile edit action as a keyboard button with a visible focus ring, opens the edit dialog on Enter, and restores focus after Escape at phone width. |
 | 1 | Design image view exposes each edit action as a keyboard button with a visible focus ring, opens the edit dialog on Enter, and restores focus after Escape at phone width. |
+| 1 | Shared DateField provides 44px phone controls, stays inside 320px and 390px viewports, moves focus into month/year grids, and returns focus to its input on Escape. |
 
 ## Repository and integration checks
 
@@ -203,5 +204,7 @@ No backend credentials or database are required.
 - On November 7, 2026, the focused Users image-view keyboard check passed for a visible focus ring, Enter activation, initial edit-field focus, and Escape focus return at 390px. User data remained synthetic.
 - On November 7, 2026, all 70 responsive Chromium checks and `npm run check:full` passed after exposing Users image-view profile editing to keyboard users. The check covers visible focus, Enter activation, initial edit-field focus, Escape focus return, and phone-width fit with synthetic user data; Impeccable reported no findings for the changed targets.
 - On November 7, 2026, focused Users and Design image-view keyboard checks passed for visible focus, Enter activation, initial edit-field focus, and Escape focus return at 390px. The records and artwork responses remained synthetic.
+- On November 7, 2026, the focused shared DateField check passed at 320px and 390px for 44px controls, popup bounds, month/year focus handoff, and Escape focus return without closing Order Details. POS responses remained synthetic.
+- On November 7, 2026, all 72 responsive Chromium checks and `npm run check:full` passed after improving shared DateField phone targets and month/year keyboard focus. Impeccable reported no findings for the changed targets; the browser suite used synthetic data.
 - On November 7, 2026, all 71 responsive Chromium checks and `npm run check:full` passed after sharing the keyboard-accessible edit action across Users and Design Image Views. Impeccable reported no findings for the changed targets; the responsive checks used synthetic data.
 - On November 7, 2026, the calendar touch-rescheduling check verified initial keyboard focus on the first job in the populated day dialog before using its move action. The order update remained synthetic.

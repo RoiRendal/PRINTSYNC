@@ -48,6 +48,7 @@
 | Resolved P2 | POS item details opened on the close icon, and the first quantity stepper action was Decrease, which removes a one-item cart line. The quantity value also lacked a visible keyboard focus ring. | Shared Stepper in POS item details | Focus the neutral quantity value on open, add the shared focus-ring treatment, and verify Escape returns to the cart line trigger. |
 | Resolved P2 | The Users Image View opened edit forms through a pointer-only profile-details container, leaving keyboard users unable to edit a card. | Users Image View | Make the existing edit action a native button with visible focus and verify Enter activation and Escape focus return. |
 | Resolved P2 | Design Repository Image View opened edit forms through a pointer-only details container, leaving keyboard users unable to edit a design. | Design Repository Image View | Reuse a shared image-card action button and verify focus, Enter activation, and Escape focus return. |
+| Resolved P2 | The shared DateField's day, month/year, and navigation targets rendered below the 44px phone touch standard, and switching its month/year view could drop keyboard focus so Escape closed the enclosing order dialog. | Shared DateField used by POS, Orders filters, and calendar rescheduling | Enlarge phone controls while keeping the popup inside the viewport; move focus to the selected month/year and return to the input on Escape. |
 | Resolved P2 | Sales comparison showed Difference and Growth but did not say which timeline was the baseline or how to read the change. | Analytics Sales Performance | Explain that Timeline A is the baseline and the two change measures compare Timeline B against it. |
 | Resolved P2 | Responsive browser coverage did not confirm page identity, page overflow, or runtime exceptions across all admin routes. | Dashboard, Orders variants/detail, Inventory/Designs, POS, Analytics and histories, Customers, Users, Audit Log, Settings | Add a synthetic route scan at phone, tablet, and desktop widths; keep separate focused checks for individual interactions and layout modes. |
 | Resolved P2 | Dashboard refresh was represented only by an icon beside date/update context, making its routine action visually easy to miss. | Dashboard context line | Show a compact icon and visible “Refresh” label while retaining the accessible name and existing refresh behavior. |
@@ -145,6 +146,8 @@ Avoid merely shrinking desktop layouts. Keep long identifiers, names, labels, an
 
 **Gallery edit keyboard access (November 7, 2026):** Users and Design Image Views now use the same shared image-card action button, with a visible keyboard focus ring and existing edit dialogs. Synthetic browser checks verify phone-width fit, Enter activation, initial form focus, and Escape focus return for both galleries. All 71 responsive Chromium checks and `npm run check:full` pass; Impeccable reports no findings for the changed targets.
 
+**Shared DateField phone access (November 7, 2026):** Phone layouts now give the date input, day cells, month/year tiles, month navigation, and Today action 44px targets. The wider phone popup fits 320px and 390px viewports; selecting month/year views moves focus onto the selected tile, and Escape closes only the picker and returns focus to the date field. All 72 responsive Chromium checks and `npm run check:full` pass; Impeccable reports no findings for the changed targets.
+
 **Inventory and Design touch action labels (November 7, 2026):** Refresh, Delete, Add Stock, and Upload Design now show text beside their icons at phone widths, while the compact desktop icon treatment and accessible names remain. Synthetic checks cover stock table, stock image grid, and Design Repository toolbars at 320px and 390px, including 44px targets and page overflow. All 67 responsive Chromium checks and `npm run check:full` pass; Impeccable reports no findings in the changed UI targets.
 
 **Navigation progress (November 7, 2026):** Minimized links now use the shared portal tooltip on hover and keyboard focus. The browser test verifies both triggers and Enter navigation. Mobile continues to use the labeled drawer rather than the minimized rail. The full 22-check suite, npm run check:full, and Impeccable detector all passed after that change.
@@ -236,6 +239,7 @@ Avoid merely shrinking desktop layouts. Keep long identifiers, names, labels, an
 - [x] Focus the neutral quantity control in POS item details and preserve a visible keyboard focus ring.
 - [x] Make each Users Image View edit action keyboard-operable with visible focus and restore focus after Escape.
 - [x] Reuse the image-card action for Design Image View edit access and verify its keyboard flow.
+- [x] Make shared DateField controls touch-sized on phones and keep keyboard focus within the picker during view changes.
 - [x] Keep the order phase direction buttons at least 44px on phone layouts without changing desktop sizing.
 - [x] Keep the Inventory image chooser labeled and touch-sized and reduce the optional preview footprint on phones without hiding form actions.
 - [x] Name the Audit Log filters for assistive technology and keep them operable in a wrapping toolbar at phone, tablet, and desktop widths.
@@ -261,6 +265,7 @@ Avoid merely shrinking desktop layouts. Keep long identifiers, names, labels, an
 - [x] Verify order phase direction labels and confirmation focus at 320px and 1280px using synthetic fixtures.
 - [x] Verify order phase navigation touch targets at 320px and 390px.
 - [x] Verify Customer and Inventory/Design controls at 320px and 390px, including list/gallery views and Customer form controls.
+- [x] Verify shared DateField touch targets, popup bounds, and keyboard focus at 320px and 390px.
 - [x] Verify Inventory form preview size, image-input name and touch height, save action reachability, and focus recovery at 320px and 390px.
 - [ ] Extend the existing responsive suite for material gaps and run the relevant checks.
 - [x] Add Audit Log responsive checks at 320, 390, 768, 1023, 1024, and 1280px for filter access, filtering behavior, and horizontal overflow.

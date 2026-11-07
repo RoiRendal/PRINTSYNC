@@ -466,6 +466,62 @@ test.describe('touch workflows', () => {
     await expect(trigger).toBeFocused();
   });
 
+  test('POS date picker keeps its controls touch-sized and within phone viewports', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 844 });
+    await fixtureApi(page, 'staff');
+    await page.goto('/pos');
+    await page.getByRole('radio', { name: 'Custom' }).click();
+    await page.getByRole('button', { name: new RegExp(item.name) }).tap();
+    await page.getByRole('button', { name: /Review basket/ }).tap();
+    await page.getByRole('button', { name: 'Add customer, notes and due date' }).tap();
+
+    const details = page.getByRole('dialog', { name: 'Order Details' });
+    const dueDate = details.getByRole('textbox', { name: 'Due date' });
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      const inputBounds = await dueDate.boundingBox();
+      expect(inputBounds).not.toBeNull();
+      await expect.poll(async () => (await dueDate.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+
+      await dueDate.click();
+      const calendar = page.getByRole('dialog', { name: 'Due date calendar' });
+      await expect(calendar).toBeVisible();
+      const panelBounds = await calendar.boundingBox();
+      expect(panelBounds).not.toBeNull();
+      expect(panelBounds!.x).toBeGreaterThanOrEqual(0);
+      expect(panelBounds!.x + panelBounds!.width).toBeLessThanOrEqual(width);
+      await fitsWidth(page);
+
+      const assertTouchTarget = async (target: import('@playwright/test').Locator) => {
+        await expect.poll(async () => {
+          const bounds = await target.boundingBox();
+          return bounds ? Math.min(bounds.height, bounds.width) : 0;
+        }).toBeGreaterThanOrEqual(44);
+      };
+      await assertTouchTarget(calendar.getByRole('button', { name: 'Previous month' }));
+      await assertTouchTarget(calendar.getByRole('button', { name: 'Choose month' }));
+      await assertTouchTarget(calendar.getByRole('button', { name: 'Choose year' }));
+      await assertTouchTarget(calendar.getByRole('button', { name: 'Next month' }));
+      await assertTouchTarget(calendar.getByRole('button', { name: 'Today' }));
+      await assertTouchTarget(calendar.locator('button[data-day]:not(:disabled)').first());
+
+      await calendar.getByRole('button', { name: 'Choose month' }).click();
+      const monthGrid = calendar.getByRole('grid').first();
+      const selectedMonth = monthGrid.locator('button[aria-selected="true"]');
+      await expect(selectedMonth).toBeFocused();
+      await assertTouchTarget(selectedMonth);
+      await calendar.getByRole('button', { name: 'Choose year' }).click();
+      const yearGrid = calendar.getByRole('grid').first();
+      const selectedYear = yearGrid.locator('button[aria-selected="true"]');
+      await expect(selectedYear).toBeFocused();
+      await assertTouchTarget(selectedYear);
+
+      await page.keyboard.press('Escape');
+      await expect(calendar).toBeHidden();
+      await expect(dueDate).toBeFocused();
+    }
+  });
+
   test('short landscape keeps both the edit form and its actions reachable', async ({ page }) => {
     await page.setViewportSize({ width: 844, height: 390 });
     await fixtureApi(page, 'admin');

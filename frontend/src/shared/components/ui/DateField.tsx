@@ -53,8 +53,11 @@ import { useDialogPopupRoot } from './Modal';
 /** Gap between the field's bottom edge and the panel. */
 const PANEL_GAP = 4;
 
-/** Keep the panel this far from the viewport edge when clamped. */
+/** Keep the panel this far from the viewport edge vertically when clamped. */
 const VIEWPORT_INSET = 8;
+
+/** Preserve a small horizontal margin while allowing 44px phone calendar cells. */
+const HORIZONTAL_VIEWPORT_INSET = 4;
 
 /**
  * Rows are FIXED at six so the panel is the same height in every month. A grid
@@ -271,10 +274,10 @@ export function DateField({
       const bottomInset = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight) - VIEWPORT_INSET;
 
       let left = rect.left;
-      if (left + width > window.innerWidth - VIEWPORT_INSET) {
-        left = window.innerWidth - width - VIEWPORT_INSET;
+      if (left + width > window.innerWidth - HORIZONTAL_VIEWPORT_INSET) {
+        left = window.innerWidth - width - HORIZONTAL_VIEWPORT_INSET;
       }
-      if (left < VIEWPORT_INSET) left = VIEWPORT_INSET;
+      if (left < HORIZONTAL_VIEWPORT_INSET) left = HORIZONTAL_VIEWPORT_INSET;
 
       // Flip above the field when a full-height panel will not fit below it.
       let top = rect.bottom + PANEL_GAP;
@@ -301,11 +304,18 @@ export function DateField({
     // overhangs the bottom of the screen it was measured against.
   }, [isOpen, view, dialogPopupRoot]);
 
-  /** Keep DOM focus on the cursor's cell as the user arrows around the grid. */
+  /** Keep focus inside the active calendar view when it changes or moves. */
   useEffect(() => {
-    if (!isOpen || !isGridFocused || view !== 'days') return;
+    if (!isOpen) return;
+    if (view === 'days') {
+      if (!isGridFocused) return;
+      panelRef.current
+        ?.querySelector<HTMLButtonElement>(`[data-day="${toISO(cursor)}"]`)
+        ?.focus();
+      return;
+    }
     panelRef.current
-      ?.querySelector<HTMLButtonElement>(`[data-day="${toISO(cursor)}"]`)
+      ?.querySelector<HTMLButtonElement>('[aria-selected="true"]')
       ?.focus();
   }, [isOpen, isGridFocused, view, cursor]);
 
@@ -349,6 +359,7 @@ export function DateField({
     const lastDay = new Date(cursor.getFullYear(), month + 1, 0).getDate();
     const day = Math.min(cursor.getDate(), lastDay);
     setCursor(clampToRange(new Date(cursor.getFullYear(), month, day), minDate, maxDate));
+    setIsGridFocused(true);
     setView('days');
   };
 
@@ -452,14 +463,14 @@ export function DateField({
   };
 
   const navButtonClass =
-    'flex h-6 w-6 items-center justify-center rounded-[var(--radius-button)] text-ink-gray-6 hover:bg-[var(--color-surface-gray-2)] hover:text-ink-gray-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-outline-gray-5)]';
+    'flex h-6 w-6 max-sm:h-11 max-sm:w-11 items-center justify-center rounded-[var(--radius-button)] text-ink-gray-6 hover:bg-[var(--color-surface-gray-2)] hover:text-ink-gray-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-outline-gray-5)]';
   const titleButtonClass =
-    'rounded-[var(--radius-button)] px-1.5 py-0.5 text-sm font-medium text-ink-gray-8 hover:bg-[var(--color-surface-gray-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-outline-gray-5)]';
+    'h-7 max-sm:h-11 rounded-[var(--radius-button)] px-1.5 py-0.5 text-sm font-medium text-ink-gray-8 hover:bg-[var(--color-surface-gray-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-outline-gray-5)]';
 
   /* Shared by the month and year grids: a 3-wide tile that fills its cell. */
   const tileClass = (isSelected: boolean, isDisabled: boolean) =>
     cn(
-      'h-9 w-full rounded-[var(--radius-button)] text-center text-sm',
+      'h-9 max-sm:h-11 w-full rounded-[var(--radius-button)] text-center text-sm',
       'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-outline-gray-5)]',
       isSelected
         ? 'bg-[var(--color-surface-gray-3)] font-medium text-ink-gray-8'
@@ -490,7 +501,7 @@ export function DateField({
             gone.
           */
           'w-full rounded-[var(--radius-button)] !border-transparent bg-[var(--color-surface-gray-2)] px-2 text-sm text-ink-gray-8 placeholder:text-[var(--color-ink-gray-6)] transition-shadow duration-fast focus:!border-transparent focus:outline-none focus:!ring-2 focus:!ring-[var(--color-outline-gray-5)] dark:placeholder:text-zinc-500',
-          'h-7 cursor-pointer disabled:cursor-not-allowed',
+          'h-7 max-sm:h-11 cursor-pointer disabled:cursor-not-allowed',
           className,
         )}
         onClick={() => {
@@ -521,7 +532,7 @@ export function DateField({
             role="dialog"
             aria-label={ariaLabel ? `${ariaLabel} calendar` : 'Calendar'}
             onKeyDown={onGridKeyDown}
-            className="app-date-picker animate-menu-in fixed z-[9999] w-[248px] max-w-[calc(100vw-1rem)] overflow-y-auto rounded-[var(--radius-card)] border border-[var(--color-outline-gray-1)] bg-[var(--color-surface-elevation-1)] p-1 shadow-elevation-2xl"
+            className="app-date-picker animate-menu-in fixed z-[9999] w-[248px] max-w-[calc(100vw-1rem)] max-sm:w-[312px] max-sm:max-w-[calc(100vw-0.5rem)] overflow-y-auto rounded-[var(--radius-card)] border border-[var(--color-outline-gray-1)] bg-[var(--color-surface-elevation-1)] p-1 max-sm:p-0 shadow-elevation-2xl"
             style={{
               top: placement ? `${placement.top}px` : 0,
               left: placement ? `${placement.left}px` : 0,
@@ -590,7 +601,7 @@ export function DateField({
             </div>
 
             {view === 'days' && (
-              <div role="grid" aria-label={monthLabel} className="px-1 py-1">
+              <div role="grid" aria-label={monthLabel} className="px-1 py-1 max-sm:px-0">
                 <div role="row" className="grid grid-cols-7">
                   {WEEKDAY_INITIALS.map((initial, index) => (
                     <span
@@ -627,7 +638,7 @@ export function DateField({
                           aria-label={iso}
                           onClick={() => commit(day)}
                           className={cn(
-                            'h-7 rounded-[var(--radius-button)] text-center text-sm tabular-nums',
+                            'h-7 max-sm:h-11 rounded-[var(--radius-button)] text-center text-sm tabular-nums',
                             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-outline-gray-5)]',
                             /*
                               Today is marked with an OUTLINE, not a border: an
@@ -700,7 +711,7 @@ export function DateField({
                 type="button"
                 disabled={!todayIsSelectable}
                 onClick={() => commit(today)}
-                className="w-full rounded-[var(--radius-button)] px-2 py-1 text-left text-2xs text-ink-gray-8 hover:bg-[var(--color-surface-gray-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-outline-gray-5)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
+                className="h-7 max-sm:h-11 w-full rounded-[var(--radius-button)] px-2 py-1 text-left text-2xs text-ink-gray-8 hover:bg-[var(--color-surface-gray-2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-outline-gray-5)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
               >
                 Today
               </button>
