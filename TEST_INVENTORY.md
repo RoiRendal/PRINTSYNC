@@ -36,7 +36,7 @@ No backend credentials or database are required.
 | 2 | Generated insight detail dialog stays within 640px on phone and desktop, and has no page overflow. |
 | 3 | The same twenty admin routes and view variants preserve title, overflow, and runtime-error expectations at 320/390px, 768/1024px, and 1280/1440px, split into phone/tablet/desktop runs. |
 | 1 | Customer create failure at phone width announces the server error and preserves entered values in the open dialog. |
-| 1 | Calendar due-date refusal at phone width announces the error and allows a corrected retry from the same dialog. |
+| 1 | Calendar due-date confirmation starts on Cancel, Escape returns to its originating day cell, and a refused move stays announced and allows a corrected retry. |
 | 2 | Mobile calendar day buttons meet 44px targets and populated/empty day dialogs fit and show the expected content at 320px and 390px. |
 | 1 | POS payment refusal at phone width preserves the basket and retries the identical item payload with the same idempotency key before success. |
 | 1 | POS reconciles a committed sale after its payment response is lost, warns staff not to ring it up again, and does not repost. |
