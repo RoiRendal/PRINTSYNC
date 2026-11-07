@@ -163,7 +163,10 @@ export function SalesComparisonSection({
       </SectionCard>
 
       {hasComparablePeriods && !isLoading && !error && (
-        <SectionCard title="Sales Comparison Chart" description="Revenue for each of the selected timelines.">
+        <SectionCard
+          title="Sales Comparison Chart"
+          description="Revenue for each selected timeline. Timeline A is the baseline; Difference and Growth show how Timeline B compares."
+        >
           <div className="mb-4">
             <StatTileRow columns={4}>
               <StatTile label="Total A" value={money.format(totalA)} />
