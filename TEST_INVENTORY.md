@@ -7,7 +7,7 @@ Run the suite from the repository root with `npm --prefix frontend run test:resp
 For a local WebKit run, install `webkit` the same way and append `-- --browser=webkit`.
 CI runs the Chromium suite in the frontend job.
 
-The 53 checks use two loopback servers for the production build and the static
+The 54 checks use two loopback servers for the production build and the static
 welcome page. The browser supplies synthetic admin, staff, and signed-out
 sessions, intercepts API requests, and blocks traffic outside the test origins.
 No backend credentials or database are required.
@@ -45,6 +45,7 @@ No backend credentials or database are required.
 | 2 | Orders list toolbar controls stay visible, at least 44px tall, and within the viewport at 320px and 390px. |
 | 2 | Customers toolbar and form, Inventory table/gallery toolbars, and the Design Repository toolbar meet 44px minimum phone target heights at 320px and 390px. |
 | 1 | Settings explains the effect of VAT and currency defaults and fits at 320px, 390px, and 1280px. |
+| 1 | Users create form focuses the required identity field, contains its dialog, exposes the role access summary, keeps submission reachable, and restores trigger focus at 320px, 768px, and 1280px. |
 
 ## Repository and integration checks
 
@@ -153,5 +154,9 @@ No backend credentials or database are required.
   full run transiently showed the application error screen in both focus-ring
   cases; those passed on isolated and clean full reruns. `npm run check:full`
   passed.
+- On November 7, 2026, all 54 responsive Chromium checks passed after verifying
+  the Users create dialog at phone, tablet, and desktop widths. `npm run
+  check:full` passed. One run concurrent with the repository build had a focus-
+  ring case encounter the app error screen; the standalone full suite passed.
 - Physical iPhone Safari and Android Chrome checks remain open, including the
   software keyboard and device rotation.

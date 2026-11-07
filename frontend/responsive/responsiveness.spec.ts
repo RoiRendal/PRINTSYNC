@@ -714,6 +714,36 @@ test.describe('settings context', () => {
   });
 });
 
+test('user form focuses staff identity and keeps its actions reachable across widths', async ({ page }) => {
+  await fixtureApi(page, 'admin');
+
+  for (const width of [320, 768, 1280]) {
+    await page.setViewportSize({ width, height: 850 });
+    await page.goto('/users');
+    const addUser = page.getByRole('button', { name: 'Add User' });
+    await addUser.click();
+
+    const dialog = page.getByRole('dialog', { name: 'Create User' });
+    const identity = dialog.getByRole('textbox', { name: /Staff identity/ });
+    await expect(identity).toBeFocused();
+    await expect(dialog.getByText('Staff Page Access', { exact: true })).toBeVisible();
+    const panel = dialog.locator('.surface-modal');
+    const panelBounds = await panel.boundingBox();
+    expect(panelBounds).not.toBeNull();
+    expect(panelBounds!.x).toBeGreaterThanOrEqual(0);
+    expect(panelBounds!.x + panelBounds!.width).toBeLessThanOrEqual(width);
+
+    const create = dialog.getByRole('button', { name: 'Create User', exact: true });
+    await create.scrollIntoViewIfNeeded();
+    await fitsViewport(page, create);
+    await fitsWidth(page);
+
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(addUser).toBeFocused();
+  }
+});
+
 for (const width of [320, 390]) {
   test('Orders toolbar keeps its controls touch-sized at ' + width + 'px', async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });

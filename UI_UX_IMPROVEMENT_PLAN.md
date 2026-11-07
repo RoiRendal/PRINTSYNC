@@ -28,6 +28,7 @@
 | Resolved P2 | Several other list pages retain rows after a failed refresh but do not visibly say those rows may be stale. | Customers, Users, Orders, Audit Log, Insight History | Show a concise stale-data warning while preserving the last loaded rows and existing initial-load error states. |
 | Resolved P2 | Audit Log action and record filters had no accessible names and sat in a separate, non-wrapping toolbar group. | Audit Log toolbar | Give both filters descriptive accessible names and put search, refresh, and filters in one wrapping toolbar; verify at phone, tablet, and desktop widths. |
 | Resolved P2 | Keyboard focus entered the optional image upload before the required material name in the Add Stock dialog. | Inventory create/edit form | Move initial dialog focus to the required Material Name field and verify dismissal restores focus to the trigger. |
+| Resolved P2 | The Create User dialog opened with focus on its close control instead of the required identity field. | User create/edit form | Move initial focus to Staff identity; verify form action reachability, viewport fit, Escape, and focus return across phone, tablet, and desktop widths. |
 | Resolved P2 | The Inventory file chooser fell below 44px on phones and lacked an accessible name; its optional image preview occupied most of the first form viewport. | Inventory create/edit dialog | Associate the visible “Item Image” label with the chooser, enforce a 44px touch target, and constrain the square preview on phones while keeping the required fields and footer reachable. |
 | Resolved P2 | Generated Insight detail modal passed a raw pixel value as a CSS class, so its intended 640px maximum was not applied. | Analytics Insight History detail dialog | Use the valid arbitrary max-width utility and verify rendered phone and desktop dimensions. |
 | Resolved P2 | Responsive browser coverage did not confirm page identity, page overflow, or runtime exceptions across all admin routes. | Dashboard, Orders variants/detail, Inventory/Designs, POS, Analytics and histories, Customers, Users, Audit Log, Settings | Add a synthetic route scan at phone, tablet, and desktop widths; keep separate focused checks for individual interactions and layout modes. |
@@ -132,6 +133,8 @@ Avoid merely shrinking desktop layouts. Keep long identifiers, names, labels, an
 
 **Settings defaults guidance (November 7, 2026):** Added concise help explaining that the VAT default seeds new POS carts and staff can adjust a cart's rate, while the currency symbol changes displayed labels without converting values. Synthetic browser checks confirm both descriptions remain visible without horizontal overflow at 320px, 390px, and 1280px. The focused check, clean full 53-check responsive rerun, and `npm run check:full` pass. The first full run transiently showed the application error screen in both focus-ring cases; both passed on isolated and clean full reruns.
 
+**User form keyboard and responsive coverage (November 7, 2026):** The Create User dialog now focuses the required Staff identity field rather than its close button. Synthetic browser checks confirm the dialog fits at 320px, 768px, and 1280px, the Staff Page Access section is present, Create User can be brought fully into view, Escape closes the dialog, and focus returns to Add User. All 54 responsive checks pass when run after the repository build has completed; `npm run check:full` passes, and Impeccable detection reports no findings. Running the browser suite concurrently with `check:full` can race on the shared frontend build artifacts, so those commands were verified in separate runs.
+
 ### Phase 3 — Forms, tables, dialogs, and feedback
 
 - [ ] Inspect representative create/edit forms, data tables, confirmations, menus, and responsive dialogs across modules.
@@ -146,6 +149,7 @@ Avoid merely shrinking desktop layouts. Keep long identifiers, names, labels, an
 - [x] Verify calendar promise-date refusal is announced and can be corrected and retried from the same confirmation dialog.
 - [x] Verify mobile calendar day targets and populated/empty day dialogs at 320px and 390px.
 - [x] Focus the required Material Name field when Add Stock opens, then restore focus to its trigger when dismissed by Escape.
+- [x] Focus the required Staff identity field when Create User opens; verify action reachability, Escape, and trigger focus restoration across phone, tablet, and desktop widths.
 - [x] Keep the Inventory image chooser labeled and touch-sized and reduce the optional preview footprint on phones without hiding form actions.
 - [x] Name the Audit Log filters for assistive technology and keep them operable in a wrapping toolbar at phone, tablet, and desktop widths.
 - [x] Preserve stock-list access after a failed refresh and identify the retained data as last loaded.
