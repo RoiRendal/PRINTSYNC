@@ -105,6 +105,7 @@ export function MonthJumpDialog({ isOpen, onClose, cursor, onPick }: MonthJumpDi
                  * "March" alone would not say which March.
                  */
                 aria-label={`${name} ${year}`}
+                data-autofocus={isCurrent || undefined}
                 /*
                  * Marked with an outline, never a fill: it must not resize the
                  * cell it sits in (the rule every calendar cell in this app

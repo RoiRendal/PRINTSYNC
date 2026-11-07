@@ -102,6 +102,29 @@ for (const width of [320, 390]) {
   });
 }
 
+test('calendar month jump focuses the current month and restores its title trigger', async ({ page }) => {
+  await fixtureApi(page, 'staff');
+
+  for (const width of [320, 768, 1280]) {
+    await page.setViewportSize({ width, height: 850 });
+    await page.goto('/orders?layout=month&cursor=2026-11-06');
+    const trigger = page.getByRole('button', { name: /November 2026.*jump to a month/i });
+    await trigger.click();
+    const dialog = page.getByRole('dialog', { name: 'Jump to a month' });
+    const currentMonth = dialog.getByRole('button', { name: 'November 2026', exact: true });
+    await expect(currentMonth).toBeFocused();
+    await expect(currentMonth).toHaveAttribute('aria-current', 'true');
+    const bounds = await dialog.locator('.surface-modal').boundingBox();
+    expect(bounds).not.toBeNull();
+    expect(bounds!.x).toBeGreaterThanOrEqual(0);
+    expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width);
+    await fitsWidth(page);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(trigger).toBeFocused();
+  }
+});
+
 test.describe('touch workflows', () => {
   test.use({ isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } });
 

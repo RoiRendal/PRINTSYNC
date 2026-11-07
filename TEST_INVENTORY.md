@@ -7,7 +7,7 @@ Run the suite from the repository root with `npm --prefix frontend run test:resp
 For a local WebKit run, install `webkit` the same way and append `-- --browser=webkit`.
 CI runs the Chromium suite in the frontend job.
 
-The 64 checks use two loopback servers for the production build and the static
+The 65 checks use two loopback servers for the production build and the static
 welcome page. The browser supplies synthetic admin, staff, and signed-out
 sessions, intercepts API requests, and blocks traffic outside the test origins.
 No backend credentials or database are required.
@@ -18,6 +18,7 @@ No backend credentials or database are required.
 | 2 | Dashboard intake chart date labels at 320px and 390px. |
 | 1 | Staff navigation and read-only stock details, full record values, and order selection and activation. |
 | 1 | Phone calendar day counts, keyboard focus inside the date picker, and rescheduling through the existing confirmation. |
+| 1 | Calendar month jump focuses the displayed month, fits at 320, 768, and 1280px, avoids overflow, and restores focus to its title trigger after Escape. |
 | 1 | POS basket and checkout action through rotation, the 1279/1280px transition, and explicit draft restore. |
 | 1 | POS customer lookup beyond page one, readonly linked contact details, strict phone digits/length, and contact preservation while editing a new customer's name. |
 | 1 | POS customer details focuses search, fits at 320, 390, 768, and 1280px, has no page overflow, and restores focus to its basket trigger after Escape. |
