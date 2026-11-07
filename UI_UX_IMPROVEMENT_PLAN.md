@@ -31,6 +31,7 @@
 | Resolved P2 | Generated Insight detail modal passed a raw pixel value as a CSS class, so its intended 640px maximum was not applied. | Analytics Insight History detail dialog | Use the valid arbitrary max-width utility and verify rendered phone and desktop dimensions. |
 | Resolved P2 | Responsive browser coverage did not confirm page identity, page overflow, or runtime exceptions across all admin routes. | Dashboard, Orders variants/detail, Inventory/Designs, POS, Analytics and histories, Customers, Users, Audit Log, Settings | Add a synthetic route scan at phone, tablet, and desktop widths; keep separate focused checks for individual interactions and layout modes. |
 | Resolved P2 | Dashboard refresh was represented only by an icon beside date/update context, making its routine action visually easy to miss. | Dashboard context line | Show a compact icon and visible “Refresh” label while retaining the accessible name and existing refresh behavior. |
+| Resolved P2 | Orders list controls were only 26–29px high on phones, below the 44px touch target used in the responsive review. | Custom Orders, Retail Sales, Archived Records toolbars | Increase the existing view, search, filter, refresh, list-switch, and new-order targets to at least 44px on small screens; retain compact desktop sizing. |
 | P1 | Page hierarchy and control placement differ across modules; Inventory has several competing surface/view/filter/action controls. | Dashboard, Orders, Inventory, Analytics, Customers, Users, Audit, Settings | Inspect page headers and action rows, then standardize the location and spacing of context, filters, primary actions, and content without weakening task-specific workflows. |
 | Resolved P2 | Minimized desktop navigation relied on native hover titles, which did not reliably expose labels to keyboard users. | App shell/sidebar | Use the shared portal tooltip for both hover and keyboard focus; keep accessible link names and the labeled mobile drawer. |
 | P2 | Analytics measures and consequential settings choices have limited contextual help. | Analytics, POS, Settings | Add short explanations where they reduce uncertainty, after inspecting current labels and workflows. |
@@ -121,6 +122,8 @@ Avoid merely shrinking desktop layouts. Keep long identifiers, names, labels, an
 
 **POS checkout recovery coverage (November 7, 2026):** Synthetic touch-workflow checks cover a declined payment, a committed sale whose response was lost, an unresolved payment status followed by retry, and an insufficient-stock refusal. They confirm staff are warned not to ring up an already committed sale, an unconfirmed retry preserves the same idempotency key and item payload, and stock shortfalls identify the affected line and refresh the catalogue. These checks use intercepted API responses and make no real writes. Other forms, dialogs, tables, and staff workflows remain to be reviewed.
 
+**Orders mobile toolbar targets (November 7, 2026):** Source and rendered review found the list switch and toolbar controls were 26–29px high on phones. At 320px and 390px, the switch options, view picker, search, status filter, More filters, refresh, and New order now render with at least 44px target height and no page overflow. A 390px browser capture confirmed the four-row wrapping remains readable; desktop sizing is unchanged. Both focused checks and all 49 responsive checks pass; `npm run check:full` passes and Impeccable detection reports no findings on the changed controls. Other order dialogs, calendar controls, and mobile surfaces remain to be reviewed.
+
 ### Phase 3 — Forms, tables, dialogs, and feedback
 
 - [ ] Inspect representative create/edit forms, data tables, confirmations, menus, and responsive dialogs across modules.
@@ -139,6 +142,7 @@ Avoid merely shrinking desktop layouts. Keep long identifiers, names, labels, an
 - [x] Preserve stock-list access after a failed refresh and identify the retained data as last loaded.
 - [x] Preserve loaded rows and show stale-data warnings after refresh failures on Customers, Users, Orders, Audit Log, and Insight History.
 - [ ] Keep business rules and backend contracts unchanged.
+- [x] Keep Orders list toolbar controls at least 44px high on phone layouts while preserving desktop sizing and actions.
 
 ### Phase 4 — Responsive and accessibility validation
 
@@ -147,6 +151,7 @@ Avoid merely shrinking desktop layouts. Keep long identifiers, names, labels, an
 - [x] Extend the admin route scan through 390px, the 1024px navigation transition, and 1440px desktop.
 - [ ] Check page-level horizontal overflow, text wrapping, touch targets, focus order, and keyboard operation.
 - [x] Verify the shared toolbar button's keyboard focus ring is rendered in light and dark themes.
+- [x] Verify Orders list toolbar control visibility, 44px touch target height, and page width at 320px and 390px.
 - [ ] Extend the existing responsive suite for material gaps and run the relevant checks.
 - [x] Add Audit Log responsive checks at 320, 390, 768, 1023, 1024, and 1280px for filter access, filtering behavior, and horizontal overflow.
 - [x] Run `npm run check:full` and the responsive suite for the completed implementation slice(s).
@@ -177,4 +182,4 @@ Avoid merely shrinking desktop layouts. Keep long identifiers, names, labels, an
 
 ## Remaining Scope
 
-Phases 2–5 remain open. Synthetic admin screenshots were captured for the 12 routed admin pages, with selected mobile captures; route-level empty/error states were reviewed. Page title/context/filter/primary-action consistency remains to be reviewed across modules. Forms, modals, all responsive surfaces, staff-specific pages, and complete accessibility conformance still need dedicated review. Existing npm/Vite configuration warnings about global-ignore-file and Vite's __dirname native loader remain outside this UI slice. No real-data write checks were run for this UI slice.
+Phases 2–5 remain open. Synthetic admin screenshots were captured for the 12 routed admin pages, with selected mobile captures; route-level empty/error states were reviewed. Page title/context/filter/primary-action consistency remains to be reviewed across modules. The Orders list toolbar now meets 44px touch height at phone widths; order calendar controls and dialogs, other forms and modals, remaining responsive surfaces, staff-specific pages, and complete accessibility conformance still need dedicated review. Existing npm/Vite configuration warnings about global-ignore-file and Vite's __dirname native loader remain outside this UI slice. No real-data write checks were run for this UI slice.

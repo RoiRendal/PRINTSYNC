@@ -207,11 +207,11 @@ export function OrdersTable({
       <CardHeader className="mb-0 flex-col gap-3 border-b p-4">
         <OrderListSwitch value={listView} onChange={onListViewChange} />
         <div className="flex w-full flex-wrap items-center gap-2">
-          <ViewSelect value={layout} onChange={onLayoutChange} shapes={ORDER_VIEW_SHAPES} ariaLabel="Orders view" className="shrink-0" />
-          <SearchInput className="min-w-0 flex-1 basis-48" value={searchTerm} onChange={(event) => onSearchTermChange(event.target.value)} aria-label="Search orders" />
+          <ViewSelect value={layout} onChange={onLayoutChange} shapes={ORDER_VIEW_SHAPES} ariaLabel="Orders view" className="shrink-0 max-sm:min-h-11 max-sm:h-11" />
+          <SearchInput className="min-w-0 flex-1 basis-48 max-sm:h-11" value={searchTerm} onChange={(event) => onSearchTermChange(event.target.value)} aria-label="Search orders" />
           <Select
             aria-label="Filter by status"
-            className="w-full sm:w-44"
+            className="w-full sm:w-44 max-sm:h-11"
             value={statusFilter}
             onChange={(e) => onStatusFilterChange(e.target.value as OrderStatus | 'All')}
           >
@@ -219,13 +219,13 @@ export function OrdersTable({
               <option key={option.value} value={option.value}>{option.label}</option>
             ))}
           </Select>
-          <Button aria-expanded={filtersOpen} aria-controls={filtersId} onClick={() => setFiltersOpen(open => !open)}>
+          <Button className="max-sm:h-11" aria-expanded={filtersOpen} aria-controls={filtersId} onClick={() => setFiltersOpen(open => !open)}>
             More filters{hasFilters ? ` (${criteria.length})` : ''}
           </Button>
-          <Button size="icon" onClick={onRefresh} aria-label="Refresh" title="Refresh orders" disabled={isRefreshing}>
+          <Button size="icon" className="max-sm:h-11 max-sm:w-11" onClick={onRefresh} aria-label="Refresh" title="Refresh orders" disabled={isRefreshing}>
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
           </Button>
-          <Button variant="primary" onClick={onNewOrder} aria-label="New POS Order">
+          <Button variant="primary" className="max-sm:h-11" onClick={onNewOrder} aria-label="New POS Order">
             <Plus className="h-3.5 w-3.5" aria-hidden="true" /> New order
           </Button>
         </div>

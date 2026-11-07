@@ -682,6 +682,31 @@ for (const width of [320, 390, 768, 1023, 1024, 1280]) {
   });
 }
 
+for (const width of [320, 390]) {
+  test('Orders toolbar keeps its controls touch-sized at ' + width + 'px', async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await fixtureApi(page, 'staff', 'with-rows');
+    await page.goto('/orders');
+
+    const targets = [
+      ...await page.getByRole('radiogroup', { name: 'Order list' }).getByRole('radio').all(),
+      page.getByRole('button', { name: 'Orders view' }),
+      page.getByRole('textbox', { name: 'Search orders' }),
+      page.getByRole('combobox', { name: 'Filter by status' }),
+      page.getByRole('button', { name: /More filters/ }),
+      page.getByRole('button', { name: 'Refresh' }),
+      page.getByRole('button', { name: 'New POS Order' }),
+    ];
+    for (const target of targets) {
+      await expect(target).toBeVisible();
+      const box = await target.boundingBox();
+      expect(box, 'Each Orders toolbar control should have a rendered target').not.toBeNull();
+      expect(box!.height, 'Each Orders toolbar control should be at least 44px tall').toBeGreaterThanOrEqual(44);
+    }
+    await fitsWidth(page);
+  });
+}
+
 for (const width of [390, 1280]) {
   test('generated insight detail dialog respects its responsive maximum at ' + width + 'px', async ({ page }) => {
     await page.setViewportSize({ width, height: 860 });
