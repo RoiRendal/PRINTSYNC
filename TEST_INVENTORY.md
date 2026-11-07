@@ -7,7 +7,7 @@ Run the suite from the repository root with `npm --prefix frontend run test:resp
 For a local WebKit run, install `webkit` the same way and append `-- --browser=webkit`.
 CI runs the Chromium suite in the frontend job.
 
-The 39 checks use two loopback servers for the production build and the static
+The 41 checks use two loopback servers for the production build and the static
 welcome page. The browser supplies synthetic admin, staff, and signed-out
 sessions, intercepts API requests, and blocks traffic outside the test origins.
 No backend credentials or database are required.
@@ -36,6 +36,7 @@ No backend credentials or database are required.
 | 3 | The same twenty admin routes and view variants preserve title, overflow, and runtime-error expectations at 320/390px, 768/1024px, and 1280/1440px, split into phone/tablet/desktop runs. |
 | 1 | Customer create failure at phone width announces the server error and preserves entered values in the open dialog. |
 | 1 | Calendar due-date refusal at phone width announces the error and allows a corrected retry from the same dialog. |
+| 2 | Mobile calendar day buttons meet 44px targets and populated/empty day dialogs fit and show the expected content at 320px and 390px. |
 
 ## Repository and integration checks
 
@@ -84,6 +85,9 @@ No backend credentials or database are required.
 - On November 7, 2026, all three expanded admin route scans passed. Twenty
   routes and variants were checked at six widths (320, 390, 768, 1024, 1280,
   and 1440px) for page identity, page overflow, and uncaught runtime errors.
+- On November 7, 2026, both mobile calendar checks passed at 320px and 390px.
+  Day buttons meet 44px width/height; populated and empty day dialogs show the
+  expected content and remain within the viewport.
 
 - On November 7, 2026, all 19 Chromium responsive checks passed after adding
   synthetic branch-context routing coverage. `npm run check:full` also passed;

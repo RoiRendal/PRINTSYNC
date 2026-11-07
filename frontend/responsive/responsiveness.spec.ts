@@ -76,6 +76,32 @@ for (const width of [320, 390]) {
   });
 }
 
+for (const width of [320, 390]) {
+  test('mobile calendar day cells stay large enough to tap at ' + width + 'px', async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await fixtureApi(page, 'staff');
+    await page.goto('/orders?layout=month&cursor=2026-11-06');
+    const days = page.getByRole('button', { name: /November 2026, \d+ (order|orders)/ });
+    await expect(days.first()).toBeVisible();
+    const firstDay = await days.first().boundingBox();
+    expect(firstDay).not.toBeNull();
+    expect(firstDay!.height).toBeGreaterThanOrEqual(44);
+    expect(firstDay!.width).toBeGreaterThanOrEqual(44);
+    await fitsWidth(page);
+
+    await page.getByRole('button', { name: 'Sunday, 8 November 2026, 1 order', exact: true }).click();
+    const populatedDay = page.getByRole('dialog', { name: /November 2026/ });
+    await expect(populatedDay.getByText(order.customer, { exact: true })).toBeVisible();
+    await fitsViewport(page, populatedDay.locator('.surface-modal'));
+    await page.keyboard.press('Escape');
+
+    await page.getByRole('button', { name: 'Monday, 9 November 2026, 0 orders', exact: true }).click();
+    const emptyDay = page.getByRole('dialog', { name: /November 2026/ });
+    await expect(emptyDay.getByText('No orders here.', { exact: true })).toBeVisible();
+    await fitsViewport(page, emptyDay.locator('.surface-modal'));
+  });
+}
+
 test.describe('touch workflows', () => {
   test.use({ isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } });
 

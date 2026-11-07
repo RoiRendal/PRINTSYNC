@@ -115,6 +115,8 @@ Avoid merely shrinking desktop layouts. Keep long identifiers, names, labels, an
 
 **Calendar date-move recovery coverage (November 7, 2026):** Added a synthetic phone-width case for a refused order-date `PATCH`. It verifies the server error is announced, the attempted date remains editable, and a corrected retry closes the confirmation dialog on success. The focused test passes; no business-rule or implementation change was needed. Other order mutation and confirmation failures remain in scope.
 
+**Mobile calendar day coverage (November 7, 2026):** At 320px and 390px, synthetic browser checks confirm day cells meet the 44px minimum target, a populated day exposes its order, an empty day explains that no orders are present, and both dialogs fit the viewport. The rendered targets pass, so the grid layout needed no adjustment. Other mobile tables, forms, and dialog paths remain to be reviewed.
+
 ### Phase 3 — Forms, tables, dialogs, and feedback
 
 - [ ] Inspect representative create/edit forms, data tables, confirmations, menus, and responsive dialogs across modules.
@@ -124,6 +126,7 @@ Avoid merely shrinking desktop layouts. Keep long identifiers, names, labels, an
 - [ ] Fix concrete inconsistencies in labels, validation, state feedback, focus handling, and error recovery.
 - [x] Verify Customer create save failures announce the API error and preserve entered values for recovery in the open dialog.
 - [x] Verify calendar promise-date refusal is announced and can be corrected and retried from the same confirmation dialog.
+- [x] Verify mobile calendar day targets and populated/empty day dialogs at 320px and 390px.
 - [x] Focus the required Material Name field when Add Stock opens, then restore focus to its trigger when dismissed by Escape.
 - [x] Name the Audit Log filters for assistive technology and keep them operable in a wrapping toolbar at phone, tablet, and desktop widths.
 - [x] Preserve stock-list access after a failed refresh and identify the retained data as last loaded.
