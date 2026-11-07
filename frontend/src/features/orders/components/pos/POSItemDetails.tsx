@@ -107,6 +107,7 @@ export function POSItemDetails({
         <Stepper
           aria-label={item.name}
           value={item.qty}
+          focusValueOnOpen
           min={1}
           fullWidth
           onDecrement={() => onUpdateQty(index, -1)}

@@ -439,6 +439,33 @@ test.describe('touch workflows', () => {
     }
   });
 
+  test('POS item details opens on a safe quantity control and restores its cart trigger', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await fixtureApi(page, 'staff');
+    await page.goto('/pos');
+    await page.getByRole('button', { name: new RegExp(item.name) }).tap();
+    await page.getByRole('button', { name: /Review basket.*1 item/ }).tap();
+
+    const basket = page.locator('#pos-basket');
+    const trigger = basket.getByRole('button', { name: item.name, exact: true });
+    await expect(trigger).toBeVisible();
+    await trigger.tap();
+
+    const dialog = page.getByRole('dialog', { name: item.name });
+    const quantity = dialog.getByRole('button', { name: `Quantity for ${item.name}: 1. Click to type a value.` });
+    await expect(quantity).toBeFocused();
+    await fitsWidth(page);
+
+    const increase = dialog.getByRole('button', { name: `Increase ${item.name}` });
+    await page.keyboard.press('Tab');
+    await expect(increase).toBeFocused();
+    expect(await increase.evaluate((element) => getComputedStyle(element).boxShadow)).not.toBe('none');
+
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(trigger).toBeFocused();
+  });
+
   test('short landscape keeps both the edit form and its actions reachable', async ({ page }) => {
     await page.setViewportSize({ width: 844, height: 390 });
     await fixtureApi(page, 'admin');
