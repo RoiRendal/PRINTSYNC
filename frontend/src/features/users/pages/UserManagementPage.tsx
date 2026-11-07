@@ -449,36 +449,45 @@ export default function UserManagement() {
         <form onSubmit={submitForm} className="space-y-4">
           {actionError && <InlineAlert message={actionError} onDismiss={() => setActionError(null)} />}
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <Input required value={form.name} onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))} placeholder="Staff identity" />
-            <Input required type="email" value={form.email} onChange={(e) => setForm((prev) => ({ ...prev, email: e.target.value }))} placeholder="Email" />
-            <Input required value={form.phone} onChange={(e) => setForm((prev) => ({ ...prev, phone: e.target.value }))} placeholder="Phone number" />
-            <Select value={form.role} onChange={(e) => { const role = e.target.value as RbacRole; setForm((prev) => ({ ...prev, role, access: getDefaultAccess(role) })); }}>
-              <option value="admin">admin</option>
-              <option value="staff">staff</option>
-            </Select>
+            <label className="block space-y-1.5"><Label as="span" required>Staff identity</Label><Input required value={form.name} onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))} placeholder="Staff identity" /></label>
+            <label className="block space-y-1.5"><Label as="span" required>Email</Label><Input required type="email" value={form.email} onChange={(e) => setForm((prev) => ({ ...prev, email: e.target.value }))} placeholder="Email" /></label>
+            <label className="block space-y-1.5"><Label as="span" required>Phone number</Label><Input required type="tel" inputMode="numeric" maxLength={11} pattern="[0-9]{1,11}" value={form.phone} onChange={(e) => setForm((prev) => ({ ...prev, phone: e.target.value.replace(/\D/g, '').slice(0, 11) }))} placeholder="11-digit phone number" /></label>
+            <label className="block space-y-1.5">
+              <Label as="span" required>Role</Label>
+              <Select required value={form.role} onChange={(e) => { const role = e.target.value as RbacRole; setForm((prev) => ({ ...prev, role, access: getDefaultAccess(role) })); }}>
+                <option value="admin">admin</option>
+                <option value="staff">staff</option>
+              </Select>
+            </label>
             {/*
               A plain dropdown, per the standing rule — no switcher. It is required
               and starts empty: an account with no branch is not a valid state, and
               a silent default would put staff in the wrong shop.
             */}
-            <Select
-              required
-              value={form.branchId}
-              onChange={(e) => setForm((prev) => ({ ...prev, branchId: e.target.value }))}
-              disabled={editingUserId !== null && form.branchId === ''}
-            >
-              <option value="" disabled>Branch</option>
-              {branches.map((branch) => (
-                <option key={branch.id} value={branch.id}>{branch.name}</option>
-              ))}
-            </Select>
-            <Input required value={form.position} onChange={(e) => setForm((prev) => ({ ...prev, position: e.target.value }))} placeholder="Position" />
-            <DateField
-              value={form.createdAt}
-              onChange={(value) => setForm((prev) => ({ ...prev, createdAt: value }))}
-              ariaLabel="Date created"
-              placeholder="YYYY-MM-DD"
-            />
+            <label className="block space-y-1.5">
+              <Label as="span" required>Branch</Label>
+              <Select
+                required
+                value={form.branchId}
+                onChange={(e) => setForm((prev) => ({ ...prev, branchId: e.target.value }))}
+                disabled={editingUserId !== null && form.branchId === ''}
+              >
+                <option value="" disabled>Select branch</option>
+                {branches.map((branch) => (
+                  <option key={branch.id} value={branch.id}>{branch.name}</option>
+                ))}
+              </Select>
+            </label>
+            <label className="block space-y-1.5"><Label as="span" required>Position</Label><Input required value={form.position} onChange={(e) => setForm((prev) => ({ ...prev, position: e.target.value }))} placeholder="Position" /></label>
+            <label className="block space-y-1.5">
+              <Label as="span">Date created</Label>
+              <DateField
+                value={form.createdAt}
+                onChange={(value) => setForm((prev) => ({ ...prev, createdAt: value }))}
+                ariaLabel="Date created"
+                placeholder="YYYY-MM-DD"
+              />
+            </label>
             {/*
               The one field on this form that says what it wants, before the
               manager submits.
@@ -498,6 +507,7 @@ export default function UserManagement() {
               promises a password that will be refused a moment later.
             */}
             <div className="md:col-span-2">
+              <Label as="span" required={!editingUserId}>Password</Label>
               <Input
                 required={!editingUserId}
                 minLength={PASSWORD_MIN_LENGTH}
