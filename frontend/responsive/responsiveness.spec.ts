@@ -540,3 +540,25 @@ test('empty list messages distinguish no data from no search matches', async ({ 
   await page.locator('input[placeholder="Search..."]').fill('no such audit event');
   await expect(page.getByText('No audit events match your search or filters.', { exact: true })).toBeVisible();
 });
+
+test('customer save failure is announced and preserves the entered form values', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fixtureApi(page, 'admin');
+  await page.route('**/api/v1/customers', async route => {
+    if (route.request().method() === 'POST') {
+      return route.fulfill({ status: 409, json: { error: { message: 'A customer with this phone number already exists.' } } });
+    }
+    return route.fallback();
+  });
+  await page.goto('/customers');
+  await page.getByRole('button', { name: 'Add Customer' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add Customer' });
+  await dialog.getByRole('textbox', { name: 'Full name' }).fill('Duplicate phone test');
+  await dialog.getByRole('textbox', { name: 'Phone number' }).fill('09123456789');
+  await dialog.getByRole('button', { name: 'Add Customer' }).click();
+  const alert = dialog.getByRole('alert');
+  await expect(alert).toContainText('A customer with this phone number already exists.');
+  await expect(dialog.getByRole('textbox', { name: 'Full name' })).toHaveValue('Duplicate phone test');
+  await expect(dialog.getByRole('textbox', { name: 'Phone number' })).toHaveValue('09123456789');
+  await expect(dialog).toBeVisible();
+});

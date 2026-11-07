@@ -111,6 +111,8 @@ Avoid merely shrinking desktop layouts. Keep long identifiers, names, labels, an
 
 **Dashboard action hierarchy progress (November 7, 2026):** Dashboard refresh now pairs its existing icon with a visible “Refresh” label, visually separating the action from the date and last-updated context. The existing accessible name and refresh callback remain unchanged. The 35-check responsive suite and `npm run check:full` pass; Impeccable detection reports no findings for the changed component. Device-level and live-data visual checks remain part of the broader review.
 
+**Customer form recovery coverage (November 7, 2026):** Added a phone-width synthetic case for a failed Customer create. It verifies the API error appears in a role=alert, the dialog remains open, and entered name and phone values remain intact. The focused test passes; no implementation change was needed because the existing recovery behavior is already correct. Broader form validation and edit failure states remain to be reviewed.
+
 ### Phase 3 — Forms, tables, dialogs, and feedback
 
 - [ ] Inspect representative create/edit forms, data tables, confirmations, menus, and responsive dialogs across modules.
@@ -118,6 +120,7 @@ Avoid merely shrinking desktop layouts. Keep long identifiers, names, labels, an
 - [x] Add synthetic browser coverage for empty and search-no-match states on those pages.
 - [x] Ensure Inventory distinguishes branch scope and prevents cross-branch stock writes in the interface.
 - [ ] Fix concrete inconsistencies in labels, validation, state feedback, focus handling, and error recovery.
+- [x] Verify Customer create save failures announce the API error and preserve entered values for recovery in the open dialog.
 - [x] Focus the required Material Name field when Add Stock opens, then restore focus to its trigger when dismissed by Escape.
 - [x] Name the Audit Log filters for assistive technology and keep them operable in a wrapping toolbar at phone, tablet, and desktop widths.
 - [x] Preserve stock-list access after a failed refresh and identify the retained data as last loaded.
