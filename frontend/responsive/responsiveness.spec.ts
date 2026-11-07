@@ -245,7 +245,8 @@ test.describe('touch workflows', () => {
     await expect(panel.getByText(new RegExp(item.name))).toBeVisible();
     await expect(confirm).toBeEnabled();
     await confirm.tap();
-    await expect(panel.getByRole('heading', { name: 'Transaction Successful' })).toBeVisible();
+    await expect(panel.getByRole('heading', { level: 2, name: 'Transaction Successful' })).toBeVisible();
+    await expect(panel.getByRole('status').getByRole('heading', { level: 2, name: 'Transaction Successful' })).toBeVisible();
     expect(attempts).toHaveLength(2);
     expect(attempts[1]!.idempotencyKey).toBe(attempts[0]!.idempotencyKey);
     expect(attempts[1]!.items).toEqual(attempts[0]!.items);

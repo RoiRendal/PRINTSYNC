@@ -190,13 +190,13 @@ export function POSCheckout({
               <CheckCircle2 className="h-10 w-10" aria-hidden="true" />
             </span>
             <div>
-              <h4 className="text-lg font-semibold text-ink-gray-8">
+              <h2 className="text-lg font-semibold text-ink-gray-8">
                 {posMode === 'retail'
                   ? 'Transaction Successful'
                   : isEditing
                     ? 'Order Updated'
                     : 'Order Created'}
-              </h4>
+              </h2>
               <p className="text-xs text-ink-gray-6">
                 {posMode === 'retail'
                   ? 'Inventory updated and record saved.'
