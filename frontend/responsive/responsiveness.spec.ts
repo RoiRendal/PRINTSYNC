@@ -593,7 +593,7 @@ test('admin routes retain page identity and fit at ' + group + ' widths', async 
       await page.goto(route.path);
       await expect(page.getByRole('heading', { level: 1, name: route.title, exact: true })).toBeVisible();
       if ('sectionTitle' in route) {
-        await expect(page.getByRole('heading', { level: 3, name: route.sectionTitle, exact: true })).toBeVisible();
+        await expect(page.getByRole('heading', { level: 2, name: route.sectionTitle, exact: true })).toBeVisible();
       }
       await fitsWidth(page);
     }
@@ -601,6 +601,33 @@ test('admin routes retain page identity and fit at ' + group + ' widths', async 
   expect(runtimeErrors).toEqual([]);
 });
 }
+
+test('page and card headings follow the shell heading hierarchy', async ({ page }) => {
+  await fixtureApi(page, 'admin', 'with-rows');
+  const routes = [
+    { path: '/dashboard', title: 'Dashboard', sections: ['Needs attention', 'Order intake'] },
+    { path: '/analytics', title: 'Analytics', sections: ['Operational Summary', 'Analyses'] },
+    { path: '/analytics/sales', title: 'Sales Performance', sections: ['Sales Performance', 'Sales Comparison Chart'] },
+    { path: '/analytics/products', title: 'Product Trends', sections: ['Product Trends'] },
+    { path: '/analytics/forecast', title: 'Inventory Forecast', sections: ['Inventory Forecast'] },
+    { path: '/settings', title: 'Settings', sections: ['Business identity', 'Business Defaults', 'Appearance', 'Data Export', 'Notifications'] },
+  ];
+
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: 850 });
+    for (const route of routes) {
+      await page.goto(route.path);
+      await expect(page.getByRole('heading', { level: 1, name: route.title, exact: true })).toBeVisible();
+      for (const section of route.sections) {
+        await expect(page.getByRole('heading', { level: 2, name: section, exact: true })).toBeVisible();
+      }
+      if (route.path === '/settings') {
+        await expect(page.getByRole('heading', { level: 3, name: 'Current Defaults', exact: true })).toBeVisible();
+      }
+      await fitsWidth(page);
+    }
+  }
+});
 
 test('staff routes remain usable across devices and admin-only deep links return to the permitted Orders page', async ({ page }) => {
   test.setTimeout(60_000);
