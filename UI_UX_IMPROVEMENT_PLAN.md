@@ -119,7 +119,7 @@ Avoid merely shrinking desktop layouts. Keep long identifiers, names, labels, an
 
 **Theme focus-ring coverage (November 7, 2026):** Synthetic browser checks focus the Inventory refresh control and confirm `:focus-visible` plus a computed ring in explicit light and dark themes. Both pass; this verifies the ring is rendered, not full contrast conformance. Focus visibility across every control and theme still needs broader review.
 
-**POS checkout refusal and retry coverage (November 7, 2026):** Added a synthetic touch-workflow case for a payment refusal. It confirms the error is announced, the cart line remains visible, retry is enabled, and the repeated request preserves both the idempotency key and item payload before a successful response. This protects existing payment behavior without real writes or production access; unknown-commit and stock-shortfall states remain to be reviewed.
+**POS checkout recovery coverage (November 7, 2026):** Synthetic touch-workflow checks cover a declined payment, a committed sale whose response was lost, an unresolved payment status followed by retry, and an insufficient-stock refusal. They confirm staff are warned not to ring up an already committed sale, an unconfirmed retry preserves the same idempotency key and item payload, and stock shortfalls identify the affected line and refresh the catalogue. These checks use intercepted API responses and make no real writes. Other forms, dialogs, tables, and staff workflows remain to be reviewed.
 
 ### Phase 3 — Forms, tables, dialogs, and feedback
 
@@ -129,6 +129,8 @@ Avoid merely shrinking desktop layouts. Keep long identifiers, names, labels, an
 - [x] Ensure Inventory distinguishes branch scope and prevents cross-branch stock writes in the interface.
 - [ ] Fix concrete inconsistencies in labels, validation, state feedback, focus handling, and error recovery.
 - [x] Verify POS payment refusal keeps the checkout available and retries the same idempotent sale payload.
+- [x] Verify POS reconciles a committed sale after its response is lost and retains the same checkout for an unresolved retry.
+- [x] Verify an insufficient-stock refusal identifies the short line and refreshes the catalogue.
 - [x] Verify Customer create save failures announce the API error and preserve entered values for recovery in the open dialog.
 - [x] Verify calendar promise-date refusal is announced and can be corrected and retried from the same confirmation dialog.
 - [x] Verify mobile calendar day targets and populated/empty day dialogs at 320px and 390px.

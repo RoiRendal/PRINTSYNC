@@ -228,6 +228,102 @@ test.describe('touch workflows', () => {
     expect(attempts[1]!.items).toEqual(attempts[0]!.items);
   });
 
+  test('POS reconciles a committed sale after its payment response is lost', async ({ page }) => {
+    await fixtureApi(page, 'staff');
+    let attempt: Record<string, unknown> | null = null;
+    let paymentPosts = 0;
+    await page.route('**/api/v1/payments/transactions', async route => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      paymentPosts += 1;
+      attempt = route.request().postDataJSON();
+      return route.fulfill({ status: 503, json: { error: { message: 'The connection was interrupted.' } } });
+    });
+    await page.route('**/api/v1/payments/transactions/by-key/**', async route => {
+      const payload = attempt;
+      if (!payload) return route.fulfill({ status: 404, json: { error: { message: 'Attempt not found.' } } });
+      return route.fulfill({ json: { data: {
+        id: 'fixture-reconciled-payment', status: 'completed',
+        items: payload.items, subtotal: payload.subtotal, discount: payload.discount,
+        tax: payload.tax, total: payload.total, paymentMethod: payload.paymentMethod,
+        paymentAmount: payload.paymentAmount, customer: payload.customer ?? '',
+        date: '2026-11-07T04:00:00.000Z',
+      } } });
+    });
+    await page.goto('/pos');
+    await page.getByRole('button', { name: new RegExp(item.name) }).tap();
+    await page.getByRole('button', { name: /Review basket.*1 item/ }).tap();
+    const panel = page.locator('#pos-basket');
+    await panel.getByRole('button', { name: 'Quick Pay' }).tap();
+    await panel.getByRole('button', { name: 'Confirm & Pay' }).tap();
+    await expect(panel.getByRole('heading', { name: 'Transaction Successful' })).toBeVisible();
+    await expect(panel.getByText(/earlier attempt did go through\. Do not ring it up again\./)).toBeVisible();
+    expect(paymentPosts).toBe(1);
+  });
+
+  test('POS preserves the same checkout when payment status cannot be confirmed', async ({ page }) => {
+    await fixtureApi(page, 'staff');
+    const attempts: Array<{ idempotencyKey: string; items: unknown }> = [];
+    await page.route('**/api/v1/payments/transactions', async route => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      const payload = route.request().postDataJSON();
+      attempts.push({ idempotencyKey: payload.idempotencyKey, items: payload.items });
+      if (attempts.length === 1) {
+        return route.fulfill({ status: 503, json: { error: { message: 'The connection was interrupted.' } } });
+      }
+      return route.fulfill({ json: { data: {
+        id: 'fixture-retried-payment', status: 'completed', items: payload.items,
+        subtotal: payload.subtotal, discount: payload.discount, tax: payload.tax,
+        total: payload.total, paymentMethod: payload.paymentMethod,
+        paymentAmount: payload.paymentAmount, customer: payload.customer ?? '',
+        date: '2026-11-07T04:00:00.000Z',
+      } } });
+    });
+    await page.route('**/api/v1/payments/transactions/by-key/**', route => route.fulfill({ json: { data: null } }));
+    await page.goto('/pos');
+    await page.getByRole('button', { name: new RegExp(item.name) }).tap();
+    await page.getByRole('button', { name: /Review basket.*1 item/ }).tap();
+    const panel = page.locator('#pos-basket');
+    await panel.getByRole('button', { name: 'Quick Pay' }).tap();
+    const confirm = panel.getByRole('button', { name: 'Confirm & Pay' });
+    await confirm.tap();
+    await expect(panel.getByRole('alert')).toContainText('Could not confirm');
+    await expect(panel.getByRole('alert')).toContainText('retry the same checkout only');
+    await expect(confirm).toBeEnabled();
+    await confirm.tap();
+    await expect(panel.getByRole('heading', { name: 'Transaction Successful' })).toBeVisible();
+    expect(attempts).toHaveLength(2);
+    expect(attempts[1]!.idempotencyKey).toBe(attempts[0]!.idempotencyKey);
+    expect(attempts[1]!.items).toEqual(attempts[0]!.items);
+  });
+
+  test('POS flags the short-stock item and refreshes the catalogue after refusal', async ({ page }) => {
+    await fixtureApi(page, 'staff');
+    let catalogueReads = 0;
+    await page.route('**/api/v1/inventory*', async route => {
+      if (route.request().method() === 'GET') catalogueReads += 1;
+      return route.fallback();
+    });
+    await page.route('**/api/v1/payments/transactions', async route => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      return route.fulfill({ status: 409, json: { error: {
+        code: 'INSUFFICIENT_STOCK',
+        message: 'Insufficient stock for this sale.',
+        details: { itemId: item.id, itemName: item.name, available: 1, requested: 2 },
+      } } });
+    });
+    await page.goto('/pos');
+    await page.getByRole('button', { name: new RegExp(item.name) }).tap();
+    await page.getByRole('button', { name: /Review basket.*1 item/ }).tap();
+    const panel = page.locator('#pos-basket');
+    await panel.getByRole('button', { name: 'Quick Pay' }).tap();
+    const beforeCheckout = catalogueReads;
+    await panel.getByRole('button', { name: 'Confirm & Pay' }).tap();
+    const stockWarning = panel.getByRole('alert').filter({ hasText: 'Only 1 left in stock' });
+    await expect(stockWarning).toContainText('2 requested');
+    await expect(panel.locator('span.text-ink-red-8').filter({ hasText: item.name })).toBeVisible();
+    await expect.poll(() => catalogueReads).toBeGreaterThan(beforeCheckout);
+  });
+
   test('POS finds customers beyond the first page and protects linked contacts', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 850 });
     await fixtureApi(page, 'staff');

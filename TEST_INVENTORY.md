@@ -7,7 +7,7 @@ Run the suite from the repository root with `npm --prefix frontend run test:resp
 For a local WebKit run, install `webkit` the same way and append `-- --browser=webkit`.
 CI runs the Chromium suite in the frontend job.
 
-The 44 checks use two loopback servers for the production build and the static
+The 47 checks use two loopback servers for the production build and the static
 welcome page. The browser supplies synthetic admin, staff, and signed-out
 sessions, intercepts API requests, and blocks traffic outside the test origins.
 No backend credentials or database are required.
@@ -39,6 +39,9 @@ No backend credentials or database are required.
 | 1 | Calendar due-date refusal at phone width announces the error and allows a corrected retry from the same dialog. |
 | 2 | Mobile calendar day buttons meet 44px targets and populated/empty day dialogs fit and show the expected content at 320px and 390px. |
 | 1 | POS payment refusal at phone width preserves the basket and retries the identical item payload with the same idempotency key before success. |
+| 1 | POS reconciles a committed sale after its payment response is lost, warns staff not to ring it up again, and does not repost. |
+| 1 | POS keeps an unresolved checkout retryable with the same idempotency key and item payload. |
+| 1 | POS identifies the short-stock line and refreshes the catalogue after an insufficient-stock refusal. |
 
 ## Repository and integration checks
 
@@ -90,6 +93,13 @@ No backend credentials or database are required.
 - On November 7, 2026, both mobile calendar checks passed at 320px and 390px.
   Day buttons meet 44px width/height; populated and empty day dialogs show the
   expected content and remain within the viewport.
+- On November 7, 2026, the three POS recovery checks passed in focused Chromium
+  runs. They use intercepted API responses to verify committed-sale
+  reconciliation, same-key retry after an unresolved status, and short-stock
+  feedback/catalogue refresh; no real writes were made.
+- On November 7, 2026, all 47 Chromium responsive checks passed, including the
+  POS recovery cases above. The suite used synthetic API responses and made no
+  real database writes.
 
 - On November 7, 2026, all 19 Chromium responsive checks passed after adding
   synthetic branch-context routing coverage. `npm run check:full` also passed;
