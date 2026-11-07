@@ -252,6 +252,23 @@ test.describe('touch workflows', () => {
   });
 });
 
+test('minimized navigation exposes link labels on keyboard focus', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 850 });
+  await fixtureApi(page, 'admin');
+  await page.goto('/dashboard');
+
+  await page.getByRole('button', { name: 'Minimize sidebar' }).click();
+  const settingsLink = page.getByRole('navigation').getByRole('link', { name: 'Settings' });
+  const tooltip = page.getByRole('tooltip', { name: 'Settings' });
+  await settingsLink.hover();
+  await expect(tooltip).toBeVisible();
+  await settingsLink.focus();
+  await expect(settingsLink).toBeFocused();
+  await expect(tooltip).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/settings$/);
+});
+
 test.describe('branch context routing', () => {
   test('shows the same labeled branch scope control across operational reports', async ({ page }) => {
     await fixtureApi(page, 'admin');

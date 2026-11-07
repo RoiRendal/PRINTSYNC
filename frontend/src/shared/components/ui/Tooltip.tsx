@@ -75,6 +75,7 @@ export const Tooltip: React.FC<TooltipProps> = ({ children, content }) => {
       {createPortal(
         isVisible ? (
           <div
+            role="tooltip"
             className="pointer-events-none fixed z-[9999]"
             style={{
               top: `${coords.top}px`,
