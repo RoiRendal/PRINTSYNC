@@ -7,7 +7,7 @@ Run the suite from the repository root with `npm --prefix frontend run test:resp
 For a local WebKit run, install `webkit` the same way and append `-- --browser=webkit`.
 CI runs the Chromium suite in the frontend job.
 
-The 60 checks use two loopback servers for the production build and the static
+The 61 checks use two loopback servers for the production build and the static
 welcome page. The browser supplies synthetic admin, staff, and signed-out
 sessions, intercepts API requests, and blocks traffic outside the test origins.
 No backend credentials or database are required.
@@ -50,6 +50,7 @@ No backend credentials or database are required.
 | 1 | Refused Settings identity save shows its error beside identity controls, not the logo uploader, and keeps the edited name and address. |
 | 1 | Users create form focuses the required identity field, contains its dialog, exposes the role access summary, keeps submission reachable, and restores trigger focus at 320px, 768px, and 1280px. |
 | 1 | Profile photo crop focuses Cancel, supports keyboard zoom, fits at phone/tablet/desktop widths, closes with Escape, restores focus to Choose photo, and does not upload on cancellation. |
+| 1 | Destructive confirmation focuses Cancel, dismisses safely before a request, blocks Escape and header dismissal while busy, retains refusal feedback, and restores focus at 390px. |
 | 1 | Design create/edit dialogs focus Design Name, fit and keep actions reachable, and restore trigger focus at 320px, 768px, and 1280px. |
 | 1 | Order phase confirmation shows the correct adjacent lifecycle phases, focuses Cancel, restores focus on Escape, and keeps both direction controls 44px square at 320px and 390px (desktop focus check at 1280px). |
 

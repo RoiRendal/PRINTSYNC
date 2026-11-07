@@ -811,6 +811,49 @@ test('profile photo crop focuses Cancel, supports keyboard zoom, and returns to 
   }
 });
 
+test('destructive confirmation focuses Cancel and stays open during a pending request', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fixtureApi(page, 'admin', 'with-rows');
+  let markDeleteStarted!: () => void;
+  const deleteStarted = new Promise<void>(resolve => { markDeleteStarted = resolve; });
+  let releaseDelete!: () => void;
+  const pendingDelete = new Promise<void>(resolve => { releaseDelete = resolve; });
+  await page.route('**/api/v1/customers/fixture-customer', async route => {
+    if (route.request().method() !== 'DELETE') return route.fallback();
+    markDeleteStarted();
+    await pendingDelete;
+    return route.fulfill({ status: 409, json: { error: { message: 'This customer could not be deleted.' } } });
+  });
+  await page.goto('/customers');
+  await page.getByRole('checkbox', { name: `Select ${customer.name}` }).check();
+  const openConfirm = page.getByRole('button', { name: `Delete 1 selected customer` });
+  await openConfirm.click();
+
+  const dialog = page.getByRole('dialog', { name: 'Confirm Deletion' });
+  const cancel = dialog.getByRole('button', { name: 'Cancel' });
+  await expect(cancel).toBeFocused();
+  await expect(dialog.getByText(customer.name, { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(openConfirm).toBeFocused();
+
+  await page.getByRole('button', { name: `Delete 1 selected customer` }).click();
+  const reopened = page.getByRole('dialog', { name: 'Confirm Deletion' });
+  await reopened.getByRole('button', { name: 'Confirm' }).click();
+  await deleteStarted;
+  await expect(reopened.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+  await expect(reopened.getByRole('button', { name: 'Close modal' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(reopened).toBeVisible();
+
+  releaseDelete();
+  await expect(reopened.getByRole('alert')).toContainText('This customer could not be deleted.');
+  await expect(reopened.getByRole('button', { name: 'Cancel' })).toBeEnabled();
+  await reopened.getByRole('button', { name: 'Cancel' }).click();
+  await expect(reopened).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Delete 1 selected customer' })).toBeFocused();
+});
+
 test('design create and edit forms focus their required name fields and restore focus', async ({ page }) => {
   await fixtureApi(page, 'admin', 'with-rows');
 

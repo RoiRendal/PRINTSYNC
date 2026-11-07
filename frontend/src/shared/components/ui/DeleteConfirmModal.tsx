@@ -77,6 +77,7 @@ export function DeleteConfirmModal({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
+      dismissible={!isBusy}
       title={title}
       maxWidth="max-w-sm"
       /* The action row is the dialog's own region, not the tail of the message:
@@ -86,7 +87,7 @@ export function DeleteConfirmModal({
          area and made them look like part of the message. */
       footer={
         <>
-          <Button type="button" variant="secondary" onClick={onClose} disabled={isBusy}>
+          <Button type="button" variant="secondary" onClick={onClose} disabled={isBusy} data-autofocus>
             Cancel
           </Button>
           <Button type="button" variant="danger" isLoading={isBusy} onClick={onConfirm}>
