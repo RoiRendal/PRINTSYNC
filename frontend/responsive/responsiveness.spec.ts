@@ -530,7 +530,7 @@ test.describe('touch workflows', () => {
     const dialog = page.getByRole('dialog', { name: 'Add New Item' });
     const imageUpload = dialog.locator('input[type="file"]');
     expect(await imageUpload.evaluate(element => (element as HTMLElement).offsetHeight)).toBeGreaterThanOrEqual(44);
-    const material = dialog.getByRole('textbox', { name: /Material Name/ });
+    const material = dialog.getByRole('textbox', { name: /Item Name/ });
     await material.fill('Fixture material');
     expect(await material.evaluate(el => getComputedStyle(el).fontSize)).toBe('16px');
     const price = dialog.getByRole('spinbutton', { name: 'Unit Price (₱)', exact: true });
@@ -555,7 +555,7 @@ test.describe('touch workflows', () => {
       await addStock.click();
 
       const dialog = page.getByRole('dialog', { name: 'Add New Item' });
-      const materialName = dialog.getByRole('textbox', { name: /Material Name/ });
+      const materialName = dialog.getByRole('textbox', { name: /Item Name/ });
       await expect(materialName).toBeFocused();
       const imageUpload = dialog.locator('input[type="file"]');
       const uploadBounds = await imageUpload.boundingBox();

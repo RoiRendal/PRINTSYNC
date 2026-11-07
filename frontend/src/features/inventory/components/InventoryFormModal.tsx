@@ -163,7 +163,7 @@ export function InventoryFormModal({
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={editingItem ? 'Edit Existing Item' : 'Add New Item'} maxWidth="max-w-3xl">
+    <Modal isOpen={isOpen} onClose={onClose} title={editingItem ? 'Edit Item' : 'Add New Item'} maxWidth="max-w-3xl">
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
           <div className="space-y-3">
@@ -187,7 +187,7 @@ export function InventoryFormModal({
 
           <div className="space-y-4">
             <label className="block space-y-1.5">
-              <Label as="span" required>Material Name</Label>
+              <Label as="span" required>Item Name</Label>
               <Input data-autofocus required type="text" placeholder="Premium Cotton T-shirt (Black)" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} />
             </label>
             <label className="block space-y-1.5">
@@ -203,7 +203,7 @@ export function InventoryFormModal({
              * submitted a blank SKU (see `toCreatePayload`).
              */}
             <label className="block space-y-1.5">
-              <Label as="span">SKU <span className="font-normal normal-case">(optional)</span></Label>
+              <Label as="span">SKU</Label>
               <Input
                 data-testid="inventory-sku-input"
                 type="text"
