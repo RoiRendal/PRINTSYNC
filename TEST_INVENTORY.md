@@ -17,7 +17,7 @@ No backend credentials or database are required.
 | 6 | Shell and stock list at 320, 390, 768, 1023, 1024, and 1440px. Drawer focus, Escape, touch targets, header panel bounds, and page width. |
 | 2 | Dashboard intake chart date labels at 320px and 390px. |
 | 1 | Staff navigation and read-only stock details, full record values, and order selection and activation. |
-| 1 | Phone calendar day counts, keyboard focus inside the date picker, and rescheduling through the existing confirmation. |
+| 1 | Phone calendar day counts, focus on the first job in a populated day dialog, keyboard focus inside the date picker, and rescheduling through the existing confirmation. |
 | 1 | Calendar month jump focuses the displayed month, fits at 320, 768, and 1280px, avoids overflow, and restores focus to its title trigger after Escape. |
 | 1 | POS basket and checkout action through rotation, the 1279/1280px transition, and explicit draft restore. |
 | 1 | POS customer lookup beyond page one, readonly linked contact details, strict phone digits/length, and contact preservation while editing a new customer's name. |
@@ -195,3 +195,5 @@ No backend credentials or database are required.
 - On November 7, 2026, all 67 responsive Chromium checks and `npm run check:full` passed after verifying the post-phase contact prompt focuses Done and explains missing customer contact details. The successful phase update was synthetic and made no backend write; Impeccable returned no findings for changed UI targets.
 - On November 7, 2026, the focused Job Ticket check passed for pending payment history, failed-read warning and printable fallback, and successful retry. The run uses synthetic responses and makes no backend writes.
 - On November 7, 2026, all 68 responsive Chromium checks and `npm run check:full` passed after adding Job Ticket payment-read loading, failure, print-warning, and retry coverage. Impeccable reported no findings for the changed targets; all payment responses were synthetic.
+- On November 7, 2026, all 68 responsive Chromium checks and `npm run check:full` passed after verifying populated and empty calendar day-dialog focus. The date move remained synthetic; Impeccable returned no findings for the changed targets.
+- On November 7, 2026, the calendar touch-rescheduling check verified initial keyboard focus on the first job in the populated day dialog before using its move action. The order update remained synthetic.

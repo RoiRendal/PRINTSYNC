@@ -166,6 +166,8 @@ test.describe('touch workflows', () => {
     await fixtureApi(page, 'staff');
     await page.goto('/orders?layout=month&cursor=2026-11-06');
     await page.getByRole('button', { name: /8 November 2026, 1 order/ }).tap();
+    const dayDialog = page.getByRole('dialog');
+    await expect(dayDialog.getByRole('button', { name: new RegExp(order.customer) }).first()).toBeFocused();
     await page.getByRole('button', { name: 'Move ' + order.customer + ' to another day' }).tap();
     const dialog = page.getByRole('dialog', { name: 'Move this job?' });
     const field = dialog.getByRole('textbox', { name: 'New promise date' });
@@ -182,6 +184,10 @@ test.describe('touch workflows', () => {
     ]);
     expect(save.postDataJSON().dueDate).toBe('2026-11-09');
     await expect(page.getByRole('button', { name: /9 November 2026, 1 order/ })).toBeVisible();
+
+    await page.getByRole('button', { name: /10 November 2026, 0 orders/ }).tap();
+    const emptyDayDialog = page.getByRole('dialog');
+    await expect(emptyDayDialog.getByRole('button', { name: 'Close modal' })).toBeFocused();
   });
 
   test('POS keeps its basket across rotation, resize and explicit draft restore', async ({ page }) => {
