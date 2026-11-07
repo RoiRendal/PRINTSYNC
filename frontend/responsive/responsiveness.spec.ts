@@ -1108,6 +1108,9 @@ for (const width of [320, 390]) {
       expect(box).not.toBeNull();
       expect(await target.evaluate(element => (element as HTMLElement).offsetHeight)).toBeGreaterThanOrEqual(44);
     }
+    for (const label of ['Refresh', 'Delete', 'Add Stock']) {
+      await expect(page.getByText(label, { exact: true })).toBeVisible();
+    }
     await fitsWidth(page);
 
     await page.getByRole('button', { name: 'Stock view' }).click();
@@ -1125,6 +1128,9 @@ for (const width of [320, 390]) {
       expect(box).not.toBeNull();
       expect(await target.evaluate(element => (element as HTMLElement).offsetHeight)).toBeGreaterThanOrEqual(44);
     }
+    for (const label of ['Refresh', 'Delete', 'Add Stock']) {
+      await expect(page.getByText(label, { exact: true })).toBeVisible();
+    }
     await fitsWidth(page);
 
     await page.goto('/inventory?surface=designs');
@@ -1141,6 +1147,9 @@ for (const width of [320, 390]) {
       const box = await target.boundingBox();
       expect(box).not.toBeNull();
       expect(await target.evaluate(element => (element as HTMLElement).offsetHeight)).toBeGreaterThanOrEqual(44);
+    }
+    for (const label of ['Refresh', 'Delete', 'Upload Design']) {
+      await expect(page.getByText(label, { exact: true })).toBeVisible();
     }
     await fitsWidth(page);
   });

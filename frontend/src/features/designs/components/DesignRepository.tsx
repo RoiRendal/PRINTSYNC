@@ -480,16 +480,16 @@ export function DesignRepository({
               onClick={() => refresh()}
               aria-label="Refresh"
               title="Refresh"
-              className="shrink-0 max-sm:h-11 max-sm:w-11"
+              className="shrink-0 max-sm:h-11 max-sm:min-w-11 max-sm:w-auto max-sm:px-3"
             >
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden max-sm:inline">Refresh</span>
             </Button>
             {/*
-              The repository's only delete control, and the same square the stock
-              table carries: icon-only and gray (the tone of Cancel) so it does
-              not advertise itself as destructive at a glance — the confirmation
-              dialog does that work. Disabled until something is ticked, with the
-              reason in the hover title.
+              The repository's only delete control, and the same secondary
+              treatment the stock table carries. Its phone label stays visible
+              without hover, while the confirmation dialog handles the destructive
+              detail after the user chooses the action.
             */}
             <Button
               type="button"
@@ -499,15 +499,15 @@ export function DesignRepository({
               onClick={openDeleteSelected}
               aria-label={selection.count > 0 ? `Delete ${selection.count} selected design${selection.count === 1 ? '' : 's'}` : 'Delete selected designs'}
               title={selection.count === 0 ? 'Tick the rows you want to delete first.' : `Delete ${selection.count} design${selection.count === 1 ? '' : 's'}`}
-              className="shrink-0 max-sm:h-11 max-sm:w-11"
+              className="shrink-0 max-sm:h-11 max-sm:min-w-11 max-sm:w-auto max-sm:px-3"
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden max-sm:inline">Delete</span>
             </Button>
             {/*
-              A bare plus, to the right of delete and matching its geometry
-              exactly: the words live in the accessible name, and the primary
-              fill stays because uploading is still this screen's one dominant
-              action (R23).
+              The primary upload action keeps a compact icon on desktop and adds
+              a visible label on touch layouts, where hover titles are unavailable.
+              Its accessible name stays explicit at every width.
             */}
             <Button
               type="button"
@@ -516,9 +516,10 @@ export function DesignRepository({
               onClick={openAddModal}
               aria-label="Upload Design"
               title="Upload Design"
-              className="shrink-0 max-sm:h-11 max-sm:w-11"
+              className="shrink-0 max-sm:h-11 max-sm:min-w-11 max-sm:w-auto max-sm:px-3"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden max-sm:inline">Upload Design</span>
             </Button>
           </div>
         </CardHeader>

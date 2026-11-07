@@ -153,9 +153,10 @@ export function InventoryImageGrid({
             aria-label="Refresh"
             title="Refresh"
             disabled={isRefreshing}
-            className="shrink-0 max-sm:h-11 max-sm:w-11"
+            className="shrink-0 max-sm:h-11 max-sm:min-w-11 max-sm:w-auto max-sm:px-3"
           >
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden max-sm:inline">Refresh</span>
           </Button>
           {!readOnly && <Button
             type="button"
@@ -165,9 +166,10 @@ export function InventoryImageGrid({
             onClick={onDeleteSelected}
             aria-label={selection.count > 0 ? `Delete ${selection.count} selected stock item${selection.count === 1 ? '' : 's'}` : 'Delete selected stock items'}
             title={selection.count === 0 ? 'Tick the cards you want to delete first.' : `Delete ${selection.count} stock item${selection.count === 1 ? '' : 's'}`}
-            className="shrink-0 max-sm:h-11 max-sm:w-11"
+            className="shrink-0 max-sm:h-11 max-sm:min-w-11 max-sm:w-auto max-sm:px-3"
           >
             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden max-sm:inline">Delete</span>
           </Button>}
           {!readOnly && <Button
             type="button"
@@ -176,9 +178,10 @@ export function InventoryImageGrid({
             onClick={event => { event.currentTarget.focus({ preventScroll: true }); onAddItem(); }}
             aria-label="Add Stock"
             title="Add Stock"
-            className="shrink-0 max-sm:h-11 max-sm:w-11"
+            className="shrink-0 max-sm:h-11 max-sm:min-w-11 max-sm:w-auto max-sm:px-3"
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden max-sm:inline">Add Stock</span>
           </Button>}
         </div>
       </CardHeader>
