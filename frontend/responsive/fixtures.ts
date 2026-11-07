@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import type { InventoryItem, Order } from '@printsync/shared-types';
+import type { AuditLogRecord, Customer, InsightHistoryRecord, InventoryItem, Order, UserSummary } from '@printsync/shared-types';
 import { appOrigin, welcomeOrigin } from '../playwright.responsive.config';
 
 export const item: InventoryItem = {
@@ -35,6 +35,62 @@ export const order: Order = {
   updatedAt: '2026-11-05T04:00:00Z',
 };
 
+export const customer: Customer = {
+  id: 'fixture-customer',
+  name: 'Fixture Customer',
+  phone: '09123456789',
+  email: 'customer@example.test',
+  notes: '',
+  createdAt: '2026-11-05T04:00:00Z',
+  updatedAt: '2026-11-05T04:00:00Z',
+};
+
+export const directoryUser: UserSummary = {
+  id: 'fixture-staff',
+  name: 'Fixture Staff Member',
+  email: 'staff@example.test',
+  phone: '09987654321',
+  role: 'staff',
+  position: 'Print operator',
+  branchId: 'balayan',
+  canViewAllBranches: false,
+  imageUrl: null,
+  createdAt: '2026-11-05T04:00:00Z',
+  access: ['orders', 'inventory'],
+};
+
+export const auditRecord: AuditLogRecord = {
+  id: 'fixture-audit',
+  actorId: 'admin',
+  actorName: 'Fixture Admin',
+  action: 'order.created',
+  entityType: 'order',
+  entityId: order.id,
+  entityName: 'Fixture audit order',
+  branchId: 'balayan',
+  branchName: 'Balayan',
+  metadata: {},
+  ipAddress: null,
+  userAgent: null,
+  createdAt: '2026-11-05T04:00:00Z',
+};
+
+export const insightHistoryRecord: InsightHistoryRecord = {
+  id: 'fixture-insight',
+  feature: 'sales',
+  report: {
+    overview: 'Fixture sales overview',
+    keyFindings: ['Finding one', 'Finding two', 'Finding three'],
+    riskWatchout: 'No unusual risk.',
+    recommendedAction: 'Review current sales.',
+    confidence: 0.9,
+  },
+  branchId: null,
+  createdBy: 'admin',
+  createdByName: 'Fixture Admin',
+  createdAt: '2026-11-05T04:00:00Z',
+};
+
 const settings = {
   businessName: 'IC Printing Services',
   address: 'Balayan',
@@ -47,7 +103,7 @@ function paginated<T>(data: T[]) {
   return { data, page: 1, limit: 20, total: data.length };
 }
 
-export async function fixtureApi(page: Page, role: 'admin' | 'staff' | 'signed-out') {
+export async function fixtureApi(page: Page, role: 'admin' | 'staff' | 'signed-out', scenario: 'empty' | 'with-rows' = 'empty') {
   const staffPermissions = ['orders.read', 'orders.update', 'inventory.read', 'customers.read', 'pos.read', 'payments.read', 'settings.read'];
   const adminPermissions = ['analytics.read', 'dashboard.read', 'audit.read', 'users.manage', 'inventory.manage'];
   let currentOrder = { ...order };
@@ -86,6 +142,10 @@ export async function fixtureApi(page: Page, role: 'admin' | 'staff' | 'signed-o
         return respond([{ id: 'balayan', name: 'Balayan' }, { id: 'nasugbu', name: 'Nasugbu' }]);
       case '/inventory':
         return respond(paginated([item]));
+      case '/customers':
+        return respond(paginated(scenario === 'with-rows' ? [customer] : []));
+      case '/users':
+        return respond(paginated(scenario === 'with-rows' ? [directoryUser] : []));
       case '/orders':
         return respond(paginated([currentOrder]));
       case '/orders/summary':
@@ -105,7 +165,7 @@ export async function fixtureApi(page: Page, role: 'admin' | 'staff' | 'signed-o
       case '/orders/calendar':
         return respond({ events: [currentOrder], undated: { count: 0, events: [] }, anchor: 'due' });
       case '/audit-logs':
-        return respond({ items: [], total: 0, page: 1, pageSize: 20 });
+        return respond({ items: scenario === 'with-rows' ? [auditRecord] : [], total: scenario === 'with-rows' ? 1 : 0, page: 1, pageSize: 20 });
       case '/analytics/summary':
         return respond({
           range: { from: '2026-01-01', to: '2026-11-07' },
@@ -161,7 +221,7 @@ export async function fixtureApi(page: Page, role: 'admin' | 'staff' | 'signed-o
           { label: 'October 2026', revenue: 2750, transactionCount: 6 },
         ] });
       case '/analytics/insights':
-        return respond({ items: [], total: 0 });
+        return respond({ items: scenario === 'with-rows' ? [insightHistoryRecord] : [], total: scenario === 'with-rows' ? 1 : 0, page: 1, pageSize: 20 });
       case '/events':
         return route.fulfill({ contentType: 'text/event-stream', body: 'event: connected\ndata: {}\n\n' });
       default:

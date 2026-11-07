@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { RefreshCw } from '../../../shared/components/ui/icons';
 import { ErrorState } from '../../../shared/components/feedback/ErrorState';
 import { TableSkeleton } from '../../../shared/components/feedback/TableSkeleton';
+import { InlineAlert } from '../../../shared/components/feedback/InlineAlert';
 import {
   Button,
   Card,
@@ -206,6 +207,9 @@ export default function AuditLogPage() {
 
   return (
     <div className="space-y-5">
+      {error && items.length > 0 && (
+        <InlineAlert message={`${error} Showing the last loaded audit events.`} />
+      )}
       <Card padding="none" className="overflow-hidden">
             <CardHeader className="mb-0 flex-col gap-3 border-b p-4 md:flex-row md:items-center md:justify-end">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center">

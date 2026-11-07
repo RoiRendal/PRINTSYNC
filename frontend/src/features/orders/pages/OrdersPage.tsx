@@ -394,6 +394,9 @@ export default function Orders() {
         />
       ) : (
         <>
+          {!isCalendar && error && orders.length > 0 && (
+            <InlineAlert message={`${error} Showing the last loaded orders.`} />
+          )}
           {statusMessage && <InlineAlert message={statusMessage} onDismiss={dismissStatusMessage} />}
 
           {/*

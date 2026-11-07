@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { welcomeOrigin } from '../playwright.responsive.config';
-import { fixtureApi, item, order } from './fixtures';
+import { auditRecord, customer, directoryUser, fixtureApi, insightHistoryRecord, item, order } from './fixtures';
 
 async function fitsWidth(page: Page) {
   await expect.poll(() => page.evaluate(() =>
@@ -270,6 +270,36 @@ test('minimized navigation exposes link labels on keyboard focus', async ({ page
 });
 
 test.describe('branch context routing', () => {
+  test('shows last-loaded warnings after list refresh failures across modules', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 850 });
+    await fixtureApi(page, 'admin', 'with-rows');
+
+    const cases = [
+      { route: '/orders', endpoint: '/api/v1/orders', row: order.customer, warning: 'Showing the last loaded orders.' },
+      { route: '/customers', endpoint: '/api/v1/customers', row: customer.name, warning: 'Showing the last loaded customers.' },
+      { route: '/users', endpoint: '/api/v1/users', row: directoryUser.name, warning: 'Showing the last loaded users.' },
+      { route: '/audit', endpoint: '/api/v1/audit-logs', row: auditRecord.entityName!, warning: 'Showing the last loaded audit events.' },
+      { route: '/analytics/sales/history', endpoint: '/api/v1/analytics/insights', row: insightHistoryRecord.report.overview, warning: 'Showing the last loaded history.' },
+    ];
+
+    for (const testCase of cases) {
+      let failRefresh = false;
+      const failHandler = async (route: import('@playwright/test').Route) => {
+        if (new URL(route.request().url()).pathname !== testCase.endpoint) return route.fallback();
+        if (!failRefresh) return route.fallback();
+        return route.fulfill({ status: 503, json: { error: { message: 'The list could not be refreshed.' } } });
+      };
+      await page.route('**/api/v1/**', failHandler);
+      await page.goto(testCase.route);
+      await expect(page.getByText(testCase.row, { exact: true })).toBeVisible();
+      failRefresh = true;
+      await page.getByRole('button', { name: 'Refresh' }).click();
+      await expect(page.getByRole('alert')).toContainText(testCase.warning);
+      await expect(page.getByText(testCase.row, { exact: true })).toBeVisible();
+      await page.unroute('**/api/v1/**', failHandler);
+    }
+  });
+
   test('keeps loaded stock and actions visible after refresh fails', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 850 });
     await fixtureApi(page, 'admin');
@@ -398,7 +428,7 @@ test.describe('branch context routing', () => {
 
 test('empty list messages distinguish no data from no search matches', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 850 });
-  await fixtureApi(page, 'admin');
+  await fixtureApi(page, 'admin', 'empty');
 
   await page.goto('/customers');
   await expect(page.getByText('No customers yet.', { exact: true })).toBeVisible();

@@ -192,6 +192,9 @@ export default function InsightHistoryPage({
     <div className="space-y-3">
       <BackLink to={withBranchScope(backTo, branchScope)} label={backLabel} />
 
+      {error && items.length > 0 && (
+        <InlineAlert message={`${error} Showing the last loaded history.`} />
+      )}
       {deleteError && (
         <InlineAlert message={deleteError} onDismiss={() => setDeleteError(null)} />
       )}

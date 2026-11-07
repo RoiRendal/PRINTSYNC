@@ -439,6 +439,9 @@ export default function UserManagement() {
 
   return (
     <div className="space-y-5">
+      {userError && users.length > 0 && (
+        <InlineAlert message={`${userError} Showing the last loaded users.`} />
+      )}
       {usersView === 'image' ? (
         <UserImageGrid users={filteredUsers} {...sharedViewProps} />
       ) : (

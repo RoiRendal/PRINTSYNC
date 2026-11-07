@@ -7,7 +7,7 @@ Run the suite from the repository root with `npm --prefix frontend run test:resp
 For a local WebKit run, install `webkit` the same way and append `-- --browser=webkit`.
 CI runs the Chromium suite in the frontend job.
 
-The 24 checks use two loopback servers for the production build and the static
+The 25 checks use two loopback servers for the production build and the static
 welcome page. The browser supplies synthetic admin, staff, and signed-out
 sessions, intercepts API requests, and blocks traffic outside the test origins.
 No backend credentials or database are required.
@@ -29,6 +29,7 @@ No backend credentials or database are required.
 | 1 | Minimized sidebar tooltip appears on hover and keyboard focus; Enter activates the focused link. |
 | 1 | Branch scope remains visible during Dashboard loading and Inventory load-error states. |
 | 1 | Inventory retains loaded stock and management actions after a refresh error and labels the data as last loaded. |
+| 1 | Customers, Users, Orders, Audit Log, and Insight History retain loaded rows and show stale-data warnings after refresh failures. |
 
 ## Repository and integration checks
 
@@ -48,6 +49,9 @@ No backend credentials or database are required.
 - On November 7, 2026, all 24 Chromium responsive checks passed, including the
   failed-refresh Inventory state. npm run check:full passed and Impeccable
   detection returned no findings.
+- On November 7, 2026, all 25 Chromium responsive checks passed, including
+  last-loaded warnings after refresh failures across five list modules.
+  `npm run check:full` passed and Impeccable detection returned no findings.
 
 - On November 7, 2026, all 19 Chromium responsive checks passed after adding
   synthetic branch-context routing coverage. `npm run check:full` also passed;

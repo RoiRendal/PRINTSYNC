@@ -25,7 +25,7 @@
 | Resolved P1 | Branch scope control was subtle on Dashboard, hidden in Orders filters, and placed in separate cards on Analytics and Inventory. | Dashboard, Orders, Analytics, Inventory | Place the same labeled branch scope bar ahead of page content across these four head-office views; keep POS, Retail Sales, and Archived Records behavior intact. |
 | Resolved P2 | Dashboard and Inventory hid branch scope while loading or after an initial data error. | Dashboard, Inventory | Keep the scope control in the same position above loading placeholders and error feedback. |
 | Resolved P2 | Inventory discarded already loaded rows and toolbar after a failed refresh, without identifying them as stale. | Inventory stock list and gallery | Keep the last successful data and controls visible; announce that the shown stock is the last loaded result. |
-| P2 | Several other list pages retain rows after a failed refresh but do not visibly say those rows may be stale. | Customers, Users, Orders, Audit Log, Insight History | Verify each list's background refresh behavior and show a concise stale-data warning where its error state is otherwise hidden. |
+| Resolved P2 | Several other list pages retain rows after a failed refresh but do not visibly say those rows may be stale. | Customers, Users, Orders, Audit Log, Insight History | Show a concise stale-data warning while preserving the last loaded rows and existing initial-load error states. |
 | P1 | Page hierarchy and control placement differ across modules; Inventory has several competing surface/view/filter/action controls. | Dashboard, Orders, Inventory, Analytics, Customers, Users, Audit, Settings | Inspect page headers and action rows, then standardize the location and spacing of context, filters, primary actions, and content without weakening task-specific workflows. |
 | Resolved P2 | Minimized desktop navigation relied on native hover titles, which did not reliably expose labels to keyboard users. | App shell/sidebar | Use the shared portal tooltip for both hover and keyboard focus; keep accessible link names and the labeled mobile drawer. |
 | P2 | Analytics measures and consequential settings choices have limited contextual help. | Analytics, POS, Settings | Add short explanations where they reduce uncertainty, after inspecting current labels and workflows. |
@@ -90,9 +90,11 @@ Avoid merely shrinking desktop layouts. Keep long identifiers, names, labels, an
 - [ ] Compare page title, other context, filter, and primary-action rows across daily work, oversight, and administration pages.
 - [ ] Implement further reusable refinements that establish predictable placement and spacing.
 
-**Phase 2 progress (November 7, 2026):** Head-office branch scope now sits in a consistently labeled row above page content on Dashboard, custom Orders, Inventory, and Analytics. It is not rendered for POS, Retail Sales, Archived Records, or staff. Synthetic responsive checks verify the control and visible label at 320, 768, and 1280px across the four views, confirm no horizontal overflow, confirm staff do not see the control, and confirm Dashboard and Inventory preserve it during loading/error states. Inventory also retains loaded rows and actions after a refresh failure and labels the displayed stock as last loaded. The full 24-check suite, npm run check:full, and Impeccable detector all pass.
+**Phase 2 progress (November 7, 2026):** Head-office branch scope now sits in a consistently labeled row above page content on Dashboard, custom Orders, Inventory, and Analytics. It is not rendered for POS, Retail Sales, Archived Records, or staff. Synthetic responsive checks verify the control and visible label at 320, 768, and 1280px across the four views, confirm no horizontal overflow, confirm staff do not see the control, and confirm Dashboard and Inventory preserve it during loading/error states. Inventory and five additional list pages retain loaded rows and label them as last loaded after refresh errors. The full 25-check suite, `npm run check:full`, and Impeccable detector pass.
 
 **Navigation progress (November 7, 2026):** Minimized links now use the shared portal tooltip on hover and keyboard focus. The browser test verifies both triggers and Enter navigation. Mobile continues to use the labeled drawer rather than the minimized rail. The full 22-check suite, npm run check:full, and Impeccable detector all passed after that change.
+
+**Stale-list feedback progress (November 7, 2026):** Customers, Users, Orders, Audit Log, and Insight History now retain their last loaded rows and show an inline stale-data warning after refresh failures. Existing blocking errors remain for pages without loaded data. A synthetic browser test covers all five modules; the full 25-check suite and `npm run check:full` passed, and Impeccable detection returned no findings. The checks use synthetic data and do not exercise backend writes.
 
 ### Phase 3 — Forms, tables, dialogs, and feedback
 
@@ -102,6 +104,7 @@ Avoid merely shrinking desktop layouts. Keep long identifiers, names, labels, an
 - [x] Ensure Inventory distinguishes branch scope and prevents cross-branch stock writes in the interface.
 - [ ] Fix concrete inconsistencies in labels, validation, state feedback, focus handling, and error recovery.
 - [x] Preserve stock-list access after a failed refresh and identify the retained data as last loaded.
+- [x] Preserve loaded rows and show stale-data warnings after refresh failures on Customers, Users, Orders, Audit Log, and Insight History.
 - [ ] Keep business rules and backend contracts unchanged.
 
 ### Phase 4 — Responsive and accessibility validation
@@ -137,4 +140,4 @@ Avoid merely shrinking desktop layouts. Keep long identifiers, names, labels, an
 
 ## Remaining Scope
 
-Phases 2–5 remain open. Synthetic admin screenshots were captured for the 12 routed admin pages, with selected mobile captures; route-level empty/error states were reviewed. The source review now shows a follow-up: Customers, Users, Orders, Audit Log, and Insight History may keep their last loaded rows without warning after a refresh failure; verify and address this consistently. Forms, modals, all responsive surfaces, staff-specific pages, and complete accessibility conformance still need dedicated review. Existing npm/Vite configuration warnings about global-ignore-file and Vite's __dirname native loader remain outside this UI slice. No real-data write checks were run.
+Phases 2–5 remain open. Synthetic admin screenshots were captured for the 12 routed admin pages, with selected mobile captures; route-level empty/error states were reviewed. Forms, modals, all responsive surfaces, staff-specific pages, and complete accessibility conformance still need dedicated review. Existing npm/Vite configuration warnings about global-ignore-file and Vite's __dirname native loader remain outside this UI slice. No real-data write checks were run for this UI slice.
