@@ -448,7 +448,7 @@ export default function UserManagement() {
         <UserTable users={filteredUsers} {...sharedViewProps} />
       )}
 
-      <Modal isOpen={isModalOpen} onClose={closeModal} title={editingUserId ? 'Edit User' : 'Create User'} maxWidth="max-w-2xl">
+      <Modal isOpen={isModalOpen} onClose={closeModal} dismissible={!isSaving} title={editingUserId ? 'Edit User' : 'Create User'} maxWidth="max-w-2xl">
         <form onSubmit={submitForm} className="space-y-4">
           {actionError && <InlineAlert message={actionError} onDismiss={() => setActionError(null)} />}
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">

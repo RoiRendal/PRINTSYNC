@@ -7,7 +7,7 @@ Run the suite from the repository root with `npm --prefix frontend run test:resp
 For a local WebKit run, install `webkit` the same way and append `-- --browser=webkit`.
 CI runs the Chromium suite in the frontend job.
 
-The 72 checks use two loopback servers for the production build and the static
+The 73 checks use two loopback servers for the production build and the static
 welcome page. The browser supplies synthetic admin, staff, and signed-out
 sessions, intercepts API requests, and blocks traffic outside the test origins.
 No backend credentials or database are required.
@@ -64,6 +64,12 @@ No backend credentials or database are required.
 | 1 | Users image view exposes each profile edit action as a keyboard button with a visible focus ring, opens the edit dialog on Enter, and restores focus after Escape at phone width. |
 | 1 | Design image view exposes each edit action as a keyboard button with a visible focus ring, opens the edit dialog on Enter, and restores focus after Escape at phone width. |
 | 1 | Shared DateField provides 44px phone controls, stays inside 320px and 390px viewports, moves focus into month/year grids, and returns focus to its input on Escape. |
+| 1 | User create save blocks Escape and header dismissal while pending, retains entered staff fields and announces a synthetic server refusal, then dismisses normally with trigger focus restoration. |
+
+- On November 7, 2026, all 73 responsive Chromium checks and `npm run
+  check:full` passed after verifying pending User save dismissal protection and
+  refused-save recovery. The deferred 409 response was synthetic; no user was
+  created or updated.
 
 ## Repository and integration checks
 
