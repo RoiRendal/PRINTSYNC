@@ -41,25 +41,18 @@ export function DashboardContextLine({ shopDay, asOf, onRefresh }: DashboardCont
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-ink-gray-6">
       <span className="truncate">{day ? formatDayTitle(day) : 'Today'}</span>
-      <span className="flex items-center gap-3">
+      <span className="flex shrink-0 items-center gap-3">
         {updated && <span className="tabular-nums">Updated {updated}</span>}
-        {/*
-          The same control the table toolbars use — secondary, `size="icon"`, a bare
-          15px glyph — so a refresh looks like a refresh wherever it appears. The
-          word "Refresh" is gone on purpose: the icon is the affordance everywhere
-          else in this app, and the `aria-label` and `title` keep it named for anyone
-          who is not reading it with a mouse.
-        */}
         <Button
           type="button"
           variant="secondary"
-          size="icon"
           onClick={onRefresh}
           aria-label="Refresh"
           title="Refresh"
-          className="shrink-0"
+          className="h-8 shrink-0 gap-2 px-2.5 text-xs"
         >
           <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Refresh</span>
         </Button>
       </span>
     </div>

@@ -30,6 +30,7 @@
 | Resolved P2 | Keyboard focus entered the optional image upload before the required material name in the Add Stock dialog. | Inventory create/edit form | Move initial dialog focus to the required Material Name field and verify dismissal restores focus to the trigger. |
 | Resolved P2 | Generated Insight detail modal passed a raw pixel value as a CSS class, so its intended 640px maximum was not applied. | Analytics Insight History detail dialog | Use the valid arbitrary max-width utility and verify rendered phone and desktop dimensions. |
 | Resolved P2 | Responsive browser coverage did not confirm page identity, page overflow, or runtime exceptions across all admin routes. | Dashboard, Orders variants/detail, Inventory/Designs, POS, Analytics and histories, Customers, Users, Audit Log, Settings | Add a synthetic route scan at phone, tablet, and desktop widths; keep separate focused checks for individual interactions and layout modes. |
+| Resolved P2 | Dashboard refresh was represented only by an icon beside date/update context, making its routine action visually easy to miss. | Dashboard context line | Show a compact icon and visible “Refresh” label while retaining the accessible name and existing refresh behavior. |
 | P1 | Page hierarchy and control placement differ across modules; Inventory has several competing surface/view/filter/action controls. | Dashboard, Orders, Inventory, Analytics, Customers, Users, Audit, Settings | Inspect page headers and action rows, then standardize the location and spacing of context, filters, primary actions, and content without weakening task-specific workflows. |
 | Resolved P2 | Minimized desktop navigation relied on native hover titles, which did not reliably expose labels to keyboard users. | App shell/sidebar | Use the shared portal tooltip for both hover and keyboard focus; keep accessible link names and the labeled mobile drawer. |
 | P2 | Analytics measures and consequential settings choices have limited contextual help. | Analytics, POS, Settings | Add short explanations where they reduce uncertainty, after inspecting current labels and workflows. |
@@ -108,6 +109,8 @@ Avoid merely shrinking desktop layouts. Keep long identifiers, names, labels, an
 
 **Admin route scan progress (November 7, 2026):** Added synthetic Chromium coverage for 20 administrative routes and view variants at 320px, 768px, and 1280px. Each route must expose its expected page title, avoid page-level horizontal overflow, and produce no uncaught page errors. All 35 responsive checks pass. Login/welcome, staff workflows, and specific modal interactions remain covered by separate focused checks.
 
+**Dashboard action hierarchy progress (November 7, 2026):** Dashboard refresh now pairs its existing icon with a visible “Refresh” label, visually separating the action from the date and last-updated context. The existing accessible name and refresh callback remain unchanged. The 35-check responsive suite and `npm run check:full` pass; Impeccable detection reports no findings for the changed component. Device-level and live-data visual checks remain part of the broader review.
+
 ### Phase 3 — Forms, tables, dialogs, and feedback
 
 - [ ] Inspect representative create/edit forms, data tables, confirmations, menus, and responsive dialogs across modules.
@@ -156,4 +159,4 @@ Avoid merely shrinking desktop layouts. Keep long identifiers, names, labels, an
 
 ## Remaining Scope
 
-Phases 2–5 remain open. Synthetic admin screenshots were captured for the 12 routed admin pages, with selected mobile captures; route-level empty/error states were reviewed. Forms, modals, all responsive surfaces, staff-specific pages, and complete accessibility conformance still need dedicated review. Existing npm/Vite configuration warnings about global-ignore-file and Vite's __dirname native loader remain outside this UI slice. No real-data write checks were run for this UI slice.
+Phases 2–5 remain open. Synthetic admin screenshots were captured for the 12 routed admin pages, with selected mobile captures; route-level empty/error states were reviewed. Page title/context/filter/primary-action consistency remains to be reviewed across modules. Forms, modals, all responsive surfaces, staff-specific pages, and complete accessibility conformance still need dedicated review. Existing npm/Vite configuration warnings about global-ignore-file and Vite's __dirname native loader remain outside this UI slice. No real-data write checks were run for this UI slice.

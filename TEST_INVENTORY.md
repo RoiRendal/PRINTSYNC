@@ -68,6 +68,11 @@ No backend credentials or database are required.
 - On November 7, 2026, all 35 Chromium responsive checks passed, including
   page identity, page overflow, and runtime error checks across 20 admin routes
   and view variants at 320px, 768px, and 1280px.
+- On November 7, 2026, all 35 Chromium responsive checks and `npm run
+  check:full` passed after making the Dashboard's Refresh action visible beside
+  its existing icon. No new test was needed because the change preserves the
+  already-covered route and refresh interaction; Impeccable detection reported
+  no findings for the changed component.
 
 - On November 7, 2026, all 19 Chromium responsive checks passed after adding
   synthetic branch-context routing coverage. `npm run check:full` also passed;
