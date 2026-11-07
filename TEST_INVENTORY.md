@@ -7,7 +7,7 @@ Run the suite from the repository root with `npm --prefix frontend run test:resp
 For a local WebKit run, install `webkit` the same way and append `-- --browser=webkit`.
 CI runs the Chromium suite in the frontend job.
 
-The 36 checks use two loopback servers for the production build and the static
+The 37 checks use two loopback servers for the production build and the static
 welcome page. The browser supplies synthetic admin, staff, and signed-out
 sessions, intercepts API requests, and blocks traffic outside the test origins.
 No backend credentials or database are required.
@@ -35,6 +35,7 @@ No backend credentials or database are required.
 | 2 | Generated insight detail dialog stays within 640px on phone and desktop, and has no page overflow. |
 | 1 | Twenty admin routes and view variants preserve the expected title, avoid page overflow, and raise no runtime exceptions at 320, 768, and 1280px. |
 | 1 | Customer create failure at phone width announces the server error and preserves entered values in the open dialog. |
+| 1 | Calendar due-date refusal at phone width announces the error and allows a corrected retry from the same dialog. |
 
 ## Repository and integration checks
 
@@ -77,6 +78,9 @@ No backend credentials or database are required.
 - On November 7, 2026, the focused Customer save-failure check passed at 390px.
   It uses a synthetic 409 response and confirms the existing role=alert,
   retained dialog, and preserved form values. It made no real API write.
+- On November 7, 2026, the focused calendar move-refusal check passed at 390px.
+  A synthetic 409 response leaves the dialog and selected date available; a
+  corrected retry then succeeds. No real API write was made.
 
 - On November 7, 2026, all 19 Chromium responsive checks passed after adding
   synthetic branch-context routing coverage. `npm run check:full` also passed;

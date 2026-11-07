@@ -562,3 +562,33 @@ test('customer save failure is announced and preserves the entered form values',
   await expect(dialog.getByRole('textbox', { name: 'Phone number' })).toHaveValue('09123456789');
   await expect(dialog).toBeVisible();
 });
+
+test('calendar move refusal stays announced and allows a corrected retry', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fixtureApi(page, 'staff');
+  let refuseFirstMove = true;
+  await page.route('**/api/v1/orders/' + order.id, async route => {
+    if (route.request().method() === 'PATCH' && refuseFirstMove) {
+      refuseFirstMove = false;
+      return route.fulfill({ status: 409, json: { error: { message: 'This order was updated by another user. Review the current date and try again.' } } });
+    }
+    return route.fallback();
+  });
+  await page.goto('/orders?layout=month&cursor=2026-11-06');
+  await page.getByRole('button', { name: /8 November 2026, 1 order/ }).click();
+  await page.getByRole('button', { name: 'Move ' + order.customer + ' to another day' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Move this job?' });
+  const field = dialog.getByRole('textbox', { name: 'New promise date' });
+  await field.fill('2026-11-09');
+  await dialog.getByRole('button', { name: 'Move job' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('Review the current date and try again.');
+  await expect(field).toHaveValue('2026-11-09');
+  await expect(dialog).toBeVisible();
+  await field.fill('2026-11-10');
+  const [retry] = await Promise.all([
+    page.waitForRequest(request => request.method() === 'PATCH' && request.url().endsWith('/orders/' + order.id)),
+    dialog.getByRole('button', { name: 'Move job' }).click(),
+  ]);
+  expect(retry.postDataJSON().dueDate).toBe('2026-11-10');
+  await expect(dialog).toBeHidden();
+});

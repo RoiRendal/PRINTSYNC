@@ -113,6 +113,8 @@ Avoid merely shrinking desktop layouts. Keep long identifiers, names, labels, an
 
 **Customer form recovery coverage (November 7, 2026):** Added a phone-width synthetic case for a failed Customer create. It verifies the API error appears in a role=alert, the dialog remains open, and entered name and phone values remain intact. The focused test passes; no implementation change was needed because the existing recovery behavior is already correct. Broader form validation and edit failure states remain to be reviewed.
 
+**Calendar date-move recovery coverage (November 7, 2026):** Added a synthetic phone-width case for a refused order-date `PATCH`. It verifies the server error is announced, the attempted date remains editable, and a corrected retry closes the confirmation dialog on success. The focused test passes; no business-rule or implementation change was needed. Other order mutation and confirmation failures remain in scope.
+
 ### Phase 3 — Forms, tables, dialogs, and feedback
 
 - [ ] Inspect representative create/edit forms, data tables, confirmations, menus, and responsive dialogs across modules.
@@ -121,6 +123,7 @@ Avoid merely shrinking desktop layouts. Keep long identifiers, names, labels, an
 - [x] Ensure Inventory distinguishes branch scope and prevents cross-branch stock writes in the interface.
 - [ ] Fix concrete inconsistencies in labels, validation, state feedback, focus handling, and error recovery.
 - [x] Verify Customer create save failures announce the API error and preserve entered values for recovery in the open dialog.
+- [x] Verify calendar promise-date refusal is announced and can be corrected and retried from the same confirmation dialog.
 - [x] Focus the required Material Name field when Add Stock opens, then restore focus to its trigger when dismissed by Escape.
 - [x] Name the Audit Log filters for assistive technology and keep them operable in a wrapping toolbar at phone, tablet, and desktop widths.
 - [x] Preserve stock-list access after a failed refresh and identify the retained data as last loaded.
