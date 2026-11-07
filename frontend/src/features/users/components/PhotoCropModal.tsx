@@ -158,7 +158,7 @@ export function PhotoCropModal({ sourceDataUrl, fileName, onCancel, onConfirm }:
       maxWidth="max-w-lg"
       footer={
         <>
-          <Button type="button" variant="secondary" onClick={onCancel} disabled={isWorking}>
+          <Button type="button" variant="secondary" onClick={onCancel} disabled={isWorking} data-autofocus>
             Cancel
           </Button>
           <Button type="button" variant="primary" onClick={handleConfirm} isLoading={isWorking}>

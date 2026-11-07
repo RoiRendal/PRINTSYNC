@@ -766,6 +766,51 @@ test('user form focuses staff identity and keeps its actions reachable across wi
   }
 });
 
+test('profile photo crop focuses Cancel, supports keyboard zoom, and returns to photo selection', async ({ page }) => {
+  await fixtureApi(page, 'admin', 'with-rows');
+  let photoUploads = 0;
+  await page.route('**/api/v1/users/*/photo', async route => {
+    if (route.request().method() === 'POST') photoUploads += 1;
+    return route.fallback();
+  });
+
+  for (const width of [320, 390, 768, 1280]) {
+    await page.setViewportSize({ width, height: 850 });
+    await page.goto('/users');
+    const userRecord = page.getByRole('button', { name: directoryUser.name, exact: true });
+    await userRecord.click();
+    const editDialog = page.getByRole('dialog', { name: 'Edit User' });
+    const choosePhoto = editDialog.getByRole('button', { name: 'Choose photo' });
+    await choosePhoto.focus();
+    await editDialog.getByLabel('Choose a profile photo').setInputFiles({
+      name: 'profile.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC', 'base64'),
+    });
+
+    const cropDialog = page.getByRole('dialog', { name: 'Crop photo' });
+    await expect(cropDialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+    const cropPanel = cropDialog.locator('.surface-modal');
+    const panelBounds = await cropPanel.boundingBox();
+    expect(panelBounds).not.toBeNull();
+    expect(panelBounds!.x).toBeGreaterThanOrEqual(0);
+    expect(panelBounds!.x + panelBounds!.width).toBeLessThanOrEqual(width);
+    await expect(cropDialog.getByText('profile.png')).toBeVisible();
+    const zoom = cropDialog.getByRole('slider', { name: 'Zoom' });
+    await expect(zoom).toHaveValue('1');
+    await zoom.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(zoom).toHaveValue('1.01');
+    await fitsWidth(page);
+
+    await page.keyboard.press('Escape');
+    await expect(cropDialog).toBeHidden();
+    await expect(editDialog).toBeVisible();
+    await expect(choosePhoto).toBeFocused();
+    expect(photoUploads).toBe(0);
+  }
+});
+
 test('design create and edit forms focus their required name fields and restore focus', async ({ page }) => {
   await fixtureApi(page, 'admin', 'with-rows');
 
