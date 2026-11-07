@@ -17,12 +17,11 @@ import {
   Pagination,
   Select,
   DateField,
-  parseViewShape,
 } from '../../../shared/components/ui';
 import type { ViewShape } from '../../../shared/components/ui';
 import { describeApiError } from '../../../shared/api/errors';
 import { readFileAsDataUrl } from '../../../shared/lib/readFileAsDataUrl';
-import { useUrlFilter } from '../../../shared/hooks/useUrlFilter';
+import { usePersistentView } from '../../../shared/hooks/usePersistentView';
 import { useRefocusOnChange } from '../../../shared/hooks/useRefocusOnChange';
 import { useUserContext } from '../../../app/stores/useUserStore';
 import { useRowSelection } from '../../../shared/hooks/useRowSelection';
@@ -133,8 +132,7 @@ export default function UserManagement() {
    * table removes the param rather than storing `?usersView=list` and the common
    * case stays a clean `/users`.
    */
-  const [usersViewParam, setUsersViewParam] = useUrlFilter('usersView', DEFAULT_USERS_VIEW);
-  const usersView = parseViewShape(usersViewParam, DEFAULT_USERS_VIEW);
+  const [usersView, setUsersViewParam] = usePersistentView('usersView', 'users', DEFAULT_USERS_VIEW, ['list', 'image'] as const);
 
   // Switching shape unmounts the toolbar that held the picker, so focus is
   // restored to the rebuilt one. See the hook for why it cannot live in the
