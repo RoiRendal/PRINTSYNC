@@ -976,6 +976,27 @@ test('customer save failure is announced and preserves the entered form values',
   await expect(dialog).toBeHidden();
 });
 
+test('customer edit refusal keeps the edited values available for correction', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fixtureApi(page, 'admin', 'with-rows');
+  await page.route('**/api/v1/customers/**', async route => {
+    if (route.request().method() === 'PATCH') {
+      return route.fulfill({ status: 409, json: { error: { message: 'A customer with this phone number already exists.' } } });
+    }
+    return route.fallback();
+  });
+  await page.goto('/customers');
+  await page.getByRole('button', { name: 'Fixture Customer' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Edit Customer' });
+  await dialog.getByRole('textbox', { name: 'Full name' }).fill('Edited Customer Name');
+  await dialog.getByRole('textbox', { name: 'Phone number' }).fill('09111111111');
+  await dialog.getByRole('button', { name: 'Save Changes' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('A customer with this phone number already exists.');
+  await expect(dialog.getByRole('textbox', { name: 'Full name' })).toHaveValue('Edited Customer Name');
+  await expect(dialog.getByRole('textbox', { name: 'Phone number' })).toHaveValue('09111111111');
+  await expect(dialog).toBeVisible();
+});
+
 test('calendar move refusal stays announced and allows a corrected retry', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await fixtureApi(page, 'staff');
