@@ -12,6 +12,7 @@ import {
   Checkbox,
   DeleteConfirmModal,
   Input,
+  Label,
   Modal,
   Pagination,
   SearchInput,
@@ -389,10 +390,10 @@ export default function CustomersPage() {
         <form onSubmit={submitForm} className="space-y-4">
           {actionError && <InlineAlert message={actionError} onDismiss={() => setActionError(null)} />}
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <Input required value={form.name} onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))} placeholder="Full name" />
-            <Input type="tel" value={form.phone} onChange={(e) => setForm((prev) => ({ ...prev, phone: e.target.value }))} placeholder="Phone number" />
-            <Input type="email" value={form.email} onChange={(e) => setForm((prev) => ({ ...prev, email: e.target.value }))} placeholder="Email address" />
-            <Input value={form.notes} onChange={(e) => setForm((prev) => ({ ...prev, notes: e.target.value }))} placeholder="Notes" />
+            <label className="block space-y-1.5"><Label as="span" required>Full name</Label><Input required value={form.name} onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))} placeholder="Full name" /></label>
+            <label className="block space-y-1.5"><Label as="span">Phone number</Label><Input type="tel" inputMode="numeric" maxLength={11} pattern="[0-9]{0,11}" value={form.phone} onChange={(e) => setForm((prev) => ({ ...prev, phone: e.target.value.replace(/\D/g, '').slice(0, 11) }))} placeholder="11-digit phone number" /></label>
+            <label className="block space-y-1.5"><Label as="span">Email address</Label><Input type="email" value={form.email} onChange={(e) => setForm((prev) => ({ ...prev, email: e.target.value }))} placeholder="Email address" /></label>
+            <label className="block space-y-1.5"><Label as="span">Notes</Label><Input value={form.notes} onChange={(e) => setForm((prev) => ({ ...prev, notes: e.target.value }))} placeholder="Notes" /></label>
           </div>
           <div className="flex justify-end gap-2 border-t pt-4">
             <Button type="button" variant="secondary" onClick={closeModal} disabled={isSaving}>Cancel</Button>

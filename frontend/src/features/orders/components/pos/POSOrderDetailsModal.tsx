@@ -68,7 +68,7 @@ export function POSOrderDetailsModal({
       */}
       <div className="space-y-4">
         <label className="block space-y-1.5">
-          <Label as="span">Customer</Label>
+          <Label as="span" required={isCustom}>Customer</Label>
           <CustomerSelector
             customers={customers}
             customerId={customerId}
@@ -100,7 +100,7 @@ export function POSOrderDetailsModal({
 
         {isCustom && (
           <label className="block space-y-1.5">
-            <Label as="span">Due Date</Label>
+            <Label as="span" required>Due Date</Label>
             {/*
               PrintSync's own calendar rather than the browser's — ERPNext does
               the same, and a native picker cannot be styled to match the app.

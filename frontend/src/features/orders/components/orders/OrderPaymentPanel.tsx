@@ -4,6 +4,7 @@ import {
   Card,
   DeleteConfirmModal,
   Input,
+  Label,
   NumberField,
   Select,
   Skeleton,
@@ -223,15 +224,18 @@ export function OrderPaymentPanel({ order, onRefreshOrder }: OrderPaymentPanelPr
       <form onSubmit={handleRecordPayment} className="space-y-2 border-t pt-3">
         <p className="text-2xs font-semibold text-ink-gray-6">Record Payment</p>
         <div className="grid grid-cols-2 gap-2">
-          <NumberField
-            required
-            aria-label="Amount tendered"
-            min={0.01}
-            inputClassName="text-xs"
-            placeholder="Amount tendered"
-            value={paymentAmount}
-            onChange={(raw) => setPaymentAmount(raw)}
-          />
+          <div className="space-y-1.5">
+            <Label as="span" required className="text-2xs">Amount tendered</Label>
+            <NumberField
+              required
+              aria-label="Amount tendered"
+              min={0.01}
+              inputClassName="text-xs"
+              placeholder="Amount tendered"
+              value={paymentAmount}
+              onChange={(raw) => setPaymentAmount(raw)}
+            />
+          </div>
           <Select className="text-xs" value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value as 'Cash' | 'Card' | 'Other')}>
             <option value="Cash">Cash</option>
             <option value="Card">Card</option>

@@ -4,7 +4,7 @@ import { ClipboardList, Lock, Mail, Package, Phone, ShoppingCart } from '../../.
 import bundledBusinessLogo from '../../../../../backend/assets/brand-logo.jpg';
 import { businessInitials } from '../../../shared/constants/branding';
 import { useBusinessBranding } from '../../../app/providers/BusinessBrandingProvider';
-import { Button, Input } from '../../../shared/components/ui';
+import { Button, Input, Label } from '../../../shared/components/ui';
 import { InlineAlert } from '../../../shared/components/feedback/InlineAlert';
 import { useAuth } from '../../../app/stores/useAuthStore';
 import { getLoginReturnTo } from '../loginReturnTo';
@@ -104,7 +104,7 @@ export default function LoginPage() {
             <form onSubmit={handleSubmit} className="login-form mt-7">
               <div className="login-fields space-y-2.5">
                 <div>
-                  <label className="login-field-label mb-1 block text-sm text-ink-gray-8" htmlFor="email">Email address</label>
+                  <Label htmlFor="email" required className="login-field-label mb-1 text-sm text-ink-gray-8">Email address</Label>
                   <div className="relative">
                     <Mail className="pointer-events-none absolute left-[9px] top-1/2 h-4 w-4 -translate-y-1/2 text-ink-gray-6" aria-hidden="true" />
                     <Input
@@ -121,7 +121,7 @@ export default function LoginPage() {
                 </div>
 
                 <div>
-                  <label className="login-field-label mb-1 block text-sm text-ink-gray-8" htmlFor="password">Password</label>
+                  <Label htmlFor="password" required className="login-field-label mb-1 text-sm text-ink-gray-8">Password</Label>
                   <div className="relative">
                     <Lock className="pointer-events-none absolute left-[9px] top-1/2 h-4 w-4 -translate-y-1/2 text-ink-gray-6" aria-hidden="true" />
                     <Input

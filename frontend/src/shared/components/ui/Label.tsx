@@ -12,6 +12,8 @@ export interface LabelProps extends HTMLAttributes<HTMLElement> {
    */
   as?: 'label' | 'span';
   htmlFor?: string;
+  /** Show the shared required-field marker after the label text. */
+  required?: boolean;
 }
 
 /*
@@ -47,12 +49,14 @@ export interface LabelProps extends HTMLAttributes<HTMLElement> {
   already has its own dark value (#a1a1aa), and the override is darker than it (#71717a),
   so the two disagree. Left alone rather than quietly resolved here.
 */
-export function Label({ as = 'label', className, htmlFor, ...props }: LabelProps) {
+export function Label({ as = 'label', className, htmlFor, required = false, children, ...props }: LabelProps) {
   const classes = cn(
     'block text-md font-regular text-ink-gray-6',
     className,
   );
 
-  if (as === 'span') return <span className={classes} {...props} />;
-  return <label className={classes} htmlFor={htmlFor} {...props} />;
+  const content = <>{children}{required && <span aria-hidden="true" className="ml-1 font-semibold text-ink-red-8">*</span>}{required && <span className="sr-only"> (required)</span>}</>;
+
+  if (as === 'span') return <span className={classes} {...props}>{content}</span>;
+  return <label className={classes} htmlFor={htmlFor} {...props}>{content}</label>;
 }

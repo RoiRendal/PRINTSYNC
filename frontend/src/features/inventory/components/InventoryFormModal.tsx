@@ -187,11 +187,11 @@ export function InventoryFormModal({
 
           <div className="space-y-4">
             <label className="block space-y-1.5">
-              <Label as="span">Material Name</Label>
+              <Label as="span" required>Material Name</Label>
               <Input required type="text" placeholder="Premium Cotton T-shirt (Black)" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} />
             </label>
             <label className="block space-y-1.5">
-              <Label as="span">Category</Label>
+              <Label as="span" required>Category</Label>
               <Select required value={formData.category} onChange={(e) => setFormData({ ...formData, category: e.target.value })}>
                 <option value="">Select Category</option>
                 {categories.map((category) => <option key={category} value={category}>{category}</option>)}
@@ -267,7 +267,7 @@ export function InventoryFormModal({
               label wrapper would make clicking the caption decrement the price.
             */}
             <div className="space-y-1.5">
-              <Label as="span">Unit Price (₱)</Label>
+                <Label as="span" required>Unit Price (₱)</Label>
               <NumberField
                 required
                 aria-label="Unit Price (₱)"
