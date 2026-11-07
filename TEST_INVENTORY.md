@@ -7,7 +7,7 @@ Run the suite from the repository root with `npm --prefix frontend run test:resp
 For a local WebKit run, install `webkit` the same way and append `-- --browser=webkit`.
 CI runs the Chromium suite in the frontend job.
 
-The 43 checks use two loopback servers for the production build and the static
+The 44 checks use two loopback servers for the production build and the static
 welcome page. The browser supplies synthetic admin, staff, and signed-out
 sessions, intercepts API requests, and blocks traffic outside the test origins.
 No backend credentials or database are required.
@@ -38,6 +38,7 @@ No backend credentials or database are required.
 | 1 | Customer create failure at phone width announces the server error and preserves entered values in the open dialog. |
 | 1 | Calendar due-date refusal at phone width announces the error and allows a corrected retry from the same dialog. |
 | 2 | Mobile calendar day buttons meet 44px targets and populated/empty day dialogs fit and show the expected content at 320px and 390px. |
+| 1 | POS payment refusal at phone width preserves the basket and retries the identical item payload with the same idempotency key before success. |
 
 ## Repository and integration checks
 

@@ -192,6 +192,42 @@ test.describe('touch workflows', () => {
     await expect(review).toBeVisible();
   });
 
+  test('POS payment refusal keeps the sale available for a safe retry', async ({ page }) => {
+    await fixtureApi(page, 'staff');
+    const attempts: Array<{ idempotencyKey: string; items: unknown }> = [];
+    await page.route('**/api/v1/payments/transactions', async route => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      const payload = route.request().postDataJSON();
+      attempts.push({ idempotencyKey: payload.idempotencyKey, items: payload.items });
+      if (attempts.length === 1) {
+        return route.fulfill({ status: 409, json: { error: { message: 'The payment was declined. Check the payment method and try again.' } } });
+      }
+      return route.fulfill({ json: { data: {
+        id: 'fixture-payment', status: 'completed', items: payload.items,
+        subtotal: payload.subtotal, discount: payload.discount, tax: payload.tax,
+        total: payload.total, paymentMethod: payload.paymentMethod,
+        paymentAmount: payload.paymentAmount, customer: payload.customer ?? '',
+        date: '2026-11-07T04:00:00.000Z',
+      } } });
+    });
+    await page.goto('/pos');
+    await page.getByRole('button', { name: new RegExp(item.name) }).tap();
+    await page.getByRole('button', { name: /Review basket.*1 item/ }).tap();
+    const checkout = page.locator('#pos-basket');
+    await checkout.getByRole('button', { name: 'Quick Pay' }).tap();
+    const panel = page.locator('#pos-basket');
+    const confirm = panel.getByRole('button', { name: 'Confirm & Pay' });
+    await confirm.tap();
+    await expect(panel.getByRole('alert')).toContainText('The payment was declined.');
+    await expect(panel.getByText(new RegExp(item.name))).toBeVisible();
+    await expect(confirm).toBeEnabled();
+    await confirm.tap();
+    await expect(panel.getByRole('heading', { name: 'Transaction Successful' })).toBeVisible();
+    expect(attempts).toHaveLength(2);
+    expect(attempts[1]!.idempotencyKey).toBe(attempts[0]!.idempotencyKey);
+    expect(attempts[1]!.items).toEqual(attempts[0]!.items);
+  });
+
   test('POS finds customers beyond the first page and protects linked contacts', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 850 });
     await fixtureApi(page, 'staff');
