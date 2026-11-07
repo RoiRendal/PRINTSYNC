@@ -62,7 +62,7 @@ export function OrderPhaseControl({ order, onAdvancePhase }: OrderPhaseControlPr
             disabled={workPhases.indexOf(order.status) === 0}
             aria-label="Move to the previous phase"
             title="Move to the previous phase"
-            className="rounded-full"
+            className="rounded-full max-sm:h-11 max-sm:w-11"
           >
             <ChevronLeft className="h-4 w-4" aria-hidden="true" />
           </Button>
@@ -87,7 +87,7 @@ export function OrderPhaseControl({ order, onAdvancePhase }: OrderPhaseControlPr
             disabled={workPhases.indexOf(order.status) === workPhases.length - 1}
             aria-label="Move to the next phase"
             title="Move to the next phase"
-            className="rounded-full"
+            className="rounded-full max-sm:h-11 max-sm:w-11"
           >
             <ChevronRight className="h-4 w-4" aria-hidden="true" />
           </Button>

@@ -1004,12 +1004,19 @@ test('calendar move refusal stays announced and allows a corrected retry', async
 
 test('work phase confirmation starts on Cancel and restores focus', async ({ page }) => {
   await fixtureApi(page, 'admin', 'with-rows');
-  for (const width of [320, 1280]) {
+  for (const width of [320, 390, 1280]) {
     await page.setViewportSize({ width, height: 850 });
     await page.goto('/orders/' + order.id);
     const dialog = page.getByRole('dialog', { name: 'Update Work Phase' });
 
     const nextPhase = page.getByRole('button', { name: 'Move to the next phase' });
+    const previousPhase = page.getByRole('button', { name: 'Move to the previous phase' });
+    if (width < 640) {
+      for (const control of [previousPhase, nextPhase]) {
+        await expect(control).toHaveCSS('width', '44px');
+        await expect(control).toHaveCSS('height', '44px');
+      }
+    }
     await nextPhase.click();
     let cancel = dialog.getByRole('button', { name: 'Cancel' });
     await expect(cancel).toBeFocused();
@@ -1019,7 +1026,6 @@ test('work phase confirmation starts on Cancel and restores focus', async ({ pag
     await expect(dialog).toBeHidden();
     await expect(nextPhase).toBeFocused();
 
-    const previousPhase = page.getByRole('button', { name: 'Move to the previous phase' });
     await previousPhase.click();
     cancel = dialog.getByRole('button', { name: 'Cancel' });
     await expect(cancel).toBeFocused();

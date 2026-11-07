@@ -31,6 +31,7 @@
 | Resolved P2 | The Create User dialog opened with focus on its close control instead of the required identity field. | User create/edit form | Move initial focus to Staff identity; verify form action reachability, viewport fit, Escape, and focus return across phone, tablet, and desktop widths. |
 | Resolved P2 | Design create and edit dialogs opened with focus on the file chooser or close control rather than the required design name. | Design Repository create/edit dialogs | Focus Design Name first and verify responsive action access and focus return. |
 | Resolved P1 | Order detail listed In Production before Designing, although the shared lifecycle and backend ordering place Designing first. This could move an In Production order backward when staff chose “next phase.” | Orders phase progress and confirmation | Reuse the shared phase lifecycle for progress and movement directions; verify adjacent labels and safe keyboard dismissal without writing. |
+| Resolved P2 | Order phase navigation arrows used 28px icon buttons on narrow screens, making adjacent lifecycle controls difficult to tap during shop-floor work. | Order detail phase controls | Keep compact desktop sizing and enlarge both phone targets to 44px; verify rendered dimensions at phone widths. |
 | Resolved P2 | The order date-move confirmation opened on the close icon; dismissing it could restore focus to a Move control that was intentionally removed with its day dialog. | Orders calendar date-move confirmation | Focus the safe Cancel action and verify Escape returns focus to the originating calendar day. |
 | Resolved P2 | The Inventory file chooser fell below 44px on phones and lacked an accessible name; its optional image preview occupied most of the first form viewport. | Inventory create/edit dialog | Associate the visible “Item Image” label with the chooser, enforce a 44px touch target, and constrain the square preview on phones while keeping the required fields and footer reachable. |
 | Resolved P2 | Generated Insight detail modal passed a raw pixel value as a CSS class, so its intended 640px maximum was not applied. | Analytics Insight History detail dialog | Use the valid arbitrary max-width utility and verify rendered phone and desktop dimensions. |
@@ -144,6 +145,8 @@ Avoid merely shrinking desktop layouts. Keep long identifiers, names, labels, an
 
 **Work-phase confirmation and ordering (November 7, 2026):** The shared order-detail fixture omitted `/order-payments/:id`, so its generic paginated fallback triggered the error boundary. Added the correct empty-array fixture response. The detail phase component also kept a local phase list that disagreed with shared `PHASE_LIFECYCLE`: In Production appeared before Designing and Delivered before Completed. It now reuses the shared order, so next/previous directions match the existing lifecycle and backend ordering. The confirmation opens on Cancel and Escape returns focus to the appropriate phase control. A focused check and all 56 responsive Chromium checks pass, as does `npm run check:full`; Impeccable reports no findings on either changed component. Synthetic API fixtures only; no phase write was made.
 
+**Order phase touch targets (November 7, 2026):** Source inspection found both direction buttons inherited the shared 28px icon size. They now use 44px square targets below 640px while retaining desktop sizing. The phase browser check measures both controls at 320px and 390px and continues to verify the adjacent phase labels and focus return. The focused browser test passes at 320px, 390px, and 1280px; `npm run check:full` passes, and Impeccable reports no findings for the changed control.
+
 ### Phase 3 — Forms, tables, dialogs, and feedback
 
 - [ ] Inspect representative create/edit forms, data tables, confirmations, menus, and responsive dialogs across modules.
@@ -162,6 +165,7 @@ Avoid merely shrinking desktop layouts. Keep long identifiers, names, labels, an
 - [x] Focus Design Name in create and edit dialogs; verify action reachability, Escape, and trigger focus restoration across phone, tablet, and desktop widths.
 - [x] Focus Cancel in the order date-move confirmation and restore focus to the originating calendar day when dismissed by Escape.
 - [x] Use the shared order phase lifecycle for progress and next/previous movement; verify adjacent phase labels, Cancel focus, and Escape focus restoration.
+- [x] Keep the order phase direction buttons at least 44px on phone layouts without changing desktop sizing.
 - [x] Keep the Inventory image chooser labeled and touch-sized and reduce the optional preview footprint on phones without hiding form actions.
 - [x] Name the Audit Log filters for assistive technology and keep them operable in a wrapping toolbar at phone, tablet, and desktop widths.
 - [x] Preserve stock-list access after a failed refresh and identify the retained data as last loaded.
@@ -179,6 +183,7 @@ Avoid merely shrinking desktop layouts. Keep long identifiers, names, labels, an
 - [x] Verify the shared toolbar button's keyboard focus ring is rendered in light and dark themes.
 - [x] Verify Orders list toolbar control visibility, 44px touch target height, and page width at 320px and 390px.
 - [x] Verify order phase direction labels and confirmation focus at 320px and 1280px using synthetic fixtures.
+- [x] Verify order phase navigation touch targets at 320px and 390px.
 - [x] Verify Customer and Inventory/Design controls at 320px and 390px, including list/gallery views and Customer form controls.
 - [x] Verify Inventory form preview size, image-input name and touch height, save action reachability, and focus recovery at 320px and 390px.
 - [ ] Extend the existing responsive suite for material gaps and run the relevant checks.

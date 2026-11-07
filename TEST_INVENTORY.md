@@ -47,7 +47,7 @@ No backend credentials or database are required.
 | 1 | Settings explains the effect of VAT and currency defaults and fits at 320px, 390px, and 1280px. |
 | 1 | Users create form focuses the required identity field, contains its dialog, exposes the role access summary, keeps submission reachable, and restores trigger focus at 320px, 768px, and 1280px. |
 | 1 | Design create/edit dialogs focus Design Name, fit and keep actions reachable, and restore trigger focus at 320px, 768px, and 1280px. |
-| 1 | Order phase confirmation shows the correct adjacent lifecycle phases, focuses Cancel, and restores focus to the direction control on Escape at 320px and 1280px. |
+| 1 | Order phase confirmation shows the correct adjacent lifecycle phases, focuses Cancel, restores focus on Escape, and keeps both direction controls 44px square at 320px and 390px (desktop focus check at 1280px). |
 
 ## Repository and integration checks
 
@@ -168,3 +168,6 @@ No backend credentials or database are required.
   software keyboard and device rotation.
 
 - On November 7, 2026, all 56 Chromium responsive checks passed after correcting order phase progression to use the shared lifecycle and adding work-phase confirmation focus coverage. `npm run check:full` passed; Impeccable returned no findings for the changed phase components. The browser suite used synthetic API responses and made no real writes.
+
+- On November 7, 2026, the focused order phase browser check passed after verifying 44px navigation targets at 320px and 390px, desktop sizing at 1280px, correct adjacent phases, and dialog focus return.
+pm run check:full passed; Impeccable returned no findings for the phase control.
