@@ -60,7 +60,7 @@ No backend credentials or database are required.
 | 1 | Profile photo crop focuses Cancel, supports keyboard zoom, fits at phone/tablet/desktop widths, closes with Escape, restores focus to Choose photo, and does not upload on cancellation. |
 | 1 | Destructive confirmation focuses Cancel, dismisses safely before a request, blocks Escape and header dismissal while busy, retains refusal feedback, and restores focus at 390px. |
 | 1 | Design create/edit dialogs focus Design Name, fit and keep actions reachable, and restore trigger focus at 320px, 768px, and 1280px. |
-| 1 | Order phase confirmation shows the correct adjacent lifecycle phases, focuses Cancel, restores focus on Escape, and keeps both direction controls 44px square at 320px and 390px (desktop focus check at 1280px). |
+| 1 | Order phase confirmation shows the correct adjacent lifecycle phases, focuses Cancel, restores focus on Escape, and keeps both direction controls 44px square at 320px and 390px (desktop focus check at 1280px); successful synthetic phase change opens the contact prompt focused on Done with the no-contact fallback. |
 
 ## Repository and integration checks
 
@@ -193,3 +193,4 @@ No backend credentials or database are required.
 - On November 7, 2026, all 67 responsive Chromium checks and `npm run check:full` passed after explaining that Timeline A is the Sales Performance baseline and Difference/Growth compare Timeline B against it. The route scan verifies that description at phone, tablet, and desktop widths using synthetic data.
 - On November 7, 2026, all 67 responsive Chromium checks and `npm run check:full` passed after correcting Order Detail section heading levels. The route scan verifies the h1 → h2 → h3 hierarchy at phone, tablet, and desktop widths using synthetic data.
 - On November 7, 2026, all 67 responsive Chromium checks passed after asserting the POS completion title is an h2 inside the live status region. `npm run check:full` passed, and the Impeccable detector returned no findings for the changed targets. Payment calls used synthetic API responses and made no backend writes.
+- On November 7, 2026, all 67 responsive Chromium checks and `npm run check:full` passed after verifying the post-phase contact prompt focuses Done and explains missing customer contact details. The successful phase update was synthetic and made no backend write; Impeccable returned no findings for changed UI targets.

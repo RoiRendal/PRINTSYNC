@@ -1403,4 +1403,13 @@ test('work phase confirmation starts on Cancel and restores focus', async ({ pag
     await expect(dialog).toBeHidden();
     await expect(previousPhase).toBeFocused();
   }
+
+  await page.getByRole('button', { name: 'Move to the next phase' }).click();
+  const confirmation = page.getByRole('dialog', { name: 'Update Work Phase' });
+  await confirmation.getByRole('button', { name: 'Confirm' }).click();
+  const contactPrompt = page.getByRole('dialog', { name: 'Contact the Customer' });
+  await expect(contactPrompt.getByRole('button', { name: 'Done' })).toBeFocused();
+  await expect(contactPrompt).toContainText('No email or phone number on file for this customer.');
+  await page.keyboard.press('Escape');
+  await expect(contactPrompt).toBeHidden();
 });

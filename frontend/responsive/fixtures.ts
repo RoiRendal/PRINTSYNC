@@ -134,8 +134,7 @@ export async function fixtureApi(page: Page, role: 'admin' | 'staff' | 'signed-o
       return route.fulfill({ status: 401, json: { error: { message: 'Invalid session' } } });
     }
     if (request.method() === 'PATCH' && path === '/orders/' + order.id) {
-      const { dueDate } = request.postDataJSON();
-      currentOrder = { ...currentOrder, dueDate };
+      currentOrder = { ...currentOrder, ...request.postDataJSON() };
       return respond(currentOrder);
     }
     if (request.method() !== 'GET') return route.abort();
