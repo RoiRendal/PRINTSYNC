@@ -175,43 +175,46 @@ export function UserImageGrid({
                     </span>
                   }
                 >
-                  <div
-                    className="cursor-pointer"
+                  <button
+                    type="button"
+                    className="block w-full cursor-pointer appearance-none rounded-[var(--radius-button)] bg-transparent p-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-outline-gray-5)] focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-zinc-950"
                     onClick={() => onEditUser(user)}
+                    aria-label={`Edit ${user.name}`}
                     title={`${user.name} — click to edit`}
                   >
                     {/*
                       Name, position and role on one line, mirroring the stock
-                      card's name / SKU / category row. The name is the heading
-                      because that is what identifies a person; the role badge
-                      sits at the trailing edge where the stock card puts its
-                      category, so the two cards scan the same way.
+                      card's name / SKU / category row. The name leads the
+                      identity button; the role badge sits at the trailing edge
+                      where the stock card puts its category, so the two cards
+                      scan the same way.
                     */}
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <h3 className="truncate text-sm font-semibold text-ink-gray-8">{user.name}</h3>
-                        <p className="mt-1 truncate text-2xs text-ink-gray-6">{user.position || '—'}</p>
-                      </div>
+                    <span className="flex items-start justify-between gap-2">
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-semibold text-ink-gray-8">{user.name}</span>
+                        <span className="mt-1 block truncate text-2xs text-ink-gray-6">{user.position || '—'}</span>
+                      </span>
                       <StatusLabel tone={user.role === 'admin' ? 'purple' : 'accent'} className="shrink-0 text-2xs">
                         {user.role}
                       </StatusLabel>
-                    </div>
+                    </span>
                     {/*
                       Branch on the same divided line the stock card gives its
                       stock figure — the one fact that differs between two
                       same-named staff, and the one the table also reports.
-                      Nothing here is a button: the card is the target, exactly
-                      as a row is.
+                      The branch stays inside the same edit button as the rest
+                      of the profile details, so the whole text area remains a
+                      single predictable target.
                     */}
-                    <div className="mt-3 flex items-baseline justify-between gap-2 border-t border-[var(--color-outline-gray-1)] pt-2">
+                    <span className="mt-3 flex items-baseline justify-between gap-2 border-t border-[var(--color-outline-gray-1)] pt-2">
                       <span className="truncate text-2xs text-ink-gray-6">
                         {user.email}
                       </span>
                       <span className="shrink-0 text-2xs text-ink-gray-8">
                         {branchName(user.branchId)}
                       </span>
-                    </div>
-                  </div>
+                    </span>
+                  </button>
                 </ImageGridCard>
               ))}
             </ImageGrid>
