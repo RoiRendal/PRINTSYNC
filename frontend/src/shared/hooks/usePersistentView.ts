@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuthStore } from '../../app/stores/useAuthStore';
 
@@ -25,9 +25,15 @@ export function usePersistentView<T extends string>(
       return defaultValue;
     }
   }, [storageKey, isAllowed, defaultValue]);
-  const value = isAllowed(urlValue) ? urlValue : savedValue;
+  const [sessionValue, setSessionValue] = useState<{ storageKey: string; value: T } | null>(null);
+  const value = isAllowed(urlValue)
+    ? urlValue
+    : sessionValue?.storageKey === storageKey
+      ? sessionValue.value
+      : savedValue;
 
   const setValue = useCallback((next: T) => {
+    setSessionValue({ storageKey, value: next });
     try {
       window.localStorage.setItem(storageKey, next);
     } catch {

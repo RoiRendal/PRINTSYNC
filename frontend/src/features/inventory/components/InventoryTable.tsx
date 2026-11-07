@@ -9,7 +9,6 @@ import {
   Checkbox,
   SearchInput,
   Select,
-  StatusLabel,
   Table,
   TableBody,
   TableCell,
@@ -280,7 +279,7 @@ export function InventoryTable({
                       </TableSelectCell>
                       <TableCell className="text-ink-gray-6" recordLabel="SKU" title={cellTitle('SKU', item.sku)}>{item.sku}</TableCell>
                       <TableCell className="text-ink-gray-8" recordLabel="Material Description" recordPrimary title={cellTitle('Material Description', item.name)}><TableRecordButton onClick={() => onEditItem(item)}>{item.name}</TableRecordButton></TableCell>
-                      <TableCell className="text-center" recordLabel="Category" title={cellTitle('Category', item.category)}><StatusLabel tone="gray">{item.category}</StatusLabel></TableCell>
+                      <TableCell className="text-center" recordLabel="Category" title={cellTitle('Category', item.category)}>{item.category}</TableCell>
                       {/*
                         A pill, matching the POS tile's own corner badge.
 

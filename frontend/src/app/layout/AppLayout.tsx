@@ -525,7 +525,7 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
               {children}
             </div>
           ) : (
-            <div className="flex-1 overflow-y-auto p-3 pt-2 scrollbar-hide lg:p-5 lg:pt-2 xl:p-6 xl:pt-2">
+            <div className="scrollbar-thin flex-1 overflow-y-auto p-3 pt-2 lg:p-5 lg:pt-2 xl:p-6 xl:pt-2">
               {/* The cap goes straight on the section here, with no wrapper —
                   unlike the toolbar above. The difference is which side of the
                   gutter the cap lands on: the body's inset is PADDING on this

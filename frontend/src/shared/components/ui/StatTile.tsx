@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { SurfaceCard } from './Card';
+import { ChevronRight } from './icons';
 
 /**
  * A stat tile: a caps label over one figure, and nothing else.
@@ -78,7 +79,9 @@ export interface StatTileProps {
 
 export function StatTile({ label, value, to }: StatTileProps) {
   const card = (
-    <SurfaceCard className="h-full p-4">
+    <SurfaceCard className={to
+      ? 'relative h-full p-4 pr-10 transition-[border-color,box-shadow] duration-fast group-hover:border-surface-gray-10 group-hover:shadow-elevation-sm'
+      : 'h-full p-4'}>
       {/*
         `text-ink-gray-6` is theme-aware on its own — `--color-app-text-muted`
         is redefined under `.dark` — so it takes no `dark:` partner. All six
@@ -86,6 +89,7 @@ export function StatTile({ label, value, to }: StatTileProps) {
         **3.52:1** on the dark page: below the 4.5:1 floor. Alone it is 6.82:1
         light and 6.64:1 dark, which is where ERPNext's own label sits too.
       */}
+      {to && <ChevronRight className="absolute right-4 top-4 h-4 w-4 text-ink-gray-6 transition-colors duration-fast group-hover:text-surface-gray-10" aria-hidden="true" />}
       <p className="label-caps text-ink-gray-6">{label}</p>
       <p className="mt-2 tabular-nums text-xl font-bold text-ink-gray-8">
         {value}
@@ -98,7 +102,7 @@ export function StatTile({ label, value, to }: StatTileProps) {
   return (
     <Link
       to={to}
-      className="block h-full rounded-[var(--radius-card)] transition-colors duration-fast focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-surface-gray-10"
+      className="group block h-full cursor-pointer rounded-[var(--radius-card)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-surface-gray-10"
     >
       {card}
     </Link>

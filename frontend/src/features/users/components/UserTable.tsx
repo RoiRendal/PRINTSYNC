@@ -253,7 +253,7 @@ export function UserTable({
                     </TableCell>
                     <TableCell recordLabel="Email" title={cellTitle('Email', user.email)}>{user.email}</TableCell>
                     <TableCell recordLabel="Phone" title={cellTitle('Phone', user.phone)}>{user.phone}</TableCell>
-                    <TableCell recordLabel="RBAC Role" title={cellTitle('RBAC Role', user.role)}><StatusLabel tone={user.role === 'admin' ? 'purple' : 'accent'}>{user.role}</StatusLabel></TableCell>
+                    <TableCell recordLabel="RBAC Role" title={cellTitle('RBAC Role', user.role)}><StatusLabel tone={user.role === 'admin' ? 'purple' : 'blue'}>{user.role}</StatusLabel></TableCell>
                     <TableCell className="text-ink-gray-8" recordLabel="Position" title={cellTitle('Position', user.position)}>{user.position}</TableCell>
                     <TableCell className="text-ink-gray-8" recordLabel="Branch" title={cellTitle('Branch', branchName(user.branchId))}>{branchName(user.branchId)}</TableCell>
                   </TableRow>
