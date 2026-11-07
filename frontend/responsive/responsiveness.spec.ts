@@ -525,6 +525,42 @@ test('admin routes retain page identity and fit at ' + group + ' widths', async 
 });
 }
 
+test('staff routes remain usable across devices and admin-only deep links return to the permitted Orders page', async ({ page }) => {
+  test.setTimeout(60_000);
+  const allowedRoutes = [
+    { path: '/dashboard', title: 'Dashboard' },
+    { path: '/orders', title: 'Orders' },
+    { path: '/orders/fixture-order', title: 'Order Production Detail' },
+    { path: '/inventory', title: 'Inventory' },
+    { path: '/pos', title: 'Point of Sale' },
+    { path: '/customers', title: 'Customers' },
+  ];
+  const adminOnlyRoutes = ['/analytics', '/users', '/audit', '/settings'];
+  const runtimeErrors: string[] = [];
+  page.on('pageerror', error => runtimeErrors.push(error.message));
+  await fixtureApi(page, 'staff', 'with-rows');
+
+  for (const width of [320, 390, 768, 1280]) {
+    await page.setViewportSize({ width, height: 850 });
+    for (const route of allowedRoutes) {
+      await page.goto(route.path);
+      await expect(page.getByRole('heading', { level: 1, name: route.title, exact: true })).toBeVisible();
+      await fitsWidth(page);
+      await expect(page.getByRole('link', { name: 'Analytics', exact: true })).toHaveCount(0);
+      await expect(page.getByRole('link', { name: 'Users', exact: true })).toHaveCount(0);
+      await expect(page.getByRole('link', { name: 'Audit Log', exact: true })).toHaveCount(0);
+      await expect(page.getByRole('link', { name: 'Settings', exact: true })).toHaveCount(0);
+    }
+    for (const path of adminOnlyRoutes) {
+      await page.goto(path);
+      await expect(page).toHaveURL(/\/orders$/);
+      await expect(page.getByRole('heading', { level: 1, name: 'Orders', exact: true })).toBeVisible();
+      await fitsWidth(page);
+    }
+  }
+  expect(runtimeErrors).toEqual([]);
+});
+
 test.describe('branch context routing', () => {
   test('shows last-loaded warnings after list refresh failures across modules', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 850 });

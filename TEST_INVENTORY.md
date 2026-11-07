@@ -7,7 +7,7 @@ Run the suite from the repository root with `npm --prefix frontend run test:resp
 For a local WebKit run, install `webkit` the same way and append `-- --browser=webkit`.
 CI runs the Chromium suite in the frontend job.
 
-The 61 checks use two loopback servers for the production build and the static
+The 62 checks use two loopback servers for the production build and the static
 welcome page. The browser supplies synthetic admin, staff, and signed-out
 sessions, intercepts API requests, and blocks traffic outside the test origins.
 No backend credentials or database are required.
@@ -35,6 +35,7 @@ No backend credentials or database are required.
 | 2 | Add Stock focuses its required Material Name field, labels and sizes the image chooser, fits the preview to phone widths, keeps submit reachable, dismisses by Escape, and restores focus to the trigger at 320px and 390px. |
 | 2 | Generated insight detail dialog stays within 640px on phone and desktop, and has no page overflow. |
 | 3 | The same twenty admin routes and view variants preserve title, overflow, and runtime-error expectations at 320/390px, 768/1024px, and 1280/1440px, split into phone/tablet/desktop runs. |
+| 1 | Staff routes retain page identity and avoid horizontal overflow at 320, 390, 768, and 1280px; admin-only deep links return to the permitted Orders page and stay out of the staff navigation. |
 | 1 | Customer create save remains open during the pending request, rejects Escape dismissal, announces saving and refusal states, and preserves entered values. |
 | 1 | Customer edit refusal announces the server error and preserves edited values for correction. |
 | 1 | Customer name validation rejects whitespace-only input with a native message before any request is sent. |
