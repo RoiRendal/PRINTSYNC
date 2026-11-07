@@ -1164,6 +1164,41 @@ test('customer name validation rejects whitespace before sending a request', asy
   await expect(dialog).toBeVisible();
 });
 
+test('customer create and edit dialogs focus Full name and restore their opening controls', async ({ page }) => {
+  await fixtureApi(page, 'admin', 'with-rows');
+
+  for (const width of [320, 768, 1280]) {
+    await page.setViewportSize({ width, height: 850 });
+    await page.goto('/customers');
+    const addCustomer = page.getByRole('button', { name: 'Add Customer' });
+    await addCustomer.click();
+
+    const createDialog = page.getByRole('dialog', { name: 'Add Customer' });
+    const createName = createDialog.getByRole('textbox', { name: 'Full name' });
+    await expect(createName).toBeFocused();
+    const createBounds = await createDialog.locator('.surface-modal').boundingBox();
+    expect(createBounds).not.toBeNull();
+    expect(createBounds!.x).toBeGreaterThanOrEqual(0);
+    expect(createBounds!.x + createBounds!.width).toBeLessThanOrEqual(width);
+    await page.keyboard.press('Escape');
+    await expect(createDialog).toBeHidden();
+    await expect(addCustomer).toBeFocused();
+
+    const customerRecord = page.getByRole('button', { name: customer.name, exact: true });
+    await customerRecord.click();
+    const editDialog = page.getByRole('dialog', { name: 'Edit Customer' });
+    await expect(editDialog.getByRole('textbox', { name: 'Full name' })).toBeFocused();
+    const editBounds = await editDialog.locator('.surface-modal').boundingBox();
+    expect(editBounds).not.toBeNull();
+    expect(editBounds!.x).toBeGreaterThanOrEqual(0);
+    expect(editBounds!.x + editBounds!.width).toBeLessThanOrEqual(width);
+    await page.keyboard.press('Escape');
+    await expect(editDialog).toBeHidden();
+    await expect(customerRecord).toBeFocused();
+    await fitsWidth(page);
+  }
+});
+
 test('calendar move refusal stays announced and allows a corrected retry', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await fixtureApi(page, 'staff');

@@ -7,7 +7,7 @@ Run the suite from the repository root with `npm --prefix frontend run test:resp
 For a local WebKit run, install `webkit` the same way and append `-- --browser=webkit`.
 CI runs the Chromium suite in the frontend job.
 
-The 62 checks use two loopback servers for the production build and the static
+The 63 checks use two loopback servers for the production build and the static
 welcome page. The browser supplies synthetic admin, staff, and signed-out
 sessions, intercepts API requests, and blocks traffic outside the test origins.
 No backend credentials or database are required.
@@ -39,6 +39,7 @@ No backend credentials or database are required.
 | 1 | Customer create save remains open during the pending request, rejects Escape dismissal, announces saving and refusal states, and preserves entered values. |
 | 1 | Customer edit refusal announces the server error and preserves edited values for correction. |
 | 1 | Customer name validation rejects whitespace-only input with a native message before any request is sent. |
+| 1 | Customer create/edit dialogs focus the required Full name field, fit at 320, 768, and 1280px, and restore focus to their opener after Escape. |
 | 1 | Calendar due-date confirmation starts on Cancel, Escape returns to its originating day cell, and a refused move stays announced and allows a corrected retry. |
 | 2 | Mobile calendar day buttons meet 44px targets and populated/empty day dialogs fit and show the expected content at 320px and 390px. |
 | 1 | POS payment refusal at phone width preserves the basket and retries the identical item payload with the same idempotency key before success. |
