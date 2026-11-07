@@ -432,7 +432,7 @@ export function OrdersTable({
                     </TableCell>
                     <TableCell className="record-summary text-right tabular-nums" recordLabel="Balance" title={cellTitle('Balance', balanceText)}>
                       {isCustom && (order.balanceDue ?? 0) > 0 ? (
-                        <StatusLabel tone="red">{balanceText}</StatusLabel>
+                        <StatusLabel tone="red" className="border-0 bg-transparent px-0 py-0">{balanceText}</StatusLabel>
                       ) : (
                         <span className="text-ink-gray-6">{isCustom ? balanceText : '—'}</span>
                       )}

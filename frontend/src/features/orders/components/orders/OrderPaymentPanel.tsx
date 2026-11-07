@@ -8,12 +8,12 @@ import {
   NumberField,
   Select,
   Skeleton,
+  StatusLabel,
 } from '../../../../shared/components/ui';
 import { Undo } from '../../../../shared/components/ui/icons';
 import { InlineAlert } from '../../../../shared/components/feedback/InlineAlert';
 import { useBusinessBranding } from '../../../../app/providers/BusinessBrandingProvider';
 import { ApiError } from '../../../../shared/api/errors';
-import { cn } from '../../../../shared/lib/cn';
 import { orderBalanceDue } from '../../utils/orderBalance';
 import { orderPaymentsApi, type OrderPayment } from '../../api/orderPaymentsApi';
 import type { Order } from '../../types';
@@ -164,12 +164,9 @@ export function OrderPaymentPanel({ order, onRefreshOrder }: OrderPaymentPanelPr
         <div className="space-y-2">
           {payments.map((payment) => (
             <div key={payment.id} className="flex items-center justify-between rounded-[var(--radius-card)] border p-2.5">
-              <div className="flex items-center gap-2">
-                <span className={cn('flex h-6 w-6 items-center justify-center rounded-full text-2xs font-regular', payment.method === 'Cash' ? 'bg-[var(--color-surface-green-2)] text-ink-green-8' : payment.method === 'Card' ? 'bg-[var(--color-surface-gray-3)] text-surface-gray-10' : 'bg-[var(--color-surface-purple-2)] text-ink-violet-7')}>
-                  {payment.method[0]}
-                </span>
+              <div>
                 <div>
-                  <p className="text-2xs font-regular text-ink-gray-8">{payment.method}</p>
+                  <p className="mb-1"><StatusLabel tone={payment.method === 'Cash' ? 'green' : payment.method === 'Card' ? 'blue' : 'purple'} className="text-2xs">{payment.method}</StatusLabel></p>
                   <p className="text-2xs text-ink-gray-6">{payment.createdAt.slice(0, 10)}</p>
                   {/*
                     The note travels with the payment — it is what the cashier
