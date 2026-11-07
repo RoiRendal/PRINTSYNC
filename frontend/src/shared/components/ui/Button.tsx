@@ -72,7 +72,7 @@ const variantClasses: Record<ButtonVariant, string> = {
   ghost:
     'bg-transparent text-gray-700 hover:bg-[var(--color-surface-gray-2)] active:bg-[var(--color-surface-gray-3)] dark:text-zinc-200',
   danger:
-    'bg-ink-red-8 text-white hover:bg-red-500 active:bg-red-600',
+    'bg-surface-gray-10 text-[var(--color-ink-base)] hover:bg-surface-gray-9 active:bg-surface-gray-9 dark:bg-surface-gray-9 dark:hover:bg-surface-gray-10',
 };
 
 /*

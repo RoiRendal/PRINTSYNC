@@ -24,7 +24,6 @@ interface BranchComparisonSectionProps {
 interface ComparisonRow {
   key: string;
   name: string;
-  code: string;
   revenue: number;
   transactionCount: number;
   orderCount: number;
@@ -68,7 +67,6 @@ export function BranchComparisonSection({ comparison, error, isLoading }: Branch
       rows.push({
         key: branch.branchId,
         name: branch.name,
-        code: branch.code,
         revenue: branch.revenue,
         transactionCount: branch.transactionCount,
         orderCount: branch.orderCount,
@@ -80,7 +78,6 @@ export function BranchComparisonSection({ comparison, error, isLoading }: Branch
     rows.push({
       key: '__combined__',
       name: 'All branches',
-      code: '—',
       revenue: comparison.combined.revenue,
       transactionCount: comparison.combined.transactionCount,
       orderCount: comparison.combined.orderCount,
@@ -105,7 +102,6 @@ export function BranchComparisonSection({ comparison, error, isLoading }: Branch
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead>Branch</TableHead>
-                <TableHead>Code</TableHead>
                 <TableHead className="text-right">Revenue</TableHead>
                 <TableHead className="text-right">Share</TableHead>
                 <TableHead className="text-right">Transactions</TableHead>
@@ -120,7 +116,6 @@ export function BranchComparisonSection({ comparison, error, isLoading }: Branch
                   className={row.isCombined ? 'bg-[var(--color-surface-gray-2)] font-semibold' : undefined}
                 >
                   <TableCell title={cellTitle('Branch', row.name)}>{row.name}</TableCell>
-                  <TableCell>{row.code}</TableCell>
                   <TableCell className="text-right">{money.format(row.revenue)}</TableCell>
                   <TableCell className="text-right">{row.share.toFixed(1)}%</TableCell>
                   <TableCell className="text-right">{row.transactionCount.toLocaleString()}</TableCell>
@@ -130,7 +125,7 @@ export function BranchComparisonSection({ comparison, error, isLoading }: Branch
               ))}
               {rows.length === 0 && (
                 <TableRow className="hover:bg-transparent">
-                  <TableCell colSpan={7} className="py-4 text-center text-ink-gray-6">
+                  <TableCell colSpan={6} className="py-4 text-center text-ink-gray-6">
                     No branches are active yet.
                   </TableCell>
                 </TableRow>

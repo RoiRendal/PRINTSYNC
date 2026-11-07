@@ -27,12 +27,8 @@ export function OrderListSwitch({
       size="sm"
       value={value}
       onChange={onChange}
-      /*
-        `self-start` keeps the track at its own width. The toolbar header is a
-        column, whose default `align-items: stretch` would otherwise pull the
-        track across the whole card with the pills bunched at one end.
-      */
-      className="self-start"
+      fill
+      className="w-full"
       options={[
         { value: 'custom', label: 'Custom Orders' },
         { value: 'retail', label: 'Retail Sales' },

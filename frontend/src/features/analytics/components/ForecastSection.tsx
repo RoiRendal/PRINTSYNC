@@ -232,8 +232,7 @@ export function ForecastSection({
       title="Inventory Requirements Forecast"
       description={`Units expected over the next ${inventoryForecast?.horizonDays ?? 0} days, projected from a trend line fitted to this year's sales to date, against what is on the shelf now.`}
       controls={
-        <div className="space-y-2">
-          <PeriodSelector value={forecastPeriod} onChange={onForecastPeriodChange} prefix="forecast" />
+        <div className="flex flex-wrap items-center gap-2">
           {/*
             The chart's item selector — the Boss's follow-up to the browser
             pass (2026-10-19): ten rows were cramped at ~8px per bar, so the
@@ -251,6 +250,7 @@ export function ForecastSection({
               countLabel={(count) => `${count} ${count === 1 ? 'item' : 'items'}`}
             />
           )}
+          <PeriodSelector value={forecastPeriod} onChange={onForecastPeriodChange} prefix="forecast" />
         </div>
       }
     >

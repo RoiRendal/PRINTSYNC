@@ -304,9 +304,8 @@ export function POSCatalog({
           size="sm"
           value={posMode}
           onChange={onSelectMode}
-          // The header is a column, so the track would otherwise stretch across
-          // the whole panel with the two pills bunched at one end.
-          className="self-start"
+          fill
+          className="w-full"
           options={[
             { value: 'retail', label: 'Retail' },
             { value: 'custom', label: 'Custom' },

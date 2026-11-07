@@ -47,8 +47,8 @@ export interface SegmentedControlProps<T extends string> {
   The two must differ, or the `size` prop is decorative — the exact bug `Badge` had.
 */
 const sizeClasses: Record<'sm' | 'md', string> = {
-  sm: 'h-[26px]',
-  md: 'h-[28px]',
+  sm: 'h-[26px] rounded-[7px] px-2',
+  md: 'h-[28px] rounded-[9px] px-2.5',
 };
 
 /*
@@ -65,10 +65,10 @@ const sizeClasses: Record<'sm' | 'md', string> = {
   to press". Hue still wins where it carries meaning of its own — see the
   `selectedClassName` escape hatch the forecast switch uses for Income/Expenses.
 */
-const defaultSelected = 'bg-[var(--color-surface-gray-3)] text-ink-gray-8';
+const defaultSelected = 'bg-[var(--color-surface-elevation-3)] text-ink-gray-8 shadow-elevation-base';
 
 const unselected =
-  'text-ink-gray-6 hover:bg-[var(--color-surface-gray-2)] dark:hover:bg-[var(--app-tint-neutral)]';
+  'text-ink-gray-5 hover:bg-[var(--color-surface-gray-3)] hover:text-ink-gray-7';
 
 /**
  * A small switch between mutually exclusive options: Retail/Custom, the period
@@ -122,7 +122,7 @@ export function SegmentedControl<T extends string>({
       role="radiogroup"
       aria-label={ariaLabel}
       onKeyDown={onKeyDown}
-      className={cn('flex items-center rounded-full border p-1', className)}
+      className={cn('flex items-center gap-1 rounded-lg bg-[var(--color-surface-gray-2)] p-px', size === 'md' && 'gap-1.5 rounded-[10px]', className)}
     >
       {options.map((option) => {
         const isSelected = option.value === value;
@@ -147,7 +147,7 @@ export function SegmentedControl<T extends string>({
                 the padding and the fixed height are this component's own shape and are
                 deliberately left alone.
               */
-              'cursor-pointer rounded-full px-3 text-md font-regular',
+              'cursor-pointer text-sm font-regular leading-4',
               'disabled:cursor-not-allowed disabled:opacity-55',
               sizeClasses[size],
               option.icon && 'flex items-center gap-2',
