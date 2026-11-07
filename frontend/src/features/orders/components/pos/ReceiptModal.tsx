@@ -1,4 +1,5 @@
-import { Button, Modal } from '../../../../shared/components/ui';
+import { Button, Modal, Skeleton } from '../../../../shared/components/ui';
+import { InlineAlert } from '../../../../shared/components/feedback/InlineAlert';
 import { PrintableDocumentView } from './PrintableDocumentView';
 import type { PrintableDocument } from '../../types/printableDocument';
 
@@ -18,6 +19,13 @@ interface ReceiptModalProps {
   onNewOrder?: (() => void) | undefined;
   /** Overrides the dialog title, e.g. when opened from a history row. */
   title?: string;
+  /** Keep the dialog open while a required document detail is being read. */
+  isLoading?: boolean;
+  /** Explain a failed prerequisite read while allowing the user to retry. */
+  loadError?: string | null;
+  onRetry?: () => void;
+  /** Overrides the default action label for specialized printable documents. */
+  printLabel?: string;
 }
 
 const DEFAULT_TITLE: Record<PrintableDocument['kind'], string> = {
@@ -33,12 +41,45 @@ const DEFAULT_TITLE: Record<PrintableDocument['kind'], string> = {
  * what lets the same paperwork be reopened from the POS terminal, the history
  * table, and the Orders page without three copies of the layout drifting apart.
  */
-export function ReceiptModal({ isOpen, onClose, document, onPrint, onNewOrder, title }: ReceiptModalProps) {
+export function ReceiptModal({
+  isOpen,
+  onClose,
+  document,
+  onPrint,
+  onNewOrder,
+  title,
+  isLoading = false,
+  loadError = null,
+  onRetry,
+  printLabel,
+}: ReceiptModalProps) {
   const handlePrint = onPrint ?? (() => window.print());
   const resolvedTitle = title ?? (document ? DEFAULT_TITLE[document.kind] : 'Receipt');
 
   return (
-    <Modal isOpen={isOpen && document !== null} onClose={onClose} title={resolvedTitle} maxWidth="max-w-md">
+    <Modal
+      isOpen={isOpen && (document !== null || isLoading || loadError !== null)}
+      onClose={onClose}
+      title={resolvedTitle}
+      maxWidth="max-w-md"
+    >
+      {isLoading && (
+        <div role="status" aria-label="Loading payment history" className="space-y-3 py-1">
+          <Skeleton className="h-4 w-48" />
+          <Skeleton className="h-3 w-full" />
+          <Skeleton className="h-3 w-3/4" />
+        </div>
+      )}
+      {loadError && (
+        <div className="mb-4 space-y-3">
+          <InlineAlert title="Payment details are incomplete" message={loadError} />
+          {onRetry && (
+            <Button type="button" variant="secondary" onClick={onRetry}>
+              Retry payment history
+            </Button>
+          )}
+        </div>
+      )}
       {document && (
         <div className="space-y-5">
           <PrintableDocumentView document={document} />
@@ -56,7 +97,7 @@ export function ReceiptModal({ isOpen, onClose, document, onPrint, onNewOrder, t
           */}
           <div className="flex gap-3">
             <Button type="button" variant="secondary" fullWidth onClick={handlePrint}>
-              {document.kind === 'receipt' ? 'Print Receipt' : 'Print Order Summary'}
+              {printLabel ?? (document.kind === 'receipt' ? 'Print Receipt' : 'Print Order Summary')}
             </Button>
             {onNewOrder ? (
               <Button type="button" variant="primary" fullWidth onClick={onNewOrder}>

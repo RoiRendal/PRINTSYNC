@@ -31,24 +31,49 @@ interface OrderJobTicketDialogProps {
  * naming the document after its kind ("Order").
  */
 export function OrderJobTicketDialog({ order, onClose }: OrderJobTicketDialogProps) {
-  const [payments, setPayments] = useState<OrderPayment[]>([]);
+  const [paymentRead, setPaymentRead] = useState<
+    { orderId: string; status: 'loading' } |
+    { orderId: string; status: 'loaded'; payments: OrderPayment[] } |
+    { orderId: string; status: 'error' } |
+    null
+  >(null);
+  const [retryVersion, setRetryVersion] = useState(0);
 
   useEffect(() => {
     if (!order) {
-      setPayments([]);
+      setPaymentRead(null);
       return;
     }
     let live = true;
+    setPaymentRead({ orderId: order.id, status: 'loading' });
     void orderPaymentsApi
       .list(order.id)
-      .then((data) => { if (live) setPayments(data); })
-      .catch(() => { if (live) setPayments([]); });
+      .then((payments) => { if (live) setPaymentRead({ orderId: order.id, status: 'loaded', payments }); })
+      .catch(() => { if (live) setPaymentRead({ orderId: order.id, status: 'error' }); });
     return () => { live = false; };
-  }, [order]);
+  }, [order, retryVersion]);
 
-  const document: PrintableDocument | null = order
-    ? documentFromOrder({ ...order, payments })
+  const currentRead = order && paymentRead?.orderId === order.id ? paymentRead : null;
+  const isLoading = order !== null && (currentRead === null || currentRead.status === 'loading');
+  const loadError = currentRead?.status === 'error'
+    ? 'Retry to include the recorded payment methods and any change given. If you print now, the ticket will mark those details as unavailable.'
     : null;
+  let document: PrintableDocument | null = null;
+  if (order && currentRead && currentRead.status !== 'loading') {
+    const prepared = documentFromOrder({
+      ...order,
+      payments: currentRead.status === 'loaded' ? currentRead.payments : [],
+    });
+    document = currentRead.status === 'error' && prepared.balance
+      ? { ...prepared, balance: { ...prepared.balance, paymentDetailsUnavailable: true } }
+      : prepared;
+  }
+
+  const retryPaymentRead = () => {
+    if (!order) return;
+    setPaymentRead({ orderId: order.id, status: 'loading' });
+    setRetryVersion((version) => version + 1);
+  };
 
   return (
     <ReceiptModal
@@ -56,6 +81,10 @@ export function OrderJobTicketDialog({ order, onClose }: OrderJobTicketDialogPro
       onClose={onClose}
       document={document}
       onPrint={() => document && printDocument(document, 'JobTicket')}
+      isLoading={isLoading}
+      loadError={loadError}
+      onRetry={retryPaymentRead}
+      printLabel="Print Job Ticket"
       title="Job Ticket"
     />
   );

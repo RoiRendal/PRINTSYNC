@@ -245,12 +245,10 @@ export function PrintableDocumentView({ document, reprintNote }: PrintableDocume
         the till" directly above `Amount Paid ₱200.00` contradicted itself on one
         sheet of paper.
 
-        The middle line covers a document that knows money was applied but does
-        not carry the rows (the payments read failed while the ticket was being
-        opened): it still may not claim nothing was collected, because the block
-        above it names the figure. Only an order with nothing applied at all —
-        the ordinary case at checkout, and every legacy job — prints the plain
-        sentence it always did.
+        If the order's payment rows could not be read, say that the method details
+        are unavailable before a user carries this ticket to the production floor.
+        The recorded paid total remains visible above; this warning prevents the
+        generic fallback from being mistaken for a complete payment history.
       */}
       <Section label="Payments">
         {!isOrder ? (
@@ -258,6 +256,8 @@ export function PrintableDocumentView({ document, reprintNote }: PrintableDocume
             <span>Paid via {payment.method}</span>
             <span className="tabular-nums">{money(totals.total)}</span>
           </div>
+        ) : balance?.paymentDetailsUnavailable ? (
+          <p className="text-[10px] text-zinc-500">Payment method details unavailable. Verify the payment history.</p>
         ) : orderPayments.length > 0 ? (
           <div className="space-y-1 text-[10px]">
             {orderPayments.map((payment, index) => (

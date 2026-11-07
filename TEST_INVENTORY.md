@@ -7,7 +7,7 @@ Run the suite from the repository root with `npm --prefix frontend run test:resp
 For a local WebKit run, install `webkit` the same way and append `-- --browser=webkit`.
 CI runs the Chromium suite in the frontend job.
 
-The 67 checks use two loopback servers for the production build and the static
+The 68 checks use two loopback servers for the production build and the static
 welcome page. The browser supplies synthetic admin, staff, and signed-out
 sessions, intercepts API requests, and blocks traffic outside the test origins.
 No backend credentials or database are required.
@@ -24,8 +24,6 @@ No backend credentials or database are required.
 | 1 | POS customer details focuses search, fits at 320, 390, 768, and 1280px, has no page overflow, and restores focus to its basket trigger after Escape. |
 | 1 | POS design selection focuses the first available template, fits at 320, 768, and 1280px, avoids overflow, and restores focus to the cart control after Escape. |
 | 1 | Dashboard, Analytics, and Settings card headings follow the shell h1 with h2 sections and a nested h3, at phone and desktop widths. |
-| 1 | Order Detail section headings follow the shell h1 and customer h2 with h3 sections at phone, tablet, and desktop widths. |
-| 1 | Inventory table, image grid, and Design Repository show action labels on narrow screens while keeping controls at least 44px high and preventing overflow. |
 | 1 | Short landscape stock form, numeric input, reachable actions, and focus restoration. |
 | 1 | Sales chart data disclosure at phone width. |
 | 1 | Public welcome sign-in link and short-landscape sign-in validation. |
@@ -40,7 +38,7 @@ No backend credentials or database are required.
 | 6 | Audit Log action and record filters remain named, usable, and free of page overflow at 320, 390, 768, 1023, 1024, and 1280px. |
 | 2 | Add Stock focuses its required Material Name field, labels and sizes the image chooser, fits the preview to phone widths, keeps submit reachable, dismisses by Escape, and restores focus to the trigger at 320px and 390px. |
 | 2 | Generated insight detail dialog stays within 640px on phone and desktop, and has no page overflow. |
-| 3 | The same twenty admin routes and view variants preserve title, overflow, and runtime-error expectations at 320/390px, 768/1024px, and 1280/1440px, split into phone/tablet/desktop runs. |
+| 3 | The same twenty admin routes and view variants preserve title, overflow, and runtime-error expectations at 320/390px, 768/1024px, and 1280/1440px, split into phone/tablet/desktop runs; Order Detail checks its section heading hierarchy. |
 | 1 | Staff routes retain page identity and avoid horizontal overflow at 320, 390, 768, and 1280px; admin-only deep links return to the permitted Orders page and stay out of the staff navigation. |
 | 1 | Customer create save remains open during the pending request, rejects Escape dismissal, announces saving and refusal states, and preserves entered values. |
 | 1 | Customer edit refusal announces the server error and preserves edited values for correction. |
@@ -53,7 +51,7 @@ No backend credentials or database are required.
 | 1 | POS keeps an unresolved checkout retryable with the same idempotency key and item payload. |
 | 1 | POS identifies the short-stock line and refreshes the catalogue after an insufficient-stock refusal. |
 | 2 | Orders list toolbar controls stay visible, at least 44px tall, and within the viewport at 320px and 390px. |
-| 2 | Customers toolbar and form, Inventory table/gallery toolbars, and the Design Repository toolbar meet 44px minimum phone target heights at 320px and 390px. |
+| 2 | Customers toolbar and form, Inventory table/gallery toolbars, and the Design Repository toolbar meet 44px minimum phone target heights at 320px and 390px; stock/design actions have visible narrow-screen labels. |
 | 1 | Settings explains the effect of VAT and currency defaults and fits at 320px, 390px, and 1280px. |
 | 1 | Refused Settings identity save shows its error beside identity controls, not the logo uploader, and keeps the edited name and address. |
 | 1 | Users create form focuses the required identity field, contains its dialog, exposes the role access summary, keeps submission reachable, and restores trigger focus at 320px, 768px, and 1280px. |
@@ -61,6 +59,7 @@ No backend credentials or database are required.
 | 1 | Destructive confirmation focuses Cancel, dismisses safely before a request, blocks Escape and header dismissal while busy, retains refusal feedback, and restores focus at 390px. |
 | 1 | Design create/edit dialogs focus Design Name, fit and keep actions reachable, and restore trigger focus at 320px, 768px, and 1280px. |
 | 1 | Order phase confirmation shows the correct adjacent lifecycle phases, focuses Cancel, restores focus on Escape, and keeps both direction controls 44px square at 320px and 390px (desktop focus check at 1280px); successful synthetic phase change opens the contact prompt focused on Done with the no-contact fallback. |
+| 1 | Job Ticket waits for order payment history, shows retry and marks missing payment details on a printable fallback after failure, then displays the payment rows after retry; action is named Print Job Ticket. |
 
 ## Repository and integration checks
 
@@ -194,3 +193,5 @@ No backend credentials or database are required.
 - On November 7, 2026, all 67 responsive Chromium checks and `npm run check:full` passed after correcting Order Detail section heading levels. The route scan verifies the h1 → h2 → h3 hierarchy at phone, tablet, and desktop widths using synthetic data.
 - On November 7, 2026, all 67 responsive Chromium checks passed after asserting the POS completion title is an h2 inside the live status region. `npm run check:full` passed, and the Impeccable detector returned no findings for the changed targets. Payment calls used synthetic API responses and made no backend writes.
 - On November 7, 2026, all 67 responsive Chromium checks and `npm run check:full` passed after verifying the post-phase contact prompt focuses Done and explains missing customer contact details. The successful phase update was synthetic and made no backend write; Impeccable returned no findings for changed UI targets.
+- On November 7, 2026, the focused Job Ticket check passed for pending payment history, failed-read warning and printable fallback, and successful retry. The run uses synthetic responses and makes no backend writes.
+- On November 7, 2026, all 68 responsive Chromium checks and `npm run check:full` passed after adding Job Ticket payment-read loading, failure, print-warning, and retry coverage. Impeccable reported no findings for the changed targets; all payment responses were synthetic.

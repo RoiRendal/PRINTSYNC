@@ -1413,3 +1413,55 @@ test('work phase confirmation starts on Cancel and restores focus', async ({ pag
   await page.keyboard.press('Escape');
   await expect(contactPrompt).toBeHidden();
 });
+
+test('job ticket waits for payment details and marks a failed read before printing', async ({ page }) => {
+  await fixtureApi(page, 'admin', 'with-rows');
+  let ticketReads = 0;
+  let ticketOpened = false;
+  let markTicketReadStarted!: () => void;
+  const ticketReadStarted = new Promise<void>((resolve) => { markTicketReadStarted = resolve; });
+  let releaseTicketRead!: () => void;
+  const pendingTicketRead = new Promise<void>((resolve) => { releaseTicketRead = resolve; });
+
+  await page.route('**/api/v1/order-payments/fixture-order', async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    if (!ticketOpened) return route.fulfill({ json: { data: [] } });
+    ticketReads += 1;
+    if (ticketReads === 1) {
+      markTicketReadStarted();
+      await pendingTicketRead;
+      return route.fulfill({ status: 503, json: { error: { message: 'Payment history is unavailable.' } } });
+    }
+    return route.fulfill({ json: { data: [{
+      id: 'fixture-order-payment',
+      orderId: order.id,
+      amount: 250,
+      method: 'Cash',
+      notes: '',
+      change: 0,
+      createdAt: '2026-11-06T04:00:00Z',
+    }] } });
+  });
+
+  await page.goto('/orders/' + order.id);
+  await expect(page.getByRole('button', { name: 'Print Job Ticket' })).toBeVisible();
+  await expect(page.getByText('No payments recorded yet.', { exact: true })).toBeVisible();
+  ticketOpened = true;
+  await page.getByRole('button', { name: 'Print Job Ticket' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Job Ticket' });
+  await ticketReadStarted;
+  await expect(dialog.getByRole('status', { name: 'Loading payment history' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Print Job Ticket' })).toHaveCount(0);
+
+  releaseTicketRead();
+  await expect(dialog.getByRole('alert')).toContainText('Retry to include the recorded payment methods');
+  await expect(dialog).toContainText('Payment method details unavailable. Verify the payment history.');
+  await expect(dialog.getByRole('button', { name: 'Print Job Ticket' })).toBeVisible();
+
+  await dialog.getByRole('button', { name: 'Retry payment history' }).click();
+  await expect.poll(() => ticketReads).toBe(2);
+  await expect(dialog.getByRole('alert')).toHaveCount(0);
+  await expect(dialog).toContainText('Cash payment');
+  await expect(dialog).not.toContainText('Payment method details unavailable.');
+  await expect(dialog.getByRole('button', { name: 'Print Job Ticket' })).toBeVisible();
+});
