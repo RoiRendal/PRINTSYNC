@@ -3,9 +3,9 @@ import { useOutletContext } from 'react-router-dom';
 /**
  * The one branch choice the whole analytics area reports on.
  *
- * Held by `AnalyticsLayout` and read through the router's outlet context rather
- * than a bespoke React context: the layout *is* the route element, so the value
- * it owns is exactly "this subtree's context", which is what the outlet is for.
+ * The selected branch is stored in the Analytics URL by `AnalyticsLayout` and
+ * read through the router's outlet context rather than a bespoke React context:
+ * the layout is the route element, so its value is exactly this subtree's context.
  *
  * ### Why it lives on the layout and not on each page
  *

@@ -1,4 +1,6 @@
 import { ButtonLink } from '../../../shared/components/ui';
+import { useAnalyticsScope } from '../hooks/useAnalyticsScope';
+import { withBranchScope } from '../../../shared/lib/branchScope';
 
 /**
  * The way back to the analytics index from one of its analyses.
@@ -7,8 +9,9 @@ import { ButtonLink } from '../../../shared/components/ui';
  * style so the action reads as a control rather than underlined text.
  */
 export function BackToAnalyticsLink() {
+  const { branchScope } = useAnalyticsScope();
   return (
-    <ButtonLink to="/analytics">
+    <ButtonLink to={withBranchScope('/analytics', branchScope)}>
       Back to Analytics
     </ButtonLink>
   );

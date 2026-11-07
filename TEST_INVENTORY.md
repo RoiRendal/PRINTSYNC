@@ -7,7 +7,7 @@ Run the suite from the repository root with `npm --prefix frontend run test:resp
 For a local WebKit run, install `webkit` the same way and append `-- --browser=webkit`.
 CI runs the Chromium suite in the frontend job.
 
-The 15 checks use two loopback servers for the production build and the static
+The 18 checks use two loopback servers for the production build and the static
 welcome page. The browser supplies synthetic admin, staff, and signed-out
 sessions, intercepts API requests, and blocks traffic outside the test origins.
 No backend credentials or database are required.
@@ -23,9 +23,13 @@ No backend credentials or database are required.
 | 1 | Short landscape stock form, numeric input, reachable actions, and focus restoration. |
 | 1 | Sales chart data disclosure at phone width. |
 | 1 | Public welcome sign-in link and short-landscape sign-in validation. |
+| 3 | Branch context on dashboard order links, supported sidebar destinations, Analytics picker changes, API requests, and report return links; verifies the POS sidebar destination drops shared branch scope. |
 
 ## Repository and integration checks
 
+- On November 7, 2026, all 18 Chromium responsive checks passed after adding
+  synthetic branch-context routing coverage. `npm run check:full` also passed;
+  these UI checks used loopback servers and synthetic API responses only.
 - On November 7, 2026, the POS customer lookup/contact check passed in
   Chromium. The SQL transaction test passed against the isolated local database
   `codex_pos_validation_20261107`, including rollback, retry replay for sales and

@@ -251,3 +251,48 @@ test.describe('touch workflows', () => {
     await fitsWidth(page);
   });
 });
+
+test.describe('branch context routing', () => {
+  test('keeps a selected branch across dashboard links and supported sidebar pages', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await fixtureApi(page, 'admin');
+    await page.goto('/dashboard?branch=all');
+
+    await page.getByRole('link', { name: /open the unpaid list/i }).click();
+    await expect(page).toHaveURL(/\/orders\?unpaid=true&branch=all$/);
+    const navigation = page.getByRole('navigation');
+    await expect(navigation.getByRole('link', { name: 'Analytics' })).toHaveAttribute('href', '/analytics?branch=all');
+    await expect(navigation.getByRole('link', { name: 'Point of Sale' })).toHaveAttribute('href', '/pos');
+    const summaryRequest = page.waitForRequest((request) => request.url().includes('/api/v1/analytics/summary'));
+    await navigation.getByRole('link', { name: 'Analytics' }).click();
+    await expect(page).toHaveURL(/\/analytics\?branch=all$/);
+    await expect(page.getByRole('button', { name: 'Branch to report on' })).toBeVisible();
+    expect((await summaryRequest).url()).toContain('branch=all');
+
+    await navigation.getByRole('link', { name: 'Inventory' }).click();
+    await expect(page).toHaveURL(/\/inventory\?branch=all$/);
+  });
+
+  test('carries branch context from a nested analytics page to another module', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await fixtureApi(page, 'admin');
+    await page.goto('/analytics/sales?branch=all');
+
+    await page.getByRole('navigation').getByRole('link', { name: 'Inventory' }).click();
+    await expect(page).toHaveURL(/\/inventory\?branch=all$/);
+  });
+
+  test('keeps the selected branch when returning from an analytics report', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await fixtureApi(page, 'admin');
+    await page.goto('/analytics/sales?branch=all');
+
+    const branchPicker = page.getByRole('button', { name: 'Branch to report on' });
+    await expect(branchPicker).toBeVisible();
+    await branchPicker.click();
+    await page.getByRole('menuitemradio', { name: 'Nasugbu' }).click();
+    await expect(page).toHaveURL(/\/analytics\/sales\?branch=nasugbu$/);
+    await page.getByRole('link', { name: 'Back to Analytics' }).click();
+    await expect(page).toHaveURL(/\/analytics\?branch=nasugbu$/);
+  });
+});

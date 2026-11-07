@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../../shared/components/ui';
 import { formatCount, formatMoney } from '../utils/dashboardFormat';
+import { withBranchScope } from '../../../shared/lib/branchScope';
 
 /**
  * The Workspace's money card: what came in today, and what is still owed.
@@ -31,9 +32,10 @@ export interface MoneyCardProps {
   /** How many open orders carry a balance. */
   unpaidCount: number;
   currencySymbol: string;
+  branchScope?: string;
 }
 
-export function MoneyCard({ collectedToday, totalReceivable, unpaidCount, currencySymbol }: MoneyCardProps) {
+export function MoneyCard({ collectedToday, totalReceivable, unpaidCount, currencySymbol, branchScope }: MoneyCardProps) {
   return (
     <Card padding="lg">
       <CardHeader>
@@ -64,7 +66,7 @@ export function MoneyCard({ collectedToday, totalReceivable, unpaidCount, curren
             <dt className="text-xs text-ink-gray-6">Orders owing</dt>
             <dd className="text-xs">
               <Link
-                to="/orders?unpaid=true"
+                to={withBranchScope('/orders?unpaid=true', branchScope)}
                 className="tabular-nums text-ink-gray-8 underline-offset-4 hover:underline"
                 aria-label={`${formatMoney(totalReceivable, currencySymbol)} owed across ${formatCount(unpaidCount)} orders — open the unpaid list`}
               >

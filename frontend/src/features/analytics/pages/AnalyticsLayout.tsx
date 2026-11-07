@@ -1,10 +1,10 @@
-import { useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import { Label, SurfaceCard } from '../../../shared/components/ui';
 import { useAuth } from '../../../app/stores/useAuthStore';
 import { useBranches } from '../../../shared/hooks/useBranches';
 import { BranchSelect } from '../../../shared/components/BranchSelect';
 import type { AnalyticsScope } from '../hooks/useAnalyticsScope';
+import { useUrlFilter } from '../../../shared/hooks/useUrlFilter';
 
 /**
  * The frame every analytics screen sits in.
@@ -36,7 +36,9 @@ import type { AnalyticsScope } from '../hooks/useAnalyticsScope';
  * first thing that is actually about the work.
  */
 export default function AnalyticsLayout() {
-  const [branchScope, setBranchScope] = useState<string | undefined>(undefined);
+  const [branchParam, setBranchParam] = useUrlFilter('branch', '');
+  const branchScope = branchParam || undefined;
+  const setBranchScope = (next: string | undefined) => setBranchParam(next ?? '');
 
   const { currentUser } = useAuth();
   const isHeadOffice = currentUser?.canViewAllBranches === true;

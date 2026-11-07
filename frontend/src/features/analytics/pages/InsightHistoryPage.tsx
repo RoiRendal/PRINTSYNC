@@ -35,6 +35,7 @@ import { InsightHistoryDetailModal } from '../components/InsightHistoryDetailMod
 import { formatInsightStamp } from '../components/analytics-types';
 import { useInsightHistory } from '../hooks/useInsightHistory';
 import { useAnalyticsScope } from '../hooks/useAnalyticsScope';
+import { withBranchScope } from '../../../shared/lib/branchScope';
 
 /**
  * Every generated insight one analytics section has saved — the table behind
@@ -172,7 +173,7 @@ export default function InsightHistoryPage({
   if (isLoading && items.length === 0) {
     return (
       <div className="space-y-3">
-        <BackLink to={backTo} label={backLabel} />
+        <BackLink to={withBranchScope(backTo, branchScope)} label={backLabel} />
         {/* Four data columns — the tick column is the skeleton's own. */}
         <TableSkeleton columns={4} className="min-h-64" />
       </div>
@@ -181,7 +182,7 @@ export default function InsightHistoryPage({
   if (error && items.length === 0) {
     return (
       <div className="space-y-3">
-        <BackLink to={backTo} label={backLabel} />
+        <BackLink to={withBranchScope(backTo, branchScope)} label={backLabel} />
         <ErrorState message={error} onRetry={() => void refresh()} className="min-h-64" />
       </div>
     );
@@ -189,7 +190,7 @@ export default function InsightHistoryPage({
 
   return (
     <div className="space-y-3">
-      <BackLink to={backTo} label={backLabel} />
+      <BackLink to={withBranchScope(backTo, branchScope)} label={backLabel} />
 
       {deleteError && (
         <InlineAlert message={deleteError} onDismiss={() => setDeleteError(null)} />

@@ -39,6 +39,7 @@ import { useInsightState } from './insightHistory';
 import { StatTile, StatTileRow } from '../../../shared/components/ui';
 import { PeriodSelector } from './PeriodSelector';
 import { SectionCard } from './SectionCard';
+import { withBranchScope } from '../../../shared/lib/branchScope';
 import {
   FORECAST_MAX_SERIES,
   FORECAST_PAGE_SIZE,
@@ -491,7 +492,7 @@ export function ForecastSection({
             onGenerate={generateForecastInsight}
             onClear={forecastInsight.clear}
             onViewEntry={forecastInsight.view}
-            onViewHistory={() => navigate('/analytics/forecast/history')}
+            onViewHistory={() => navigate(withBranchScope('/analytics/forecast/history', branchScope))}
             historyError={forecastInsight.historyError}
           />
         </>

@@ -8,6 +8,7 @@ import { useBranches } from '../../../shared/hooks/useBranches';
 import { useUrlFilter } from '../../../shared/hooks/useUrlFilter';
 import { useOrdersSummary } from '../../orders/hooks/useOrdersSummary';
 import { DashboardContextLine } from '../components/DashboardContextLine';
+import { withBranchScope } from '../../../shared/lib/branchScope';
 import { MoneyCard } from '../components/MoneyCard';
 import { OrderIntakeCard } from '../components/OrderIntakeCard';
 import { StockWatchCard } from '../components/StockWatchCard';
@@ -159,18 +160,15 @@ export default function Dashboard() {
    * counted two shops and opened one is the defect this page exists to prevent, so
    * the scope is appended once, here, rather than remembered at each call site.
    */
-  const withBranch = (path: string) =>
-    branchScope ? `${path}${path.includes('?') ? '&' : '?'}branch=${encodeURIComponent(branchScope)}` : path;
-
   const todayTiles: Array<{ label: string; value: number; to: string }> = [
-    { label: 'Due today', value: summary.dueToday, to: withBranch('/orders?due=today') },
-    { label: 'Overdue', value: summary.overdue, to: withBranch('/orders?overdue=true') },
+    { label: 'Due today', value: summary.dueToday, to: withBranchScope('/orders?due=today', branchScope) },
+    { label: 'Overdue', value: summary.overdue, to: withBranchScope('/orders?overdue=true', branchScope) },
     {
       label: 'Ready for pickup',
       value: countFor(summary, 'Ready for Pickup'),
-      to: withBranch(`/orders?status=${encodeURIComponent('Ready for Pickup')}`),
+      to: withBranchScope(`/orders?status=${encodeURIComponent('Ready for Pickup')}`, branchScope),
     },
-    { label: 'Open jobs', value: summary.open, to: withBranch('/orders?open=true') },
+    { label: 'Open jobs', value: summary.open, to: withBranchScope('/orders?open=true', branchScope) },
   ];
 
   return (
@@ -214,6 +212,7 @@ export default function Dashboard() {
           totalReceivable={summary.totalReceivable}
           unpaidCount={summary.unpaidCount}
           currencySymbol={currencySymbol}
+          branchScope={branchScope}
         />
         <StockWatchCard
           items={summary.lowStockItems}

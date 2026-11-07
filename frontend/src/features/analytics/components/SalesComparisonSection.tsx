@@ -29,6 +29,7 @@ import { InsightPanel } from './InsightPanel';
 import { useInsightState } from './insightHistory';
 import { PeriodSelector } from './PeriodSelector';
 import { SectionCard } from './SectionCard';
+import { withBranchScope } from '../../../shared/lib/branchScope';
 
 interface SalesComparisonSectionProps {
   salesTimeline: SalesTimeline | null;
@@ -209,7 +210,7 @@ export function SalesComparisonSection({
             onGenerate={generateSalesInsight}
             onClear={salesInsight.clear}
             onViewEntry={salesInsight.view}
-            onViewHistory={() => navigate('/analytics/sales/history')}
+            onViewHistory={() => navigate(withBranchScope('/analytics/sales/history', branchScope))}
             historyError={salesInsight.historyError}
           />
         </SectionCard>

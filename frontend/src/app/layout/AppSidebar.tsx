@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import { NAV_ITEMS } from '../../shared/constants/navigation';
 import { businessInitials } from '../../shared/constants/branding';
 import { ChevronLeft, ChevronRight } from '../../shared/components/ui/icons';
@@ -7,6 +7,7 @@ import { Button, Skeleton } from '../../shared/components/ui';
 import { cn } from '../../shared/lib/cn';
 import { useAuth } from '../../app/stores/useAuthStore';
 import { useBusinessBranding } from '../../app/providers/BusinessBrandingProvider';
+import { withBranchScope } from '../../shared/lib/branchScope';
 
 /** Width of the minimized rail: the logo tile and the nav icon boxes are both
  *  28px, so 56 leaves 14px of clearance on either side of them and still reads
@@ -17,6 +18,11 @@ const MINIMIZED_WIDTH = 56;
  *  — so the visible inset stays comfortable while the column itself gets 20px
  *  narrower. Keep this in step with the `min-w-[176px]` floor below. */
 const EXPANDED_WIDTH = 176;
+const BRANCH_AWARE_PATHS = ['/dashboard', '/orders', '/inventory', '/analytics'] as const;
+
+function isBranchAwarePath(pathname: string): boolean {
+  return BRANCH_AWARE_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
+}
 
 export const Sidebar = ({
   isCollapsed,
@@ -41,6 +47,7 @@ export const Sidebar = ({
 }) => {
   const { currentUser } = useAuth();
   const { businessLogoUrl, businessDisplayName } = useBusinessBranding();
+  const location = useLocation();
   const [logoFailed, setLogoFailed] = useState(false);
 
   const handleLogoError = useCallback(() => {
@@ -65,6 +72,8 @@ export const Sidebar = ({
   const visibleItems = currentUser
     ? NAV_ITEMS.filter((item) => currentUser.access.includes(item.key))
     : [];
+  const branchScope = new URLSearchParams(location.search).get('branch') ?? undefined;
+  const canCarryBranch = Boolean(branchScope) && isBranchAwarePath(location.pathname);
 
   return (
     <aside
@@ -159,7 +168,9 @@ export const Sidebar = ({
                 {items.map((item) => (
             <NavLink
               key={item.path}
-              to={item.path}
+              to={canCarryBranch && isBranchAwarePath(item.path)
+                ? withBranchScope(item.path, branchScope)
+                : item.path}
               onClick={onNavigate}
               title={isMinimized ? item.label : undefined}
               className={({ isActive }) =>

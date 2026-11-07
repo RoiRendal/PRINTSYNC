@@ -103,6 +103,43 @@ export async function fixtureApi(page: Page, role: 'admin' | 'staff' | 'signed-o
         return respond(currentOrder);
       case '/orders/calendar':
         return respond({ events: [currentOrder], undated: { count: 0, events: [] }, anchor: 'due' });
+      case '/analytics/summary':
+        return respond({
+          range: { from: '2026-01-01', to: '2026-11-07' },
+          revenue: 2750,
+          transactionCount: 6,
+          orderCount: 4,
+          averageTransactionValue: 458.33,
+          salesByDay: [],
+          ordersByStatus: [],
+          topItems: [{ name: item.name, quantity: 2, revenue: 500 }],
+          inventoryAlerts: 1,
+        });
+      case '/analytics/branch-comparison': {
+        const branch = (branchId: string, code: string, name: string, revenue: number) => ({
+          branchId,
+          code,
+          name,
+          revenue,
+          transactionCount: 3,
+          orderCount: 2,
+          averageTransactionValue: revenue / 3,
+          salesByDay: [],
+          topItems: [],
+        });
+        return respond({
+          range: { from: '2026-01-01', to: '2026-11-07' },
+          branches: [branch('balayan', 'BAL', 'Balayan', 1800), branch('nasugbu', 'NAS', 'Nasugbu', 950)],
+          combined: {
+            revenue: 2750,
+            transactionCount: 6,
+            orderCount: 4,
+            averageTransactionValue: 458.33,
+            salesByDay: [],
+            topItems: [],
+          },
+        });
+      }
       case '/analytics/sales-timeline':
         return respond({ buckets: [
           { label: 'September 2026', revenue: 1245, transactionCount: 3 },

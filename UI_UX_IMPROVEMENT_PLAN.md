@@ -1,0 +1,121 @@
+# PRINTSYNC UI/UX Improvement Plan
+
+**Status:** Active
+
+**Scope:** Existing PRINTSYNC web app for IC Printing Services' admin/owner and staff. Preserve current functionality, workflows, and business rules.
+**Working branch:** `codex/ui-ux-improvement`
+
+## Initial Assessment
+
+- The product is a React 19, TypeScript, Vite, and Tailwind 4 SPA backed by an Express API and Supabase. The repo also serves a separate public `/welcome` page and contains a shared UI kit, visual-language gate, and synthetic-fixture responsive Playwright suite.
+- Existing UI conventions include self-hosted Geist fonts, semantic Espresso color tokens, light/dark modes, shared buttons, forms, tables, modals, alerts, skeletons, and error/empty states. Reuse these rather than introduce a competing system.
+- The authenticated shell provides a responsive sidebar/drawer, page title toolbar, connection state, and a scrolling content region. POS has a dedicated full-height layout.
+- The main routes are Dashboard, Orders and Order Detail, Inventory (including Designs), Point of Sale, Customers, Analytics (summary, sales, product trends, forecast, and three histories), Users, Audit Log, Settings, Login, and `/welcome`.
+- Earlier source-led UI reviews rated the general interface 27/40 and noted that page control placement and hierarchy vary between the shell, Analytics, and Inventory; minimized navigation depends on hover titles; and contextual explanations are limited. Authenticated visual coverage and full accessibility conformance were not established by those reviews.
+- Current source inspection found a branch-context regression relative to the previously agreed behavior: Dashboard, Orders, and Inventory read `branch` from the URL, while Analytics currently stores it only in React state; the sidebar links do not carry the selected branch when moving between routes. This makes refresh and cross-page comparison lose context.
+- Existing responsive coverage exercises the shell and inventory at 320, 390, 768, 1023, 1024, and 1440px; dashboard chart labels at phone widths; touch order/calendar/POS flows; an inventory form in short landscape; an analytics chart data view; and welcome/login in short landscape. It does not render every route or every major modal/table at multiple breakpoints.
+- No authenticated live visual inspection was available during this initial source review. Production interactions and real data writes are outside the safe synthetic-fixture suite and must only be checked against a confirmed disposable/test stack.
+
+## Identified Issues and Improvements
+
+| Priority | Finding | Affected areas | Planned response |
+| --- | --- | --- | --- |
+| P1 | Branch scope is not URL-backed or consistently retained through Analytics and sidebar navigation in the current source. | Dashboard, Orders, Inventory, Analytics, sidebar links | Restore URL-backed Analytics scope, preserve it on navigation and nested analytics links, and add regression coverage. Keep POS assigned-branch-only. |
+| P1 | Page hierarchy and control placement differ across modules; Inventory has several competing surface/view/filter/action controls. | Dashboard, Orders, Inventory, Analytics, Customers, Users, Audit, Settings | Inspect page headers and action rows, then standardize the location and spacing of context, filters, primary actions, and content without weakening task-specific workflows. |
+| P2 | Minimized desktop navigation hides labels and uses hover titles, which are less discoverable for touch, keyboard, and first-time users. | App shell/sidebar | Inspect focus and touch behavior; improve discoverability while keeping the compact rail usable. |
+| P2 | Analytics measures and consequential settings choices have limited contextual help. | Analytics, POS, Settings | Add short explanations where they reduce uncertainty, after inspecting current labels and workflows. |
+| P2 | Existing responsive checks cover important flows but not all routes, long content, tables, dialogs, and page controls across device classes. | All routed pages and shared components | Expand or reuse targeted synthetic-fixture checks as implementation work exposes gaps; avoid real-data or production writes. |
+| P2 | User-visible state and keyboard behavior have not been comprehensively verified across all pages and roles. | Shared feedback, forms, tables, dialogs, menus | Review loading, empty, error, disabled, focus, and recovery states; repair concrete defects and verify through source and browser tests. |
+
+## Pages, Modules, and Reusable Components
+
+- **Application shell:** `AppRouter`, `AppLayout`, `AppSidebar`, page toolbar, branch context, connection status, notifications, account menu.
+- **Daily work:** Dashboard, Orders list/calendar/detail, POS, Inventory and its stock/design surfaces, Customers.
+- **Oversight:** Analytics summary, sales performance, product trends, forecast, insight histories, Audit Log.
+- **Administration:** Users and Settings.
+- **Entry surfaces:** Login and `/welcome`.
+- **Shared UI:** buttons/links, form controls, dropdowns, tables, cards, stat tiles, badges, pagination, modals, skeletons, alerts, empty/error states, icons, and responsive navigation drawer.
+
+## Responsiveness Review Matrix
+
+| Range | Main checks |
+| --- | --- |
+| 320–390px phone | No page-level horizontal overflow; drawer and touch targets; table/list alternatives; readable long names and IDs; forms and dialogs; POS basket/catalog transitions. |
+| 768–1023px tablet | Navigation transition; multi-column cards and charts; dense toolbars; calendar and modal reachability; portrait and short landscape. |
+| 1024–1279px compact desktop | Sidebar/content balance; analytics controls; table and card widths; POS transition near its breakpoint. |
+| 1280–1440px+ desktop | Full information hierarchy; data density; chart/table scanability; consistent page gutters and action placement. |
+
+Avoid merely shrinking desktop layouts. Keep long identifiers, names, labels, and amounts understandable, and ensure keyboard focus remains visible and reachable.
+
+## Design and Accessibility Direction
+
+- Retain the product's existing theme, semantic tokens, Geist typography, component library, and familiar shop-floor patterns.
+- Establish consistent page-level hierarchy: screen title, scope/context, filters, primary action, then content. Keep dedicated POS behavior appropriate to a cashier's till.
+- Use shared controls and feedback patterns instead of duplicating module-specific variants.
+- Preserve visible focus, keyboard access, meaningful labels, sufficient target sizes, and understandable status/error messaging. Evaluate contrast and zoom during rendered review; no formal conformance claim is made without a complete audit.
+
+## Phases and Tasks
+
+### Phase 0 — Baseline and plan
+
+- [x] Confirm clean starting tree and create a `codex/` feature branch.
+- [x] Inspect repository structure, routes, roles, shared UI conventions, product docs, prior critique findings, and current responsive coverage.
+- [x] Record product context in `PRODUCT.md` from repository facts and user confirmation.
+- [x] Create this persistent plan and identify the current branch-scope regression.
+- [ ] Continue source and rendered inspection of page toolbars, forms, tables, dialogs, and feedback components before each implementation group.
+
+### Phase 1 — Preserve scope and navigation context
+
+- [x] Make Analytics branch scope URL-backed and preserve it in nested screens/history navigation.
+- [x] Preserve branch scope through sidebar navigation for Dashboard, Orders, Inventory, and Analytics.
+- [x] Keep POS fixed to the signed-in cashier's assigned branch; verify its sidebar destination remains `/pos` without a branch query.
+- [x] Add synthetic-fixture browser checks for dashboard order links, sidebar navigation, selected-branch API requests, analytics picker changes, and report return paths.
+
+**Phase 1 verification (November 7, 2026):** `npm --prefix frontend run test:responsive` passed 18/18 checks. `npm run check:full` passed. The checks use synthetic API responses and do not exercise real database writes.
+
+### Phase 2 — Shared hierarchy and navigation usability
+
+- [ ] Compare page title, context, filter, and primary-action rows across daily work, oversight, and administration pages.
+- [ ] Implement the smallest reusable refinements that establish predictable placement and spacing.
+- [ ] Review compact navigation for keyboard and touch discoverability and fix demonstrated issues.
+
+### Phase 3 — Forms, tables, dialogs, and feedback
+
+- [ ] Inspect representative create/edit forms, data tables, confirmations, menus, and responsive dialogs across modules.
+- [ ] Fix concrete inconsistencies in labels, validation, state feedback, focus handling, and error recovery.
+- [ ] Keep business rules and backend contracts unchanged.
+
+### Phase 4 — Responsive and accessibility validation
+
+- [ ] Review all routed surfaces at phone, tablet, compact desktop, and standard desktop widths using synthetic data where possible.
+- [ ] Check page-level horizontal overflow, text wrapping, touch targets, focus order, and keyboard operation.
+- [ ] Extend the existing responsive suite for material gaps and run the relevant checks.
+- [ ] Run `npm run check:full` and the responsive suite for the completed implementation slice(s).
+
+### Phase 5 — Deployment readiness and handoff
+
+- [ ] Run the Impeccable detector once on the changed web UI targets and review its findings in context.
+- [ ] Confirm production builds and relevant checks pass; document any remaining visual or environment limitations.
+- [ ] Inspect the final diff and working tree, commit coherent slices, and report the remaining scoped work.
+
+## Validation Requirements
+
+- Use the existing `npm run check:full`, `npm --prefix frontend run test:responsive`, and `impeccable detect --json` commands when their scope is relevant.
+- Browser fixtures must stay on the dedicated loopback origins and use synthetic API responses. Test discovery is not a passing execution.
+- Do not test mutating order, payment, inventory, or authentication flows against production. Any real write acceptance check requires a confirmed disposable local/test Supabase stack.
+- Inspect keyboard behavior, visible focus, dialog reachability, responsive overflow, and loading/error states in the surfaces changed.
+- Do not claim complete visual/accessibility coverage when authenticated rendering, supported devices, or a formal audit were unavailable.
+
+## Deployment-Readiness Checklist
+
+- [ ] High-priority findings addressed or explicitly documented with a reason.
+- [ ] Shared patterns consistent across modules while task-specific POS behavior remains intact.
+- [ ] No unintended horizontal overflow across target widths.
+- [ ] Navigation, forms, dialogs, tables, and feedback work with keyboard and touch.
+- [ ] Existing workflows and role/branch rules are preserved.
+- [ ] Relevant static checks, browser checks, and production builds pass.
+- [ ] Final plan lists all unresolved tasks and validation limitations.
+
+## Remaining Scope
+
+Phases 2–5 remain open. Authenticated visual coverage of every routed page and complete accessibility conformance have not been established. No real-data write checks were run.
