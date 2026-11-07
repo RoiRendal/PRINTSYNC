@@ -1019,6 +1019,27 @@ test('customer edit refusal keeps the edited values available for correction', a
   await expect(dialog).toBeVisible();
 });
 
+test('customer name validation rejects whitespace before sending a request', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fixtureApi(page, 'admin');
+  let createRequests = 0;
+  await page.route('**/api/v1/customers', async route => {
+    if (route.request().method() === 'POST') createRequests += 1;
+    return route.fallback();
+  });
+  await page.goto('/customers');
+  await page.getByRole('button', { name: 'Add Customer' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add Customer' });
+  const name = dialog.getByRole('textbox', { name: 'Full name' });
+  await name.fill('   ');
+  await dialog.getByRole('button', { name: 'Add Customer' }).click();
+  await expect(name).toBeFocused();
+  expect(await name.evaluate((element: HTMLInputElement) => element.validity.valid)).toBe(false);
+  expect(await name.evaluate((element: HTMLInputElement) => element.validationMessage)).toBe('Enter a customer name.');
+  expect(createRequests).toBe(0);
+  await expect(dialog).toBeVisible();
+});
+
 test('calendar move refusal stays announced and allows a corrected retry', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await fixtureApi(page, 'staff');

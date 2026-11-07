@@ -7,7 +7,7 @@ Run the suite from the repository root with `npm --prefix frontend run test:resp
 For a local WebKit run, install `webkit` the same way and append `-- --browser=webkit`.
 CI runs the Chromium suite in the frontend job.
 
-The 58 checks use two loopback servers for the production build and the static
+The 59 checks use two loopback servers for the production build and the static
 welcome page. The browser supplies synthetic admin, staff, and signed-out
 sessions, intercepts API requests, and blocks traffic outside the test origins.
 No backend credentials or database are required.
@@ -37,6 +37,7 @@ No backend credentials or database are required.
 | 3 | The same twenty admin routes and view variants preserve title, overflow, and runtime-error expectations at 320/390px, 768/1024px, and 1280/1440px, split into phone/tablet/desktop runs. |
 | 1 | Customer create save remains open during the pending request, rejects Escape dismissal, announces saving and refusal states, and preserves entered values. |
 | 1 | Customer edit refusal announces the server error and preserves edited values for correction. |
+| 1 | Customer name validation rejects whitespace-only input with a native message before any request is sent. |
 | 1 | Calendar due-date confirmation starts on Cancel, Escape returns to its originating day cell, and a refused move stays announced and allows a corrected retry. |
 | 2 | Mobile calendar day buttons meet 44px targets and populated/empty day dialogs fit and show the expected content at 320px and 390px. |
 | 1 | POS payment refusal at phone width preserves the basket and retries the identical item payload with the same idempotency key before success. |
@@ -175,3 +176,4 @@ No backend credentials or database are required.
 - On November 7, 2026, the focused Customer save-failure check passed with a deferred synthetic refusal, verifying pending-save feedback, blocked Escape dismissal, an announced API error, and retained form values. No backend write was made.
 - On November 7, 2026, all 57 responsive Chromium checks passed, including the Customer edit refusal case. Customer create/edit checks used synthetic API responses and made no backend writes.
 - On November 7, 2026, all 58 responsive Chromium checks and `npm run check:full` passed after verifying Settings identity save-error placement. Impeccable returned no findings for Settings. The synthetic refused update made no backend write.
+- On November 7, 2026, all 59 responsive Chromium checks passed, including Customer whitespace-only name validation. `npm run check:full` passed, and the synthetic case sent no backend request for invalid input.
