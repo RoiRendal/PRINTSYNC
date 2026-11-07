@@ -117,6 +117,8 @@ Avoid merely shrinking desktop layouts. Keep long identifiers, names, labels, an
 
 **Mobile calendar day coverage (November 7, 2026):** At 320px and 390px, synthetic browser checks confirm day cells meet the 44px minimum target, a populated day exposes its order, an empty day explains that no orders are present, and both dialogs fit the viewport. The rendered targets pass, so the grid layout needed no adjustment. Other mobile tables, forms, and dialog paths remain to be reviewed.
 
+**Theme focus-ring coverage (November 7, 2026):** Synthetic browser checks focus the Inventory refresh control and confirm `:focus-visible` plus a computed ring in explicit light and dark themes. Both pass; this verifies the ring is rendered, not full contrast conformance. Focus visibility across every control and theme still needs broader review.
+
 ### Phase 3 — Forms, tables, dialogs, and feedback
 
 - [ ] Inspect representative create/edit forms, data tables, confirmations, menus, and responsive dialogs across modules.
@@ -139,6 +141,7 @@ Avoid merely shrinking desktop layouts. Keep long identifiers, names, labels, an
 - [x] Scan all main admin routes and their primary view variants for correct page identity, page-level overflow, and runtime exceptions at 320px, 768px, and 1280px.
 - [x] Extend the admin route scan through 390px, the 1024px navigation transition, and 1440px desktop.
 - [ ] Check page-level horizontal overflow, text wrapping, touch targets, focus order, and keyboard operation.
+- [x] Verify the shared toolbar button's keyboard focus ring is rendered in light and dark themes.
 - [ ] Extend the existing responsive suite for material gaps and run the relevant checks.
 - [x] Add Audit Log responsive checks at 320, 390, 768, 1023, 1024, and 1280px for filter access, filtering behavior, and horizontal overflow.
 - [x] Run `npm run check:full` and the responsive suite for the completed implementation slice(s).

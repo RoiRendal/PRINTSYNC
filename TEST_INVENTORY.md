@@ -7,7 +7,7 @@ Run the suite from the repository root with `npm --prefix frontend run test:resp
 For a local WebKit run, install `webkit` the same way and append `-- --browser=webkit`.
 CI runs the Chromium suite in the frontend job.
 
-The 41 checks use two loopback servers for the production build and the static
+The 43 checks use two loopback servers for the production build and the static
 welcome page. The browser supplies synthetic admin, staff, and signed-out
 sessions, intercepts API requests, and blocks traffic outside the test origins.
 No backend credentials or database are required.
@@ -27,6 +27,7 @@ No backend credentials or database are required.
 | 1 | Customers, Users (table and image views), and Audit Log empty states with and without a search query. |
 | 1 | Inventory branch scope request, read-only controls for combined/other-branch stock, row ownership detail, and own-branch management action. |
 | 1 | Minimized sidebar tooltip appears on hover and keyboard focus; Enter activates the focused link. |
+| 2 | Inventory toolbar keyboard focus matches `:focus-visible` and has a computed focus ring in explicit light and dark themes. |
 | 1 | Branch scope remains visible during Dashboard loading and Inventory load-error states. |
 | 1 | Inventory retains loaded stock and management actions after a refresh error and labels the data as last loaded. |
 | 1 | Customers, Users, Orders, Audit Log, and Insight History retain loaded rows and show stale-data warnings after refresh failures. |

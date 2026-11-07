@@ -310,6 +310,26 @@ test('minimized navigation exposes link labels on keyboard focus', async ({ page
   await expect(page).toHaveURL(/\/settings$/);
 });
 
+for (const theme of ['light', 'dark'] as const) {
+  test('keyboard focus ring is rendered on the inventory toolbar in ' + theme + ' theme', async ({ page }) => {
+    await page.addInitScript((selectedTheme) => localStorage.setItem('theme', selectedTheme), theme);
+    await fixtureApi(page, 'admin', 'with-rows');
+    await page.goto('/inventory');
+    const refresh = page.getByRole('button', { name: 'Refresh' });
+    await expect(refresh).toBeEnabled();
+    await refresh.focus();
+    await expect(refresh).toBeFocused();
+    const focusStyle = await refresh.evaluate(element => ({
+      ring: getComputedStyle(element).boxShadow,
+      theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light',
+      focusVisible: element.matches(':focus-visible'),
+    }));
+    expect(focusStyle.theme).toBe(theme);
+    expect(focusStyle.focusVisible).toBe(true);
+    expect(focusStyle.ring).not.toBe('none');
+  });
+}
+
 for (const [group, widths] of [
   ['phone', [320, 390]],
   ['tablet', [768, 1024]],
