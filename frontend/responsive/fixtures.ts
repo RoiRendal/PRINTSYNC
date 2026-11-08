@@ -138,6 +138,10 @@ export async function fixtureApi(page: Page, role: 'admin' | 'staff' | 'signed-o
       currentOrder = { ...currentOrder, ...request.postDataJSON() };
       return respond(currentOrder);
     }
+    if (request.method() === 'POST' && path === '/inventory/uoms') {
+      const name = String(request.postDataJSON().name);
+      return route.fulfill({ status: 201, json: { data: { id: 'uom-created', name, enabled: true } } });
+    }
     if (request.method() !== 'GET') return route.abort();
     switch (path) {
       case '/auth/session':
@@ -154,6 +158,8 @@ export async function fixtureApi(page: Page, role: 'admin' | 'staff' | 'signed-o
         return respond([{ id: 'balayan', name: 'Balayan' }, { id: 'nasugbu', name: 'Nasugbu' }]);
       case '/inventory':
         return respond(paginated([item]));
+      case '/inventory/uoms':
+        return respond([{ id: 'uom-pc', name: 'pc', enabled: true }, { id: 'uom-ream', name: 'ream', enabled: true }]);
       case '/designs':
         return respond(paginated(scenario === 'with-rows' ? [design] : []));
       case '/customers':

@@ -7,7 +7,7 @@ Run the suite from the repository root with `npm --prefix frontend run test:resp
 For a local WebKit run, install `webkit` the same way and append `-- --browser=webkit`.
 CI runs the Chromium suite in the frontend job.
 
-The 73 checks use two loopback servers for the production build and the static
+The 74 checks use two loopback servers for the production build and the static
 welcome page. The browser supplies synthetic admin, staff, and signed-out
 sessions, intercepts API requests, and blocks traffic outside the test origins.
 No backend credentials or database are required.
@@ -15,6 +15,7 @@ No backend credentials or database are required.
 | Checks | Coverage |
 | --- | --- |
 | 6 | Shell and stock list at 320, 390, 768, 1023, 1024, and 1440px. Drawer focus, Escape, touch targets, header panel bounds, and page width. |
+| 1 | Inventory UOM quick-create selection, arrow navigation to the UOM catalog page, and catalog listing. API responses are synthetic. |
 | 2 | Dashboard intake chart date labels at 320px and 390px. |
 | 1 | Staff navigation and read-only stock details, full record values, and order selection and activation. |
 | 1 | Phone calendar day counts, focus on the first job in a populated day dialog, keyboard focus inside the date picker, and rescheduling through the existing confirmation. |
@@ -221,3 +222,6 @@ No backend credentials or database are required.
   The pending migrations applied successfully to the local Supabase stack, and a
   query confirmed `inventory_items.description` is `text NOT NULL DEFAULT ''`.
   No remote database writes were made.
+
+- On November 8, 2026, the focused UOM browser check passed for quick creation, selection in the item form, arrow navigation, and catalog listing using synthetic API responses. The full 73-check run from before this addition completed with 71 passes and two failures in existing staff stock-details and branch-scope checks; neither failure exercised the UOM flow. The local Supabase migration was applied and a transaction tested UOM insert/read and normalized duplicate rejection, then rolled back. The only connected hosted Supabase project had no development branches, so no hosted database was modified.
+- On November 8, 2026, the UOM interface redesign passed `npm run check:full`, the Impeccable detector, and its focused Chromium check at phone and desktop sizes, including catalog search and the 44px mobile arrow target. The full 74-check responsive run completed with 72 passes; the same two existing stock-details and branch-scope checks still fail. The test inventory now includes the UOM coverage.

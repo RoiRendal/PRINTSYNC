@@ -29,6 +29,8 @@ export type InventoryAssetUpload = {
   sizeBytes: number;
 };
 
+export type UnitOfMeasure = { id: string; name: string; enabled: boolean };
+
 /**
  * The server's own ceiling for `limit` — `paginationQuerySchema` rejects
  * anything above it — so it is the largest page a read may ask for.
@@ -46,6 +48,8 @@ const MAX_PAGES = 100;
 
 export function createInventoryApi(client: ApiClient = apiClient) {
   return {
+    listUoms: () => client.get<UnitOfMeasure[]>('/inventory/uoms'),
+    createUom: (name: string) => client.post<UnitOfMeasure, { name: string }>('/inventory/uoms', { name }),
     uploadAsset: (payload: InventoryAssetUpload) =>
       client.post<{ imageUrl: string }, InventoryAssetUpload>('/inventory/assets', payload),
     list: (query?: { page?: number; limit?: number } & InventoryListFilters) =>
