@@ -9,7 +9,7 @@ export interface BranchSelectProps {
   value: string | undefined;
   onChange: (value: string | undefined) => void;
   branches: readonly Branch[];
-  /** The signed-in account's own branch, to label its option "… (mine)". */
+  /** The signed-in account's own branch, selected when no branch is specified. */
   ownBranchId: string | null;
   className?: string;
   ariaLabel?: string;
@@ -29,11 +29,10 @@ export interface BranchSelectProps {
  *
  * ### Why "All branches" is an option rather than the default
  *
- * The default is the account's **own** branch (the first, unlabeled option reads
- * "My branch"). A page that opens on a two-shop total is a number someone
- * screenshots as "this month's sales" — so the combined figure has to be a
- * deliberate pick. The backend holds the same line: an absent `?branch=` resolves
- * to the caller's own branch even for head office.
+ * The default is the account's **own** branch. A page that opens on a two-shop
+ * total is a number someone screenshots as "this month's sales" — so the
+ * combined figure has to be a deliberate pick. The backend holds the same line:
+ * an absent `?branch=` resolves to the caller's own branch even for head office.
  *
  * The component itself is *unaware* of permissions. It is rendered only for an
  * account that may cross branches (the page decides), and the server refuses the
@@ -41,22 +40,18 @@ export interface BranchSelectProps {
  */
 export function BranchSelect({ value, onChange, branches, ownBranchId, className, ariaLabel = 'Branch scope' }: BranchSelectProps) {
   const options: readonly DropdownOption<string>[] = [
-    { value: '', label: 'My branch' },
     { value: ALL_BRANCHES, label: 'All branches' },
-    ...branches.map((branch) => ({
-      value: branch.id,
-      label: branch.id === ownBranchId ? `${branch.name} (mine)` : branch.name,
-    })),
+    ...branches.map((branch) => ({ value: branch.id, label: branch.name })),
   ];
+  const selectedValue = value ?? ownBranchId ?? branches[0]?.id ?? ALL_BRANCHES;
 
   return (
     <DropdownMenu
-      // The menu's `value` is a string; `undefined` (the prop's "my own branch")
-      // maps to the empty-string sentinel so "no explicit choice" is a real option
-      // in the list rather than a state the menu cannot show as selected.
-      value={value ?? ''}
+      // An omitted URL scope means the account's own branch; show that branch
+      // as selected while keeping the URL's default behavior intact.
+      value={selectedValue}
       options={options}
-      onChange={(next) => onChange(next === '' ? undefined : next)}
+      onChange={onChange}
       ariaLabel={ariaLabel}
       className={className}
     />
