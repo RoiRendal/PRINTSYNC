@@ -6,7 +6,7 @@
 --
 -- `npm run check:schema-snapshot` fails when this file is stale.
 --
--- Source: 79 migrations in supabase/migrations/.
+-- Source: 80 migrations in supabase/migrations/.
 -- Rules: the LAST definition of each signature wins, and a `drop function`
 -- removes one. Signatures are keyed by name and argument types, so an
 -- accidental overload shows up as a separate entry rather than replacing
@@ -37,10 +37,10 @@
 --    5x  get_analytics_summary
 --    5x  void_transaction
 --    4x  delete_order_with_items
+--    3x  validate_inventory_item_uom
 --    3x  write_audit_log
 --    2x  adjust_inventory_stock
 --    2x  list_unpaid_orders
---    2x  validate_inventory_item_uom
 
 -- ---------------------------------------------------------------------------
 -- adjust_inventory_stock(uuid,integer,text,uuid,uuid)
@@ -1372,7 +1372,7 @@ $$;
 
 -- ---------------------------------------------------------------------------
 -- validate_inventory_item_uom()
--- Last defined in: 20261108101705_uom_management_actions.sql
+-- Last defined in: 20261108110558_remove_uom_enabled_state.sql
 -- ---------------------------------------------------------------------------
 create or replace function public.validate_inventory_item_uom()
 returns trigger
@@ -1382,21 +1382,15 @@ as $$
 declare
   matched_id uuid;
   matched_name text;
-  matched_enabled boolean;
 begin
-  select unit.id, unit.name, unit.enabled
-    into matched_id, matched_name, matched_enabled
+  select unit.id, unit.name
+    into matched_id, matched_name
   from public.uoms as unit
   where unit.normalized_name = lower(btrim(new.uom))
   for share;
 
   if not found then
     raise exception 'Unknown unit of measure: %', new.uom
-      using errcode = '23503';
-  end if;
-
-  if not matched_enabled and (tg_op = 'INSERT' or old.uom_id is distinct from matched_id) then
-    raise exception 'Disabled units of measure cannot be assigned to inventory items: %', new.uom
       using errcode = '23503';
   end if;
 

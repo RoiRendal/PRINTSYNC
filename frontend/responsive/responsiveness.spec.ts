@@ -78,27 +78,30 @@ test('inventory UOM quick-create selects the new unit and UOM page lists the cat
 
   await page.getByRole('button', { name: 'Manage units of measure' }).click();
   await expect(page).toHaveURL(/\/uoms$/);
-  await expect(page.getByRole('heading', { name: 'Units of Measure' })).toBeVisible();
   await expect(page.getByRole('table').getByRole('cell', { name: 'ream' }).first()).toBeVisible();
   await page.setViewportSize({ width: 1440, height: 900 });
   await fitsWidth(page);
   await expect(page.getByRole('columnheader', { name: 'UOM Name' })).toBeVisible();
-  await expect(page.getByRole('columnheader', { name: 'Status' })).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: 'Status' })).toHaveCount(0);
+  await expect(page.getByRole('columnheader', { name: 'Actions' })).toHaveCount(0);
+  await expect(page.getByText('Shared units used across inventory items.')).toHaveCount(0);
+  await expect(page.getByText(/^\d+ units?$/)).toHaveCount(0);
   await page.getByRole('textbox', { name: 'Search units of measure' }).fill('ream');
   await expect(page.getByRole('table').getByRole('cell', { name: 'pc' })).toHaveCount(0);
   await expect(page.getByRole('table').getByRole('cell', { name: 'ream' }).first()).toBeVisible();
   await page.getByRole('textbox', { name: 'Search units of measure' }).fill('');
   const cartonRow = page.getByRole('row').filter({ hasText: 'Carton' });
-  await cartonRow.getByRole('button', { name: 'Edit UOM Carton' }).click();
+  await cartonRow.click();
   const editDialog = page.getByRole('dialog', { name: 'Edit UOM' });
   await editDialog.getByLabel('UOM Name').fill('Case');
   await editDialog.getByRole('button', { name: 'Save changes' }).click();
   const caseRow = page.getByRole('row').filter({ hasText: 'Case' });
   await expect(caseRow).toBeVisible();
-  await caseRow.getByRole('button', { name: 'Disable UOM Case' }).click();
-  await expect(caseRow.getByText('Disabled')).toBeVisible();
-  await caseRow.getByRole('button', { name: 'Enable UOM Case' }).click();
-  await expect(caseRow.getByText('Enabled')).toBeVisible();
+  await caseRow.focus();
+  await page.keyboard.press('Enter');
+  await expect(editDialog).toBeVisible();
+  await expect(editDialog.getByLabel('UOM Name')).toHaveValue('Case');
+  await editDialog.getByRole('button', { name: 'Cancel' }).click();
 
   await page.getByRole('checkbox', { name: 'Select UOM pc' }).check();
   await page.getByRole('checkbox', { name: 'Select UOM ream' }).check();

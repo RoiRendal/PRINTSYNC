@@ -24,13 +24,10 @@ import { paginationQuerySchema } from '../shared/pagination.js';
 export const inventoryRouter = Router();
 
 const uomSchema = z.object({ name: z.string().trim().min(1).max(32) });
-const uomUpdateSchema = z.object({
-  name: z.string().trim().min(1).max(32).optional(),
-  enabled: z.boolean().optional(),
-}).refine((value) => (value.name !== undefined) !== (value.enabled !== undefined));
+const uomUpdateSchema = z.object({ name: z.string().trim().min(1).max(32) }).strict();
 
 inventoryRouter.get('/uoms', authenticate, requirePermission('inventory.read'), async (_request, response) => {
-  const { data, error } = await getSupabase().from('uoms').select('id, name, enabled').order('name');
+  const { data, error } = await getSupabase().from('uoms').select('id, name').order('name');
   if (error || !data) throw new AppError(503, 'UOM_LOOKUP_FAILED', 'Units of measure could not be loaded.');
   sendSuccess(response, data);
 });
@@ -38,7 +35,7 @@ inventoryRouter.get('/uoms', authenticate, requirePermission('inventory.read'), 
 inventoryRouter.post('/uoms', authenticate, requirePermission('inventory.manage'), async (request, response) => {
   const parsed = uomSchema.safeParse(request.body);
   if (!parsed.success) throw new AppError(400, 'INVALID_UOM_REQUEST', 'Enter a unit name up to 32 characters.');
-  const { data, error } = await getSupabase().from('uoms').insert({ name: parsed.data.name }).select('id, name, enabled').single();
+  const { data, error } = await getSupabase().from('uoms').insert({ name: parsed.data.name }).select('id, name').single();
   if (error || !data) {
     if (error?.code === '23505') throw new AppError(409, 'UOM_ALREADY_EXISTS', 'A unit with this name already exists.');
     throw new AppError(400, 'UOM_CREATE_FAILED', 'The unit of measure could not be created.');
@@ -48,7 +45,7 @@ inventoryRouter.post('/uoms', authenticate, requirePermission('inventory.manage'
 
 inventoryRouter.patch('/uoms/:id', authenticate, requirePermission('inventory.manage'), async (request, response) => {
   const parsed = uomUpdateSchema.safeParse(request.body);
-  if (!parsed.success) throw new AppError(400, 'INVALID_UOM_REQUEST', 'Update either the UOM name or its enabled status.');
+  if (!parsed.success) throw new AppError(400, 'INVALID_UOM_REQUEST', 'Enter a UOM name up to 32 characters.');
   const id = request.params.id;
   if (typeof id !== 'string' || !z.string().uuid().safeParse(id).success) {
     throw new AppError(400, 'INVALID_UOM_ID', 'The unit of measure id is invalid.');
@@ -56,7 +53,7 @@ inventoryRouter.patch('/uoms/:id', authenticate, requirePermission('inventory.ma
   const { data, error } = await getSupabase().from('uoms')
     .update(parsed.data)
     .eq('id', id)
-    .select('id, name, enabled')
+    .select('id, name')
     .maybeSingle();
   if (error) {
     if (error.code === '23505') throw new AppError(409, 'UOM_ALREADY_EXISTS', 'A unit with this name already exists.');
@@ -66,10 +63,10 @@ inventoryRouter.patch('/uoms/:id', authenticate, requirePermission('inventory.ma
   if (request.auth) {
     await writeAuditLog(getSupabase(), {
       actorId: request.auth.user.id,
-      action: parsed.data.enabled === undefined ? 'uom.renamed' : (parsed.data.enabled ? 'uom.enabled' : 'uom.disabled'),
+      action: 'uom.renamed',
       entityType: 'uom',
       entityId: id,
-      metadata: parsed.data.name === undefined ? { name: data.name, enabled: data.enabled } : { name: data.name },
+      metadata: { name: data.name },
     });
   }
   publishDataChange(null, 'inventory');

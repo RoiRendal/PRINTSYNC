@@ -10,7 +10,6 @@ import {
   Label,
   Modal,
   SearchInput,
-  StatusLabel,
   Table,
   TableBody,
   TableCell,
@@ -29,13 +28,13 @@ import { useAuthStore } from '../../../app/stores/useAuthStore';
 import { useRowSelection } from '../../../shared/hooks/useRowSelection';
 import { formatSelectedCount } from '../../../shared/lib/selectionLabels';
 import { describeApiError } from '../../../shared/api/errors';
-import { Ban, Check, Edit, RefreshCw, Trash2 } from '../../../shared/components/ui/icons';
+import { Plus, RefreshCw, Trash2 } from '../../../shared/components/ui/icons';
+import { TOOLBAR_ROW_CLASS, TOOLBAR_SEARCH_WIDTH_CLASS } from '../../../shared/lib/toolbar';
 
 export default function UomsPage() {
   const canManage = useAuthStore((state) => state.permissions.includes('inventory.manage'));
   const [units, setUnits] = useState<UnitOfMeasure[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isOpen, setIsOpen] = useState(false);
   const [editingUnit, setEditingUnit] = useState<UnitOfMeasure | null>(null);
@@ -43,7 +42,6 @@ export default function UomsPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
-  const [updatingUnitId, setUpdatingUnitId] = useState<string | null>(null);
   const [deleteTargets, setDeleteTargets] = useState<UnitOfMeasure[]>([]);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
@@ -80,6 +78,7 @@ export default function UomsPage() {
   };
 
   const openEdit = (unit: UnitOfMeasure) => {
+    if (!canManage) return;
     setEditingUnit(unit);
     setName(unit.name);
     setFormError(null);
@@ -113,19 +112,6 @@ export default function UomsPage() {
       setFormError(describeApiError(cause, editingUnit ? 'The unit could not be renamed.' : 'The unit could not be created.'));
     } finally {
       setIsSaving(false);
-    }
-  };
-
-  const toggleEnabled = async (unit: UnitOfMeasure) => {
-    setActionError(null);
-    setUpdatingUnitId(unit.id);
-    try {
-      const updated = await inventoryApi.updateUom(unit.id, { enabled: !unit.enabled });
-      setUnits((current) => current.map((candidate) => candidate.id === updated.id ? updated : candidate));
-    } catch (cause) {
-      setActionError(describeApiError(cause, `The unit could not be ${unit.enabled ? 'disabled' : 'enabled'}.`));
-    } finally {
-      setUpdatingUnitId(null);
     }
   };
 
@@ -181,25 +167,29 @@ export default function UomsPage() {
   };
 
   return <div className="space-y-4">
-    {actionError && <InlineAlert message={actionError} onDismiss={() => setActionError(null)} />}
     {error && units.length > 0 && <InlineAlert message={error} />}
     <Card padding="none" className="overflow-hidden">
-      <CardHeader className="mb-0 gap-3 border-b p-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="text-sm font-semibold text-ink-gray-8">Units of Measure</h2>
-            <p className="mt-1 text-xs text-ink-gray-6">Shared units used across inventory items.</p>
-          </div>
-          <p className="shrink-0 pt-0.5 text-xs tabular-nums text-ink-gray-6">{isLoading ? 'Loading…' : `${units.length} ${units.length === 1 ? 'unit' : 'units'}`}</p>
-        </div>
-        <div className="flex w-full flex-wrap items-center gap-2">
+      <CardHeader className="mb-0 flex-col gap-3 border-b p-4 md:flex-row md:items-center md:justify-end">
+        <div className={TOOLBAR_ROW_CLASS}>
           <SearchInput
             aria-label="Search units of measure"
             placeholder="Search UOMs..."
-            className="min-w-0 max-sm:h-11 max-sm:w-full sm:max-w-80 sm:flex-1"
+            className={`${TOOLBAR_SEARCH_WIDTH_CLASS} max-sm:h-11`}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
+          <Button
+            type="button"
+            variant="secondary"
+            size="icon"
+            aria-label="Refresh"
+            title="Refresh"
+            onClick={() => void load()}
+            disabled={isLoading || isDeleting}
+            className="shrink-0 max-sm:h-11 max-sm:w-11"
+          >
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+          </Button>
           {canManage && <Button
             type="button"
             variant="secondary"
@@ -207,34 +197,27 @@ export default function UomsPage() {
             disabled={selection.count === 0 || isDeleting}
             onClick={openDeleteSelected}
             aria-label={selection.count > 0 ? `Delete ${selection.count} selected UOM${selection.count === 1 ? '' : 's'}` : 'Delete selected UOMs'}
-            title={selection.count === 0 ? 'Select units to delete.' : `Delete ${selection.count} selected unit${selection.count === 1 ? '' : 's'}`}
+            title={selection.count === 0 ? 'Tick the rows you want to delete first.' : `Delete ${selection.count} selected unit${selection.count === 1 ? '' : 's'}`}
             className="shrink-0 max-sm:h-11 max-sm:w-11"
           >
             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
           </Button>}
-          <Button
-            type="button"
-            variant="secondary"
-            size="icon"
-            aria-label="Refresh UOM list"
-            title="Refresh UOM list"
-            onClick={() => void load()}
-            disabled={isLoading}
-            className="shrink-0 max-sm:h-11 max-sm:w-11"
-          >
-            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-          </Button>
           {canManage && <Button
             type="button"
             variant="primary"
+            size="icon"
             onClick={openCreate}
-            className="shrink-0 max-sm:min-h-11 max-sm:flex-1"
-          >Add UOM</Button>}
+            aria-label="Add UOM"
+            title="Add UOM"
+            className="shrink-0 max-sm:h-11 max-sm:w-11"
+          >
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+          </Button>}
         </div>
       </CardHeader>
 
       {isLoading && units.length === 0 ? (
-        <TableSkeleton columns={3} rows={6} select />
+        <TableSkeleton columns={1} rows={6} select />
       ) : error && units.length === 0 ? (
         <ErrorState message={error} onRetry={() => void load()} className="min-h-56 px-4" />
       ) : units.length === 0 ? (
@@ -256,9 +239,7 @@ export default function UomsPage() {
           <Table aria-label="Units of measure" compact>
             <colgroup>
               <col style={{ width: '44px' }} />
-              <col style={{ width: '45%' }} />
-              <col style={{ width: '22%' }} />
-              <col style={{ width: '220px' }} />
+              <col />
             </colgroup>
             <TableHeader><TableRow className="hover:bg-transparent">
               <TableSelectHead>
@@ -270,15 +251,25 @@ export default function UomsPage() {
                   aria-label="Select all UOMs shown"
                 />
               </TableSelectHead>
-              {selection.count === 0 ? <>
-                <TableHead>UOM Name</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Actions</TableHead>
-              </> : <TableHead colSpan={3} className="!font-medium">{formatSelectedCount(selection.count)}</TableHead>}
+              {selection.count === 0
+                ? <TableHead>UOM Name</TableHead>
+                : <TableHead colSpan={1} className="!font-medium">{formatSelectedCount(selection.count)}</TableHead>}
             </TableRow></TableHeader>
             <TableBody>
-              {filteredUnits.map((unit) => <TableRow key={unit.id}>
-                <TableSelectCell>
+              {filteredUnits.map((unit) => <TableRow
+                key={unit.id}
+                className={canManage ? 'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-outline-gray-5)]' : undefined}
+                tabIndex={canManage ? 0 : undefined}
+                onClick={() => openEdit(unit)}
+                onKeyDown={(event) => {
+                  if (!canManage || event.target !== event.currentTarget) return;
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    openEdit(unit);
+                  }
+                }}
+              >
+                <TableSelectCell onClick={(event) => event.stopPropagation()}>
                   <Checkbox
                     checked={selection.has(unit.id)}
                     disabled={!canManage || isDeleting}
@@ -286,39 +277,8 @@ export default function UomsPage() {
                     aria-label={`Select UOM ${unit.name}`}
                   />
                 </TableSelectCell>
-                <TableCell className="font-medium" recordLabel="UOM Name" title={`UOM Name: ${unit.name}`}>{unit.name}</TableCell>
-                <TableCell recordLabel="Status"><StatusLabel tone={unit.enabled ? 'green' : 'gray'}>{unit.enabled ? 'Enabled' : 'Disabled'}</StatusLabel></TableCell>
-                <TableCell recordLabel="Actions" className="overflow-visible">
-                  <div className="flex items-center gap-1">
-                    {canManage && <>
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="icon"
-                        aria-label={`Edit UOM ${unit.name}`}
-                        title={`Edit ${unit.name}`}
-                        onClick={() => openEdit(unit)}
-                        disabled={isDeleting || updatingUnitId !== null}
-                        className="max-sm:h-11 max-sm:w-11"
-                      >
-                        <Edit className="h-3.5 w-3.5" aria-hidden="true" />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="icon"
-                        aria-label={`${unit.enabled ? 'Disable' : 'Enable'} UOM ${unit.name}`}
-                        title={`${unit.enabled ? 'Disable' : 'Enable'} ${unit.name}`}
-                        onClick={() => void toggleEnabled(unit)}
-                        disabled={isDeleting || updatingUnitId !== null}
-                        className="max-sm:h-11 max-sm:w-11"
-                      >
-                        {unit.enabled
-                          ? <Ban className="h-3.5 w-3.5" aria-hidden="true" />
-                          : <Check className="h-3.5 w-3.5" aria-hidden="true" />}
-                      </Button>
-                    </>}
-                  </div>
+                <TableCell className="font-medium" recordLabel="UOM Name" recordPrimary title={`UOM Name: ${unit.name}`}>
+                  {unit.name}
                 </TableCell>
               </TableRow>)}
             </TableBody>
@@ -355,7 +315,7 @@ export default function UomsPage() {
       onConfirm={() => void deleteSelected()}
       isBusy={isDeleting}
       title="Delete UOMs"
-      note="Units assigned to inventory items cannot be deleted. Disable those units to prevent future use. Deletion cannot be undone."
+      note="Units assigned to inventory items cannot be deleted. Remove or change their inventory references first. Deletion cannot be undone."
     >
       {deleteError && <InlineAlert message={deleteError} />}
     </DeleteConfirmModal>

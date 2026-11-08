@@ -121,8 +121,8 @@ export async function fixtureApi(page: Page, role: 'admin' | 'staff' | 'signed-o
   const adminPermissions = ['analytics.read', 'dashboard.read', 'audit.read', 'users.manage', 'inventory.manage'];
   let currentOrder = { ...order };
   let fixtureUoms = [
-    { id: 'uom-pc', name: 'pc', enabled: true },
-    { id: 'uom-ream', name: 'ream', enabled: true },
+    { id: 'uom-pc', name: 'pc' },
+    { id: 'uom-ream', name: 'ream' },
   ];
 
   // Every request stays inside the browser or the two dedicated loopback servers.
@@ -144,7 +144,7 @@ export async function fixtureApi(page: Page, role: 'admin' | 'staff' | 'signed-o
     }
     if (request.method() === 'POST' && path === '/inventory/uoms') {
       const name = String(request.postDataJSON().name);
-      const created = { id: 'uom-created', name, enabled: true };
+      const created = { id: 'uom-created', name };
       fixtureUoms.push(created);
       return route.fulfill({ status: 201, json: { data: created } });
     }
