@@ -262,8 +262,8 @@ export function InventoryTable({
                 {items.map((item) => {
                   /*
                    * The pill this level wears — fill, ink and shape in one
-                   * string. See `stockPillClass`: amber below the reorder level,
-                   * a filled red at zero. Every branch is a complete treatment,
+                   * string. See `stockPillClass`: yellow below the reorder level,
+                   * red at zero, and green when healthy. Every branch is a complete treatment,
                    * so unlike the bare-text helper this one has no `null` case
                    * and the cell carries no fallback colour.
                    */

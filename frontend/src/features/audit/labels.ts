@@ -161,21 +161,18 @@ export function entityLabel(entityType: string): string {
 }
 
 /**
- * Colour for the action label.
- *
- * Reads the *verb*, not a list of action codes, so a new action inherits a
- * sensible tone without anyone editing this file.
- *
- * ⚠ **Settings stays purple.** Purple is being retired across the app, but the
- * audit "settings" tone is one of the uses the Boss kept explicitly — do not
- * "finish the job" by moving it to the accent.
+ * Colour for the action label. The six phase colours are reused to distinguish
+ * common action groups, with red reserved for failed or destructive actions and
+ * neutral for sign-in/out and unknown actions. Match specific verbs before
+ * broader CRUD patterns so uploads, archive, and restore keep their own colours.
  */
 export function actionTone(action: string): BadgeVariant {
+  if (action.includes('.archived')) return 'purple';
+  if (action.includes('.restored')) return 'teal';
+  if (action.includes('uploaded') || action.includes('.adjusted')) return 'yellow';
   if (action.includes('.deleted') || action.includes('.voided') || action.includes('login_failed')) return 'red';
   if (action.includes('.created') || action.includes('.provisioned')) return 'green';
-  if (action.startsWith('settings.')) return 'purple';
-  if (action.includes('.updated') || action.includes('.renamed') || action.includes('.adjusted') || action.includes('uploaded')) return 'accent';
-  if (action.startsWith('auth.')) return 'gray';
+  if (action.includes('.updated') || action.includes('.renamed')) return 'blue';
   return 'neutral';
 }
 

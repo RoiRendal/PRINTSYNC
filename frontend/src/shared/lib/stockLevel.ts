@@ -98,55 +98,19 @@ export function stockFigureClass(item: StockThresholds): string | null {
  * fill, ink. Folding them into one function would force the gallery to accept a
  * pill it does not want and the POS tile to state its shape twice.
  *
- * Every branch is a COMPLETE treatment, and that is the improvement over the
- * figure helper. `null` there meant "the caller picks its own ink", which is
- * fine for text and wrong for a pill: a pill's ink has to be chosen against its
- * own fill, and each fill carries exactly one legible ink. So the healthy case
- * names its fill too — green for healthy stock, the same green family used by
- * the app's status pills.
- *
- * ⚠ **The amber pill is a REVERSAL, and the reversal is the manager's.** Two
- * earlier treatments were rejected in writing: amber text ("I almost thought it
- * was red and assumed nothing was actually changed") and an amber chip ("Fill
- * isn't a good idea either. It stands out too much"). He has since asked for an
- * amber pill by name, so the second rejection is superseded by a newer, more
- * specific instruction. The first is not: the amber was rejected as *text*
- * because a legible dark yellow is a brown-orange, and that reasoning still holds
- * — which is why amber here is a FILL with dark ink on it, never amber type.
- *
- * Red is a FILLED, louder red — the one level allowed to shout, because it means
- * "you cannot sell this at all". It is solid red-600 (`bg-red-600`) with white
- * ink: 4.77:1 on the fill, and 4.38:1 / 3.57:1 against the row in each theme, so
- * the pill reads as a loud red in both. One pair covers both themes, so it
- * carries no `dark:` step.
- *
- * ⚠ **The brand reds could NOT be used as the fill, and the reason is worth
- * keeping.** `--color-app-danger` (#ff3b30) takes white at only 3.55:1, and the
- * light `--app-tint-red` (#ffe7e6) is a four-percent pink, not a red.
- *
- * ⚠ **And an earlier draft of this function wrote `bg-app-tint-red`, which emits
- * NO CSS AT ALL.** The `--app-tint-*` family lives in `:root` as `--app-*`
- * variables; Tailwind only builds a `bg-*` utility for a name in the `@theme`
- * block's `--color-*` namespace. The build did not warn — the class simply
- * vanished, and the zero pill rendered with a transparent background, i.e. as
- * bare red text. **A `bg-app-tint-*` class does nothing; check the built
- * stylesheet, not the source, before trusting one.** This is also why the red's
- * fill is a plain Tailwind palette colour rather than a token. Worse, the
- * failure is invisible to a contrast check on its own: a transparent background
- * composites as black, which scored an innocent-looking 5.92:1 against the red
- * ink. Assert the fill is OPAQUE, not merely legible.
- *
- * ⚠ **The pill is opaque, and that is not decoration.** Same reason the POS
- * badge is opaque: a figure that has to be read cannot depend on what is behind
- * it. Both fills are solid colours, not washes.
- *
- * The amber fill is a ROLE token that already holds a dark value. Healthy green
- * uses the shared surface and ink tokens used by the app's green status pills.
+ * Every branch is a complete treatment. Fill and ink use the same shared status
+ * tokens as `StatusLabel`, keeping the Inventory Stock column consistent with
+ * status pills elsewhere, including audit actions. Out, low, and healthy stock
+ * use red, yellow, and green respectively.
  */
 export function stockPillClass(item: StockThresholds): string {
   const level = stockLevel(item);
-  if (level === 'out') return PILL_BASE + ' bg-red-600 text-white';
-  if (level === 'low') return PILL_BASE + ' bg-app-low-stock text-app-low-stock-ink';
+  if (level === 'out') {
+    return PILL_BASE + ' border border-[var(--color-outline-gray-1)] bg-[var(--color-surface-red-2)] text-ink-red-8';
+  }
+  if (level === 'low') {
+    return PILL_BASE + ' border border-[var(--color-outline-gray-1)] bg-[var(--color-surface-yellow-2)] text-ink-yellow-8';
+  }
   return PILL_BASE + ' border border-[var(--color-outline-gray-1)] bg-[var(--color-surface-green-2)] text-ink-green-8';
 }
 
