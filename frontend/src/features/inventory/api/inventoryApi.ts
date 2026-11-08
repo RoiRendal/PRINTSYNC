@@ -29,8 +29,8 @@ export type InventoryAssetUpload = {
   sizeBytes: number;
 };
 
-export type UnitOfMeasure = { id: string; name: string; enabled: boolean };
-export type UpdateUnitOfMeasure = Partial<Pick<UnitOfMeasure, 'name' | 'enabled'>>;
+export type UnitOfMeasure = { id: string; name: string };
+export type UpdateUnitOfMeasure = Pick<UnitOfMeasure, 'name'>;
 
 /**
  * The server's own ceiling for `limit` — `paginationQuerySchema` rejects
