@@ -18,7 +18,7 @@ import { loadInChunks } from '../../shared/chunkedQuery.js';
 export type { InventoryItem };
 
 export interface InventoryInput {
-  sku?: string | undefined;
+  sku: string;
   name: string;
   description?: string | undefined;
   category: string;
@@ -104,7 +104,7 @@ export async function createInventoryItem(
   const { data, error } = await supabase
     .from('inventory_items')
     .insert({
-      sku: input.sku || `INV-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+      sku: input.sku,
       name: input.name,
       description: input.description ?? '',
       category: input.category,
@@ -133,7 +133,7 @@ export async function updateInventoryItem(
   const { data, error } = await supabase
     .from('inventory_items')
     .update({
-      ...(input.sku ? { sku: input.sku } : {}),
+      sku: input.sku,
       name: input.name,
       ...(input.description !== undefined ? { description: input.description } : {}),
       category: input.category,
