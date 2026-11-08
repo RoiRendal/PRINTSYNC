@@ -130,6 +130,7 @@ const NESTED_PAGE_LABELS: Record<string, string> = {
   '/analytics/products/history': 'Product Trends History',
   '/analytics/forecast/history': 'Inventory Forecast History',
   '/uoms': 'UOM',
+  '/inventory/categories': 'Inventory Categories',
 };
 
 /**

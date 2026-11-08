@@ -133,6 +133,60 @@ test('inventory UOM quick-create selects the new unit and UOM page lists the cat
   expect(addUomBounds!.height).toBeGreaterThanOrEqual(44);
 });
 
+test('inventory category selector quick-creates and catalog supports row editing and protected bulk deletion', async ({ page }) => {
+  await fixtureApi(page, 'admin');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/inventory');
+  await page.getByRole('button', { name: 'Add Stock' }).click();
+  const itemDialog = page.getByRole('dialog', { name: 'Add New Item' });
+  const selector = itemDialog.getByLabel('Category');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fitsWidth(page);
+  const manageButton = itemDialog.getByRole('button', { name: 'Manage inventory categories' });
+  await expect.poll(async () => (await manageButton.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(44);
+  await expect.poll(async () => (await manageButton.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await selector.selectOption('__create__');
+  const createDialog = page.getByRole('dialog', { name: 'New Category' });
+  await createDialog.getByLabel('Category Name').fill('Large Format');
+  await createDialog.getByRole('button', { name: 'Save' }).click();
+  await expect(createDialog).toBeHidden();
+  await expect(selector).toHaveValue('Large Format');
+
+  await manageButton.click();
+  await expect(page).toHaveURL(/\/inventory\/categories$/);
+  await expect(page.getByRole('columnheader', { name: 'Category Name' })).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: 'Actions' })).toHaveCount(0);
+  await expect(page.getByText(/\d+ categories/)).toHaveCount(0);
+  const paperRow = page.getByRole('row').filter({ hasText: 'Paper' });
+  await expect(paperRow).toBeVisible();
+  const newCategoryRow = page.getByRole('row').filter({ hasText: 'Large Format' });
+  await newCategoryRow.click();
+  const editDialog = page.getByRole('dialog', { name: 'Edit Category' });
+  await editDialog.getByLabel('Category Name').fill('Tarpaulin');
+  await editDialog.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByRole('row').filter({ hasText: 'Tarpaulin' })).toBeVisible();
+
+  await page.getByRole('checkbox', { name: 'Select category Paper' }).check();
+  await page.getByRole('checkbox', { name: 'Select category Tarpaulin' }).check();
+  await page.getByRole('button', { name: 'Delete 2 selected categories' }).click();
+  const deleteDialog = page.getByRole('dialog', { name: 'Delete categories' });
+  await deleteDialog.getByRole('button', { name: 'Confirm' }).click();
+  await expect(deleteDialog.getByText(/assigned to inventory items and cannot be deleted/)).toBeVisible();
+  await expect(page.getByRole('row').filter({ hasText: 'Paper' })).toBeVisible();
+  await expect(page.getByRole('row').filter({ hasText: 'Tarpaulin' })).toHaveCount(0);
+  await deleteDialog.getByRole('button', { name: 'Cancel' }).click();
+});
+
+test('staff can view the inventory category catalog without management controls', async ({ page }) => {
+  await fixtureApi(page, 'staff');
+  await page.goto('/inventory/categories');
+  await expect(page.getByRole('columnheader', { name: 'Category Name' })).toBeVisible();
+  await expect(page.getByRole('row').filter({ hasText: 'Paper' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add category' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Delete selected categories' })).toHaveCount(0);
+  await expect(page.getByRole('checkbox', { name: 'Select category Paper' })).toBeDisabled();
+});
+
 for (const width of [320, 390]) {
   test('dashboard intake date labels do not overlap at ' + width + 'px', async ({ page }) => {
     await page.setViewportSize({ width, height: 860 });

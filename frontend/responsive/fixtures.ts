@@ -124,6 +124,10 @@ export async function fixtureApi(page: Page, role: 'admin' | 'staff' | 'signed-o
     { id: 'uom-pc', name: 'pc' },
     { id: 'uom-ream', name: 'ream' },
   ];
+  let fixtureCategories = [
+    { id: 'category-paper', name: 'Paper' },
+    { id: 'category-packaging', name: 'Packaging' },
+  ];
 
   // Every request stays inside the browser or the two dedicated loopback servers.
   await page.route('**/*', async route => {
@@ -163,6 +167,27 @@ export async function fixtureApi(page: Page, role: 'admin' | 'staff' | 'signed-o
       fixtureUoms = fixtureUoms.filter((unit) => unit.id !== uomMatch[1]);
       return route.fulfill({ status: 204 });
     }
+    if (request.method() === 'POST' && path === '/inventory/categories') {
+      const name = String(request.postDataJSON().name);
+      const created = { id: `category-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`, name };
+      fixtureCategories.push(created);
+      return route.fulfill({ status: 201, json: { data: created } });
+    }
+    const categoryMatch = /^\/inventory\/categories\/([^/]+)$/.exec(path);
+    if (request.method() === 'PATCH' && categoryMatch) {
+      const current = fixtureCategories.find((category) => category.id === categoryMatch[1]);
+      if (!current) return route.fulfill({ status: 404, json: { error: { message: 'Category not found.' } } });
+      const updated = { ...current, ...request.postDataJSON() };
+      fixtureCategories = fixtureCategories.map((category) => category.id === updated.id ? updated : category);
+      return respond(updated);
+    }
+    if (request.method() === 'DELETE' && categoryMatch) {
+      if (categoryMatch[1] === 'category-paper') {
+        return route.fulfill({ status: 409, json: { error: { message: 'This category is assigned to inventory items and cannot be deleted. Change those items to another category first.' } } });
+      }
+      fixtureCategories = fixtureCategories.filter((category) => category.id !== categoryMatch[1]);
+      return route.fulfill({ status: 204 });
+    }
     if (request.method() !== 'GET') return route.abort();
     switch (path) {
       case '/auth/session':
@@ -181,6 +206,8 @@ export async function fixtureApi(page: Page, role: 'admin' | 'staff' | 'signed-o
         return respond(paginated([item]));
       case '/inventory/uoms':
         return respond(fixtureUoms);
+      case '/inventory/categories':
+        return respond(fixtureCategories);
       case '/designs':
         return respond(paginated(scenario === 'with-rows' ? [design] : []));
       case '/customers':

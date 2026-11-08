@@ -6,7 +6,7 @@
 --
 -- `npm run check:schema-snapshot` fails when this file is stale.
 --
--- Source: 80 migrations in supabase/migrations/.
+-- Source: 81 migrations in supabase/migrations/.
 -- Rules: the LAST definition of each signature wins, and a `drop function`
 -- removes one. Signatures are keyed by name and argument types, so an
 -- accidental overload shows up as a separate entry rather than replacing
@@ -1352,6 +1352,25 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------------
+-- sync_inventory_item_category_name()
+-- Last defined in: 20261108114305_inventory_category_catalog.sql
+-- ---------------------------------------------------------------------------
+create or replace function public.sync_inventory_item_category_name()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if new.name is distinct from old.name then
+    update public.inventory_items
+    set category = new.name
+    where category_id = new.id and category is distinct from new.name;
+  end if;
+  return new;
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
 -- sync_inventory_item_uom_name()
 -- Last defined in: 20261108101705_uom_management_actions.sql
 -- ---------------------------------------------------------------------------
@@ -1366,6 +1385,36 @@ begin
     set uom = new.name
     where uom_id = new.id and uom is distinct from new.name;
   end if;
+  return new;
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- validate_inventory_item_category()
+-- Last defined in: 20261108114305_inventory_category_catalog.sql
+-- ---------------------------------------------------------------------------
+create or replace function public.validate_inventory_item_category()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  matched_id uuid;
+  matched_name text;
+begin
+  select category_catalog.id, category_catalog.name
+    into matched_id, matched_name
+  from public.inventory_categories as category_catalog
+  where category_catalog.normalized_name = lower(btrim(new.category))
+  for share;
+
+  if not found then
+    raise exception 'Unknown inventory category: %', new.category
+      using errcode = '23503';
+  end if;
+
+  new.category := matched_name;
+  new.category_id := matched_id;
   return new;
 end;
 $$;
