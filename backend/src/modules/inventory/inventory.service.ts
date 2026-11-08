@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { InventoryItem, PaginationParams, PaginatedResponse } from '@printsync/shared-types';
 import { AppError } from '../../shared/errors.js';
+import { logger } from '../../shared/logger.js';
 import { calculateRange, createPaginatedResponse, fetchAllPages } from '../../shared/pagination.js';
 import { loadInChunks } from '../../shared/chunkedQuery.js';
 
@@ -29,6 +30,39 @@ export interface InventoryInput {
   /** Defaults to 'pc' on create; on update, omitted means "leave it alone". */
   uom?: string | undefined;
   imageUrl?: string | null | undefined;
+}
+
+type InventoryWriteError = {
+  code?: string;
+  constraint?: string;
+  table?: string;
+};
+
+/** Convert common database rejections to accurate, safe form feedback. */
+function inventoryWriteFailure(operation: 'create' | 'update', error: InventoryWriteError): AppError {
+  if (error.code === '23505') {
+    return new AppError(409, 'INVENTORY_SKU_ALREADY_EXISTS', 'An inventory item with this SKU already exists in this branch.');
+  }
+  if (error.code === '23503') {
+    return new AppError(400, 'INVALID_INVENTORY_REFERENCE', 'The selected category or unit is no longer available. Reload the form and try again.');
+  }
+  if (error.code === '23514' || error.code === '22P02') {
+    return new AppError(400, 'INVALID_INVENTORY_DETAILS', 'Some inventory details are invalid. Check the values and try again.');
+  }
+
+  // Keep database messages and submitted values out of both logs and responses.
+  // The safe identifiers are enough to distinguish schema/constraint failures.
+  logger.error('Inventory database write failed', {
+    operation,
+    code: error.code,
+    constraint: error.constraint,
+    table: error.table,
+  });
+  return new AppError(
+    503,
+    operation === 'create' ? 'INVENTORY_CREATE_UNAVAILABLE' : 'INVENTORY_UPDATE_UNAVAILABLE',
+    'The inventory service could not save this item. Try again, and contact an administrator if it continues.',
+  );
 }
 
 function toItem(row: Record<string, unknown>): InventoryItem {
@@ -120,7 +154,11 @@ export async function createInventoryItem(
     })
     .select('id, sku, name, description, category, stock, reorder_level, price, cost_price, uom, image_url, created_at, updated_at, branch_id')
     .single();
-  if (error || !data) throw new AppError(400, 'INVENTORY_CREATE_FAILED', 'The inventory item could not be created.');
+  if (error) throw inventoryWriteFailure('create', error);
+  if (!data) {
+    logger.error('Inventory insert returned no row', { operation: 'create' });
+    throw new AppError(503, 'INVENTORY_CREATE_UNAVAILABLE', 'The inventory service could not confirm that the item was saved. Refresh the list before trying again.');
+  }
   return toItem(data);
 }
 
@@ -158,8 +196,9 @@ export async function updateInventoryItem(
     .eq('id', id)
     .eq('branch_id', branchId)
     .select('id, sku, name, description, category, stock, reorder_level, price, cost_price, uom, image_url, created_at, updated_at, branch_id')
-    .single();
-  if (error || !data) throw new AppError(404, 'INVENTORY_NOT_FOUND', 'The inventory item was not found.');
+    .maybeSingle();
+  if (error) throw inventoryWriteFailure('update', error);
+  if (!data) throw new AppError(404, 'INVENTORY_NOT_FOUND', 'The inventory item was not found in your branch. Refresh the list and try again.');
   return toItem(data);
 }
 
