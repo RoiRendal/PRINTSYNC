@@ -101,7 +101,12 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     set({ authError: null });
     try {
       const sessionUser = await usersApi.login({ email, password });
-      set({ currentUser: toAuthUser(sessionUser), permissions: sessionUser.permissions, authError: null });
+      set({
+        currentUser: toAuthUser(sessionUser),
+        permissions: sessionUser.permissions,
+        isSessionLoading: false,
+        authError: null,
+      });
       return true;
     } catch (error: unknown) {
       if (error instanceof ApiError) {
