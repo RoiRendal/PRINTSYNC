@@ -232,7 +232,11 @@ export function InventoryFormModal({
                     onOpenCreateUom();
                   } else setFormData({ ...formData, uom: event.target.value });
                 }} className="min-w-0 flex-1 max-sm:h-11">
-                  {uoms.filter((unit) => unit.enabled).map((unit) => <option key={unit.id} value={unit.name}>{unit.name}</option>)}
+                  {uoms.filter((unit) => unit.enabled || unit.name === formData.uom).map((unit) => (
+                    <option key={unit.id} value={unit.name} disabled={!unit.enabled}>
+                      {unit.enabled ? unit.name : `${unit.name} (disabled — current item)`}
+                    </option>
+                  ))}
                   {canManageUoms && <option value="__create__">Create a new UOM</option>}
                 </Select>
                 <Button type="button" variant="secondary" size="icon" aria-label="Manage units of measure" title="Manage units of measure" onClick={() => navigate('/uoms')} className="shrink-0 max-sm:h-11 max-sm:w-11">

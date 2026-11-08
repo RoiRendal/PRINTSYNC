@@ -6,7 +6,7 @@
 --
 -- `npm run check:schema-snapshot` fails when this file is stale.
 --
--- Source: 78 migrations in supabase/migrations/.
+-- Source: 79 migrations in supabase/migrations/.
 -- Rules: the LAST definition of each signature wins, and a `drop function`
 -- removes one. Signatures are keyed by name and argument types, so an
 -- accidental overload shows up as a separate entry rather than replacing
@@ -40,6 +40,7 @@
 --    3x  write_audit_log
 --    2x  adjust_inventory_stock
 --    2x  list_unpaid_orders
+--    2x  validate_inventory_item_uom
 
 -- ---------------------------------------------------------------------------
 -- adjust_inventory_stock(uuid,integer,text,uuid,uuid)
@@ -1351,23 +1352,56 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------------
+-- sync_inventory_item_uom_name()
+-- Last defined in: 20261108101705_uom_management_actions.sql
+-- ---------------------------------------------------------------------------
+create or replace function public.sync_inventory_item_uom_name()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if new.name is distinct from old.name then
+    update public.inventory_items
+    set uom = new.name
+    where uom_id = new.id and uom is distinct from new.name;
+  end if;
+  return new;
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
 -- validate_inventory_item_uom()
--- Last defined in: 20261108030000_uom_catalog.sql
+-- Last defined in: 20261108101705_uom_management_actions.sql
 -- ---------------------------------------------------------------------------
 create or replace function public.validate_inventory_item_uom()
 returns trigger
 language plpgsql
 set search_path = public
 as $$
+declare
+  matched_id uuid;
+  matched_name text;
+  matched_enabled boolean;
 begin
-  if not exists (
-    select 1 from public.uoms
-    where normalized_name = lower(btrim(new.uom)) and enabled
-  ) then
-    raise exception 'Unknown or disabled unit of measure: %', new.uom
+  select unit.id, unit.name, unit.enabled
+    into matched_id, matched_name, matched_enabled
+  from public.uoms as unit
+  where unit.normalized_name = lower(btrim(new.uom))
+  for share;
+
+  if not found then
+    raise exception 'Unknown unit of measure: %', new.uom
       using errcode = '23503';
   end if;
-  new.uom := (select name from public.uoms where normalized_name = lower(btrim(new.uom)));
+
+  if not matched_enabled and (tg_op = 'INSERT' or old.uom_id is distinct from matched_id) then
+    raise exception 'Disabled units of measure cannot be assigned to inventory items: %', new.uom
+      using errcode = '23503';
+  end if;
+
+  new.uom := matched_name;
+  new.uom_id := matched_id;
   return new;
 end;
 $$;
