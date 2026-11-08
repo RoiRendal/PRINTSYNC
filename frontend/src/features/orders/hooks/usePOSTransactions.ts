@@ -31,6 +31,7 @@ export function mapPaymentTransaction(
             id: item.itemId ?? `transaction-${item.name}`,
             sku: item.itemId ?? `transaction-${item.name}`,
             name: item.name,
+            description: '',
             category: '',
             stock: 0,
             reorderLevel: 0,

@@ -20,6 +20,7 @@ export type { InventoryItem };
 export interface InventoryInput {
   sku?: string | undefined;
   name: string;
+  description?: string | undefined;
   category: string;
   stock?: number | undefined;
   reorderLevel: number;
@@ -35,6 +36,7 @@ function toItem(row: Record<string, unknown>): InventoryItem {
     id: String(row.id),
     sku: String(row.sku),
     name: String(row.name),
+    description: String(row.description ?? ''),
     category: String(row.category),
     stock: Number(row.stock),
     reorderLevel: Number(row.reorder_level),
@@ -79,7 +81,7 @@ export async function listInventory(
    */
   let query = supabase
     .from('inventory_items')
-    .select('id, sku, name, category, stock, reorder_level, price, cost_price, uom, image_url, created_at, updated_at, branch_id', { count: 'exact' })
+    .select('id, sku, name, description, category, stock, reorder_level, price, cost_price, uom, image_url, created_at, updated_at, branch_id', { count: 'exact' })
     .order('name');
   /*
    * `null` is the head-office combined view, allowed only through
@@ -104,6 +106,7 @@ export async function createInventoryItem(
     .insert({
       sku: input.sku || `INV-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
       name: input.name,
+      description: input.description ?? '',
       category: input.category,
       stock: input.stock ?? 0,
       reorder_level: input.reorderLevel,
@@ -115,7 +118,7 @@ export async function createInventoryItem(
       // caller's shelf. A stock item cannot exist without a shop that holds it.
       branch_id: branchId,
     })
-    .select('id, sku, name, category, stock, reorder_level, price, cost_price, uom, image_url, created_at, updated_at, branch_id')
+    .select('id, sku, name, description, category, stock, reorder_level, price, cost_price, uom, image_url, created_at, updated_at, branch_id')
     .single();
   if (error || !data) throw new AppError(400, 'INVENTORY_CREATE_FAILED', 'The inventory item could not be created.');
   return toItem(data);
@@ -132,6 +135,7 @@ export async function updateInventoryItem(
     .update({
       ...(input.sku ? { sku: input.sku } : {}),
       name: input.name,
+      ...(input.description !== undefined ? { description: input.description } : {}),
       category: input.category,
       reorder_level: input.reorderLevel,
       price: input.price,
@@ -153,7 +157,7 @@ export async function updateInventoryItem(
     })
     .eq('id', id)
     .eq('branch_id', branchId)
-    .select('id, sku, name, category, stock, reorder_level, price, cost_price, uom, image_url, created_at, updated_at, branch_id')
+    .select('id, sku, name, description, category, stock, reorder_level, price, cost_price, uom, image_url, created_at, updated_at, branch_id')
     .single();
   if (error || !data) throw new AppError(404, 'INVENTORY_NOT_FOUND', 'The inventory item was not found.');
   return toItem(data);
@@ -309,7 +313,7 @@ export async function exportInventory(supabase: SupabaseClient, branchId: string
   const rows = await fetchAllPages(async (start, end) => {
     const { data, error } = await supabase
       .from('inventory_items')
-      .select('id, sku, name, category, stock, reorder_level, price, cost_price, uom, image_url, created_at, updated_at, branch_id')
+      .select('id, sku, name, description, category, stock, reorder_level, price, cost_price, uom, image_url, created_at, updated_at, branch_id')
       .eq('branch_id', branchId)
       .order('name', { ascending: true })
       .order('id', { ascending: true })
