@@ -6,6 +6,8 @@ import { cn } from '../../../shared/lib/cn';
 import { useBusinessBranding } from '../../../app/providers/BusinessBrandingProvider';
 import { useOrders } from '../../../app/stores/useOrderStore';
 import { useOrderPhaseAdvance } from '../hooks/useOrderPhaseAdvance';
+import { useOrderReschedule } from '../hooks/useOrderReschedule';
+import { canReschedule } from '../utils/orderEditability';
 import { canEditOrder, ORDER_EDIT_LOCKED_REASON } from '../utils/orderEditability';
 import { getOrderLineItems } from '../utils/orderLines';
 import { orderBalanceDue } from '../utils/orderBalance';
@@ -18,6 +20,7 @@ import { OrderPhaseControl } from '../components/orders/OrderPhaseControl';
 import { OrderContactPromptDialog } from '../components/orders/OrderContactPromptDialog';
 import { OrderSpecificationsCard } from '../components/orders/OrderSpecificationsCard';
 import { OrderVisualAssets } from '../components/orders/OrderVisualAssets';
+import { OrderDueDateConfirmDialog } from '../components/calendar/OrderDueDateConfirmDialog';
 import type { Order } from '../types';
 
 /**
@@ -38,6 +41,7 @@ export default function OrderDetailPage() {
   const navigate = useNavigate();
   const { orders, refreshOrder } = useOrders();
   const { advance, pendingOrderIds, error: phaseError, dismissError } = useOrderPhaseAdvance();
+  const { reschedule, isSaving: isSavingDueDate } = useOrderReschedule();
   const { currencySymbol } = useBusinessBranding();
   const [order, setOrder] = useState<Order | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -47,6 +51,9 @@ export default function OrderDetailPage() {
   const [ticketOrder, setTicketOrder] = useState<Order | null>(null);
   /** The order whose phase has just moved and whose customer should be told, or `null`. */
   const [contactOrder, setContactOrder] = useState<Order | null>(null);
+  const [isMoveDueDateOpen, setIsMoveDueDateOpen] = useState(false);
+  const [nextDueDate, setNextDueDate] = useState('');
+  const [moveDueDateError, setMoveDueDateError] = useState<string | null>(null);
 
   /*
    * Read the record the address names.
@@ -117,6 +124,39 @@ export default function OrderDetailPage() {
     return fresh;
   };
 
+  const handleDueDateMove = async () => {
+    const dueDate = nextDueDate;
+    if (!order || isSavingDueDate || dueDate === (order.dueDate ?? '')) return;
+    setMoveDueDateError(null);
+    const refusal = await reschedule({
+      id: order.id,
+      customer: order.customer,
+      status: order.status,
+      date: order.date,
+      ...(order.dueDate ? { dueDate: order.dueDate } : {}),
+      amount: order.amount,
+      isCustom: order.isCustom,
+      updatedAt: order.updatedAt,
+    }, dueDate);
+    if (refusal) {
+      setMoveDueDateError(refusal);
+      // The compare-and-swap refused a stale date. Refresh so the page shows
+      // the version that won, while keeping the explanation visible.
+      try {
+        setOrder(await refreshOrder(order.id));
+      } catch {
+        // Preserve the original save error; a later page refresh can retry.
+      }
+      return;
+    }
+    try {
+      setOrder(await refreshOrder(order.id));
+      setIsMoveDueDateOpen(false);
+    } catch {
+      setMoveDueDateError('The date was saved, but the order could not be refreshed. Reload this page to see the latest details.');
+    }
+  };
+
   const handleEditOrder = () => {
     if (!order) return;
     // `returnTo` is this page's own address, so Cancel in the till comes back
@@ -184,9 +224,23 @@ export default function OrderDetailPage() {
           <p className="tabular-nums text-xs text-ink-gray-6">#{order.id}</p>
           <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-gray-6">
             <span>Order date {order.date}</span>
-            {order.dueDate && (
-              <span className={cn('tabular-nums', isOverdue && 'text-ink-red-8')}>Due {order.dueDate}</span>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              <span className={cn('tabular-nums', isOverdue && 'text-ink-red-8')}>
+                {order.dueDate ? `Due ${order.dueDate}` : 'No due date'}
+              </span>
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={!canReschedule(order) || isSavingDueDate}
+                onClick={() => {
+                  setNextDueDate(order.dueDate ?? '');
+                  setMoveDueDateError(null);
+                  setIsMoveDueDateOpen(true);
+                }}
+              >
+                Move Due Date
+              </Button>
+            </div>
           </div>
         </div>
         {/*
@@ -217,7 +271,6 @@ export default function OrderDetailPage() {
       </div>
 
       {phaseError && <InlineAlert message={phaseError} onDismiss={dismissError} className="text-2xs" />}
-
       {isOverdue && (
         <InlineAlert
           className="text-2xs"
@@ -279,6 +332,28 @@ export default function OrderDetailPage() {
 
       <OrderJobTicketDialog order={ticketOrder} onClose={() => setTicketOrder(null)} />
       <OrderContactPromptDialog order={contactOrder} onClose={() => setContactOrder(null)} />
+      <OrderDueDateConfirmDialog
+        isOpen={isMoveDueDateOpen}
+        onClose={() => {
+          setIsMoveDueDateOpen(false);
+          setMoveDueDateError(null);
+        }}
+        event={order ? {
+          id: order.id,
+          customer: order.customer,
+          status: order.status,
+          date: order.date,
+          ...(order.dueDate ? { dueDate: order.dueDate } : {}),
+          amount: order.amount,
+          isCustom: order.isCustom,
+          updatedAt: order.updatedAt,
+        } : null}
+        nextDate={nextDueDate}
+        onDateChange={setNextDueDate}
+        isSaving={isSavingDueDate}
+        error={moveDueDateError}
+        onConfirm={() => void handleDueDateMove()}
+      />
     </div>
   );
 }
