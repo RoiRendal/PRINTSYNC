@@ -163,7 +163,7 @@ export function InventoryFormModal({
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={editingItem ? 'Edit Item' : 'Add New Item'} maxWidth="max-w-3xl">
+    <Modal isOpen={isOpen} onClose={onClose} title={editingItem ? `Edit ${editingItem.name}` : 'Add New Item'} maxWidth="max-w-3xl">
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
           <div className="space-y-3">

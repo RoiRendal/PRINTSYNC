@@ -5,6 +5,7 @@ import { ErrorState } from '../../../shared/components/feedback/ErrorState';
 import { ImageGridSkeleton } from '../../../shared/components/feedback/ImageGridSkeleton';
 import { TableSkeleton } from '../../../shared/components/feedback/TableSkeleton';
 import { InventoryFormModal } from '../components/InventoryFormModal';
+import { InventoryRestockModal } from '../components/InventoryRestockModal';
 import { InventoryImageGrid } from '../components/InventoryImageGrid';
 import { InventoryTable } from '../components/InventoryTable';
 import { useFilteredInventory } from '../hooks/useFilteredInventory';
@@ -14,7 +15,7 @@ import { useUrlFilter } from '../../../shared/hooks/useUrlFilter';
 import { usePersistentView } from '../../../shared/hooks/usePersistentView';
 import { useRefocusOnChange } from '../../../shared/hooks/useRefocusOnChange';
 import { useRowSelection } from '../../../shared/hooks/useRowSelection';
-import { DeleteConfirmModal, Modal, Pagination } from '../../../shared/components/ui';
+import { DeleteConfirmModal, Pagination } from '../../../shared/components/ui';
 import type { ViewShape } from '../../../shared/components/ui';
 import { ApiError } from '../../../shared/api/errors';
 import type { CreateInventoryItem, InventoryItem } from '../types';
@@ -36,8 +37,8 @@ export default function Inventory() {
   const { currentUser } = useAuth();
   const isHeadOffice = currentUser?.canViewAllBranches === true;
   const { branches } = useBranches();
-  const [viewingItem, setViewingItem] = useState<InventoryItem | null>(null);
-  const { items, total, page, limit, isLoading, error, refresh, goToPage, addItem, updateItem, deleteItem, setFilters } = useInventory();
+  const [restockingItem, setRestockingItem] = useState<InventoryItem | null>(null);
+  const { items, total, page, limit, isLoading, error, refresh, goToPage, addItem, updateItem, deleteItem, restockItem, setFilters } = useInventory();
   /*
    * Which SURFACE is showing — the stock list or the design repository. In the
    * URL for the same reason the view is: without it, a refresh drops you back
@@ -109,12 +110,23 @@ export default function Inventory() {
   const selection = useRowSelection(useMemo(() => filteredItems.map((item) => item.id), [filteredItems]));
 
   const handleOpenModal = (item?: InventoryItem) => {
-    if (readOnly) {
-      if (item) setViewingItem(item);
-      return;
-    }
+    if (readOnly) return;
     setEditingItem(item ?? null);
     setIsModalOpen(true);
+  };
+
+  const handleOpenItem = (item: InventoryItem) => {
+    if (!readOnly) setRestockingItem(item);
+  };
+
+  const handleRestock = async (item: InventoryItem, quantity: number, reason: string) => {
+    await restockItem(item.id, quantity, reason);
+    setRestockingItem(null);
+  };
+
+  const handleEditFullForm = (item: InventoryItem) => {
+    setRestockingItem(null);
+    handleOpenModal(item);
   };
 
   const handleCloseModal = () => {
@@ -273,7 +285,7 @@ export default function Inventory() {
               isRefreshing={isLoading}
               readOnly={readOnly}
               onAddItem={() => handleOpenModal()}
-              onEditItem={(item) => handleOpenModal(item)}
+              onOpenItem={handleOpenItem}
               onDeleteSelected={handleDeleteSelected}
               selection={selection}
               view={stockView}
@@ -293,7 +305,7 @@ export default function Inventory() {
               isRefreshing={isLoading}
               readOnly={readOnly}
               onAddItem={() => handleOpenModal()}
-              onEditItem={(item) => handleOpenModal(item)}
+              onOpenItem={handleOpenItem}
               onDeleteSelected={handleDeleteSelected}
               selection={selection}
               view={stockView}
@@ -315,19 +327,14 @@ export default function Inventory() {
         onSubmit={handleSubmit}
       />
 
-      <Modal isOpen={viewingItem !== null} onClose={() => setViewingItem(null)} title="Stock item details">
-        {viewingItem && (
-          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 wrap-anywhere text-sm">
-            <dt>Material</dt><dd>{viewingItem.name}</dd>
-            <dt>SKU</dt><dd>{viewingItem.sku}</dd>
-            <dt>Category</dt><dd>{viewingItem.category}</dd>
-            <dt>Stock</dt><dd>{viewingItem.stock} {viewingItem.uom}</dd>
-            <dt>Reorder level</dt><dd>{viewingItem.reorderLevel}</dd>
-            <dt>Price</dt><dd>₱{viewingItem.price.toFixed(2)}</dd>
-            {isHeadOffice && <><dt>Branch</dt><dd>{branches.find(branch => branch.id === viewingItem.branchId)?.name ?? 'Unknown branch'}</dd></>}
-          </dl>
-        )}
-      </Modal>
+      <InventoryRestockModal
+        item={readOnly ? null : restockingItem}
+        isBusy={false}
+        error={null}
+        onClose={() => setRestockingItem(null)}
+        onEditFullForm={handleEditFullForm}
+        onRestock={handleRestock}
+      />
 
       <DeleteConfirmModal
         isOpen={!readOnly && isDeleteModalOpen}

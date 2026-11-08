@@ -7,6 +7,7 @@ import { emitDataChange } from '../../shared/store/dataEvents';
 interface InventoryActions {
   addItem: (item: CreateInventoryItem) => Promise<InventoryItem>;
   updateItem: (id: string, item: UpdateInventoryItem) => Promise<InventoryItem>;
+  restockItem: (id: string, quantity: number, reason: string) => Promise<InventoryItem>;
   deleteItem: (id: string) => Promise<void>;
   reset: () => void;
 }
@@ -59,6 +60,14 @@ export const useInventoryStore = createListStore<InventoryItem, InventoryActions
       return adjusted;
     },
 
+    restockItem: async (id, quantity, reason) => {
+      const adjusted = await inventoryApi.adjust(id, { quantity, reason });
+      mutateItems((items) => items.map((current) => (current.id === id ? adjusted : current)));
+      setError(null);
+      emitDataChange('inventory');
+      return adjusted;
+    },
+
     deleteItem: async (id) => {
       await inventoryApi.remove(id);
       mutateItems((items) => items.filter((current) => current.id !== id));
@@ -88,6 +97,7 @@ export function useInventory() {
       setFilters: state.setFilters,
       addItem: state.addItem,
       updateItem: state.updateItem,
+      restockItem: state.restockItem,
       deleteItem: state.deleteItem,
     })),
   );

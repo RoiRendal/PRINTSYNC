@@ -71,7 +71,7 @@ interface InventoryTableProps {
   isRefreshing?: boolean;
   readOnly?: boolean;
   onAddItem: () => void;
-  onEditItem: (item: InventoryItem) => void;
+  onOpenItem: (item: InventoryItem) => void;
   /**
    * Deletes every ticked row. The row's own trash button was removed, so this is
    * the table's only delete path — the one place that can say how many rows it
@@ -99,7 +99,7 @@ export function InventoryTable({
   isRefreshing = false,
   readOnly = false,
   onAddItem,
-  onEditItem,
+  onOpenItem,
   onDeleteSelected,
   selection,
   view,
@@ -269,7 +269,7 @@ export function InventoryTable({
                    */
                   const stockPill = stockPillClass(item);
                   return (
-                    <TableRow key={item.id} className="cursor-pointer" onClick={() => onEditItem(item)}>
+                    <TableRow key={item.id} className="cursor-pointer" onClick={() => onOpenItem(item)}>
                       <TableSelectCell onClick={(event) => event.stopPropagation()}>
                         {!readOnly && <Checkbox
                           checked={selection.has(item.id)}
@@ -278,7 +278,7 @@ export function InventoryTable({
                         />}
                       </TableSelectCell>
                       <TableCell className="text-ink-gray-6" recordLabel="SKU" title={cellTitle('SKU', item.sku)}>{item.sku}</TableCell>
-                      <TableCell className="text-ink-gray-8" recordLabel="Material Description" recordPrimary title={cellTitle('Material Description', item.name)}><TableRecordButton onClick={() => onEditItem(item)}>{item.name}</TableRecordButton></TableCell>
+                      <TableCell className="text-ink-gray-8" recordLabel="Material Description" recordPrimary title={cellTitle('Material Description', item.name)}><TableRecordButton onClick={() => onOpenItem(item)}>{item.name}</TableRecordButton></TableCell>
                       <TableCell className="text-center" recordLabel="Category" title={cellTitle('Category', item.category)}>{item.category}</TableCell>
                       {/*
                         A pill, matching the POS tile's own corner badge.

@@ -48,7 +48,7 @@ interface InventoryImageGridProps {
   isRefreshing?: boolean;
   readOnly?: boolean;
   onAddItem: () => void;
-  onEditItem: (item: InventoryItem) => void;
+  onOpenItem: (item: InventoryItem) => void;
   onDeleteSelected: () => void;
   selection: RowSelection;
   /** Which shape this gallery is currently drawn in. */
@@ -100,7 +100,7 @@ export function InventoryImageGrid({
   isRefreshing = false,
   readOnly = false,
   onAddItem,
-  onEditItem,
+  onOpenItem,
   onDeleteSelected,
   selection,
   view,
@@ -232,12 +232,12 @@ export function InventoryImageGrid({
                   >
                     <div
                       className="cursor-pointer"
-                      onClick={() => onEditItem(item)}
+                      onClick={() => onOpenItem(item)}
                       title={item.name}
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <h3 className="wrap-anywhere text-sm font-semibold text-ink-gray-8"><TableRecordButton onClick={() => onEditItem(item)}>{item.name}</TableRecordButton></h3>
+                          <h3 className="wrap-anywhere text-sm font-semibold text-ink-gray-8"><TableRecordButton onClick={() => onOpenItem(item)}>{item.name}</TableRecordButton></h3>
                           <p className="mt-1 truncate text-2xs text-ink-gray-6">{item.sku}</p>
                       </div>
                       <StatusLabel tone="gray" className="shrink-0 text-2xs">{item.category}</StatusLabel>
