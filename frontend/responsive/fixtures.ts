@@ -6,6 +6,7 @@ export const item: InventoryItem = {
   id: 'fixture-stock',
   sku: 'STOCK-UNCOATED-HEAVYWEIGHT-A4-0123456789',
   name: 'Heavyweight paper for large-format custom screen printing',
+  description: '',
   category: 'Paper',
   stock: 20,
   reorderLevel: 5,

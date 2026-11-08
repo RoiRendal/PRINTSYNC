@@ -2,6 +2,8 @@ export interface InventoryItem {
   id: string;
   sku: string;
   name: string;
+  /** Item notes; existing records read as an empty string. */
+  description: string;
   category: string;
   stock: number;
   reorderLevel: number;
@@ -31,16 +33,17 @@ export interface InventoryItem {
  * client asks the server to generate an SKU. Typing it as `sku?: string | null`
  * would be wrong here, because `null` is not a value the request schema accepts.
  *
- * `uom` is omitted from the required set for the same reason `sku` is optional:
+ * `description` and `uom` are omitted from the required set for the same reason `sku` is optional:
  * the column defaults to `'pc'` server-side, so a client that has not been taught
  * about units — including the demo seeder and any older caller — keeps working
  * and gets the default rather than a validation error.
  */
 export type CreateInventoryItem = Omit<
   InventoryItem,
-  'id' | 'createdAt' | 'updatedAt' | 'sku' | 'uom' | 'branchId'
+  'id' | 'createdAt' | 'updatedAt' | 'sku' | 'description' | 'uom' | 'branchId'
 > & {
   sku?: string;
+  description?: string;
   uom?: string;
 };
 

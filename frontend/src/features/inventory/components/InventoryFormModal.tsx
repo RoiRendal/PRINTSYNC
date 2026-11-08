@@ -9,6 +9,7 @@ import {
   NumberField,
   Select,
   Stepper,
+  Textarea,
 } from '../../../shared/components/ui';
 import { inventoryApi } from '../api/inventoryApi';
 import { readFileAsDataUrl } from '../../../shared/lib/readFileAsDataUrl';
@@ -37,6 +38,7 @@ interface InventoryFormModalProps {
 const emptyForm = {
   sku: '',
   name: '',
+  description: '',
   category: '',
   stock: 0,
   reorderLevel: 10,
@@ -53,6 +55,7 @@ function toCreatePayload(form: InventoryFormState): CreateInventoryItem {
   const sku = trimmedSku ? { sku: trimmedSku } : {};
   return {
     name: form.name,
+    description: form.description,
     category: form.category,
     stock: form.stock,
     reorderLevel: form.reorderLevel,
@@ -95,6 +98,7 @@ export function InventoryFormModal({
         setFormData({
           sku: editingItem.sku,
           name: editingItem.name,
+          description: editingItem.description ?? '',
           category: editingItem.category,
           stock: editingItem.stock,
           reorderLevel: editingItem.reorderLevel,
@@ -189,6 +193,17 @@ export function InventoryFormModal({
             <label className="block space-y-1.5">
               <Label as="span" required>Item Name</Label>
               <Input data-autofocus required type="text" placeholder="Premium Cotton T-shirt (Black)" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} />
+            </label>
+            <label className="block space-y-1.5">
+              <Label as="span">Description</Label>
+              <Textarea
+                aria-label="Item description"
+                maxLength={2000}
+                rows={3}
+                value={formData.description}
+                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                placeholder="Add details about this item"
+              />
             </label>
             <label className="block space-y-1.5">
               <Label as="span" required>Category</Label>

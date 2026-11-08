@@ -116,7 +116,7 @@ const ALLOWED = [
   },
   {
     file: 'src/routes/inventory.routes.ts',
-    line: 98,
+    line: 99,
     reason:
       'The same selector on the inventory LIST, so the Workspace’s stock card can link ' +
       'to a combined low-stock list. Read-only: create/update/adjust/delete in this file ' +
