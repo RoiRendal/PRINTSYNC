@@ -226,7 +226,13 @@ export function OrdersTable({
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
           </Button>
           <Button variant="primary" className="max-sm:h-11" onClick={onNewOrder} aria-label="New POS Order">
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" /> New order
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+          </Button>
+          <Button size="icon" className="max-sm:h-11 max-sm:w-11" onClick={onArchiveSelected} aria-label={`Archive ${selection.count} selected order${selection.count === 1 ? '' : 's'}`} title="Archive selected orders" disabled={selection.count === 0}>
+            <Archive className="h-3.5 w-3.5" aria-hidden="true" />
+          </Button>
+          <Button size="icon" className="max-sm:h-11 max-sm:w-11" onClick={onDeleteSelected} aria-label={`Delete ${selection.count} selected order${selection.count === 1 ? '' : 's'}`} title="Delete selected orders" disabled={selection.count === 0}>
+            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
           </Button>
         </div>
         <div id={filtersId} hidden={!filtersOpen} className="w-full">
@@ -282,17 +288,6 @@ export function OrdersTable({
           <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 text-sm text-ink-gray-6" aria-label="Active filters">
             {criteria.map(criterion => <span key={criterion}>{criterion}</span>)}
             <Button variant="ghost" onClick={clearFilters}>Clear all filters</Button>
-          </div>
-        )}
-        {selection.count > 0 && (
-          <div className="flex w-full flex-wrap items-center gap-2 border-t pt-3" aria-label="Selected order actions">
-            <span className="mr-auto text-sm text-ink-gray-8">Selected order actions</span>
-            <Button onClick={onArchiveSelected} aria-label={`Archive ${selection.count} selected order${selection.count === 1 ? '' : 's'}`}>
-              <Archive className="h-3.5 w-3.5" aria-hidden="true" /> Archive selected
-            </Button>
-            <Button onClick={onDeleteSelected} aria-label={`Delete ${selection.count} selected order${selection.count === 1 ? '' : 's'}`}>
-              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Delete selected
-            </Button>
           </div>
         )}
       </CardHeader>
