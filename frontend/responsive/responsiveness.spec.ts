@@ -88,6 +88,41 @@ test('inventory UOM quick-create selects the new unit and UOM page lists the cat
   await expect(page.getByRole('table').getByRole('cell', { name: 'pc' })).toHaveCount(0);
   await expect(page.getByRole('table').getByRole('cell', { name: 'ream' }).first()).toBeVisible();
   await page.getByRole('textbox', { name: 'Search units of measure' }).fill('');
+  const cartonRow = page.getByRole('row').filter({ hasText: 'Carton' });
+  await cartonRow.getByRole('button', { name: 'Edit UOM Carton' }).click();
+  const editDialog = page.getByRole('dialog', { name: 'Edit UOM' });
+  await editDialog.getByLabel('UOM Name').fill('Case');
+  await editDialog.getByRole('button', { name: 'Save changes' }).click();
+  const caseRow = page.getByRole('row').filter({ hasText: 'Case' });
+  await expect(caseRow).toBeVisible();
+  await caseRow.getByRole('button', { name: 'Disable UOM Case' }).click();
+  await expect(caseRow.getByText('Disabled')).toBeVisible();
+  await caseRow.getByRole('button', { name: 'Enable UOM Case' }).click();
+  await expect(caseRow.getByText('Enabled')).toBeVisible();
+
+  await page.getByRole('checkbox', { name: 'Select UOM pc' }).check();
+  await page.getByRole('checkbox', { name: 'Select UOM ream' }).check();
+  await page.getByRole('checkbox', { name: 'Select UOM Case' }).check();
+  await page.getByRole('button', { name: 'Delete 3 selected UOMs' }).click();
+  const deleteDialog = page.getByRole('dialog', { name: 'Delete UOMs' });
+  await expect(deleteDialog.getByText('pc', { exact: true })).toBeVisible();
+  await deleteDialog.getByRole('button', { name: 'Confirm' }).click();
+  await expect(deleteDialog.getByText(/assigned to inventory items and cannot be deleted/)).toBeVisible();
+  await expect(deleteDialog.getByText('pc', { exact: true })).toBeVisible();
+  await expect(page.getByRole('row').filter({ hasText: 'Case' })).toHaveCount(0);
+  await expect(page.getByRole('row').filter({ hasText: 'ream' })).toHaveCount(0);
+  await deleteDialog.getByRole('button', { name: 'Cancel' }).click();
+
+  await page.getByRole('button', { name: 'Add UOM' }).click();
+  const secondCreateDialog = page.getByRole('dialog', { name: 'New UOM' });
+  await secondCreateDialog.getByLabel('UOM Name').fill('Carton');
+  await secondCreateDialog.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('checkbox', { name: 'Select UOM Carton' }).check();
+  await page.getByRole('button', { name: 'Delete 1 selected UOM' }).click();
+  const successfulDeleteDialog = page.getByRole('dialog', { name: 'Delete UOMs' });
+  await successfulDeleteDialog.getByRole('button', { name: 'Confirm' }).click();
+  await expect(successfulDeleteDialog).toBeHidden();
+
   await page.setViewportSize({ width: 390, height: 844 });
   await fitsWidth(page);
   const addUomBounds = await page.getByRole('button', { name: 'Add UOM' }).first().boundingBox();

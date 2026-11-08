@@ -24,6 +24,10 @@ import { paginationQuerySchema } from '../shared/pagination.js';
 export const inventoryRouter = Router();
 
 const uomSchema = z.object({ name: z.string().trim().min(1).max(32) });
+const uomUpdateSchema = z.object({
+  name: z.string().trim().min(1).max(32).optional(),
+  enabled: z.boolean().optional(),
+}).refine((value) => (value.name !== undefined) !== (value.enabled !== undefined));
 
 inventoryRouter.get('/uoms', authenticate, requirePermission('inventory.read'), async (_request, response) => {
   const { data, error } = await getSupabase().from('uoms').select('id, name, enabled').order('name');
@@ -40,6 +44,67 @@ inventoryRouter.post('/uoms', authenticate, requirePermission('inventory.manage'
     throw new AppError(400, 'UOM_CREATE_FAILED', 'The unit of measure could not be created.');
   }
   response.status(201).json({ data });
+});
+
+inventoryRouter.patch('/uoms/:id', authenticate, requirePermission('inventory.manage'), async (request, response) => {
+  const parsed = uomUpdateSchema.safeParse(request.body);
+  if (!parsed.success) throw new AppError(400, 'INVALID_UOM_REQUEST', 'Update either the UOM name or its enabled status.');
+  const id = request.params.id;
+  if (typeof id !== 'string' || !z.string().uuid().safeParse(id).success) {
+    throw new AppError(400, 'INVALID_UOM_ID', 'The unit of measure id is invalid.');
+  }
+  const { data, error } = await getSupabase().from('uoms')
+    .update(parsed.data)
+    .eq('id', id)
+    .select('id, name, enabled')
+    .maybeSingle();
+  if (error) {
+    if (error.code === '23505') throw new AppError(409, 'UOM_ALREADY_EXISTS', 'A unit with this name already exists.');
+    throw new AppError(400, 'UOM_UPDATE_FAILED', 'The unit of measure could not be updated.');
+  }
+  if (!data) throw new AppError(404, 'UOM_NOT_FOUND', 'The unit of measure was not found.');
+  if (request.auth) {
+    await writeAuditLog(getSupabase(), {
+      actorId: request.auth.user.id,
+      action: parsed.data.enabled === undefined ? 'uom.renamed' : (parsed.data.enabled ? 'uom.enabled' : 'uom.disabled'),
+      entityType: 'uom',
+      entityId: id,
+      metadata: parsed.data.name === undefined ? { name: data.name, enabled: data.enabled } : { name: data.name },
+    });
+  }
+  publishDataChange(null, 'inventory');
+  sendSuccess(response, data);
+});
+
+inventoryRouter.delete('/uoms/:id', authenticate, requirePermission('inventory.manage'), async (request, response) => {
+  const id = request.params.id;
+  if (typeof id !== 'string' || !z.string().uuid().safeParse(id).success) {
+    throw new AppError(400, 'INVALID_UOM_ID', 'The unit of measure id is invalid.');
+  }
+  const supabase = getSupabase();
+  const { data: existing, error: lookupError } = await supabase.from('uoms').select('id, name').eq('id', id).maybeSingle();
+  if (lookupError) throw new AppError(503, 'UOM_LOOKUP_FAILED', 'The unit of measure could not be checked before deletion.');
+  if (!existing) throw new AppError(404, 'UOM_NOT_FOUND', 'The unit of measure was not found.');
+
+  const { data: deleted, error } = await supabase.from('uoms').delete().eq('id', id).select('id').maybeSingle();
+  if (error) {
+    if (error.code === '23503') {
+      throw new AppError(409, 'UOM_IN_USE', 'This unit is assigned to inventory items and cannot be deleted. Disable it to prevent future use.');
+    }
+    throw new AppError(400, 'UOM_DELETE_FAILED', 'The unit of measure could not be deleted.');
+  }
+  if (!deleted) throw new AppError(404, 'UOM_NOT_FOUND', 'The unit of measure was not found.');
+  if (request.auth) {
+    await writeAuditLog(supabase, {
+      actorId: request.auth.user.id,
+      action: 'uom.deleted',
+      entityType: 'uom',
+      entityId: id,
+      metadata: { name: existing.name },
+    });
+  }
+  publishDataChange(null, 'inventory');
+  response.status(204).send();
 });
 
 /**

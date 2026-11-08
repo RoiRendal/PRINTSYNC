@@ -120,6 +120,10 @@ export async function fixtureApi(page: Page, role: 'admin' | 'staff' | 'signed-o
   const staffPermissions = ['orders.read', 'orders.update', 'inventory.read', 'customers.read', 'pos.read', 'payments.read', 'settings.read'];
   const adminPermissions = ['analytics.read', 'dashboard.read', 'audit.read', 'users.manage', 'inventory.manage'];
   let currentOrder = { ...order };
+  let fixtureUoms = [
+    { id: 'uom-pc', name: 'pc', enabled: true },
+    { id: 'uom-ream', name: 'ream', enabled: true },
+  ];
 
   // Every request stays inside the browser or the two dedicated loopback servers.
   await page.route('**/*', async route => {
@@ -140,7 +144,24 @@ export async function fixtureApi(page: Page, role: 'admin' | 'staff' | 'signed-o
     }
     if (request.method() === 'POST' && path === '/inventory/uoms') {
       const name = String(request.postDataJSON().name);
-      return route.fulfill({ status: 201, json: { data: { id: 'uom-created', name, enabled: true } } });
+      const created = { id: 'uom-created', name, enabled: true };
+      fixtureUoms.push(created);
+      return route.fulfill({ status: 201, json: { data: created } });
+    }
+    const uomMatch = /^\/inventory\/uoms\/([^/]+)$/.exec(path);
+    if (request.method() === 'PATCH' && uomMatch) {
+      const current = fixtureUoms.find((unit) => unit.id === uomMatch[1]);
+      if (!current) return route.fulfill({ status: 404, json: { error: { message: 'Unit not found.' } } });
+      const updated = { ...current, ...request.postDataJSON() };
+      fixtureUoms = fixtureUoms.map((unit) => unit.id === updated.id ? updated : unit);
+      return respond(updated);
+    }
+    if (request.method() === 'DELETE' && uomMatch) {
+      if (uomMatch[1] === 'uom-pc') {
+        return route.fulfill({ status: 409, json: { error: { message: 'This unit is assigned to inventory items and cannot be deleted. Disable it to prevent future use.' } } });
+      }
+      fixtureUoms = fixtureUoms.filter((unit) => unit.id !== uomMatch[1]);
+      return route.fulfill({ status: 204 });
     }
     if (request.method() !== 'GET') return route.abort();
     switch (path) {
@@ -159,7 +180,7 @@ export async function fixtureApi(page: Page, role: 'admin' | 'staff' | 'signed-o
       case '/inventory':
         return respond(paginated([item]));
       case '/inventory/uoms':
-        return respond([{ id: 'uom-pc', name: 'pc', enabled: true }, { id: 'uom-ream', name: 'ream', enabled: true }]);
+        return respond(fixtureUoms);
       case '/designs':
         return respond(paginated(scenario === 'with-rows' ? [design] : []));
       case '/customers':
