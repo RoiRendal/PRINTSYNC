@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ErrorState } from '../../../shared/components/feedback/ErrorState';
 import { TableSkeleton } from '../../../shared/components/feedback/TableSkeleton';
 import { InlineAlert } from '../../../shared/components/feedback/InlineAlert';
+import { showSuccessToast } from '../../../shared/lib/toast';
 import { DeleteConfirmModal, Pagination } from '../../../shared/components/ui';
 import { useRowSelection } from '../../../shared/hooks/useRowSelection';
 import { OrderDetailModal } from '../components/orders/OrderDetailModal';
@@ -173,9 +174,12 @@ export default function Orders() {
     selection.clear();
 
     if (failed.length > 0) {
+      if (targets.length > failed.length) showSuccessToast(`${targets.length - failed.length} orders deleted`);
       setStatusError(
         `${failed.length} of ${targets.length} orders could not be deleted: ${failed.join(', ')}. The rest were removed.`,
       );
+    } else {
+      showSuccessToast(targets.length === 1 ? 'Order deleted' : `${targets.length} orders deleted`);
     }
   };
 
@@ -229,9 +233,12 @@ export default function Orders() {
     selection.clear();
 
     if (failed.length > 0) {
+      if (targets.length > failed.length) showSuccessToast(`${targets.length - failed.length} orders archived`);
       setStatusError(
         `${failed.length} of ${targets.length} orders could not be archived: ${failed.join(', ')}. The rest were taken off the list.`,
       );
+    } else {
+      showSuccessToast(targets.length === 1 ? 'Order archived' : `${targets.length} orders archived`);
     }
   };
 

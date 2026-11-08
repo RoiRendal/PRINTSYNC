@@ -20,6 +20,7 @@ import {
 } from '../../../shared/components/ui';
 import type { ViewShape } from '../../../shared/components/ui';
 import { describeApiError } from '../../../shared/api/errors';
+import { showSuccessToast } from '../../../shared/lib/toast';
 import { readFileAsDataUrl } from '../../../shared/lib/readFileAsDataUrl';
 import { usePersistentView } from '../../../shared/hooks/usePersistentView';
 import { useRefocusOnChange } from '../../../shared/hooks/useRefocusOnChange';
@@ -256,6 +257,7 @@ export default function UserManagement() {
         contentType: dataUrl.startsWith('data:image/jpeg') ? 'image/jpeg' : 'image/webp',
         sizeBytes,
       });
+      showSuccessToast('Profile photo updated');
       setPhotoUrl(imageUrl);
     } catch (error) {
       setPhotoError(describeApiError(error, 'The photo could not be uploaded.'));
@@ -270,6 +272,7 @@ export default function UserManagement() {
     setIsUploadingPhoto(true);
     try {
       await removeUserPhoto(editingUserId);
+      showSuccessToast('Profile photo removed');
       setPhotoUrl(null);
     } catch (error) {
       setPhotoError(describeApiError(error, 'The photo could not be removed.'));
@@ -318,8 +321,10 @@ export default function UserManagement() {
     if (failures.length === 0) {
       selection.clear();
       closeDeleteModal();
+      showSuccessToast(targets.length === 1 ? 'User deleted' : `${targets.length} users deleted`);
       return;
     }
+    if (targets.length > failures.length) showSuccessToast(`${targets.length - failures.length} users deleted`);
     setUsersToDelete(failures.map((failure) => failure.user));
     setActionError(
       // One refusal gets the precise reason — the refusal a manager is most likely
@@ -341,8 +346,10 @@ export default function UserManagement() {
           ...form,
           createdAt: form.createdAt || new Date().toISOString().slice(0, 10),
         });
+        showSuccessToast('User updated');
       } else {
         await createUser(form);
+        showSuccessToast('User created');
       }
       closeModal();
     } catch (saveError) {

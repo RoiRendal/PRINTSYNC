@@ -12,6 +12,7 @@ import {
 } from '../../../../shared/components/ui';
 import { Undo } from '../../../../shared/components/ui/icons';
 import { InlineAlert } from '../../../../shared/components/feedback/InlineAlert';
+import { showSuccessToast } from '../../../../shared/lib/toast';
 import { useBusinessBranding } from '../../../../app/providers/BusinessBrandingProvider';
 import { ApiError } from '../../../../shared/api/errors';
 import { orderBalanceDue } from '../../utils/orderBalance';
@@ -85,6 +86,7 @@ export function OrderPaymentPanel({ order, onRefreshOrder }: OrderPaymentPanelPr
         onRefreshOrder(order.id),
       ]);
       setPayments(freshPayments);
+      showSuccessToast('Payment recorded');
     } catch (err: unknown) {
       setPaymentError(err instanceof ApiError ? err.message : 'Payment could not be recorded.');
     }
@@ -140,6 +142,7 @@ export function OrderPaymentPanel({ order, onRefreshOrder }: OrderPaymentPanelPr
       ]);
       setPayments(freshPayments);
       setPaymentError(null);
+      showSuccessToast('Payment removed');
     } catch (err: unknown) {
       setPaymentError(err instanceof ApiError ? err.message : 'The payment could not be undone.');
     } finally {

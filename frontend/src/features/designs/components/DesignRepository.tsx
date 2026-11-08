@@ -10,6 +10,7 @@ import { ApiError } from '../../../shared/api/errors';
 import { EmptyState } from '../../../shared/components/feedback/EmptyState';
 import { ErrorState } from '../../../shared/components/feedback/ErrorState';
 import { InlineAlert } from '../../../shared/components/feedback/InlineAlert';
+import { showSuccessToast } from '../../../shared/lib/toast';
 import { TableSkeleton } from '../../../shared/components/feedback/TableSkeleton';
 import { usePersistentView } from '../../../shared/hooks/usePersistentView';
 import { useRefocusOnChange } from '../../../shared/hooks/useRefocusOnChange';
@@ -356,6 +357,7 @@ export function DesignRepository({
           ? { imageUrl: image.imageUrl, assetType: image.assetType, assetSizeBytes: image.assetSizeBytes }
           : {}),
       });
+      showSuccessToast('Design updated');
       setEditAsset(null);
       setEditPreviewUrl(null);
       setIsEditModalOpen(false);
@@ -421,8 +423,10 @@ export function DesignRepository({
     if (failures.length === 0) {
       selection.clear();
       closeDeleteModal();
+      showSuccessToast(targets.length === 1 ? 'Design deleted' : `${targets.length} designs deleted`);
       return;
     }
+    if (targets.length > failures.length) showSuccessToast(`${targets.length - failures.length} designs deleted`);
     setDesignsToDelete(failures);
     setMutationError(
       `${failures.length} of ${targets.length} designs could not be deleted: ${failures.map((design) => design.name).join(', ')}. The rest were removed.`,

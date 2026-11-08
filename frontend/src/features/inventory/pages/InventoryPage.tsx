@@ -24,6 +24,7 @@ import { useBranches } from '../../../shared/hooks/useBranches';
 import { BranchScopeBar } from '../../../shared/components/BranchScopeBar';
 import { Modal, Button, Input, Label } from '../../../shared/components/ui';
 import { inventoryApi, type InventoryCategory, type UnitOfMeasure } from '../api/inventoryApi';
+import { showSuccessToast } from '../../../shared/lib/toast';
 
 /**
  * Which shape the stock list is drawn in.
@@ -128,7 +129,7 @@ export default function Inventory() {
   };
 
   const handleOpenItem = (item: InventoryItem) => {
-    if (!readOnly) setRestockingItem(item);
+    setRestockingItem(item);
   };
 
   const handleRestock = async (item: InventoryItem, quantity: number, reason: string) => {
@@ -151,8 +152,10 @@ export default function Inventory() {
     try {
       if (editingItem) {
         await updateItem(editingItem.id, formData);
+        showSuccessToast('Inventory item updated');
       } else {
-        await addItem(formData);
+        const created = await addItem(formData);
+        showSuccessToast(`Inventory item ${created.sku} created`);
       }
       handleCloseModal();
     } catch (error: unknown) {
@@ -164,6 +167,7 @@ export default function Inventory() {
     event.preventDefault(); setIsCreatingUom(true); setUomCreateError(null);
     try {
       const created = await inventoryApi.createUom(newUomName);
+      showSuccessToast('Unit of measure created');
       setCreatedUom(created);
       setNewUomName(''); setIsUomModalOpen(false);
     }
@@ -175,6 +179,7 @@ export default function Inventory() {
     event.preventDefault(); setIsCreatingCategory(true); setCategoryCreateError(null);
     try {
       const created = await inventoryApi.createCategory(newCategoryName);
+      showSuccessToast('Inventory category created');
       setCreatedCategory(created);
       setNewCategoryName(''); setIsCategoryModalOpen(false);
     }
@@ -203,10 +208,12 @@ export default function Inventory() {
      * be retried.
      */
     const failed: string[] = [];
+    let deleted = 0;
     try {
       for (const item of targets) {
         try {
           await deleteItem(item.id);
+          deleted += 1;
         } catch {
           failed.push(item.sku);
         }
@@ -219,6 +226,10 @@ export default function Inventory() {
     setIsDeleteModalOpen(false);
     setItemsToDelete([]);
     selection.clear();
+
+    if (deleted > 0) {
+      showSuccessToast(deleted === 1 ? 'Inventory item deleted' : `${deleted} inventory items deleted`);
+    }
 
     if (failed.length > 0) {
       setMutationError(
@@ -377,7 +388,9 @@ export default function Inventory() {
       </Modal>
 
       <InventoryRestockModal
-        item={readOnly ? null : restockingItem}
+        item={restockingItem}
+        readOnly={readOnly}
+        branchName={branches.find((branch) => branch.id === restockingItem?.branchId)?.name}
         isBusy={false}
         error={null}
         onClose={() => setRestockingItem(null)}

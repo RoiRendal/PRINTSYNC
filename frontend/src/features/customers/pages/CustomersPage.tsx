@@ -29,6 +29,7 @@ import {
   cellTitle,
 } from '../../../shared/components/ui';
 import { describeApiError } from '../../../shared/api/errors';
+import { showSuccessToast } from '../../../shared/lib/toast';
 import { useCustomers } from '../../../app/stores/useCustomerStore';
 import { useRowSelection } from '../../../shared/hooks/useRowSelection';
 import { formatSelectedCount } from '../../../shared/lib/selectionLabels';
@@ -187,8 +188,10 @@ export default function CustomersPage() {
     if (failures.length === 0) {
       selection.clear();
       closeDeleteModal();
+      showSuccessToast(targets.length === 1 ? 'Customer deleted' : `${targets.length} customers deleted`);
       return;
     }
+    if (targets.length > failures.length) showSuccessToast(`${targets.length - failures.length} customers deleted`);
     setCustomersToDelete(failures.map((failure) => failure.customer));
     setActionError(
       // One refusal gets the precise reason — including the session and
@@ -207,8 +210,10 @@ export default function CustomersPage() {
     try {
       if (editingId) {
         await updateCustomer(editingId, form);
+        showSuccessToast('Customer updated');
       } else {
         await addCustomer(form);
+        showSuccessToast('Customer created');
       }
       closeModal();
     } catch (saveError) {
