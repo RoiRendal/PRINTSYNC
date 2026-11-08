@@ -2,7 +2,7 @@ import { cn } from '../../../../shared/lib/cn';
 import { PHASE_LIFECYCLE, phaseDotClass } from '../../utils/phaseTone';
 
 /**
- * What the six chip colours mean, spelled out under the grid.
+ * What the four chip colours mean, spelled out under the grid.
  *
  * ### Why a legend exists at all
  *

@@ -52,8 +52,8 @@ import type { OrderStatus, OrdersSummary } from '../../orders/types';
  *
  * ### What was removed, and why
  *
- * - **The status chart.** It drew six bars for the six phases, four of which were
- *   already tiles directly above it, with the same numbers. Printing the same
+ * - **The status chart.** It duplicated phase counts already shown by tiles
+ *   directly above it. Printing the same
  *   figure twice on one screen is the duplication this page's own notes forbid.
  * - **The `Total Stock` and `Stock Value` tiles.** A census and a valuation: they
  *   changed nobody's next action, and neither had a destination. They are not
@@ -178,9 +178,9 @@ export default function Dashboard() {
     { label: 'Due today', value: summary.dueToday, to: withBranchScope('/orders?due=today', branchScope) },
     { label: 'Overdue', value: summary.overdue, to: withBranchScope('/orders?overdue=true', branchScope) },
     {
-      label: 'Ready for pickup',
-      value: countFor(summary, 'Ready for Pickup'),
-      to: withBranchScope(`/orders?status=${encodeURIComponent('Ready for Pickup')}`, branchScope),
+      label: 'In transit',
+      value: countFor(summary, 'In Transit'),
+      to: withBranchScope(`/orders?status=${encodeURIComponent('In Transit')}`, branchScope),
     },
     { label: 'Open jobs', value: summary.open, to: withBranchScope('/orders?open=true', branchScope) },
   ];

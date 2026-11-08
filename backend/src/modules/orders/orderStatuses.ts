@@ -31,9 +31,7 @@ import type { OrderStatus } from '@printsync/shared-types';
 export const ORDER_STATUSES = [
   'Pending',
   'In Production',
-  'Ready for Pickup',
-  'Designing',
-  'Completed',
+  'In Transit',
   'Delivered',
 ] as const;
 

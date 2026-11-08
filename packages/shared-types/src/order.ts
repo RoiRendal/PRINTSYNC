@@ -1,9 +1,7 @@
 export type OrderStatus =
   | 'Pending'
   | 'In Production'
-  | 'Ready for Pickup'
-  | 'Designing'
-  | 'Completed'
+  | 'In Transit'
   | 'Delivered';
 
 /**
@@ -298,11 +296,11 @@ export interface LowStockItem {
  *
  * Rules the consumer depends on:
  *
- * 1. **`byStatus` is zero-filled.** Every one of the six known statuses appears,
+ * 1. **`byStatus` is zero-filled.** Every one of the four known statuses appears,
  *    carrying `0` when no order is in it. A card must be able to render a zero; a
  *    status that vanishes from the array would make a card disappear from the page.
  * 2. **It counts work waiting, not revenue.** `open` is the orders still moving —
- *    everything not `Completed` and not `Delivered`. Revenue is deliberately absent:
+ *    everything not `Delivered`. Revenue is deliberately absent:
  *    it is a figure with a date range and belongs on Analytics, not here.
  *
  * The board figures count only orders on the board — `archived_at is null` — so a
@@ -359,9 +357,9 @@ export interface LowStockItem {
 export interface OrdersSummary {
   /** Every order on the board — archived jobs excluded. */
   total: number;
-  /** Orders still moving: not `Completed`, not `Delivered`. */
+  /** Orders still moving: not yet `Delivered`. */
   open: number;
-  /** All six statuses, zero-filled. */
+  /** All four statuses, zero-filled. */
   byStatus: OrderStatusCount[];
   /** Inventory items at or below their reorder level. */
   lowStock: number;

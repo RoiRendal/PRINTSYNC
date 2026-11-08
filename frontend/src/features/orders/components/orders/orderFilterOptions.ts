@@ -17,10 +17,8 @@ import type { OrderStatus } from '../../types';
 export const STATUS_FILTER_OPTIONS: ReadonlyArray<{ label: string; value: OrderStatus | 'All' }> = [
   { label: 'All statuses', value: 'All' },
   { label: 'Pending', value: 'Pending' },
-  { label: 'Designing', value: 'Designing' },
   { label: 'In Production', value: 'In Production' },
-  { label: 'Ready for Pickup', value: 'Ready for Pickup' },
-  { label: 'Completed', value: 'Completed' },
+  { label: 'In Transit', value: 'In Transit' },
   { label: 'Delivered', value: 'Delivered' },
 ];
 

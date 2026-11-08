@@ -167,7 +167,6 @@ export default function OrderDetailPage() {
   const isOverdue = Boolean(
     order.dueDate &&
       new Date(order.dueDate) < new Date(new Date().toISOString().slice(0, 10)) &&
-      order.status !== 'Completed' &&
       order.status !== 'Delivered',
   );
 
@@ -267,7 +266,7 @@ export default function OrderDetailPage() {
       </div>
       {isCustom && (
         <>
-          {balanceDue > 0 && order.status === 'Ready for Pickup' && (
+          {balanceDue > 0 && order.status === 'In Transit' && (
             <InlineAlert
               tone="warning"
               className="text-2xs"

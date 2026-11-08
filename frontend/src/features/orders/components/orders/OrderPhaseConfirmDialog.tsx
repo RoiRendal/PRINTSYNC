@@ -29,7 +29,7 @@ interface OrderPhaseConfirmDialogProps {
  * mis-tap away from the progress bar — so the move is confirmed, on both
  * directions, before it is sent. The dialog names both ends of the move rather
  * than saying "are you sure": the person confirming needs to see that a click
- * moves this job from Ready for Pickup to Delivered, because Delivered is the
+   * moves this job from In Transit to Delivered, because Delivered is the
  * end of the board.
  *
  * The balance warning is the rule the manager's professor gave and the arrows
@@ -55,13 +55,13 @@ export function OrderPhaseConfirmDialog({
   const balanceDue = orderBalanceDue(order);
 
   /*
-   * The warning rides the FORWARD move out of Ready for Pickup, and only for a
+   * The warning rides the FORWARD move out of In Transit, and only for a
    * custom order that still owes money — the case where the goods leave with
    * the balance outstanding. A retail receipt has no balance to leave behind,
    * and any other move is not a hand-over.
    */
   const warnsAboutBalance =
-    direction === 1 && order.status === 'Ready for Pickup' && isCustomOrder(order) && balanceDue > 0;
+    direction === 1 && order.status === 'In Transit' && isCustomOrder(order) && balanceDue > 0;
 
   return (
     <Modal

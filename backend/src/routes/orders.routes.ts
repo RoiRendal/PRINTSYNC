@@ -178,7 +178,7 @@ const CONTRADICTORY_DATES = { message: 'An order cannot be due both today and be
  * The list's query string: pagination, plus an optional status.
  *
  * A status, or nothing at all — never the literal `All`. The Workspace's cards
- * deep-link with `?status=Ready for Pickup`, and the list drops the parameter when
+ * deep-link with `?status=In Transit`, and the list drops the parameter when
  * the user picks "All" rather than sending `All`. So an unrecognised value is a 400
  * with a message, not a quiet fall back to the unfiltered list: a filter that stops
  * filtering without saying so leaves the page looking like it worked.

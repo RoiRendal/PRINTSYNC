@@ -6,7 +6,7 @@
 --
 -- `npm run check:schema-snapshot` fails when this file is stale.
 --
--- Source: 81 migrations in supabase/migrations/.
+-- Source: 82 migrations in supabase/migrations/.
 -- Rules: the LAST definition of each signature wins, and a `drop function`
 -- removes one. Signatures are keyed by name and argument types, so an
 -- accidental overload shows up as a separate entry rather than replacing
@@ -33,7 +33,7 @@
 --   11x  create_order_with_items
 --   10x  replace_order_with_items
 --    8x  create_transaction_with_payment
---    7x  get_orders_summary
+--    8x  get_orders_summary
 --    5x  get_analytics_summary
 --    5x  void_transaction
 --    4x  delete_order_with_items
@@ -669,11 +669,9 @@ $$;
 
 -- ---------------------------------------------------------------------------
 -- get_orders_summary(uuid)
--- Last defined in: 20261024000300_low_stock_items_all.sql
+-- Last defined in: 20261108124842_order_lifecycle_four_phases.sql
 -- ---------------------------------------------------------------------------
-create or replace function public.get_orders_summary(
-  p_branch_id uuid
-)
+create or replace function public.get_orders_summary(p_branch_id uuid)
 returns jsonb
 language plpgsql
 security definer
@@ -684,9 +682,13 @@ declare
   v_time_zone text;
   v_today date;
 begin
+  if p_branch_id is null then
+    raise exception 'A branch is required to summarise orders';
+  end if;
+
   select bs.time_zone into v_time_zone
   from business_settings bs
-  where (p_branch_id is null or bs.branch_id = p_branch_id)
+  where bs.branch_id = p_branch_id
   order by bs.created_at asc
   limit 1;
 
@@ -700,11 +702,9 @@ begin
   with known(status, sort_order) as (
     values
       ('Pending', 1),
-      ('Designing', 2),
-      ('In Production', 3),
-      ('Ready for Pickup', 4),
-      ('Completed', 5),
-      ('Delivered', 6)
+      ('In Production', 2),
+      ('In Transit', 3),
+      ('Delivered', 4)
   ),
   counted as (
     select status, count(*) as order_count
@@ -731,8 +731,6 @@ begin
       and o.archived_at is null
     group by op.order_id
   ),
-  -- Intake counts every order ever taken on the day the shop took it,
-  -- archived or not — see the note above.
   intake as (
     select (o.created_at at time zone v_time_zone)::date as day, count(*) as order_count
     from orders o
@@ -772,7 +770,7 @@ begin
     join branches b on b.id = o.branch_id
     where (p_branch_id is null or o.branch_id = p_branch_id)
       and o.archived_at is null
-      and o.status not in ('Completed', 'Delivered')
+      and o.status <> 'Delivered'
   ),
   -- The worst five shelves. `is_low_stock` is the generated column, so this list
   -- and the `lowStock` count above cannot drift apart.
@@ -811,7 +809,7 @@ begin
       select count(*) from orders
       where (p_branch_id is null or branch_id = p_branch_id)
         and archived_at is null
-        and status not in ('Completed', 'Delivered')
+        and status <> 'Delivered'
     ),
     'byStatus', coalesce((
       select jsonb_agg(

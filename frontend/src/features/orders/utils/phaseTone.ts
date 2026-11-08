@@ -11,12 +11,11 @@ import type { OrderStatus } from '../types';
  * it `neutral` and `Badge`'s status-to-tone helper was deleted outright. The
  * manager retracted that decision on 2026-10-24, with one condition that is
  * stricter than "colour the phases": **every phase gets a different colour, and no
- * two phases may share one.**
+ * two active phases may share one.**
  *
  * That condition is why this is a table and not a predicate. A helper that decided
- * a colour from a phase could quietly answer the same thing twice; six rows with
- * six distinct families cannot, and `phaseTone.test.ts` pins the distinctness
- * rather than trusting the table to stay that way.
+ * a colour from a phase could quietly answer the same thing twice; the four-row
+ * table keeps each phase's choice visible beside the other choices.
  *
  * ### Why the mapping lives here and not in `Badge`
  *
@@ -29,17 +28,17 @@ import type { OrderStatus } from '../types';
  *
  * Red is the app's *lateness* signal — the overdue bar on a chip, the Due Date cell
  * in the table, the balance owed in the Balance column. A phase painted red would
- * make "this job is late" and "this job is Designing" the same colour, and the
+ * make "this job is late" and a work phase the same colour, and the
  * colour would stop meaning either. So no phase is red, and red keeps one meaning.
  */
-export type PhaseFamily = 'orange' | 'purple' | 'yellow' | 'blue' | 'green' | 'teal';
+export type PhaseFamily = 'orange' | 'yellow' | 'blue' | 'teal';
 
 /**
- * Six phases, six families.
+ * Four phases, four families.
  *
- * The order of the values is the work's own order — untaken, pre-press, on the
- * press, waiting on the customer, done, gone — so the grid reads as a progression
- * rather than as six unrelated hues.
+ * The order of the values is the work's own order — untaken, on the press, in
+ * transit to the customer, delivered — so the grid reads as a progression rather
+ * than as unrelated hues.
  *
  * ### Why `Pending` is orange and `In Production` is yellow (manager, 2026-10-24)
  *
@@ -58,20 +57,16 @@ export type PhaseFamily = 'orange' | 'purple' | 'yellow' | 'blue' | 'green' | 't
  */
 export const PHASE_FAMILY: Record<OrderStatus, PhaseFamily> = {
   Pending: 'orange',
-  Designing: 'purple',
   'In Production': 'yellow',
-  'Ready for Pickup': 'blue',
-  Completed: 'green',
+  'In Transit': 'blue',
   Delivered: 'teal',
 };
 
 /** The phases in the order the work happens, for the legend and for tests. */
 export const PHASE_LIFECYCLE: readonly OrderStatus[] = [
   'Pending',
-  'Designing',
   'In Production',
-  'Ready for Pickup',
-  'Completed',
+  'In Transit',
   'Delivered',
 ];
 
@@ -79,8 +74,8 @@ export const PHASE_LIFECYCLE: readonly OrderStatus[] = [
  * The tone a phase's *text* takes, in the vocabulary `StatusLabel` and `Badge`
  * already speak.
  *
- * `PhaseFamily` is a subset of `BadgeVariant` by construction — the six names here
- * are six of the primitive's variants — so this is a narrowing, not a translation,
+ * `PhaseFamily` is a subset of `BadgeVariant` by construction — the four names here
+ * are four of the primitive's variants — so this is a narrowing, not a translation,
  * and a family added without a tone is a compile error rather than a silent grey.
  */
 export function phaseTone(status: OrderStatus): BadgeVariant {
@@ -107,14 +102,11 @@ export function phaseTone(status: OrderStatus): BadgeVariant {
  * so hovering does not invent a seventh colour.
  */
 const CHIP_CLASSES: Record<PhaseFamily, string> = {
-  purple:
-    'bg-[var(--color-surface-purple-2)] text-ink-purple-8 hover:bg-[var(--color-surface-purple-3)]',
   orange:
     'bg-[var(--color-surface-orange-2)] text-ink-orange-8 hover:bg-[var(--color-surface-orange-3)]',
   yellow:
     'bg-[var(--color-surface-yellow-2)] text-ink-yellow-8 hover:bg-[var(--color-surface-yellow-3)]',
   blue: 'bg-[var(--color-surface-blue-2)] text-ink-blue-8 hover:bg-[var(--color-surface-blue-3)]',
-  green: 'bg-[var(--color-surface-green-2)] text-ink-green-8 hover:bg-[var(--color-surface-green-3)]',
   teal: 'bg-[var(--color-surface-teal-2)] text-ink-teal-8 hover:bg-[var(--color-surface-teal-3)]',
 };
 
@@ -132,11 +124,9 @@ export function phaseChipClass(status: OrderStatus): string {
  * and the chip cannot disagree about what a phase looks like.
  */
 const DOT_CLASSES: Record<PhaseFamily, string> = {
-  purple: 'bg-ink-purple-8',
   orange: 'bg-ink-orange-8',
   yellow: 'bg-ink-yellow-8',
   blue: 'bg-ink-blue-8',
-  green: 'bg-ink-green-8',
   teal: 'bg-ink-teal-8',
 };
 
