@@ -39,7 +39,7 @@ const inventoryImageUrl = z
   .optional();
 
 const itemSchema = z.object({
-  sku: z.string().trim().min(1).optional(),
+  sku: z.string().trim().min(1),
   name: z.string().trim().min(1),
   description: z.string().trim().max(2000).optional(),
   category: z.string().trim().default(''),

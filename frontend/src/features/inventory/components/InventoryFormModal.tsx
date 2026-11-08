@@ -29,12 +29,7 @@ interface InventoryFormModalProps {
   onSubmit: (formData: CreateInventoryItem) => Promise<void>;
 }
 
-/*
- * The form tracks the SKU as a string so the input stays controlled, but the
- * request schema rejects a blank one (`min(1)`), so `''` must never reach the
- * API. `''` means "none typed", and the server then generates the SKU — the same
- * contract the edit path already honoured by leaving a blank SKU untouched.
- */
+/* The form keeps the SKU controlled and trims it before submission. */
 const emptyForm = {
   sku: '',
   name: '',
@@ -49,11 +44,9 @@ const emptyForm = {
 
 type InventoryFormState = typeof emptyForm;
 
-/** Drops a blank SKU so the API receives the key only when it carries a value. */
 function toCreatePayload(form: InventoryFormState): CreateInventoryItem {
-  const trimmedSku = form.sku.trim();
-  const sku = trimmedSku ? { sku: trimmedSku } : {};
   return {
+    sku: form.sku.trim(),
     name: form.name,
     description: form.description,
     category: form.category,
@@ -62,7 +55,6 @@ function toCreatePayload(form: InventoryFormState): CreateInventoryItem {
     price: form.price,
     costPrice: form.costPrice,
     imageUrl: form.imageUrl || null,
-    ...sku,
   };
 }
 
@@ -213,16 +205,16 @@ export function InventoryFormModal({
               </Select>
             </label>
             {/*
-             * SKU is optional — left blank, the API generates one. It was
-             * previously state-only with no input to edit it, so every add
-             * submitted a blank SKU (see `toCreatePayload`).
+             * SKU is required for every inventory item. Keeping the input on
+             * both create and edit lets staff enter or correct the identifier.
              */}
             <label className="block space-y-1.5">
-              <Label as="span">SKU</Label>
+              <Label as="span" required>SKU</Label>
               <Input
                 data-testid="inventory-sku-input"
+                required
                 type="text"
-                placeholder="Leave blank to generate automatically"
+                placeholder="Enter SKU"
                 value={formData.sku}
                 onChange={(e) => setFormData({ ...formData, sku: e.target.value })}
               />
