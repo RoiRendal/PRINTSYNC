@@ -1,5 +1,7 @@
-import React, { useState } from 'react';
-import { Image as ImageIcon } from '../../../shared/components/ui/icons';
+import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAuthStore } from '../../../app/stores/useAuthStore';
+import { ArrowRight, Image as ImageIcon } from '../../../shared/components/ui/icons';
 import { InlineAlert } from '../../../shared/components/feedback/InlineAlert';
 import {
   Button,
@@ -11,9 +13,9 @@ import {
   Stepper,
   Textarea,
 } from '../../../shared/components/ui';
-import { inventoryApi } from '../api/inventoryApi';
 import { readFileAsDataUrl } from '../../../shared/lib/readFileAsDataUrl';
 import type { CreateInventoryItem, InventoryItem } from '../types';
+import { inventoryApi, type UnitOfMeasure } from '../api/inventoryApi';
 
 /** Mirrors `MAX_INVENTORY_IMAGE_BYTES` in `backend/src/services/inventoryAssetService.ts`. */
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
@@ -27,6 +29,8 @@ interface InventoryFormModalProps {
   mutationError: string | null;
   onClose: () => void;
   onSubmit: (formData: CreateInventoryItem) => Promise<void>;
+  onOpenCreateUom: () => void;
+  newlyCreatedUom: UnitOfMeasure | null;
 }
 
 /* The form keeps the SKU controlled and trims it before submission. */
@@ -39,6 +43,7 @@ const emptyForm = {
   reorderLevel: 10,
   price: 0,
   costPrice: 0,
+  uom: 'pc',
   imageUrl: '',
 };
 
@@ -54,6 +59,7 @@ function toCreatePayload(form: InventoryFormState): CreateInventoryItem {
     reorderLevel: form.reorderLevel,
     price: form.price,
     costPrice: form.costPrice,
+    uom: form.uom,
     imageUrl: form.imageUrl || null,
   };
 }
@@ -65,7 +71,14 @@ export function InventoryFormModal({
   mutationError,
   onClose,
   onSubmit,
+  onOpenCreateUom,
+  newlyCreatedUom,
 }: InventoryFormModalProps) {
+  const canManageUoms = useAuthStore((state) => state.permissions.includes('inventory.manage'));
+  const navigate = useNavigate();
+  const [uoms, setUoms] = useState<UnitOfMeasure[]>([]);
+  const [isLoadingUoms, setIsLoadingUoms] = useState(false);
+  const [uomLoadError, setUomLoadError] = useState<string | null>(null);
   const [formData, setFormData] = useState<InventoryFormState>(emptyForm);
   /**
    * The picked file, held until submit. It is NOT read into `formData.imageUrl`
@@ -96,6 +109,7 @@ export function InventoryFormModal({
           reorderLevel: editingItem.reorderLevel,
           price: editingItem.price,
           costPrice: editingItem.costPrice,
+          uom: editingItem.uom,
           imageUrl: editingItem.imageUrl || '',
         });
       } else {
@@ -107,6 +121,30 @@ export function InventoryFormModal({
       setAssetError('');
     }
   }, [isOpen, editingItem]);
+
+  const loadUoms = async () => {
+    setIsLoadingUoms(true);
+    setUomLoadError(null);
+    try {
+      setUoms(await inventoryApi.listUoms());
+    } catch {
+      setUoms([{ id: 'pc', name: 'pc', enabled: true }]);
+      setUomLoadError('Units could not be loaded. The default unit is available.');
+    } finally {
+      setIsLoadingUoms(false);
+    }
+  };
+
+  useEffect(() => {
+    if (isOpen) void loadUoms();
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (newlyCreatedUom) {
+      setUoms((current) => current.some((unit) => unit.id === newlyCreatedUom.id) ? current : [...current, newlyCreatedUom]);
+      setFormData((current) => ({ ...current, uom: newlyCreatedUom.name }));
+    }
+  }, [newlyCreatedUom]);
 
   const handleAssetSelected = (file: File | undefined) => {
     setAssetError('');
@@ -186,6 +224,24 @@ export function InventoryFormModal({
               <Label as="span" required>Item Name</Label>
               <Input data-autofocus required type="text" placeholder="Premium Cotton T-shirt (Black)" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} />
             </label>
+            <div className="space-y-1.5">
+              <Label htmlFor="inventory-uom" required>Unit of Measure</Label>
+              <div className="flex min-w-0 gap-2">
+                <Select id="inventory-uom" required value={formData.uom} disabled={isLoadingUoms} onChange={(event) => {
+                  if (event.target.value === '__create__') {
+                    onOpenCreateUom();
+                  } else setFormData({ ...formData, uom: event.target.value });
+                }} className="min-w-0 flex-1 max-sm:h-11">
+                  {uoms.filter((unit) => unit.enabled).map((unit) => <option key={unit.id} value={unit.name}>{unit.name}</option>)}
+                  {canManageUoms && <option value="__create__">Create a new UOM</option>}
+                </Select>
+                <Button type="button" variant="secondary" size="icon" aria-label="Manage units of measure" title="Manage units of measure" onClick={() => navigate('/uoms')} className="shrink-0 max-sm:h-11 max-sm:w-11">
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              </div>
+              {isLoadingUoms && <p role="status" className="text-2xs text-ink-gray-6">Loading units…</p>}
+              {uomLoadError && <div className="space-y-1.5"><InlineAlert variant="inline" message={uomLoadError} /><Button type="button" variant="secondary" onClick={() => void loadUoms()} disabled={isLoadingUoms} className="max-sm:min-h-11">Retry</Button></div>}
+            </div>
             <label className="block space-y-1.5">
               <Label as="span">Description</Label>
               <Textarea

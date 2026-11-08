@@ -23,6 +23,25 @@ import { paginationQuerySchema } from '../shared/pagination.js';
 
 export const inventoryRouter = Router();
 
+const uomSchema = z.object({ name: z.string().trim().min(1).max(32) });
+
+inventoryRouter.get('/uoms', authenticate, requirePermission('inventory.read'), async (_request, response) => {
+  const { data, error } = await getSupabase().from('uoms').select('id, name, enabled').order('name');
+  if (error || !data) throw new AppError(503, 'UOM_LOOKUP_FAILED', 'Units of measure could not be loaded.');
+  sendSuccess(response, data);
+});
+
+inventoryRouter.post('/uoms', authenticate, requirePermission('inventory.manage'), async (request, response) => {
+  const parsed = uomSchema.safeParse(request.body);
+  if (!parsed.success) throw new AppError(400, 'INVALID_UOM_REQUEST', 'Enter a unit name up to 32 characters.');
+  const { data, error } = await getSupabase().from('uoms').insert({ name: parsed.data.name }).select('id, name, enabled').single();
+  if (error || !data) {
+    if (error?.code === '23505') throw new AppError(409, 'UOM_ALREADY_EXISTS', 'A unit with this name already exists.');
+    throw new AppError(400, 'UOM_CREATE_FAILED', 'The unit of measure could not be created.');
+  }
+  response.status(201).json({ data });
+});
+
 /**
  * A stock photo link, held to the same rule as a design's artwork — see
  * `shared/imageUrlPolicy.ts`. It is `nullable` because a stock item may

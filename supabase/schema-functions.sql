@@ -6,7 +6,7 @@
 --
 -- `npm run check:schema-snapshot` fails when this file is stale.
 --
--- Source: 77 migrations in supabase/migrations/.
+-- Source: 78 migrations in supabase/migrations/.
 -- Rules: the LAST definition of each signature wins, and a `drop function`
 -- removes one. Signatures are keyed by name and argument types, so an
 -- accidental overload shows up as a separate entry rather than replacing
@@ -1346,6 +1346,28 @@ language plpgsql
 as $$
 begin
   new.updated_at = now();
+  return new;
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- validate_inventory_item_uom()
+-- Last defined in: 20261108030000_uom_catalog.sql
+-- ---------------------------------------------------------------------------
+create or replace function public.validate_inventory_item_uom()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if not exists (
+    select 1 from public.uoms
+    where normalized_name = lower(btrim(new.uom)) and enabled
+  ) then
+    raise exception 'Unknown or disabled unit of measure: %', new.uom
+      using errcode = '23503';
+  end if;
+  new.uom := (select name from public.uoms where normalized_name = lower(btrim(new.uom)));
   return new;
 end;
 $$;

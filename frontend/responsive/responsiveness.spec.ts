@@ -57,6 +57,44 @@ for (const width of [320, 390, 768, 1023, 1024, 1440]) {
   });
 }
 
+test('inventory UOM quick-create selects the new unit and UOM page lists the catalog', async ({ page }) => {
+  await fixtureApi(page, 'admin');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/inventory');
+  await page.getByRole('button', { name: 'Add Stock' }).click();
+  const itemDialog = page.getByRole('dialog', { name: 'Add New Item' });
+  const selector = itemDialog.getByLabel('Unit of Measure');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fitsWidth(page);
+  const manageButton = itemDialog.getByRole('button', { name: 'Manage units of measure' });
+  await expect.poll(async () => (await manageButton.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(44);
+  await expect.poll(async () => (await manageButton.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await selector.selectOption('__create__');
+  const createDialog = page.getByRole('dialog', { name: 'New UOM' });
+  await createDialog.getByLabel('UOM Name').fill('Carton');
+  await createDialog.getByRole('button', { name: 'Save' }).click();
+  await expect(createDialog).toBeHidden();
+  await expect(selector).toHaveValue('Carton');
+
+  await page.getByRole('button', { name: 'Manage units of measure' }).click();
+  await expect(page).toHaveURL(/\/uoms$/);
+  await expect(page.getByRole('heading', { name: 'Units of Measure' })).toBeVisible();
+  await expect(page.getByRole('table').getByRole('cell', { name: 'ream' }).first()).toBeVisible();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await fitsWidth(page);
+  await expect(page.getByRole('columnheader', { name: 'UOM Name' })).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: 'Status' })).toBeVisible();
+  await page.getByRole('textbox', { name: 'Search units of measure' }).fill('ream');
+  await expect(page.getByRole('table').getByRole('cell', { name: 'pc' })).toHaveCount(0);
+  await expect(page.getByRole('table').getByRole('cell', { name: 'ream' }).first()).toBeVisible();
+  await page.getByRole('textbox', { name: 'Search units of measure' }).fill('');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fitsWidth(page);
+  const addUomBounds = await page.getByRole('button', { name: 'Add UOM' }).first().boundingBox();
+  expect(addUomBounds).not.toBeNull();
+  expect(addUomBounds!.height).toBeGreaterThanOrEqual(44);
+});
+
 for (const width of [320, 390]) {
   test('dashboard intake date labels do not overlap at ' + width + 'px', async ({ page }) => {
     await page.setViewportSize({ width, height: 860 });
