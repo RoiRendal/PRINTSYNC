@@ -12,6 +12,7 @@ import { getNavItem, getPageLabel } from '../../shared/constants/navigation';
 import { useAuth } from '../../app/stores/useAuthStore';
 import { useBusinessBranding } from '../providers/BusinessBrandingProvider';
 import { Avatar, Button, Modal, Skeleton } from '../../shared/components/ui';
+import { Toast, type ToastMessage } from '../../shared/components/feedback/Toast';
 
 const ThemeIcon: React.FC<{ theme: 'light' | 'dark' | 'system'; isDark: boolean }> = ({ theme, isDark }) => {
   if (theme === 'light') return <Sun className="h-4 w-4" />;
@@ -57,6 +58,13 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
   const { unreadCount } = useNotifications();
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
+  const [toast, setToast] = useState<ToastMessage | null>(null);
+
+  useEffect(() => {
+    const showToast = (event: Event) => setToast((event as CustomEvent<ToastMessage>).detail);
+    window.addEventListener('printsync:toast', showToast);
+    return () => window.removeEventListener('printsync:toast', showToast);
+  }, []);
 
   const [isDesktop, setIsDesktop] = useState(() => matchMedia('(min-width: 1024px)').matches);
   const [isCollapsed, setIsCollapsed] = useState(() => localStorage.getItem('sidebar-collapsed') === 'true');
@@ -233,6 +241,7 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
      * card floating on it; the only visible edge is the sidebar's own tint
      * starting where it now starts. */
     <div className="app-shell relative flex w-full justify-center overflow-hidden bg-[var(--color-surface-base)] text-[var(--color-ink-gray-8)] font-sans">
+      <Toast toast={toast} onDismiss={(id) => setToast((current) => current?.id === id ? null : current)} />
       <div className={cn('relative flex h-full w-full', shellCapClass)}>
       {isDesktop ? (
         <Sidebar

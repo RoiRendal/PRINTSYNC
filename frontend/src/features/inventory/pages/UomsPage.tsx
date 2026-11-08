@@ -30,6 +30,7 @@ import { formatSelectedCount } from '../../../shared/lib/selectionLabels';
 import { describeApiError } from '../../../shared/api/errors';
 import { Plus, RefreshCw, Trash2 } from '../../../shared/components/ui/icons';
 import { TOOLBAR_ROW_CLASS, TOOLBAR_SEARCH_WIDTH_CLASS } from '../../../shared/lib/toolbar';
+import { showSuccessToast } from '../../../shared/lib/toast';
 
 export default function UomsPage() {
   const canManage = useAuthStore((state) => state.permissions.includes('inventory.manage'));
@@ -101,9 +102,11 @@ export default function UomsPage() {
       if (editingUnit) {
         const updated = await inventoryApi.updateUom(editingUnit.id, { name: name.trim() });
         setUnits((current) => current.map((unit) => unit.id === updated.id ? updated : unit).sort((a, b) => a.name.localeCompare(b.name)));
+        showSuccessToast('Unit of measure renamed');
       } else {
         const created = await inventoryApi.createUom(name.trim());
         setUnits((current) => [...current, created].sort((a, b) => a.name.localeCompare(b.name)));
+        showSuccessToast('Unit of measure created');
       }
       setIsOpen(false);
       setEditingUnit(null);
@@ -157,7 +160,11 @@ export default function UomsPage() {
       selection.clear();
       setDeleteTargets([]);
       setDeleteError(null);
+      showSuccessToast(targets.length === 1 ? 'Unit of measure deleted' : `${targets.length} units of measure deleted`);
       return;
+    }
+    if (removedIds.size > 0) {
+      showSuccessToast(`${removedIds.size} units of measure deleted`);
     }
 
     setDeleteTargets(failures.map(({ unit }) => unit));

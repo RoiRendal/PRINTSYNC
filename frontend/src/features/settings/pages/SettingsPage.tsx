@@ -6,6 +6,7 @@ import { businessInitials, BUSINESS_LOGO_CONTENT_TYPES, DEFAULT_BUSINESS_DISPLAY
 import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, SurfaceCard, Checkbox, DropdownMenu, Input, Label, NumberField, Select, SegmentedControl, Textarea } from '../../../shared/components/ui';
 import type { DropdownOption } from '../../../shared/components/ui';
 import { InlineAlert } from '../../../shared/components/feedback/InlineAlert';
+import { showSuccessToast } from '../../../shared/lib/toast';
 import { exportApi, type ExportPeriod, type ExportSummary } from '../api/exportApi';
 
 /** A dropdown, not a switcher — the Boss's standing call for every new picker. */
@@ -109,6 +110,7 @@ export default function Settings() {
       // shop's name and leave a stale address printed under it.
       await setBusinessDisplayName(companyDraft);
       await setBusinessAddress(addressDraft);
+      showSuccessToast('Business identity saved');
     } catch (error) {
       setIdentityError(error instanceof Error ? error.message : 'Business identity could not be saved.');
     }
@@ -128,6 +130,7 @@ export default function Settings() {
         return;
       }
       await Promise.all([setVatRate(rate), setCurrencySymbol(symbol)]);
+      showSuccessToast('Business defaults saved');
     } catch (error) {
       setDefaultsError(error instanceof Error ? error.message : 'Defaults could not be saved.');
     }
@@ -149,6 +152,7 @@ export default function Settings() {
     setIsUploadingLogo(true);
     try {
       await uploadBusinessLogo(file);
+      showSuccessToast('Business logo updated');
     } catch (error) {
       setLogoUploadError(error instanceof Error ? error.message : 'The business logo could not be uploaded.');
     } finally {

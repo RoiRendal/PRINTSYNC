@@ -30,6 +30,7 @@ import { formatSelectedCount } from '../../../shared/lib/selectionLabels';
 import { describeApiError } from '../../../shared/api/errors';
 import { Plus, RefreshCw, Trash2 } from '../../../shared/components/ui/icons';
 import { TOOLBAR_ROW_CLASS, TOOLBAR_SEARCH_WIDTH_CLASS } from '../../../shared/lib/toolbar';
+import { showSuccessToast } from '../../../shared/lib/toast';
 
 export default function InventoryCategoriesPage() {
   const canManage = useAuthStore((state) => state.permissions.includes('inventory.manage'));
@@ -101,9 +102,11 @@ export default function InventoryCategoriesPage() {
       if (editingCategory) {
         const updated = await inventoryApi.updateCategory(editingCategory.id, { name: name.trim() });
         setCategories((current) => current.map((category) => category.id === updated.id ? updated : category).sort((a, b) => a.name.localeCompare(b.name)));
+        showSuccessToast('Inventory category renamed');
       } else {
         const created = await inventoryApi.createCategory(name.trim());
         setCategories((current) => [...current, created].sort((a, b) => a.name.localeCompare(b.name)));
+        showSuccessToast('Inventory category created');
       }
       setIsOpen(false);
       setEditingCategory(null);
@@ -155,8 +158,10 @@ export default function InventoryCategoriesPage() {
       selection.clear();
       setDeleteTargets([]);
       setDeleteError(null);
+      showSuccessToast(targets.length === 1 ? 'Inventory category deleted' : `${targets.length} inventory categories deleted`);
       return;
     }
+    if (removedIds.size > 0) showSuccessToast(`${removedIds.size} inventory categories deleted`);
 
     setDeleteTargets(failures.map(({ category }) => category));
     setDeleteError(failures.length === 1
