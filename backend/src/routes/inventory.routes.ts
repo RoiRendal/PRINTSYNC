@@ -25,6 +25,8 @@ export const inventoryRouter = Router();
 
 const uomSchema = z.object({ name: z.string().trim().min(1).max(32) });
 const uomUpdateSchema = z.object({ name: z.string().trim().min(1).max(32) }).strict();
+const inventoryCategorySchema = z.object({ name: z.string().trim().min(1).max(64) });
+const inventoryCategoryUpdateSchema = inventoryCategorySchema.strict();
 
 inventoryRouter.get('/uoms', authenticate, requirePermission('inventory.read'), async (_request, response) => {
   const { data, error } = await getSupabase().from('uoms').select('id, name').order('name');
@@ -104,6 +106,94 @@ inventoryRouter.delete('/uoms/:id', authenticate, requirePermission('inventory.m
   response.status(204).send();
 });
 
+inventoryRouter.get('/categories', authenticate, requirePermission('inventory.read'), async (_request, response) => {
+  const { data, error } = await getSupabase().from('inventory_categories').select('id, name').order('name');
+  if (error || !data) throw new AppError(503, 'INVENTORY_CATEGORY_LOOKUP_FAILED', 'Inventory categories could not be loaded.');
+  sendSuccess(response, data);
+});
+
+inventoryRouter.post('/categories', authenticate, requirePermission('inventory.manage'), async (request, response) => {
+  const parsed = inventoryCategorySchema.safeParse(request.body);
+  if (!parsed.success) throw new AppError(400, 'INVALID_INVENTORY_CATEGORY_REQUEST', 'Enter a category name up to 64 characters.');
+  const { data, error } = await getSupabase().from('inventory_categories').insert({ name: parsed.data.name }).select('id, name').single();
+  if (error || !data) {
+    if (error?.code === '23505') throw new AppError(409, 'INVENTORY_CATEGORY_ALREADY_EXISTS', 'A category with this name already exists.');
+    throw new AppError(400, 'INVENTORY_CATEGORY_CREATE_FAILED', 'The category could not be created.');
+  }
+  if (request.auth) {
+    await writeAuditLog(getSupabase(), {
+      actorId: request.auth.user.id,
+      action: 'inventory_category.created',
+      entityType: 'inventory_category',
+      entityId: data.id,
+      metadata: { name: data.name },
+    });
+  }
+  publishDataChange(null, 'inventory');
+  response.status(201).json({ data });
+});
+
+inventoryRouter.patch('/categories/:id', authenticate, requirePermission('inventory.manage'), async (request, response) => {
+  const parsed = inventoryCategoryUpdateSchema.safeParse(request.body);
+  if (!parsed.success) throw new AppError(400, 'INVALID_INVENTORY_CATEGORY_REQUEST', 'Enter a category name up to 64 characters.');
+  const id = request.params.id;
+  if (typeof id !== 'string' || !z.string().uuid().safeParse(id).success) {
+    throw new AppError(400, 'INVALID_INVENTORY_CATEGORY_ID', 'The category id is invalid.');
+  }
+  const { data, error } = await getSupabase().from('inventory_categories')
+    .update(parsed.data)
+    .eq('id', id)
+    .select('id, name')
+    .maybeSingle();
+  if (error) {
+    if (error.code === '23505') throw new AppError(409, 'INVENTORY_CATEGORY_ALREADY_EXISTS', 'A category with this name already exists.');
+    throw new AppError(400, 'INVENTORY_CATEGORY_UPDATE_FAILED', 'The category could not be updated.');
+  }
+  if (!data) throw new AppError(404, 'INVENTORY_CATEGORY_NOT_FOUND', 'The category was not found.');
+  if (request.auth) {
+    await writeAuditLog(getSupabase(), {
+      actorId: request.auth.user.id,
+      action: 'inventory_category.renamed',
+      entityType: 'inventory_category',
+      entityId: id,
+      metadata: { name: data.name },
+    });
+  }
+  publishDataChange(null, 'inventory');
+  sendSuccess(response, data);
+});
+
+inventoryRouter.delete('/categories/:id', authenticate, requirePermission('inventory.manage'), async (request, response) => {
+  const id = request.params.id;
+  if (typeof id !== 'string' || !z.string().uuid().safeParse(id).success) {
+    throw new AppError(400, 'INVALID_INVENTORY_CATEGORY_ID', 'The category id is invalid.');
+  }
+  const supabase = getSupabase();
+  const { data: existing, error: lookupError } = await supabase.from('inventory_categories').select('id, name').eq('id', id).maybeSingle();
+  if (lookupError) throw new AppError(503, 'INVENTORY_CATEGORY_LOOKUP_FAILED', 'The category could not be checked before deletion.');
+  if (!existing) throw new AppError(404, 'INVENTORY_CATEGORY_NOT_FOUND', 'The category was not found.');
+
+  const { data: deleted, error } = await supabase.from('inventory_categories').delete().eq('id', id).select('id').maybeSingle();
+  if (error) {
+    if (error.code === '23503') {
+      throw new AppError(409, 'INVENTORY_CATEGORY_IN_USE', 'This category is assigned to inventory items and cannot be deleted. Change those items to another category first.');
+    }
+    throw new AppError(400, 'INVENTORY_CATEGORY_DELETE_FAILED', 'The category could not be deleted.');
+  }
+  if (!deleted) throw new AppError(404, 'INVENTORY_CATEGORY_NOT_FOUND', 'The category was not found.');
+  if (request.auth) {
+    await writeAuditLog(supabase, {
+      actorId: request.auth.user.id,
+      action: 'inventory_category.deleted',
+      entityType: 'inventory_category',
+      entityId: id,
+      metadata: { name: existing.name },
+    });
+  }
+  publishDataChange(null, 'inventory');
+  response.status(204).send();
+});
+
 /**
  * A stock photo link, held to the same rule as a design's artwork — see
  * `shared/imageUrlPolicy.ts`. It is `nullable` because a stock item may
@@ -123,7 +213,7 @@ const itemSchema = z.object({
   sku: z.string().trim().min(1),
   name: z.string().trim().min(1),
   description: z.string().trim().max(2000).optional(),
-  category: z.string().trim().default(''),
+  category: z.string().trim().min(1).max(64),
   stock: z.number().int().min(0).optional(),
   reorderLevel: z.number().int().min(0),
   price: z.number().min(0),

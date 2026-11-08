@@ -111,6 +111,7 @@ const ENTITY_NAME_SOURCES: Record<string, EntityNameSource> = {
   customer: { table: 'customers', column: 'name' },
   design: { table: 'designs', column: 'name' },
   inventory_item: { table: 'inventory_items', column: 'name' },
+  inventory_category: { table: 'inventory_categories', column: 'name' },
   supplier: { table: 'suppliers', column: 'name' },
   // `auth.login_succeeded` / `auth.logout` are `entityType: 'user'`, so a
   // sign-in row names the person who signed in.
@@ -186,7 +187,13 @@ async function resolveEntityNames(
 /** The name for one row, or `null` when there is none to show. */
 function entityNameFor(row: AuditLogRow, resolved: Map<string, string>): string | null {
   if (!row.entity_id) return null;
-  return resolved.get(`${row.entity_type}:${row.entity_id}`) ?? null;
+  const currentName = resolved.get(`${row.entity_type}:${row.entity_id}`);
+  if (currentName) return currentName;
+  const deletedCategoryName = row.metadata?.name;
+  if (row.entity_type === 'inventory_category' && typeof deletedCategoryName === 'string') {
+    return deletedCategoryName;
+  }
+  return null;
 }
 
 /**

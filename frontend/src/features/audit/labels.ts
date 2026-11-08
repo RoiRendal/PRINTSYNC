@@ -45,6 +45,9 @@ const ACTION_LABELS: Record<string, string> = {
   'inventory.deleted': 'Inventory item deleted',
   'inventory.adjusted': 'Stock adjusted',
   'inventory.asset_uploaded': 'Inventory file uploaded',
+  'inventory_category.created': 'Inventory category created',
+  'inventory_category.renamed': 'Inventory category renamed',
+  'inventory_category.deleted': 'Inventory category deleted',
   'order.created': 'Order created',
   'order.updated': 'Order updated',
   'order.deleted': 'Order deleted',
@@ -81,6 +84,7 @@ const ENTITY_LABELS: Record<string, string> = {
   design_asset: 'Design File',
   expense: 'Expense',
   inventory_asset: 'Inventory File',
+  inventory_category: 'Inventory Category',
   inventory_item: 'Inventory Item',
   order: 'Order',
   order_payment: 'Payment',
@@ -170,7 +174,7 @@ export function actionTone(action: string): BadgeVariant {
   if (action.includes('.deleted') || action.includes('.voided') || action.includes('login_failed')) return 'red';
   if (action.includes('.created') || action.includes('.provisioned')) return 'green';
   if (action.startsWith('settings.')) return 'purple';
-  if (action.includes('.updated') || action.includes('.adjusted') || action.includes('uploaded')) return 'accent';
+  if (action.includes('.updated') || action.includes('.renamed') || action.includes('.adjusted') || action.includes('uploaded')) return 'accent';
   if (action.startsWith('auth.')) return 'gray';
   return 'neutral';
 }

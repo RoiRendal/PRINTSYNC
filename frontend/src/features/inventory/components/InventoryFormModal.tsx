@@ -15,7 +15,7 @@ import {
 } from '../../../shared/components/ui';
 import { readFileAsDataUrl } from '../../../shared/lib/readFileAsDataUrl';
 import type { CreateInventoryItem, InventoryItem } from '../types';
-import { inventoryApi, type UnitOfMeasure } from '../api/inventoryApi';
+import { inventoryApi, type InventoryCategory, type UnitOfMeasure } from '../api/inventoryApi';
 
 /** Mirrors `MAX_INVENTORY_IMAGE_BYTES` in `backend/src/services/inventoryAssetService.ts`. */
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
@@ -25,12 +25,13 @@ const ALLOWED_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/svg
 interface InventoryFormModalProps {
   isOpen: boolean;
   editingItem: InventoryItem | null;
-  categories: string[];
   mutationError: string | null;
   onClose: () => void;
   onSubmit: (formData: CreateInventoryItem) => Promise<void>;
   onOpenCreateUom: () => void;
   newlyCreatedUom: UnitOfMeasure | null;
+  onOpenCreateCategory: () => void;
+  newlyCreatedCategory: InventoryCategory | null;
 }
 
 /* The form keeps the SKU controlled and trims it before submission. */
@@ -67,18 +68,23 @@ function toCreatePayload(form: InventoryFormState): CreateInventoryItem {
 export function InventoryFormModal({
   isOpen,
   editingItem,
-  categories,
   mutationError,
   onClose,
   onSubmit,
   onOpenCreateUom,
   newlyCreatedUom,
+  onOpenCreateCategory,
+  newlyCreatedCategory,
 }: InventoryFormModalProps) {
   const canManageUoms = useAuthStore((state) => state.permissions.includes('inventory.manage'));
+  const canManageCategories = useAuthStore((state) => state.permissions.includes('inventory.manage'));
   const navigate = useNavigate();
   const [uoms, setUoms] = useState<UnitOfMeasure[]>([]);
   const [isLoadingUoms, setIsLoadingUoms] = useState(false);
   const [uomLoadError, setUomLoadError] = useState<string | null>(null);
+  const [categories, setCategories] = useState<InventoryCategory[]>([]);
+  const [isLoadingCategories, setIsLoadingCategories] = useState(false);
+  const [categoryLoadError, setCategoryLoadError] = useState<string | null>(null);
   const [formData, setFormData] = useState<InventoryFormState>(emptyForm);
   /**
    * The picked file, held until submit. It is NOT read into `formData.imageUrl`
@@ -135,8 +141,24 @@ export function InventoryFormModal({
     }
   };
 
+  const loadCategories = async () => {
+    setIsLoadingCategories(true);
+    setCategoryLoadError(null);
+    try {
+      setCategories(await inventoryApi.listCategories());
+    } catch {
+      setCategories([]);
+      setCategoryLoadError('Categories could not be loaded. Retry before selecting a category.');
+    } finally {
+      setIsLoadingCategories(false);
+    }
+  };
+
   useEffect(() => {
-    if (isOpen) void loadUoms();
+    if (isOpen) {
+      void loadUoms();
+      void loadCategories();
+    }
   }, [isOpen]);
 
   useEffect(() => {
@@ -145,6 +167,13 @@ export function InventoryFormModal({
       setFormData((current) => ({ ...current, uom: newlyCreatedUom.name }));
     }
   }, [newlyCreatedUom]);
+
+  useEffect(() => {
+    if (newlyCreatedCategory) {
+      setCategories((current) => current.some((category) => category.id === newlyCreatedCategory.id) ? current : [...current, newlyCreatedCategory].sort((a, b) => a.name.localeCompare(b.name)));
+      setFormData((current) => ({ ...current, category: newlyCreatedCategory.name }));
+    }
+  }, [newlyCreatedCategory]);
 
   const handleAssetSelected = (file: File | undefined) => {
     setAssetError('');
@@ -253,13 +282,26 @@ export function InventoryFormModal({
                 placeholder="Add details about this item"
               />
             </label>
-            <label className="block space-y-1.5">
-              <Label as="span" required>Category</Label>
-              <Select required value={formData.category} onChange={(e) => setFormData({ ...formData, category: e.target.value })}>
-                <option value="">Select Category</option>
-                {categories.map((category) => <option key={category} value={category}>{category}</option>)}
-              </Select>
-            </label>
+            <div className="space-y-1.5">
+              <Label htmlFor="inventory-category" required>Category</Label>
+              <div className="flex min-w-0 gap-2">
+                <Select id="inventory-category" required value={formData.category} disabled={isLoadingCategories} onChange={(event) => {
+                  if (event.target.value === '__create__') {
+                    onOpenCreateCategory();
+                  } else setFormData({ ...formData, category: event.target.value });
+                }} className="min-w-0 flex-1 max-sm:h-11">
+                  <option value="">Select Category</option>
+                  {formData.category && !categories.some((category) => category.name === formData.category) && <option value={formData.category}>{formData.category}</option>}
+                  {categories.map((category) => <option key={category.id} value={category.name}>{category.name}</option>)}
+                  {canManageCategories && <option value="__create__">Create a new category</option>}
+                </Select>
+                <Button type="button" variant="secondary" size="icon" aria-label="Manage inventory categories" title="Manage inventory categories" onClick={() => navigate('/inventory/categories')} className="shrink-0 max-sm:h-11 max-sm:w-11">
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              </div>
+              {isLoadingCategories && <p role="status" className="text-2xs text-ink-gray-6">Loading categories…</p>}
+              {categoryLoadError && <div className="space-y-1.5"><InlineAlert variant="inline" message={categoryLoadError} /><Button type="button" variant="secondary" onClick={() => void loadCategories()} disabled={isLoadingCategories} className="max-sm:min-h-11">Retry</Button></div>}
+            </div>
             {/*
              * SKU is required for every inventory item. Keeping the input on
              * both create and edit lets staff enter or correct the identifier.
@@ -346,7 +388,7 @@ export function InventoryFormModal({
 
         <div className="flex gap-3 border-t pt-4">
           <Button type="button" variant="secondary" fullWidth onClick={onClose}>Cancel</Button>
-          <Button type="submit" variant="primary" fullWidth isLoading={isUploading}>{isUploading ? 'Uploading...' : editingItem ? 'Save Changes' : 'Create Item'}</Button>
+          <Button type="submit" variant="primary" fullWidth isLoading={isUploading} disabled={isUploading || isLoadingCategories}>{isUploading ? 'Uploading...' : editingItem ? 'Save Changes' : 'Create Item'}</Button>
         </div>
       </form>
     </Modal>

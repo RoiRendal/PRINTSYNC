@@ -2,8 +2,7 @@ import { useMemo } from 'react';
 import type { InventoryItem } from '../types';
 
 /**
- * The stock list's derived data: the search-narrowed rows and the category list
- * the form offers.
+ * The stock list's search-narrowed rows.
  *
  * The three stock totals — total stock, stock value and low stock — used to be
  * computed here too, from the rows the page had loaded. That was only ever
@@ -23,18 +22,5 @@ export function useFilteredInventory(items: InventoryItem[], searchTerm: string)
     );
   }, [items, searchTerm]);
 
-  const categories = useMemo(() => {
-    return [...new Set([
-      'Apparel',
-      'Outerwear',
-      'Accessories',
-      'Consumables',
-      'Supplies',
-      'Equipment',
-      'Packaging',
-      ...items.map((item) => item.category),
-    ])].filter(Boolean).sort();
-  }, [items]);
-
-  return { filteredItems, categories };
+  return { filteredItems };
 }

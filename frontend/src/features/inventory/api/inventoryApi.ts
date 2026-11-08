@@ -31,6 +31,8 @@ export type InventoryAssetUpload = {
 
 export type UnitOfMeasure = { id: string; name: string };
 export type UpdateUnitOfMeasure = Pick<UnitOfMeasure, 'name'>;
+export type InventoryCategory = { id: string; name: string };
+export type UpdateInventoryCategory = Pick<InventoryCategory, 'name'>;
 
 /**
  * The server's own ceiling for `limit` — `paginationQuerySchema` rejects
@@ -53,6 +55,10 @@ export function createInventoryApi(client: ApiClient = apiClient) {
     createUom: (name: string) => client.post<UnitOfMeasure, { name: string }>('/inventory/uoms', { name }),
     updateUom: (id: string, updates: UpdateUnitOfMeasure) => client.patch<UnitOfMeasure, UpdateUnitOfMeasure>(`/inventory/uoms/${id}`, updates),
     removeUom: (id: string) => client.delete<void>(`/inventory/uoms/${id}`),
+    listCategories: () => client.get<InventoryCategory[]>('/inventory/categories'),
+    createCategory: (name: string) => client.post<InventoryCategory, { name: string }>('/inventory/categories', { name }),
+    updateCategory: (id: string, updates: UpdateInventoryCategory) => client.patch<InventoryCategory, UpdateInventoryCategory>(`/inventory/categories/${id}`, updates),
+    removeCategory: (id: string) => client.delete<void>(`/inventory/categories/${id}`),
     uploadAsset: (payload: InventoryAssetUpload) =>
       client.post<{ imageUrl: string }, InventoryAssetUpload>('/inventory/assets', payload),
     list: (query?: { page?: number; limit?: number } & InventoryListFilters) =>

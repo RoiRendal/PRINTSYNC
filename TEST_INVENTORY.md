@@ -7,7 +7,7 @@ Run the suite from the repository root with `npm --prefix frontend run test:resp
 For a local WebKit run, install `webkit` the same way and append `-- --browser=webkit`.
 CI runs the Chromium suite in the frontend job.
 
-The 74 checks use two loopback servers for the production build and the static
+The 76 checks use two loopback servers for the production build and the static
 welcome page. The browser supplies synthetic admin, staff, and signed-out
 sessions, intercepts API requests, and blocks traffic outside the test origins.
 No backend credentials or database are required.
@@ -16,6 +16,8 @@ No backend credentials or database are required.
 | --- | --- |
 | 6 | Shell and stock list at 320, 390, 768, 1023, 1024, and 1440px. Drawer focus, Escape, touch targets, header panel bounds, and page width. |
 | 1 | Inventory UOM quick-create selection, catalog navigation/search, row-click edit, multi-select delete, and protection for units still referenced by inventory. API responses are synthetic. |
+| 1 | Inventory category quick-create selection, catalog navigation, row-click rename, multi-select deletion, and protection for categories assigned to inventory. API responses are synthetic. |
+| 1 | Staff can read the inventory category catalog but cannot see management actions or select rows for deletion. API responses are synthetic. |
 | 2 | Dashboard intake chart date labels at 320px and 390px. |
 | 1 | Staff navigation and read-only stock details, full record values, and order selection and activation. |
 | 1 | Phone calendar day counts, focus on the first job in a populated day dialog, keyboard focus inside the date picker, and rescheduling through the existing confirmation. |
@@ -228,3 +230,4 @@ No backend credentials or database are required.
 - On November 8, 2026, the UOM browser check also covered rename, disable/re-enable, mixed bulk deletion with a referenced unit refused, and complete bulk deletion. The focused check passed. The migration applied to the local Supabase database; a SQL check verified ID backfill, rename propagation, retention of an already-assigned disabled UOM, rejection of new assignment to a disabled UOM, and FK-protected deletion, with test rows cleaned up inside the check. The full 74-check run completed with 72 passes and the same two stock-details SKU visibility and inventory branch-scope failures.
 - On November 8, 2026, the UOM flow was revised to remove enabled/disabled status and the Actions column, use the app-wide toolbar-only table header, and open edit from a row click. The focused browser check verifies those conventions and keyboard row editing. The migration removing `uoms.enabled` applied locally; SQL checks verified linking, rename propagation, in-use delete protection, successful delete after references are removed, and cleanup of all test rows.
 - On November 8, 2026, the final UOM verification passed `npm run check:full`, strict migration replay, and the focused browser check. A local SQL check verified UOM-to-inventory ID linking, rename propagation, and FK-protected deletion, then removed its test rows. The full 74-check responsive run completed with 72 passes and the same two unrelated stock-details SKU visibility and inventory branch-scope failures. The migration version was aligned to the version already recorded by the live Supabase project.
+- On November 8, 2026, inventory categories gained a shared catalog with a backfill, stable item references, canonical name sync on rename, and FK protection while in use. The local SQL check passed for legacy suggestion preservation, category ID linking, unknown-category rejection, rename propagation, and in-use delete protection with test records cleaned up. Focused category and UOM browser checks passed; `npm run check:full` and strict migration replay passed. The full 76-check responsive run completed with 74 passes and the two previously documented stock-details SKU visibility and inventory branch-scope failures. Live migration `20261108114305` applied to PRINTSYNC; read-only verification confirmed all 60 inventory items linked, zero name mismatches, and 18 catalog entries.
