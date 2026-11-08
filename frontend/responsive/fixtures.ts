@@ -221,7 +221,7 @@ export async function fixtureApi(page: Page, role: 'admin' | 'staff' | 'signed-o
           total: 1, asOf: '2026-11-06T04:00:00', dueToday: 0, overdue: 0,
           open: 1, collectedToday: 0, totalReceivable: 250, unpaidCount: 1, lowStock: 0,
           totalStock: 20, totalValue: 5000,
-          byStatus: [{ status: 'In Production', count: 1 }, { status: 'Ready for Pickup', count: 0 }, { status: 'Completed', count: 0 }, { status: 'Delivered', count: 0 }, { status: 'Cancelled', count: 0 }, { status: 'Pending', count: 0 }],
+          byStatus: [{ status: 'Pending', count: 0 }, { status: 'In Production', count: 1 }, { status: 'In Transit', count: 0 }, { status: 'Delivered', count: 0 }],
           worklist: [], lowStockItems: [],
           intake14: Array.from({ length: 14 }, (_, index) => {
             const date = new Date(Date.UTC(2026, 9, 24 + index));

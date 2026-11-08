@@ -86,7 +86,7 @@ export function OrderDetailModal({ order, onClose, onSeeFull }: OrderDetailModal
                   <Label as="span">Due Date</Label>
                   <p className={cn(
                     'text-sm font-medium',
-                    new Date(order.dueDate) < new Date(new Date().toISOString().slice(0, 10)) && order.status !== 'Completed' && order.status !== 'Delivered'
+                    new Date(order.dueDate) < new Date(new Date().toISOString().slice(0, 10)) && order.status !== 'Delivered'
                       ? 'text-ink-red-8'
                       : 'text-ink-gray-8',
                   )}>
@@ -103,14 +103,14 @@ export function OrderDetailModal({ order, onClose, onSeeFull }: OrderDetailModal
             onSelectLineItem={setSelectedLineItemIndex}
           />
 
-          {order.dueDate && new Date(order.dueDate) < new Date(new Date().toISOString().slice(0, 10)) && order.status !== 'Completed' && order.status !== 'Delivered' && (
+          {order.dueDate && new Date(order.dueDate) < new Date(new Date().toISOString().slice(0, 10)) && order.status !== 'Delivered' && (
             <InlineAlert
               className="text-2xs"
               message={overdueNotice(order)}
             />
           )}
 
-          {selectedOrderIsCustom && balanceDue > 0 && order.status === 'Ready for Pickup' && (
+          {selectedOrderIsCustom && balanceDue > 0 && order.status === 'In Transit' && (
             <InlineAlert
               tone="warning"
               className="text-2xs"

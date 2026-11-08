@@ -1696,7 +1696,7 @@ test('work phase confirmation starts on Cancel and restores focus', async ({ pag
     let cancel = dialog.getByRole('button', { name: 'Cancel' });
     await expect(cancel).toBeFocused();
     await expect(dialog).toContainText('In Production');
-    await expect(dialog).toContainText('Ready for Pickup');
+    await expect(dialog).toContainText('In Transit');
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await expect(nextPhase).toBeFocused();
@@ -1705,7 +1705,7 @@ test('work phase confirmation starts on Cancel and restores focus', async ({ pag
     cancel = dialog.getByRole('button', { name: 'Cancel' });
     await expect(cancel).toBeFocused();
     await expect(dialog).toContainText('In Production');
-    await expect(dialog).toContainText('Designing');
+    await expect(dialog).toContainText('Pending');
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await expect(previousPhase).toBeFocused();

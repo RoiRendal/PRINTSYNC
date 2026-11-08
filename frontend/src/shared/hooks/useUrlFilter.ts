@@ -13,8 +13,8 @@ import { useSearchParams } from 'react-router-dom';
  *
  * ### Why delete on clear, rather than store the sentinel
  *
- * A staff member who deep-links `/orders?status=Ready for Pickup` expects to land
- * on that view, and clicking "All" should give them a clean `/orders` — not a URL
+ * A staff member who deep-links `/orders?status=In Transit` expects to land on
+ * that view, and clicking "All" should give them a clean `/orders` — not a URL
  * still carrying `?status=All`. Leaving the sentinel in the URL would also make a
  * shared link carry a meaningless parameter, and would make the server-side
  * filter behave inconsistently with the control's label (the backend turns the

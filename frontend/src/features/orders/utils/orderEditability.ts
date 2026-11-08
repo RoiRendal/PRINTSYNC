@@ -45,8 +45,8 @@ export const ORDER_EDIT_LOCKED_REASON =
  *
  * ### Why finished work is excluded anyway
  *
- * Because the promise has already been kept. A `Completed` job has left the press
- * and a `Delivered` one is with the customer; moving either to a new day would
+ * Because the promise has already been kept. A `Delivered` job is with the customer;
+ * moving it to a new day would
  * rewrite history rather than schedule anything, and the server would accept the
  * write because the gate it enforces is about *content*, not about sense. The
  * board must therefore be the part that refuses — ERPNext draws the same line,
@@ -58,5 +58,5 @@ export const ORDER_EDIT_LOCKED_REASON =
  * in two places, so it is answered once.
  */
 export function canReschedule(order: Pick<Order, 'status'>): boolean {
-  return order.status !== 'Completed' && order.status !== 'Delivered';
+  return order.status !== 'Delivered';
 }

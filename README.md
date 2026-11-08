@@ -39,7 +39,7 @@ configurable at runtime from **Settings**.
 | Area | What it does |
 | --- | --- |
 | **Live updates** | Every change — inventory, orders, customers, designs, payments, settings — is pushed to all open screens in under a second over a server-sent event stream. No reload, no polling wait. |
-| **Orders** | Custom or catalogue orders with line items, attached designs, due dates, and a six-phase production lifecycle (`Pending` → `In Production` → `Designing` → `Ready for Pickup` → `Delivered` → `Completed`) with partial payments. |
+| **Orders** | Custom or catalogue orders with line items, attached designs, due dates, and a four-phase lifecycle (`Pending` → `In Production` → `In Transit` → `Delivered`) with partial payments. |
 | **Point of Sale** | Walk-in checkout: catalogue, design picker, live cart totals, discounts, VAT, per-line printing charges, payment method, receipt modal, and transaction history with void. Every checkout carries an idempotency key, so a retry after a lost response cannot charge twice. |
 | **Inventory** | Stock levels, costs, and reorder thresholds. Changes are recorded as explicit **movements** (never silent overwrites), and an overselling checkout names the item and how many are left. |
 | **Designs** | Reusable customer artwork in Supabase Storage, linked to orders and POS lines. Reached from within Orders and POS. |
@@ -118,7 +118,7 @@ PRINTSYNC/
 │       │                    # designs, analytics, users, audit, settings, dashboard
 │       └── shared/          # api client, UI kit, createListStore, realtime
 ├── packages/shared-types/   # @printsync/shared-types contracts
-├── supabase/migrations/     # 75 timestamped SQL migrations
+├── supabase/migrations/     # 83 timestamped SQL migrations
 ├── landing/                 # Public front-door page served at /welcome (no build)
 ├── Dockerfile               # Builds all workspaces, ships the API runtime
 └── render.yaml              # Render Blueprint — one Docker web service

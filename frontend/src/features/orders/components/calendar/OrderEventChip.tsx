@@ -14,7 +14,7 @@ import { phaseChipClass } from '../../utils/phaseTone';
  */
 export function isOverdue(event: OrderCalendarEvent, todayKey: string): boolean {
   if (!event.dueDate) return false;
-  if (event.status === 'Completed' || event.status === 'Delivered') return false;
+  if (event.status === 'Delivered') return false;
   return event.dueDate < todayKey;
 }
 
@@ -60,7 +60,7 @@ interface OrderEventChipProps {
  *
  * ### Two colour channels, and they do not overlap
  *
- * **The fill is the phase.** Six phases, six distinct families, mapped in
+ * **The fill is the phase.** Each active phase has a distinct family, mapped in
  * `features/orders/utils/phaseTone.ts` — the manager retracted the old
  * "a phase carries no colour" rule on 2026-10-24 and asked for every phase to be
  * told apart at a glance, which a word at 12px cannot do across three chips in a
@@ -72,8 +72,8 @@ interface OrderEventChipProps {
  * actually needs to see.
  *
  * That split is deliberate: a phase painted red would collide with the app's one
- * lateness signal, and a red chip that meant "Designing" would make the overdue
- * bar meaningless. No phase in the table is red, for exactly this reason.
+ * lateness signal, and a red chip used for a phase would make the overdue bar
+ * meaningless. No phase in the table is red, for exactly this reason.
  *
  * Colour is never the only carrier. The phase is in the tooltip, in the accessible
  * name, in the day dialog, in the legend under the grid, and as a word in the

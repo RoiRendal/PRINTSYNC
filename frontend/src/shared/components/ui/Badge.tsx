@@ -12,8 +12,8 @@ export type BadgeVariant =
   | 'gray'
   /*
    * `blue` and `teal` were added on 2026-10-24 for the orders calendar's
-   * phase-by-colour rule, which requires six phases in six distinct families. The
-   * existing five colour variants could not cover six, and inventing a hex at the
+   * phase-by-colour rule, which needs enough distinct families for every phase. The
+   * existing colour variants could not cover six, and inventing a hex at the
    * call site is exactly what this vocabulary exists to prevent.
    *
    * `yellow` followed the same day, when the manager moved `In Production` off
@@ -96,8 +96,8 @@ Badge.displayName = 'Badge';
   **On 2026-10-24 the manager retracted that rule** and asked for colour back, with a
   condition that is stricter than the original: *every* phase gets a *different*
   colour. That is a domain decision, so it does not live here. It lives in
-  `features/orders/utils/phaseTone.ts`, which maps all six phases to six distinct
-  families from this vocabulary and is the only place that may.
+  `features/orders/utils/phaseTone.ts`, which maps each active phase to a distinct
+  family from this vocabulary and is the only place that may.
 
   What this file still refuses is a helper that guesses: a phase's colour is a
   product decision with six answers, not a fallback expression. If another entity

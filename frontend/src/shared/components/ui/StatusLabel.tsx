@@ -14,8 +14,8 @@ import type { BadgeVariant } from './Badge';
  * The history matters, because it was reversed once. Between 2026-10-04 and
  * 2026-10-24 an order's phase was deliberately `neutral` — the words alone named
  * the phase — and this comment said so. The manager retracted that on 2026-10-24
- * and asked for six phases in six distinct colours; the mapping was written then,
- * in the domain, with the "no two phases alike" condition pinned by a test.
+ * and asked for phase colours that distinguish each active lifecycle phase; the
+ * mapping lives in the domain and its distinctness is pinned by a test.
  *
  * Red keeps the app's inline alert red (`text-ink-red-8`) so a row cannot show
  * two different reds side by side — the Orders table places this label next to

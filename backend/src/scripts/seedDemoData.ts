@@ -502,12 +502,11 @@ function planSales(actorIds: readonly string[]): PlannedSale[] {
 }
 
 function statusForAge(ageDays: number): OrderStatus {
-  if (ageDays > 45) return random() < 0.85 ? 'Delivered' : 'Completed';
-  if (ageDays > 25) return random() < 0.55 ? 'Delivered' : 'Completed';
-  if (ageDays > 12) return random() < 0.45 ? 'Ready for Pickup' : 'Completed';
-  if (ageDays > 5) return random() < 0.5 ? 'In Production' : 'Ready for Pickup';
-  if (ageDays > 2) return random() < 0.55 ? 'Designing' : 'In Production';
-  return random() < 0.6 ? 'Pending' : 'Designing';
+  if (ageDays > 25) return random() < 0.7 ? 'Delivered' : 'In Transit';
+  if (ageDays > 12) return random() < 0.55 ? 'In Transit' : 'Delivered';
+  if (ageDays > 5) return random() < 0.5 ? 'In Production' : 'In Transit';
+  if (ageDays > 2) return random() < 0.55 ? 'Pending' : 'In Production';
+  return random() < 0.6 ? 'Pending' : 'In Production';
 }
 
 function planOrders(actorIds: readonly string[], designIds: readonly string[]): PlannedOrder[] {
@@ -541,7 +540,7 @@ function planOrders(actorIds: readonly string[], designIds: readonly string[]): 
     if (random() < 0.7) {
       const downpayment = money(amount * (random() < 0.75 ? 0.5 : 1));
       payments.push({ amount: downpayment, method: random() < 0.7 ? 'Cash' : 'Card', notes: 'Downpayment received', createdAt });
-      if (downpayment < amount && (status === 'Completed' || status === 'Delivered')) {
+      if (downpayment < amount && status === 'Delivered') {
         const balanceDay = Math.max(0, dayOffset - randomInt(1, Math.max(1, leadTime)));
         const balanceDate = manilaDate(balanceDay);
         payments.push({

@@ -360,7 +360,7 @@ export async function getOrdersSummary(
    * Zero-fill against the contract's list rather than trusting the payload's.
    *
    * The database already zero-fills, and `orders.status` is constrained to these
-   * six, so this looks redundant. It is the contract boundary: `OrdersSummary`
+   * four, so this looks redundant. It is the contract boundary: `OrdersSummary`
    * promises every status appears, and a card whose status is missing from the
    * array does not render a zero — it disappears from the page. That is a silent
    * failure the type system cannot catch, because a shorter array is still a valid
@@ -427,7 +427,7 @@ export async function getOrdersSummary(
     /*
      * The worklist is a display-ready table, so the boundary does two jobs: it
      * coerces the numerics, and it drops rows it cannot draw. A row carrying a
-     * seventh status would reach `phaseTone`, which indexes a six-entry table by
+     * unsupported status would reach `phaseTone`, which indexes a four-entry table by
      * status and has no answer for it — one missing row is a smaller failure than a
      * page that renders a colourless pill or throws. The RPC already caps the array
      * at 8 and orders it; nothing here re-slices or re-sorts it, because a second
@@ -498,7 +498,7 @@ export async function getOrdersSummary(
  * Both are properties of work that is *not finished*. A job promised yesterday and
  * collected yesterday is not overdue — the shop kept its word — so a date filter
  * always carries the `open` predicate with it. The database's summary RPC reads the
- * same rule (`open_work` excludes `Completed` and `Delivered`), and the two must
+ * same rule (`open_work` excludes `Delivered`), and the two must
  * agree or a tile's count will not match the list it opens.
  *
  * ### `openOnly` is the same predicate without a date
@@ -516,7 +516,7 @@ export interface OrderListFilters {
   dueToday?: boolean | undefined;
   /** The promise date has passed. */
   overdue?: boolean | undefined;
-  /** Everything not `Completed` and not `Delivered`. */
+  /** Everything not yet delivered. */
   openOnly?: boolean | undefined;
 }
 
@@ -604,7 +604,7 @@ export async function listOrders(
    * intersect to nothing rather than one silently winning.
    */
   if (filters.openOnly === true || filters.dueToday === true || filters.overdue === true) {
-    query = query.not('status', 'in', '("Completed","Delivered")');
+    query = query.neq('status', 'Delivered');
   }
   if (filters.dueToday === true || filters.overdue === true) {
     const today = shopToday(await getShopTimeZone(supabase, branchId ?? undefined));
@@ -765,7 +765,7 @@ export async function listOrderCalendar(
    * from the grid the browser drew.
    */
   if (query.openOnly === true || query.dueToday === true || query.overdue === true) {
-    windowQuery = windowQuery.not('status', 'in', '("Completed","Delivered")');
+    windowQuery = windowQuery.neq('status', 'Delivered');
   }
   if (query.dueToday === true || query.overdue === true) {
     const today = shopToday(timeZone);

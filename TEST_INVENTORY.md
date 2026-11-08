@@ -2,6 +2,16 @@
 
 ## Responsive browser suite
 
+- On November 8, 2026, the four-phase order lifecycle check passed after updating
+  its legacy phase assertions and summary fixture. The full 76-check Chromium run
+  completed with 74 passes and the same two known inventory failures: missing SKU
+  text in Stock Item Details and missing branch name after opening an inventory
+  row. Browser requests used synthetic data and made no live database writes.
+- A disposable local Supabase stack and local API verified order creation, every
+  forward and backward transition among the four phases, stale/retired status
+  rejection at the API and database constraint, status filters, and summary counts.
+  The stack was reset afterward, removing the test user and order.
+
 Install Chromium once with `cd frontend && npx playwright install chromium`.
 Run the suite from the repository root with `npm --prefix frontend run test:responsive`.
 For a local WebKit run, install `webkit` the same way and append `-- --browser=webkit`.
