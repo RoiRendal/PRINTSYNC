@@ -16,7 +16,7 @@ import { sendSuccess } from '../shared/apiResponse.js';
 import { getCallerBranch } from '../shared/branchContext.js';
 import { writeAuditLog } from '../services/auditLogService.js';
 import { publishDataChange } from '../services/domainEventBus.js';
-import { uploadDesignAsset } from '../services/designAssetService.js';
+import { completeDesignAssetUpload, prepareDesignAssetUpload } from '../services/designAssetService.js';
 import { parsePaginationQuery } from '../shared/pagination.js';
 
 export const designsRouter = Router();
@@ -75,7 +75,7 @@ designsRouter.post('/', authenticate, requirePermission('designs.manage'), async
   if (!parsed.success || !request.auth) throw new AppError(400, 'INVALID_DESIGN_REQUEST', 'The design details are invalid.');
   const design = await createDesign(getSupabase(), parsed.data, request.auth.user.id, getCallerBranch(request));
   await writeAuditLog(getSupabase(), { actorId: request.auth.user.id, action: 'design.created', entityType: 'design', entityId: design.id, metadata: { category: design.category, month: design.month } });
-  publishDataChange(getCallerBranch(request), 'designs');
+  await publishDataChange(getCallerBranch(request), 'designs');
   response.status(201).json({ data: design });
 });
 
@@ -98,7 +98,7 @@ designsRouter.patch('/:id', authenticate, requirePermission('designs.manage'), a
   const designId = getDesignId(request);
   const design = await updateDesign(getSupabase(), designId, parsed.data, getCallerBranch(request));
   await writeAuditLog(getSupabase(), { actorId: request.auth?.user.id, action: 'design.updated', entityType: 'design', entityId: design.id, metadata: { category: design.category, month: design.month } });
-  publishDataChange(getCallerBranch(request), 'designs');
+  await publishDataChange(getCallerBranch(request), 'designs');
   sendSuccess(response, design);
 });
 
@@ -106,16 +106,16 @@ designsRouter.delete('/:id', authenticate, requirePermission('designs.manage'), 
   const designId = getDesignId(request);
   await deleteDesign(getSupabase(), designId, getCallerBranch(request));
   await writeAuditLog(getSupabase(), { actorId: request.auth?.user.id, action: 'design.deleted', entityType: 'design', entityId: designId });
-  publishDataChange(getCallerBranch(request), 'designs');
+  await publishDataChange(getCallerBranch(request), 'designs');
   response.status(204).send();
 });
 
 const assetSchema = z.object({
-  dataUrl: z.string().min(1),
-  fileName: z.string().trim().min(1),
-  contentType: z.string().trim().min(1),
+  fileName: z.string().trim().min(1).max(255),
+  contentType: z.enum(['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml']),
   sizeBytes: z.number().int().positive(),
 });
+const assetTicketSchema = z.object({ uploadTicket: z.string().min(1).max(4096) });
 
 /**
  * Uploads a design image to Storage and returns its URL. It deliberately does
@@ -127,7 +127,19 @@ const assetSchema = z.object({
 designsRouter.post('/assets', authenticate, requirePermission('designs.manage'), async (request, response) => {
   const parsed = assetSchema.safeParse(request.body);
   if (!parsed.success || !request.auth) throw new AppError(400, 'INVALID_DESIGN_ASSET', 'The design image is invalid.');
-  const asset = await uploadDesignAsset(getSupabase(), parsed.data, request.auth.user.id);
-  await writeAuditLog(getSupabase(), { actorId: request.auth.user.id, action: 'design.asset_uploaded', entityType: 'design_asset', metadata: { fileName: parsed.data.fileName, assetType: asset.assetType, assetSizeBytes: asset.assetSizeBytes } });
-  sendSuccess(response, asset, 201);
+  sendSuccess(response, await prepareDesignAssetUpload(getSupabase(), parsed.data, request.auth.user.id), 201);
+});
+
+designsRouter.post('/assets/complete', authenticate, requirePermission('designs.manage'), async (request, response) => {
+  const parsed = assetTicketSchema.safeParse(request.body);
+  if (!parsed.success || !request.auth) throw new AppError(400, 'INVALID_DESIGN_ASSET', 'The design image is invalid.');
+  const asset = await completeDesignAssetUpload(getSupabase(), parsed.data.uploadTicket, request.auth.user.id);
+  const { fileName, ...result } = asset;
+  await writeAuditLog(getSupabase(), {
+    actorId: request.auth.user.id,
+    action: 'design.asset_uploaded',
+    entityType: 'design_asset',
+    metadata: { fileName, assetType: asset.assetType, assetSizeBytes: asset.assetSizeBytes },
+  });
+  sendSuccess(response, result, 201);
 });

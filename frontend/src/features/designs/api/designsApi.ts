@@ -1,11 +1,14 @@
 import { apiClient, type ApiClient } from '../../../shared/api/client';
 import type { PaginatedResponse } from '@printsync/shared-types';
 import type { CreateDesign, Design, UpdateDesign } from '../types';
+import { uploadImageThroughApi } from '../../../shared/lib/uploadImage';
 
 export function createDesignsApi(client: ApiClient = apiClient) {
   return {
-    uploadAsset: (payload: { dataUrl: string; fileName: string; contentType: string; sizeBytes: number }) =>
-      client.post<{ imageUrl: string; assetType: string; assetSizeBytes: number }, typeof payload>('/designs/assets', payload),
+    uploadAsset: (file: File) =>
+      uploadImageThroughApi<{ imageUrl: string; assetType: string; assetSizeBytes: number }>(
+        '/designs/assets', file, { fileName: file.name, contentType: file.type, sizeBytes: file.size }, client,
+      ),
     list: (query?: { page?: number; limit?: number }) => client.get<PaginatedResponse<Design>>('/designs', query),
     create: (payload: CreateDesign) => client.post<Design, CreateDesign>('/designs', payload),
     update: (id: string, payload: UpdateDesign) => client.patch<Design, UpdateDesign>(`/designs/${id}`, payload),

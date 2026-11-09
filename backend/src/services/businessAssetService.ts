@@ -2,8 +2,10 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { logger } from '../shared/logger.js';
 import {
   objectPathFromPublicUrl,
-  uploadStorageImage,
+  completeStorageImageUpload,
+  prepareStorageImageUpload,
   type ImageUploadInput,
+  type ImageUploadIntent,
   type UploadedImage,
 } from './imageAssetService.js';
 
@@ -23,19 +25,26 @@ export const MAX_BUSINESS_LOGO_BYTES = 2 * 1024 * 1024;
 export type UploadBusinessLogoInput = ImageUploadInput;
 export type UploadedBusinessLogo = UploadedImage;
 
-export async function uploadBusinessLogo(
+const BUSINESS_LOGO_TARGET = {
+  bucket: BUSINESS_ASSET_BUCKET,
+  maxBytes: MAX_BUSINESS_LOGO_BYTES,
+  invalidCode: 'INVALID_BUSINESS_LOGO',
+  uploadFailedCode: 'BUSINESS_LOGO_UPLOAD_FAILED',
+  requirement: 'Use a PNG, JPG, WebP, or SVG logo up to 2 MB.',
+  label: 'business logo',
+  purpose: 'business-logo' as const,
+};
+
+export async function prepareBusinessLogoUpload(
   supabase: SupabaseClient,
   input: UploadBusinessLogoInput,
   actorId: string,
-): Promise<UploadedBusinessLogo> {
-  return uploadStorageImage(supabase, input, actorId, {
-    bucket: BUSINESS_ASSET_BUCKET,
-    maxBytes: MAX_BUSINESS_LOGO_BYTES,
-    invalidCode: 'INVALID_BUSINESS_LOGO',
-    uploadFailedCode: 'BUSINESS_LOGO_UPLOAD_FAILED',
-    requirement: 'Use a PNG, JPG, WebP, or SVG logo up to 2 MB.',
-    label: 'business logo',
-  });
+): Promise<ImageUploadIntent> {
+  return prepareStorageImageUpload(supabase, input, actorId, BUSINESS_LOGO_TARGET);
+}
+
+export async function completeBusinessLogoUpload(supabase: SupabaseClient, ticket: string, actorId: string) {
+  return completeStorageImageUpload(supabase, ticket, actorId, BUSINESS_LOGO_TARGET);
 }
 
 // ─── Orphaned object cleanup ────────────────────────────────────────

@@ -18,8 +18,9 @@ import { passwordRuleViolation } from '../modules/users/passwordPolicy.js';
 import { writeAuditLog } from '../services/auditLogService.js';
 import { publishDataChange } from '../services/domainEventBus.js';
 import {
+  completeProfilePhotoUpload,
+  prepareProfilePhotoUpload,
   sweepOrphanedProfilePhotosSafely,
-  uploadProfilePhoto,
 } from '../services/profileAssetService.js';
 import { parsePaginationQuery } from '../shared/pagination.js';
 
@@ -149,7 +150,7 @@ usersRouter.post('/', authenticate, requirePermission('users.manage'), async (re
   // — and that is the branch whose staff screens show the directory. Publishing
   // the *caller's* branch would tell the wrong shop to refetch, and tell the
   // right one nothing.
-  publishDataChange(createdUser.branchId, 'users');
+  await publishDataChange(createdUser.branchId, 'users');
   response.status(201).json({ data: createdUser });
 });
 
@@ -181,7 +182,7 @@ usersRouter.patch('/:id', authenticate, requirePermission('users.manage'), async
     ipAddress: request.ip,
     userAgent: request.get('user-agent'),
   });
-  publishDataChange(updatedUser.branchId, 'users');
+  await publishDataChange(updatedUser.branchId, 'users');
   response.json({ data: updatedUser });
 });
 
@@ -206,7 +207,7 @@ usersRouter.delete('/:id', authenticate, requirePermission('users.manage'), asyn
     ipAddress: request.ip,
     userAgent: request.get('user-agent'),
   });
-  publishDataChange(targetBranchId, 'users');
+  await publishDataChange(targetBranchId, 'users');
   response.status(204).send();
 });
 
@@ -227,11 +228,11 @@ usersRouter.delete('/:id', authenticate, requirePermission('users.manage'), asyn
  */
 
 const photoUploadSchema = z.object({
-  dataUrl: z.string().min(1),
-  fileName: z.string().trim().min(1),
-  contentType: z.string().trim().min(1),
+  fileName: z.string().trim().min(1).max(255),
+  contentType: z.enum(['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml']),
   sizeBytes: z.number().int().positive(),
 });
+const photoTicketSchema = z.object({ uploadTicket: z.string().min(1).max(4096) });
 
 usersRouter.post('/:id/photo', authenticate, requirePermission('users.manage'), async (request, response) => {
   const parsed = photoUploadSchema.safeParse(request.body);
@@ -240,7 +241,17 @@ usersRouter.post('/:id/photo', authenticate, requirePermission('users.manage'), 
   }
 
   const userId = getUserId(request);
-  const asset = await uploadProfilePhoto(getSupabase(), parsed.data, request.auth.user.id);
+  response.status(201).json({ data: await prepareProfilePhotoUpload(getSupabase(), parsed.data, request.auth.user.id, userId) });
+});
+
+usersRouter.post('/:id/photo/complete', authenticate, requirePermission('users.manage'), async (request, response) => {
+  const parsed = photoTicketSchema.safeParse(request.body);
+  if (!parsed.success || !request.auth) {
+    throw new AppError(400, 'INVALID_PROFILE_PHOTO', 'The profile photo is invalid.');
+  }
+
+  const userId = getUserId(request);
+  const asset = await completeProfilePhotoUpload(getSupabase(), parsed.data.uploadTicket, request.auth.user.id, userId);
   const { previousUrl, imageUrl, branchId } = await setProfilePhotoUrl(getSupabase(), userId, asset.imageUrl);
 
   await writeAuditLog(getSupabase(), {
@@ -249,7 +260,7 @@ usersRouter.post('/:id/photo', authenticate, requirePermission('users.manage'), 
     entityType: 'user',
     entityId: userId,
     metadata: {
-      fileName: parsed.data.fileName,
+      fileName: asset.fileName,
       assetType: asset.assetType,
       assetSizeBytes: asset.assetSizeBytes,
       replacedPrevious: previousUrl !== null,
@@ -266,7 +277,7 @@ usersRouter.post('/:id/photo', authenticate, requirePermission('users.manage'), 
    */
   await sweepOrphanedProfilePhotosSafely(getSupabase(), await listProfilePhotoUrls(getSupabase()));
 
-  publishDataChange(branchId, 'users');
+  await publishDataChange(branchId, 'users');
   response.json({ data: { id: userId, imageUrl } });
 });
 
@@ -291,6 +302,6 @@ usersRouter.delete('/:id/photo', authenticate, requirePermission('users.manage')
   // old photo can legitimately still request it for up to an hour.
   await sweepOrphanedProfilePhotosSafely(getSupabase(), await listProfilePhotoUrls(getSupabase()));
 
-  publishDataChange(branchId, 'users');
+  await publishDataChange(branchId, 'users');
   response.json({ data: { id: userId, imageUrl: null } });
 });

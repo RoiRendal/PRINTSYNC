@@ -18,7 +18,7 @@ import { isAllowedStoredImageUrl } from '../shared/imageUrlPolicy.js';
 import { env } from '../config/env.js';
 import { writeAuditLog } from '../services/auditLogService.js';
 import { publishDataChange } from '../services/domainEventBus.js';
-import { uploadInventoryImage } from '../services/inventoryAssetService.js';
+import { completeInventoryImageUpload, prepareInventoryImageUpload } from '../services/inventoryAssetService.js';
 import { paginationQuerySchema } from '../shared/pagination.js';
 
 export const inventoryRouter = Router();
@@ -71,7 +71,7 @@ inventoryRouter.patch('/uoms/:id', authenticate, requirePermission('inventory.ma
       metadata: { name: data.name },
     });
   }
-  publishDataChange(null, 'inventory');
+  await publishDataChange(null, 'inventory');
   sendSuccess(response, data);
 });
 
@@ -102,7 +102,7 @@ inventoryRouter.delete('/uoms/:id', authenticate, requirePermission('inventory.m
       metadata: { name: existing.name },
     });
   }
-  publishDataChange(null, 'inventory');
+  await publishDataChange(null, 'inventory');
   response.status(204).send();
 });
 
@@ -129,7 +129,7 @@ inventoryRouter.post('/categories', authenticate, requirePermission('inventory.m
       metadata: { name: data.name },
     });
   }
-  publishDataChange(null, 'inventory');
+  await publishDataChange(null, 'inventory');
   response.status(201).json({ data });
 });
 
@@ -159,7 +159,7 @@ inventoryRouter.patch('/categories/:id', authenticate, requirePermission('invent
       metadata: { name: data.name },
     });
   }
-  publishDataChange(null, 'inventory');
+  await publishDataChange(null, 'inventory');
   sendSuccess(response, data);
 });
 
@@ -190,7 +190,7 @@ inventoryRouter.delete('/categories/:id', authenticate, requirePermission('inven
       metadata: { name: existing.name },
     });
   }
-  publishDataChange(null, 'inventory');
+  await publishDataChange(null, 'inventory');
   response.status(204).send();
 });
 
@@ -287,7 +287,7 @@ inventoryRouter.post('/', authenticate, requirePermission('inventory.manage'), a
   if (!parsed.success) throw new AppError(400, 'INVALID_INVENTORY_REQUEST', 'The inventory details are invalid.');
   const item = await createInventoryItem(getSupabase(), getCallerBranch(request), parsed.data);
   await writeAuditLog(getSupabase(), { actorId: request.auth?.user.id, action: 'inventory.created', entityType: 'inventory_item', entityId: item.id, metadata: { sku: item.sku } });
-  publishDataChange(getCallerBranch(request), 'inventory');
+  await publishDataChange(getCallerBranch(request), 'inventory');
   response.status(201).json({ data: item });
 });
 
@@ -297,7 +297,7 @@ inventoryRouter.patch('/:id', authenticate, requirePermission('inventory.manage'
   const itemId = getItemId(request);
   const item = await updateInventoryItem(getSupabase(), itemId, getCallerBranch(request), parsed.data);
   await writeAuditLog(getSupabase(), { actorId: request.auth?.user.id, action: 'inventory.updated', entityType: 'inventory_item', entityId: item.id, metadata: { sku: item.sku } });
-  publishDataChange(getCallerBranch(request), 'inventory');
+  await publishDataChange(getCallerBranch(request), 'inventory');
   sendSuccess(response, item);
 });
 
@@ -307,7 +307,7 @@ inventoryRouter.post('/:id/movements', authenticate, requirePermission('inventor
   const itemId = getItemId(request);
   const item = await adjustInventoryStock(getSupabase(), itemId, getCallerBranch(request), parsed.data.quantity, parsed.data.reason, request.auth.user.id);
   await writeAuditLog(getSupabase(), { actorId: request.auth.user.id, action: 'inventory.adjusted', entityType: 'inventory_item', entityId: item.id, metadata: { quantity: parsed.data.quantity, reason: parsed.data.reason } });
-  publishDataChange(getCallerBranch(request), 'inventory');
+  await publishDataChange(getCallerBranch(request), 'inventory');
   sendSuccess(response, item);
 });
 
@@ -315,16 +315,16 @@ inventoryRouter.delete('/:id', authenticate, requirePermission('inventory.manage
   const itemId = getItemId(request);
   await deleteInventoryItem(getSupabase(), itemId, getCallerBranch(request));
   await writeAuditLog(getSupabase(), { actorId: request.auth?.user.id, action: 'inventory.deleted', entityType: 'inventory_item', entityId: itemId });
-  publishDataChange(getCallerBranch(request), 'inventory');
+  await publishDataChange(getCallerBranch(request), 'inventory');
   response.status(204).send();
 });
 
 const assetSchema = z.object({
-  dataUrl: z.string().min(1),
-  fileName: z.string().trim().min(1),
-  contentType: z.string().trim().min(1),
+  fileName: z.string().trim().min(1).max(255),
+  contentType: z.enum(['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml']),
   sizeBytes: z.number().int().positive(),
 });
+const assetTicketSchema = z.object({ uploadTicket: z.string().min(1).max(4096) });
 
 /**
  * Uploads a stock photo to Storage and returns its URL. It deliberately does
@@ -336,7 +336,18 @@ const assetSchema = z.object({
 inventoryRouter.post('/assets', authenticate, requirePermission('inventory.manage'), async (request, response) => {
   const parsed = assetSchema.safeParse(request.body);
   if (!parsed.success || !request.auth) throw new AppError(400, 'INVALID_INVENTORY_ASSET', 'The stock photo is invalid.');
-  const asset = await uploadInventoryImage(getSupabase(), parsed.data, request.auth.user.id);
-  await writeAuditLog(getSupabase(), { actorId: request.auth.user.id, action: 'inventory.asset_uploaded', entityType: 'inventory_asset', metadata: { fileName: parsed.data.fileName, assetType: asset.assetType, assetSizeBytes: asset.assetSizeBytes } });
+  sendSuccess(response, await prepareInventoryImageUpload(getSupabase(), parsed.data, request.auth.user.id), 201);
+});
+
+inventoryRouter.post('/assets/complete', authenticate, requirePermission('inventory.manage'), async (request, response) => {
+  const parsed = assetTicketSchema.safeParse(request.body);
+  if (!parsed.success || !request.auth) throw new AppError(400, 'INVALID_INVENTORY_ASSET', 'The stock photo is invalid.');
+  const asset = await completeInventoryImageUpload(getSupabase(), parsed.data.uploadTicket, request.auth.user.id);
+  await writeAuditLog(getSupabase(), {
+    actorId: request.auth.user.id,
+    action: 'inventory.asset_uploaded',
+    entityType: 'inventory_asset',
+    metadata: { fileName: asset.fileName, assetType: asset.assetType, assetSizeBytes: asset.assetSizeBytes },
+  });
   sendSuccess(response, { imageUrl: asset.imageUrl }, 201);
 });

@@ -59,7 +59,7 @@ orderPaymentsRouter.post('/', authenticate, requirePermission('order_payments.cr
   // Recording a payment changes the order's balance due, so both domains move —
   // and the announcement carries the branch, so only the branch that owns the
   // order is told to refetch.
-  publishDataChange(branchId, 'orders', 'payments');
+  await publishDataChange(branchId, 'orders', 'payments');
   response.status(201).json({ data: payment });
 });
 
@@ -82,6 +82,6 @@ orderPaymentsRouter.delete('/:id', authenticate, requirePermission('order_paymen
   await deleteOrderPayment(getSupabase(), id, branchId);
   await writeAuditLog(getSupabase(), { actorId: request.auth.user.id, action: 'order_payment.deleted', entityType: 'order_payment', entityId: id });
   // Removing a payment also moves the order's balance due.
-  publishDataChange(branchId, 'orders', 'payments');
+  await publishDataChange(branchId, 'orders', 'payments');
   response.status(204).send();
 });

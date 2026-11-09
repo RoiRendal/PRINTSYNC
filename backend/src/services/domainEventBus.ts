@@ -1,116 +1,117 @@
+import { randomUUID } from 'node:crypto';
 import type { DataChangeEvent, DataDomain } from '@printsync/shared-types';
+import type { RealtimeChannel } from '@supabase/supabase-js';
+import { getSupabaseAdminClient } from '../integrations/supabase/adminClient.js';
 import { logger } from '../shared/logger.js';
 
-/**
- * In-process fan-out for "domain X changed" announcements.
- *
- * This is the server-side counterpart to the frontend's
- * `shared/store/dataEvents.ts`. A mutation route publishes here after its write
- * commits; the SSE endpoint (`routes/events.routes.ts`) subscribes on behalf of
- * every connected browser and forwards the event to the clients allowed to see
- * it.
- *
- * ### Why a module singleton
- *
- * Every router and service in this codebase is a module-level singleton, and the
- * API runs as a single long-lived process (`server.ts` calls `app.listen`), so a
- * module-level bus matches the surrounding architecture and needs no wiring.
- *
- * ### Scope limit — read this before scaling out
- *
- * The bus only reaches clients connected to **this** process. The moment the API
- * runs as more than one instance (or behind a load balancer), a change handled by
- * instance A will not reach a browser attached to instance B. The fix is to
- * replace the transport with Postgres `LISTEN`/`NOTIFY` — which is why the
- * surface here is deliberately tiny: `publishDataChange` and
- * `subscribeToDataChange` are the only things call sites know about, so swapping
- * the transport does not touch them.
- *
- * ### Delivery is best-effort
- *
- * Publishing never throws and never blocks. A subscriber that throws is logged
- * and skipped so one broken connection cannot stop the others, and a write that
- * has already committed is never rolled back because an event failed to send.
- * Clients treat a missed event as "possibly stale" and recover on the next
- * revalidation trigger, so losing one is safe.
- */
+const DATA_DOMAINS = new Set<DataDomain>([
+  'orders', 'inventory', 'customers', 'designs', 'users', 'payments', 'settings',
+]);
 
-type Subscriber = (event: DataChangeEvent) => void;
+interface DataChangeRow {
+  branch_id: string | null;
+  domains: string[];
+  created_at: string;
+}
 
-const subscribers = new Set<Subscriber>();
+function decodeEvent(value: unknown): DataChangeEvent | null {
+  if (!value || typeof value !== 'object') return null;
+  const row = value as Partial<DataChangeRow>;
+  if (
+    !Array.isArray(row.domains)
+    || row.domains.length === 0
+    || !row.domains.every((domain): domain is DataDomain => typeof domain === 'string' && DATA_DOMAINS.has(domain as DataDomain))
+    || (row.branch_id !== null && typeof row.branch_id !== 'string')
+    || typeof row.created_at !== 'string'
+  ) return null;
 
-/** Total events published since boot. Exposed for diagnostics and tests. */
-let publishedCount = 0;
-
-/**
- * Subscribes to data-change announcements.
- *
- * @returns an unsubscribe function. Callers **must** invoke it — the SSE route
- *          calls it from `request.on('close')`. A subscriber that is never
- *          removed leaks for the lifetime of the process.
- */
-export function subscribeToDataChange(subscriber: Subscriber): () => void {
-  subscribers.add(subscriber);
-  return () => {
-    subscribers.delete(subscriber);
+  return {
+    domains: row.domains,
+    branchId: row.branch_id,
+    at: row.created_at,
   };
 }
 
 /**
- * Announces that one or more domains changed **in one branch**.
- *
- * Call this **after** the database write has committed — never before. An event
- * published for a write that then fails would make every client refetch data
- * that never changed.
- *
- * ### The branch argument is not decoration
- *
- * `branchId` is what stops one shop's activity being broadcast to the other. The
- * payload carries no business rows — only domain names — so a leaked event
- * exposes no record, but it does expose *activity*: how often the other branch is
- * trading, and when. A stream that tells Nasugbu every time Balayan takes an
- * order is a leak of the other shop's rhythm even though no row crosses.
- *
- * Pass `null` only for a change that genuinely belongs to no branch — a user
- * account or a business-wide setting — and it will fan out to every subscriber.
- * **Passing `null` to avoid a type error is the mistake this signature is shaped
- * to prevent**: choose it deliberately or pass the caller's branch.
- *
- * Duplicate domains are collapsed, so `publishDataChange(branch, 'inventory',
- * 'inventory')` notifies once.
+ * Persists change notices so they reach SSE clients attached to any Vercel
+ * function instance. This remains best-effort: a committed business write is
+ * never changed into a failure because notification delivery was unavailable.
  */
-export function publishDataChange(branchId: string | null, ...domains: DataDomain[]): void {
-  if (domains.length === 0) return;
+export async function publishDataChange(branchId: string | null, ...domains: DataDomain[]): Promise<void> {
+  const uniqueDomains = [...new Set(domains)];
+  if (uniqueDomains.length === 0) return;
 
-  const event: DataChangeEvent = {
-    domains: [...new Set(domains)],
-    branchId,
-    at: new Date().toISOString(),
-  };
-  publishedCount += 1;
+  const supabase = getSupabaseAdminClient();
+  if (!supabase) {
+    logger.warn('Data-change event was not published because Supabase is not configured', { domains: uniqueDomains });
+    return;
+  }
 
-  // Iterate a copy: a subscriber may unsubscribe while we are dispatching (for
-  // example a client disconnecting mid-loop), which would otherwise mutate the
-  // Set during iteration.
-  for (const subscriber of [...subscribers]) {
-    try {
-      subscriber(event);
-    } catch (error) {
-      logger.error('Data-change subscriber threw', {
-        domains: event.domains,
-        branchId: event.branchId,
-        message: error instanceof Error ? error.message : String(error),
-      });
-    }
+  try {
+    const { error } = await supabase.rpc('publish_api_data_change', {
+      p_branch_id: branchId,
+      p_domains: uniqueDomains,
+    });
+    if (!error) return;
+    logger.warn('Data-change event could not be published', {
+      domains: uniqueDomains,
+      branchId,
+      message: error.message,
+    });
+  } catch (error) {
+    logger.warn('Data-change event could not be published', {
+      domains: uniqueDomains,
+      branchId,
+      message: error instanceof Error ? error.message : String(error),
+    });
   }
 }
 
-/** Number of live subscribers. Used by tests and for diagnosing stuck streams. */
-export function countDataChangeSubscribers(): number {
-  return subscribers.size;
-}
+/**
+ * Opens a server-only Supabase Realtime subscription for one authenticated SSE
+ * response. The table is not readable by browser roles; these channels use the
+ * service-role client and send only the small domain/branch invalidation payload.
+ */
+export async function subscribeToDataChange(
+  subscriber: (event: DataChangeEvent) => void,
+): Promise<() => void> {
+  const supabase = getSupabaseAdminClient();
+  if (!supabase) throw new Error('Supabase is not configured for realtime events.');
 
-/** Number of events published since boot. */
-export function countPublishedDataChanges(): number {
-  return publishedCount;
+  const channel: RealtimeChannel = supabase
+    .channel(`api-data-events:${randomUUID()}`)
+    .on('postgres_changes', {
+      event: 'INSERT',
+      schema: 'public',
+      table: 'api_data_change_events',
+    }, (payload) => {
+      const event = decodeEvent(payload.new);
+      if (event) subscriber(event);
+      else logger.warn('Ignored malformed data-change event from Realtime');
+    });
+
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error('Timed out connecting to Supabase Realtime.')), 10_000);
+      channel.subscribe((status, error) => {
+        if (status === 'SUBSCRIBED') {
+          clearTimeout(timeout);
+          resolve();
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+          clearTimeout(timeout);
+          reject(error instanceof Error ? error : new Error(`Realtime subscription failed: ${status}`));
+        }
+      });
+    });
+  } catch (error) {
+    void supabase.removeChannel(channel);
+    throw error;
+  }
+
+  let closed = false;
+  return () => {
+    if (closed) return;
+    closed = true;
+    void supabase.removeChannel(channel);
+  };
 }

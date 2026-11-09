@@ -120,8 +120,9 @@ PRINTSYNC/
 ├── packages/shared-types/   # @printsync/shared-types contracts
 ├── supabase/migrations/     # 83 timestamped SQL migrations
 ├── landing/                 # Public front-door page served at /welcome (no build)
-├── Dockerfile               # Builds all workspaces, ships the API runtime
-└── render.yaml              # Render Blueprint — one Docker web service
+├── Dockerfile               # Optional self-hosted container build
+├── index.ts                 # Vercel Express entry point
+└── vercel.json              # Vercel Functions, build and SPA routing
 ```
 
 ## Getting started
@@ -194,12 +195,31 @@ settle on **Live** within seconds.
 | --- | --- | --- | --- |
 | `NODE_ENV` | No | `development` | Controls the cookie `secure` flag |
 | `PORT` | No | `4000` | HTTP port |
-| `FRONTEND_ORIGIN` | Yes | `http://localhost:3000` | Allowed CORS origin |
+| `FRONTEND_ORIGIN` | No | `http://localhost:3000` | Allowed CORS origin for separate-origin local tools; production uses one origin |
 | `SUPABASE_URL` | Yes | — | Supabase project URL |
 | `SUPABASE_SERVICE_ROLE_KEY` | Yes | — | Server-side only — never expose to the browser |
 | `LOG_LEVEL` | No | `info` | `debug` shows SSE connect/disconnect |
-| `FRONTEND_DIST` | No | auto-detected | Path to the built SPA when the API serves it |
+| `FRONTEND_DIST` | No | auto-detected | Path to the built SPA for self-hosted deployments |
 | `GEMINI_API_KEY` | No | — | Enables AI insight reports; without it `/analytics/insights` answers `503` |
+
+The Vercel project uses the repository root and the settings in `vercel.json`.
+Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in Vercel's Production,
+Preview, and Development environments. `GEMINI_API_KEY` is optional. Vercel's
+`VERCEL_GIT_COMMIT_SHA` is reported by `/api/v1/health` automatically.
+
+The build puts the SPA and the `/welcome` page in Vercel's root `public/`
+directory. Vercel serves those assets from its CDN and runs the Express app as a
+Fluid Compute Function on the same origin, preserving the `SameSite=Lax`
+session cookie. Do not split the frontend and API onto different default domains.
+
+Image uploads use a scoped Supabase Storage signed URL: the authenticated API
+authorizes an upload and later validates the stored bytes before returning a
+public image URL. Image bytes therefore do not pass through Vercel's 4.5 MB
+Function request limit. The generated static Content Security Policy allows
+connections only to the app origin and configured Supabase origin for Storage.
+Rate counters and change events are stored in Postgres;
+Supabase Realtime fans changes out across function instances. EventSource
+reconnects when Vercel ends its five-minute Function invocation.
 
 **Frontend (`frontend/.env`)**
 
@@ -320,25 +340,33 @@ isolation, and screen freshness against a disposable running stack. See
 
 ## Deployment
 
-The deployment target is a **single Docker web service on Render**
-([printsync.onrender.com](https://printsync.onrender.com), `render.yaml`,
-auto-deploys on push to `main`). The API serves the built SPA
-**and** the `landing/` front door at `/welcome` from the same origin — the
-session cookie is `SameSite=Lax`, and `onrender.com` is on the public suffix
-list, so splitting the SPA and API across `a.onrender.com` / `b.onrender.com`
-looks correct but logs users straight back out. If you split hosts, use one
-**custom** domain or `SameSite=None; Secure`. Keep the API at one instance:
-the event bus is in-process. The free plan sleeps after ~15 idle minutes — a
-30–60 s cold start is the plan, not the app.
+The deployment target is one **Vercel Express project**. Its static SPA, public
+`/welcome` page, and API share a single origin, so the session cookie remains
+`SameSite=Lax`. Vercel runs the Express app as a Fluid Compute Function; shared
+Postgres counters and Supabase Realtime keep rate limits and invalidation events
+consistent across function instances. SSE connections are time bounded and the
+browser's `EventSource` reconnects automatically.
+
+Apply the migration in `supabase/migrations/20261109005047_vercel_function_support.sql`
+to the intended Supabase project **before deploying the Vercel application**.
+It adds server-only tables and RPCs for shared request limits and Realtime
+notifications. The migration is committed to this repository; it does not change
+any hosted database until applied.
+
+For the first Vercel deployment, connect the repository, keep the root directory
+at the repository root, and set the environment variables above. Deploy a Preview
+first, verify login, image uploads, cross-branch event filtering, and rate limits,
+then attach the production domain and make the Vercel deployment primary. Keep the
+existing Render deployment available until that cutover is verified.
 
 To confirm which commit is actually live, read the health endpoint:
 
 ```bash
-curl -s https://printsync.onrender.com/api/v1/health
+curl -s https://<your-vercel-domain>/api/v1/health
 ```
 
-`data.commit` is `RENDER_GIT_COMMIT`, injected by Render at build time — compare
-it with `git rev-parse HEAD` on `main`. A frontend chunk hash only proves the SPA
+`data.commit` is `VERCEL_GIT_COMMIT_SHA`, injected by Vercel at build time — compare
+it with `git rev-parse HEAD` for the deployed revision. A frontend chunk hash only proves the SPA
 was rebuilt; it says nothing about a backend-only deploy.
 
 ## Security notes

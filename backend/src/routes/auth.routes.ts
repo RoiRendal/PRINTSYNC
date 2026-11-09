@@ -9,6 +9,7 @@ import { sendSuccess } from '../shared/apiResponse.js';
 import { loadAuthContext, invalidateAuthCache } from '../services/authService.js';
 import { writeAuditLog } from '../services/auditLogService.js';
 import type { AuthenticatedRequestContext } from '../types/auth.js';
+import { SupabaseRateLimitStore } from '../middleware/supabaseRateLimitStore.js';
 
 export const authRouter = Router();
 
@@ -57,17 +58,21 @@ export function sessionUserPayload(auth: AuthenticatedRequestContext) {
   };
 }
 
+const LOGIN_RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
 const loginLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 10, // 10 attempts per window per IP
+  windowMs: LOGIN_RATE_LIMIT_WINDOW_MS,
+  max: 10,
+  store: new SupabaseRateLimitStore('auth_login', 10, LOGIN_RATE_LIMIT_WINDOW_MS),
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: { code: 'RATE_LIMITED', message: 'Too many login attempts. Please try again later.' } },
 });
 
+const REFRESH_RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
 const refreshLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
+  windowMs: REFRESH_RATE_LIMIT_WINDOW_MS,
   max: 20,
+  store: new SupabaseRateLimitStore('auth_refresh', 20, REFRESH_RATE_LIMIT_WINDOW_MS),
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: { code: 'RATE_LIMITED', message: 'Too many refresh attempts. Please try again later.' } },

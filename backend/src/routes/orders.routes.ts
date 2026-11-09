@@ -395,7 +395,7 @@ ordersRouter.post('/', authenticate, requirePermission('orders.create'), async (
   // Customer resolution, order, stock reservation and audit share one transaction.
   const order = await createOrder(supabase, parsed.data, request.auth.user.id, branchId);
   // `create_order_with_items` reserves stock, so the inventory pages are stale too.
-  publishDataChange(branchId, 'orders', 'inventory', 'customers');
+  await publishDataChange(branchId, 'orders', 'inventory', 'customers');
   response.status(201).json({ data: order });
 });
 
@@ -439,8 +439,8 @@ ordersRouter.patch('/:id', authenticate, requirePermission('orders.update'), asy
   // Only a line-item change re-reserves stock (`replace_order_with_items`); a
   // status/notes-only update leaves inventory untouched, so we do not wake the
   // inventory pages for it.
-  if (updates.lineItems !== undefined) publishDataChange(branchId, 'orders', 'inventory', 'customers');
-  else publishDataChange(branchId, 'orders');
+  if (updates.lineItems !== undefined) await publishDataChange(branchId, 'orders', 'inventory', 'customers');
+  else await publishDataChange(branchId, 'orders');
   sendSuccess(response, order);
 });
 
@@ -450,7 +450,7 @@ ordersRouter.delete('/:id', authenticate, requirePermission('orders.delete'), as
   // Audited by `delete_order_with_items`, in the same transaction as the delete.
   await deleteOrder(getSupabase(), orderId, request.auth.user.id, getCallerBranch(request));
   // `delete_order_with_items` releases the reserved stock back to inventory.
-  publishDataChange(getCallerBranch(request), 'orders', 'inventory');
+  await publishDataChange(getCallerBranch(request), 'orders', 'inventory');
   response.status(204).send();
 });
 
@@ -481,7 +481,7 @@ ordersRouter.post('/:id/archive', authenticate, requirePermission('orders.delete
     entityType: 'order',
     entityId: orderId,
   });
-  publishDataChange(branchId, 'orders');
+  await publishDataChange(branchId, 'orders');
   response.status(204).send();
 });
 
@@ -506,6 +506,6 @@ ordersRouter.post('/:id/restore', authenticate, requirePermission('orders.delete
     entityType: 'order',
     entityId: orderId,
   });
-  publishDataChange(branchId, 'orders');
+  await publishDataChange(branchId, 'orders');
   response.status(204).send();
 });

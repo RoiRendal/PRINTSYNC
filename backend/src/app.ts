@@ -47,7 +47,7 @@ const IMAGE_UPLOAD_JSON_LIMIT = '8mb';
  * PRINTSYNC authenticates with a cookie set to `SameSite=Lax`, which the browser
  * only returns to the *same site* that set it. Almost every free hosting platform
  * puts its default domain on the public suffix list, so two services such as
- * `printsync.onrender.com` and `printsync-api.onrender.com` are treated as
+ * `printsync.example.com` and `printsync-api.example.com` are treated as
  * separate sites — login appears to succeed and then behaves as if signed out,
  * and the event stream fails with it. Serving both from one origin removes the
  * problem rather than working around it, and removes CORS along with it.
@@ -62,6 +62,9 @@ const IMAGE_UPLOAD_JSON_LIMIT = '8mb';
  * and before the SPA has been built.
  */
 function resolveFrontendDir(): string | null {
+  // Vercel serves `public/` assets at the CDN layer and routes SPA URLs through
+  // its rewrite table. Do not bundle a second copy of the frontend into the API.
+  if (process.env.VERCEL) return null;
   // `backend/src/app.ts` in development, `backend/dist/app.js` once built — both
   // sit two levels below the repository root, so one relative path covers both.
   const defaultDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../frontend/dist');
@@ -89,6 +92,7 @@ function resolveFrontendDir(): string | null {
  * serves the SPA at `/` as it always did and nothing else changes.
  */
 function resolveLandingDir(): string | null {
+  if (process.env.VERCEL) return null;
   const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../landing');
   return existsSync(path.join(dir, 'index.html')) ? dir : null;
 }
@@ -105,13 +109,13 @@ function resolveLandingDir(): string | null {
  *   The design upload preview also uses a local `blob:` URL, so that scheme is
  *   allowed for images here rather than weakening any other resource directive.
  * - **`upgrade-insecure-requests`** is only ever meaningful over plain HTTP, which
- *   means local testing. In production Render terminates TLS, so there is nothing
+ *   means local testing. In production the hosting platform terminates TLS, so there is nothing
  *   to upgrade, and leaving it on locally makes the browser rewrite asset URLs to
  *   `https://localhost` and fail.
  *
- * `connect-src` is deliberately left at its default of `'self'`. The frontend
- * never calls Supabase directly — every read and write goes through this API — so
- * no second origin is legitimate for XHR or for the event stream.
+ * `connect-src` allows the same-origin API and the configured Supabase origin.
+ * The only browser request to Supabase is the scoped signed Storage upload; every
+ * read and other write still goes through this API.
  *
  * ### The landing page at `/welcome`
  *
@@ -138,6 +142,7 @@ function contentSecurityPolicyDirectives() {
   const supabaseOrigin = env.SUPABASE_URL ? new URL(env.SUPABASE_URL).origin : null;
 
   return {
+    connectSrc: ["'self'", ...(supabaseOrigin ? [supabaseOrigin] : [])],
     imgSrc: ["'self'", 'data:', 'blob:', ...(supabaseOrigin ? [supabaseOrigin] : [])],
     upgradeInsecureRequests: env.NODE_ENV === 'production' ? [] : null,
   };
@@ -147,9 +152,8 @@ export function createApp() {
   const app = express();
 
   /**
-   * Trust exactly one proxy hop — Render's load balancer, which is the only thing
-   * that ever sits in front of this process (see `render.yaml`: one service, one
-   * address).
+   * Trust exactly one proxy hop — the Vercel edge, which is the only thing that
+   * ever sits in front of this process.
    *
    * Without this, `request.ip` is the *proxy's* address for every request, so two
    * things silently stop working:
@@ -163,7 +167,7 @@ export function createApp() {
    * `X-Forwarded-For` chain, which lets a client prepend its own entry and choose
    * the address the limiter and the audit log see; `express-rate-limit` rejects
    * `true` outright as a permissive setting. One hop means Express reads exactly
-   * the address Render appended and ignores anything the client sent.
+   * the address the platform appended and ignores anything the client sent.
    *
    * Consequence worth stating: this process must never be exposed directly. With
    * no proxy in front, a client could set the header itself and forge the address.

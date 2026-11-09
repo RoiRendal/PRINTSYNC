@@ -9,7 +9,11 @@ import { getCallerBranch } from '../shared/branchContext.js';
 import { sendSuccess } from '../shared/apiResponse.js';
 import { writeAuditLog } from '../services/auditLogService.js';
 import { publishDataChange } from '../services/domainEventBus.js';
-import { uploadBusinessLogo, sweepOrphanedBusinessLogosSafely } from '../services/businessAssetService.js';
+import {
+  completeBusinessLogoUpload,
+  prepareBusinessLogoUpload,
+  sweepOrphanedBusinessLogosSafely,
+} from '../services/businessAssetService.js';
 
 export const settingsRouter = Router();
 
@@ -38,11 +42,11 @@ const settingsSchema = z.object({
 });
 
 const logoUploadSchema = z.object({
-  dataUrl: z.string().min(1),
-  fileName: z.string().trim().min(1),
-  contentType: z.string().trim().min(1),
+  fileName: z.string().trim().min(1).max(255),
+  contentType: z.enum(['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml']),
   sizeBytes: z.number().int().positive(),
 });
+const logoTicketSchema = z.object({ uploadTicket: z.string().min(1).max(4096) });
 
 function getSupabase() {
   const supabase = getSupabaseAdminClient();
@@ -86,7 +90,7 @@ settingsRouter.patch('/', authenticate, requirePermission('settings.manage'), as
   });
   // The business name and currency symbol appear in page headers and every
   // receipt, so the whole app needs to pick the new values up.
-  publishDataChange(getCallerBranch(request), 'settings');
+  await publishDataChange(getCallerBranch(request), 'settings');
   sendSuccess(response, settings);
 });
 
@@ -108,17 +112,23 @@ settingsRouter.patch('/', authenticate, requirePermission('settings.manage'), as
 settingsRouter.post('/logo', authenticate, requirePermission('settings.manage'), async (request, response) => {
   const parsed = logoUploadSchema.safeParse(request.body);
   if (!parsed.success || !request.auth) throw new AppError(400, 'INVALID_BUSINESS_LOGO', 'The business logo is invalid.');
+  sendSuccess(response, await prepareBusinessLogoUpload(getSupabase(), parsed.data, request.auth.user.id), 201);
+});
+
+settingsRouter.post('/logo/complete', authenticate, requirePermission('settings.manage'), async (request, response) => {
+  const parsed = logoTicketSchema.safeParse(request.body);
+  if (!parsed.success || !request.auth) throw new AppError(400, 'INVALID_BUSINESS_LOGO', 'The business logo is invalid.');
   const branchId = getCallerBranch(request);
-  const asset = await uploadBusinessLogo(getSupabase(), parsed.data, request.auth.user.id);
+  const asset = await completeBusinessLogoUpload(getSupabase(), parsed.data.uploadTicket, request.auth.user.id);
   const settings = await setBusinessLogo(getSupabase(), branchId, asset.imageUrl, request.auth.user.id);
   await writeAuditLog(getSupabase(), {
     actorId: request.auth.user.id,
     action: 'settings.logo_uploaded',
     entityType: 'business_settings',
     entityId: branchId,
-    metadata: { fileName: parsed.data.fileName, assetType: asset.assetType, assetSizeBytes: asset.assetSizeBytes, branchId },
+    metadata: { fileName: asset.fileName, assetType: asset.assetType, assetSizeBytes: asset.assetSizeBytes, branchId },
   });
-  publishDataChange(getCallerBranch(request), 'settings');
+  await publishDataChange(getCallerBranch(request), 'settings');
   // Housekeeping runs after the response is ready and never throws: the logo is
   // already persisted, so a Storage hiccup here must not fail the request.
   await sweepOrphanedBusinessLogosSafely(getSupabase(), settings.logoUrl);

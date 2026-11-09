@@ -26,7 +26,7 @@ const server = app.listen(env.PORT, () => {
  *
  * Two minutes still bounds the connection well below Node's five-minute default,
  * which is the point: a client that opens a socket and dribbles bytes forever can
- * hold a slot on a single Render instance, and a handful of them can exhaust it.
+ * hold a slot on a single self-hosted API process, and a handful of them can exhaust it.
  *
  * The header timeout below is where the tight limit belongs, and it is tight.
  */
@@ -46,7 +46,7 @@ const HEADERS_TIMEOUT_MS = 35_000;
  * How long an idle keep-alive connection is held open between requests.
  *
  * Node's default is 5 seconds, which is shorter than the idle timeout of most
- * proxies and load balancers — Render's included. When the proxy reuses a
+ * proxies and load balancers. When a proxy reuses a
  * connection this process has already closed, the client sees a spurious
  * "connection reset" on a request that should have worked. 65 seconds puts this
  * process on the longer side of the usual 60-second proxy timeout, which is the
