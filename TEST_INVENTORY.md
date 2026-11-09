@@ -2,6 +2,14 @@
 
 ## Responsive browser suite
 
+- On November 9, 2026, all six shell checks passed at 320, 390, 768, 1023,
+  1024, and 1440px, including header labels, sidebar brand placement, navigation
+  toggle, drawer behavior, and toolbar removal. An initial 81-check run found
+  that staff session restoration sent `/inventory/categories` to Orders because
+  the nested path was missing from the login return allowlist. After adding it,
+  the focused staff test and the full 81-check Chromium suite passed. The
+  minimized navigation tooltip also passed on a focused rerun. Browser requests
+  used synthetic data and made no database writes.
 - On November 8, 2026, the four-phase order lifecycle check passed after updating
   its legacy phase assertions and summary fixture. The full 76-check Chromium run
   completed with 74 passes and the same two known inventory failures: missing SKU
