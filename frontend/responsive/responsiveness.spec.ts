@@ -514,7 +514,7 @@ test.describe('touch workflows', () => {
       await route.fulfill({ json: { data: { data: customers, page: pageNumber, limit: 100, total: 101 } } });
     });
     await page.goto('/pos');
-    await page.getByRole('button', { name: 'Add customer', exact: true }).click();
+    await page.getByRole('button', { name: 'Add customer (Optional)', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Customer' });
     const name = dialog.getByRole('textbox', { name: 'Customer name' });
     await expect(name).toBeEnabled();
@@ -546,7 +546,7 @@ test.describe('touch workflows', () => {
 
     for (const width of [320, 390, 768, 1280]) {
       await page.setViewportSize({ width, height: 850 });
-      const trigger = page.getByRole('button', { name: 'Add customer', exact: true });
+      const trigger = page.getByRole('button', { name: 'Add customer (Optional)', exact: true });
       await trigger.click();
       const dialog = page.getByRole('dialog', { name: 'Customer' });
       const customerField = dialog.getByRole('textbox', { name: 'Customer name' });

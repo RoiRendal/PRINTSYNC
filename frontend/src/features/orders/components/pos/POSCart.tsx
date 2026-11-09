@@ -158,6 +158,9 @@ export function POSCart({
   const [isBreakdownOpen, setIsBreakdownOpen] = useState(false);
 
   const hasCustomer = customerName.trim().length > 0;
+  const addCustomerLabel = posMode === 'retail'
+    ? 'Add customer (Optional)'
+    : 'Add customer, notes and due date';
   /*
    * Money the breakdown is currently holding: anything taken off, and the
    * printing charge added on. The name says "adjustment" rather than "discount"
@@ -273,7 +276,7 @@ export function POSCart({
             fullWidth
             onClick={() => setIsOrderDetailsOpen(true)}
             className={hasCustomer ? 'mt-1 h-auto min-h-10 justify-center px-3 py-2 text-center' : 'mt-1'}
-            aria-label={hasCustomer ? 'Edit sale details' : posMode === 'custom' ? 'Add customer, notes and due date' : 'Add customer'}
+            aria-label={hasCustomer ? 'Edit sale details' : addCustomerLabel}
             aria-haspopup="dialog"
           >
             {hasCustomer ? (
@@ -289,7 +292,7 @@ export function POSCart({
               </>
             ) : (
               <span className="min-w-0 truncate text-center text-sm font-regular text-surface-gray-10 dark:text-app-accent-soft">
-                {posMode === 'custom' ? 'Add customer, notes and due date' : 'Add customer'}
+                {addCustomerLabel}
               </span>
             )}
           </Button>
