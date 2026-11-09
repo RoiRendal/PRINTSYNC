@@ -17,7 +17,7 @@ interface AnalyticsSummaryProps {
  * ### Why these three figures and not the other three
  *
  * This card used to carry five tiles and a row of top-item badges — Revenue,
- * Transactions, Orders, Avg ticket, Inventory alerts, and "Top items by revenue".
+ * Transactions, Orders, Avg sales, Inventory alerts, and "Top items by revenue".
  *
  * Three of those six were the headline of an analysis that now sits directly
  * beneath them on the same screen, and they said it twice: the revenue figure was
@@ -49,7 +49,7 @@ export function AnalyticsSummary({ summary, error, isLoading }: AnalyticsSummary
         <StatTileRow columns={3}>
           <StatTile label="Transactions" value={summary.transactionCount.toLocaleString()} />
           <StatTile label="Orders" value={summary.orderCount.toLocaleString()} />
-          <StatTile label="Avg ticket" value={money.format(summary.averageTransactionValue)} />
+          <StatTile label="Avg sales" value={money.format(summary.averageTransactionValue)} />
         </StatTileRow>
       ) : null}
     </SectionCard>
