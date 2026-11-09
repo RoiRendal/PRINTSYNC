@@ -86,7 +86,7 @@ export const Sidebar = ({
       style={{ width: onToggleMinimize ? (isCollapsed ? 0 : isMinimized ? MINIMIZED_WIDTH : EXPANDED_WIDTH) : '100%' }}
       className={cn(
         /* Full-height column on the left edge of the shell. It carries the
-           right border that separates it from the header/toolbar/body stack, so
+           right border that separates it from the header and body, so
            it runs edge to edge rather than sitting in an inset rounded panel. */
         'flex shrink-0 flex-col overflow-hidden bg-surface-sidebar text-ink-gray-8',
         /* The desktop sidebar is a column beside the page, so its dark semantic
@@ -105,18 +105,12 @@ export const Sidebar = ({
           string, not interpolated — Tailwind scans source text, so a built
           `min-w-[176px]` would never be generated. */}
       <div className={cn('flex h-full flex-col', !isMinimized && 'min-w-[176px]')}>
-        {/* Brand. The business NAME now lives in the top header's left; only the
-            logo stays here, centred in the brand row so it reads as a mark, not a
-            lockup. The logo is decorative (`alt=""`) — the accessible name is the
-            header's visible business name, so a screen reader never hears it twice.
-
-            The rule that used to sit under this block is gone. It was there to
-            separate the brand from the navigation, but the sidebar already has
-            its semantic surface step in light mode and its own right border, so
-            the line was doing no separating work — it just cut the column in two.
-            The row keeps the header's `h-12` so the navigation still starts on
-            the same line as the toolbar in the column beside it. */}
-        <div className="flex h-12 shrink-0 items-center justify-center px-2.5">
+        {/* Brand identity belongs with the navigation in the sidebar. Keep the
+            row aligned with the app header beside it. */}
+        <div
+          className={cn('flex h-12 shrink-0 items-center gap-2 px-2.5', isMinimized ? 'justify-center' : 'justify-start')}
+          title={isMinimized ? businessDisplayName : undefined}
+        >
           {showInitials ? (
             <div className="flex h-7 w-7 shrink-0 items-center justify-center text-sm font-bold text-surface-gray-10 dark:text-app-accent-soft">
               {businessInitials(businessDisplayName)}
@@ -133,6 +127,9 @@ export const Sidebar = ({
               />
             </span>
           )}
+          <span className={cn('min-w-0 truncate text-xs font-semibold text-ink-gray-8', isMinimized && 'sr-only')} title={businessDisplayName}>
+            {businessDisplayName}
+          </span>
         </div>
 
         {/* Navigation. The top padding is the gap between the brand and the first
@@ -204,8 +201,8 @@ export const Sidebar = ({
             })}
         </nav>
 
-        {/* Minimize. Placed in the sidebar itself, not in the page toolbar: the
-            toolbar's chevron hides the sidebar outright, whereas this collapses it
+        {/* Minimize. Placed in the sidebar itself, not in the header: the
+            header toggle hides the sidebar outright, whereas this collapses it
             to an icon rail and leaves it on screen. It sits at the foot of the
             column so it stays in the same place in both widths — centred in the
             rail, pushed to the outer edge when expanded.

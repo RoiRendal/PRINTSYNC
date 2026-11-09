@@ -10,7 +10,6 @@ import { HeaderClock } from '../components/HeaderClock';
 import { cn } from '../../shared/lib/cn';
 import { getNavItem, getPageLabel } from '../../shared/constants/navigation';
 import { useAuth } from '../../app/stores/useAuthStore';
-import { useBusinessBranding } from '../providers/BusinessBrandingProvider';
 import { Avatar, Button, Modal, Skeleton } from '../../shared/components/ui';
 import { Toast, type ToastMessage } from '../../shared/components/feedback/Toast';
 
@@ -30,7 +29,7 @@ const ThemeIcon: React.FC<{ theme: 'light' | 'dark' | 'system'; isDark: boolean 
 };
 
 /**
- * The application shell: sidebar, header, page toolbar, body.
+ * The application shell: sidebar, header, body.
  *
  * `navLoading` exists so the shell can be drawn BEFORE the session is known —
  * during a session restore the sidebar's links are RBAC-filtered and the account
@@ -44,7 +43,7 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
   const currentPath = location.pathname;
   /* Resolved through the shared helpers rather than a bare `find`, so a nested
      route reports the page it belongs to. A sub-page that matched nothing here
-     used to fall through to the "Dashboard" default below — the toolbar would
+     used to fall through to the "Dashboard" default below — the header would
      have named the wrong screen outright, and `isPosRoute` would have gone
      false for any child of `/pos` as well. */
   const currentItem = getNavItem(currentPath);
@@ -54,7 +53,6 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
   const isPosRoute = currentItem?.key === 'pos';
   const { theme, setTheme, isDark } = useTheme();
   const { currentUser, logout } = useAuth();
-  const { businessDisplayName } = useBusinessBranding();
   const { unreadCount } = useNotifications();
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
@@ -146,21 +144,9 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
     localStorage.setItem('content-full-width', String(isFullWidth));
   }, [isFullWidth]);
 
-  /* The cap is applied to the toolbar and the page body as a PAIR. Those two are
-     documented to share one left and right edge (the 12/20/24 gutter), and the
-     toolbar is a bordered bar whose ends are supposed to land on the body card's
-     ends — capping one without the other separates them.
-
-     The header above is deliberately NOT capped: it carries the business name on
-     the left, anchored to the sidebar, and centring it would float that name into
-     the middle of the window, detached from the nav it belongs to. ERPNext leaves
-     its navbar full width for the same reason.
-
-     `/pos` is exempt. It is a till that fills whatever is left of the window and
-     never scrolls as a page; a cap there only shrinks the catalogue. `isPosRoute`
-     is read here rather than inside `<main>` because the toolbar sits ABOVE the
-     branch — guarding only the body would leave the bar capped over a full-bleed
-     till, and the two edges would no longer meet. */
+  /* The header row and page body share the same content cap. The shell header
+     border remains full width. `/pos` fills the available column, so only the
+     other pages use the page-width cap. */
   const capClass = isPosRoute || isFullWidth ? 'max-w-none' : 'mx-auto max-w-[var(--app-page-max-width)]';
 
   /* The block the sidebar and the header live in, and therefore the one thing
@@ -263,15 +249,13 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
         </Modal>
       )}
 
-      {/* Right column — header, page toolbar and content, stacked top to bottom. */}
+      {/* Right column — header and content, stacked top to bottom. */}
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        {/* Global Top Header. The business NAME now lives on the left here; the
-            business LOGO stays in the sidebar. The bar carries the name on the
-            left and the global controls on the right, so it is a justified row
-            rather than the old right-only one. */}
+        {/* Global header: the current page and live connection state lead the
+            row; account and display controls stay on the right. */}
         <header className="relative z-[60] flex min-h-12 shrink-0 items-center border-b border-[var(--color-outline-gray-2)] bg-[var(--color-surface-base)] px-3 lg:px-5 xl:px-6">
           {/* The bar spans its column; the ROW inside it is what takes the cap,
-              so the business name and the controls land on the same two edges
+              so the page title and the controls land on the same two edges
               as the page card below. Capping the bar itself would have cut the
               rule short of the window, which reads as a broken border rather
               than as a narrow page.
@@ -280,15 +264,23 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
               collapsed or minimized: both the header row and the page card are
               1280px centred in the same column, so they move together. */}
           <div className={cn('flex w-full items-center justify-between', capClass)}>
-          <div className="flex min-w-0 items-center">
-            <span
-              className="truncate text-sm font-semibold text-ink-gray-8"
-              title={businessDisplayName}
-            >
-              {businessDisplayName}
-            </span>
-          </div>
-          <div className="flex shrink-0 items-center gap-0 sm:gap-2">
+            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+              <Button
+                size="icon"
+                variant="ghost"
+                onClick={toggleCollapse}
+                title={sidebarLabel}
+                aria-label={sidebarLabel}
+                aria-expanded={isDesktop ? !isCollapsed : isDrawerOpen}
+                aria-haspopup={isDesktop ? undefined : 'dialog'}
+                className="shrink-0 rounded-full text-ink-gray-6 hover:text-ink-gray-8"
+              >
+                {(!isDesktop || isCollapsed) ? <PanelLeft className="h-3.5 w-3.5" /> : <ChevronLeft className="h-3.5 w-3.5" />}
+              </Button>
+              <h1 className="min-w-0 truncate text-lg font-semibold text-ink-gray-8 sm:text-xl">{currentLabel}</h1>
+              <ConnectionStatus className="shrink-0 text-[11px] sm:text-2xs" />
+            </div>
+            <div className="flex shrink-0 items-center gap-0 sm:gap-2">
             {/* The clock leads the cluster so it sits beside the page's own
                 name, not lost among the buttons to its right. It is the one
                 item here that is information rather than a control, so it
@@ -444,80 +436,12 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
                 </div>
               )}
             </div>
-          </div>
+            </div>
           </div>
         </header>
 
-        {/* Page Toolbar. Inset from the column's edges and fully outlined — it
-            shares one fill with the header, so the outline is the only thing that
-            makes it read as a bar of its own. The corner is one step smaller than
-            the body card's: at this height that larger radius would round the ends
-            into a capsule instead of a corner.
-
-            Its left and right margins track the content area's horizontal inset at
-            each breakpoint (12 / 20 / 24), so the bar's edges land on the body
-            card's edges. The horizontal padding is a flat 8px, which is what sets
-            the chevron's left edge just inside the bar's own border.
-
-            It is 32px tall, down from 40px. The bar's only contents are one icon
-            button and one line of text, so the extra 8px was empty space
-            above and below them. The collapse button also drops its `h-8 w-8`
-            override and takes the standard 28px icon size — that override existed
-            to fill the taller bar, and keeping it at 32px inside a 32px box would
-            leave the hover circle touching the bar's own border.
-
-            The bar now carries the page's name instead of only repeating it. Every
-            page used to print its own `h1` plus a subtitle in the body, directly
-            under a bar that already said the same thing, and the duplicate cost a
-            heading's worth of vertical space on every screen. The pages' headers
-            and subtitles are gone; this line is the one name a page has.
-
-            That is why the line is not 10px. At `--text-2xs` it read as a caption
-            for the collapse chevron rather than as the page's title — the two sat
-            on the same line and nothing said which one named the screen. It stepped
-            up once to `text-sm` and then again to `text-xl` (20px): the page name
-            is now the screen's only heading, so it carries a little more weight
-            than a caption without going back to the 28px page heading it replaced.
-
-            Deliberately NOT `--text-title` (28px) or `text-2xl` (24px): the old
-            heading was 24px at narrow widths and 28px above `lg`, and both would
-            fill the 32px bar edge-to-edge or overflow it. `text-xl` sits at 20px
-            with a 28px line box, which leaves a couple of pixels either side and
-            never clips. It is also NOT bold: the page name is a label for the
-            current screen, not a brand lockup, so it reads at the regular weight
-            while the business name in the header's left carries the bold. The two
-            are distinct on purpose — the bar names the page, the header names the
-            business. */}
-        <div className="mx-3 mt-2 shrink-0 lg:mx-5 xl:mx-6">
-          <div
-            className={cn(
-              'app-page-toolbar relative z-[40] flex min-h-8 items-center justify-between rounded-2xl border border-[var(--color-outline-gray-2)] bg-[var(--color-surface-base)] px-2',
-              capClass,
-            )}
-          >
-            <div className="flex min-w-0 items-center gap-3">
-              <Button
-                size="icon"
-                variant="ghost"
-                onClick={toggleCollapse}
-                title={sidebarLabel}
-                aria-label={sidebarLabel}
-                aria-expanded={isDesktop ? !isCollapsed : isDrawerOpen}
-                aria-haspopup={isDesktop ? undefined : "dialog"}
-                className="rounded-full text-ink-gray-6 hover:text-ink-gray-8"
-              >
-                {(!isDesktop || isCollapsed) ? <PanelLeft className="h-3.5 w-3.5" /> : <ChevronLeft className="h-3.5 w-3.5" />}
-              </Button>
-              <h1 className="block min-w-0 truncate text-xl text-ink-gray-8">{currentLabel}</h1>
-            </div>
-            <ConnectionStatus className="shrink-0" />
-          </div>
-        </div>
-
-        {/* Main Content Area. The body sits in the same 12 / 20 / 24 gutter as
-            the header and the toolbar above it, so all three share one left and
-            right edge down the column. The 8px top inset matches the gap above
-            the toolbar.
+        {/* Main Content Area. The body keeps its responsive inset below the
+            header.
 
             The page frame's outline and its paired lift came out at the Boss's
             request (2026-10-19): the Phase 2 doctrine refuses a lone lift with
@@ -535,17 +459,11 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
             </div>
           ) : (
             <div className="scrollbar-thin flex-1 overflow-y-auto p-3 pt-2 lg:p-5 lg:pt-2 xl:p-6 xl:pt-2">
-              {/* The cap goes straight on the section here, with no wrapper —
-                  unlike the toolbar above. The difference is which side of the
-                  gutter the cap lands on: the body's inset is PADDING on this
-                  scroll container (`p-3 lg:p-5 xl:p-6`), so the section has no
-                  margin of its own for `mx-auto` to fight with. The toolbar's
-                  inset is MARGIN on the bar itself, which is why that one needed
-                  a wrapper. Both end up the same width, because the padding and
-                  the margin are the same three numbers.
-
-                  ⚠ Do not wrap this in a div to "match" the toolbar. `min-h-full`
-                  below is a percentage, and it resolves against the scroll
+              {/* The cap goes straight on the section. The body's inset is
+                  padding on this scroll container (`p-3 lg:p-5 xl:p-6`), so
+                  the section has no margin of its own for `mx-auto` to fight
+                  with. Keep this section directly inside the scroll container:
+                  `min-h-full` below is a percentage, and it resolves against the scroll
                   container's definite height. An auto-height div in between
                   would break the chain and the section would stop filling the
                   viewport when the page is short. */}

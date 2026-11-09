@@ -24,6 +24,10 @@ for (const width of [320, 390, 768, 1023, 1024, 1440]) {
 
     const stock = page.getByRole('button', { name: item.name, exact: true });
     await expect(stock).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Inventory', level: 1 })).toBeVisible();
+    await expect(page.locator('.app-page-toolbar')).toHaveCount(0);
+    await expect(page.locator('header [role="status"]')).toBeVisible();
+    await expect(page.getByRole('button', { name: width < 1024 ? 'Open navigation' : 'Collapse Sidebar' })).toBeVisible();
     await fitsWidth(page);
     if (width < 1024) {
       const trigger = page.getByRole('button', { name: 'Open navigation' });
@@ -33,6 +37,7 @@ for (const width of [320, 390, 768, 1023, 1024, 1440]) {
       await expect(page.getByRole('navigation')).toHaveCount(0);
       await trigger.click();
       const drawer = page.getByRole('dialog', { name: 'Navigation' });
+      await expect(drawer.getByText('IC Printing Services', { exact: true })).toBeVisible();
       const close = drawer.getByRole('button', { name: 'Close navigation' });
       await expect(close).toBeFocused();
       await page.keyboard.press('Shift+Tab');
@@ -43,6 +48,7 @@ for (const width of [320, 390, 768, 1023, 1024, 1440]) {
       await expect(drawer).toBeHidden();
       await expect(trigger).toBeFocused();
     } else {
+      await expect(page.getByRole('complementary').getByText('IC Printing Services', { exact: true })).toBeVisible();
       await expect(page.getByRole('navigation').getByRole('link', { name: 'Inventory' })).toBeVisible();
     }
 
@@ -180,6 +186,7 @@ test('inventory category selector quick-creates and catalog supports row editing
 test('staff can view the inventory category catalog without management controls', async ({ page }) => {
   await fixtureApi(page, 'staff');
   await page.goto('/inventory/categories');
+  await expect(page).toHaveURL(/\/inventory\/categories$/);
   await expect(page.getByRole('columnheader', { name: 'Category Name' })).toBeVisible();
   await expect(page.getByRole('row').filter({ hasText: 'Paper' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Add category' })).toHaveCount(0);
