@@ -1,11 +1,11 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "framework": "express",
   "installCommand": "npm ci --prefix packages/shared-types && npm ci --prefix backend && npm ci --prefix frontend",
+  "outputDirectory": "public",
   "buildCommand": "npm run build:vercel",
   "functions": {
-    "index.ts": {
-      "maxDuration": 300
+    "api/router.ts": {
+      "maxDuration": 60
     }
   },
   "headers": [
@@ -20,6 +20,10 @@
     }
   ],
   "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "/api/router?__vercel_route=:path*"
+    },
     {
       "source": "/welcome",
       "destination": "/welcome/index.html"
