@@ -27,48 +27,37 @@ const Customers = lazy(() => import('../features/customers/pages/CustomersPage')
 const AuditLog = lazy(() => import('../features/audit/pages/AuditLogPage'));
 
 /**
- * The authenticated shell.
- *
- * The order of the two conditions is the whole point. The shell renders even
- * while the session is unknown, because its frame — sidebar column, header, page
- * toolbar — is already decided; only the two things that depend on WHO is signed
- * in are not. `Layout` takes `navLoading` for exactly that, so the boot screen is
- * this layout with placeholders in it rather than a second copy of the layout
- * that could drift away from the real one.
- *
- * What stood here before was a full-screen spinner gated ahead of `Layout`, so
- * the shell could not paint until the session call returned: the window showed
- * nothing, then a spinner, then the app. Now the frame is up from the first
- * commit and only its contents fill in.
- *
- * `!currentUser` is checked AFTER the loading flag, so a signed-out visitor is
- * redirected rather than left looking at the shell.
+ * The authenticated shell is mounted only after session restoration succeeds.
+ * While auth is unresolved, send visitors to the sign-in route so a signed-out
+ * first visit never paints the protected dashboard shell or its page skeleton.
+ * The attempted path is retained so a returning session or successful sign-in
+ * can still land on the page the visitor originally requested.
  */
 function ProtectedLayout() {
   const { currentUser, isSessionLoading } = useAuth();
   const location = useLocation();
 
+  if (isSessionLoading || !currentUser) {
+    return (
+      <Navigate
+        to="/login"
+        replace
+        state={{
+          from: {
+            pathname: location.pathname,
+            search: location.search,
+            hash: location.hash,
+          },
+        }}
+      />
+    );
+  }
+
   return (
-    <Layout navLoading={isSessionLoading || !currentUser}>
-      {isSessionLoading ? (
-        <PageSkeleton />
-      ) : currentUser ? (
-        <Suspense fallback={<PageSkeleton className="min-h-[60vh]" />}>
-          <Outlet />
-        </Suspense>
-      ) : (
-        <Navigate
-          to="/login"
-          replace
-          state={{
-            from: {
-              pathname: location.pathname,
-              search: location.search,
-              hash: location.hash,
-            },
-          }}
-        />
-      )}
+    <Layout>
+      <Suspense fallback={<PageSkeleton className="min-h-[60vh]" />}>
+        <Outlet />
+      </Suspense>
     </Layout>
   );
 }
@@ -76,7 +65,7 @@ function ProtectedLayout() {
 function NavigateToFirstAllowedPage() {
   const { currentUser, isSessionLoading } = useAuth();
   if (isSessionLoading) {
-    return <PageSkeleton className="p-6" />;
+    return <Navigate to="/login" replace />;
   }
   if (!currentUser) {
     return <Navigate to="/login" replace />;
@@ -100,12 +89,9 @@ export default function App() {
       <AppProviders>
         <BrowserRouter>
           <Routes>
-            {/*
-              Send the bare entry point through the protected shell. It owns the
-              session-loading state, so a returning user is never sent through
-              the login route while `/auth/session` is still resolving.
-            */}
-            <Route path="/" element={<Navigate to="/dashboard" replace />} />
+            {/* Start at sign-in while the saved session is restored. A valid
+                session redirects into the app after it has been confirmed. */}
+            <Route path="/" element={<Navigate to="/login" replace />} />
             <Route path="/login" element={<LoginPage />} />
             <Route element={<ProtectedLayout />}>
               {/*
