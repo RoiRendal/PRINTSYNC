@@ -210,8 +210,9 @@ export async function fixtureApi(page: Page, role: 'admin' | 'staff' | 'signed-o
           branchId: 'balayan', canViewAllBranches: role === 'admin',
           permissions: role === 'admin' ? [...staffPermissions, ...adminPermissions] : staffPermissions,
         } });
-      case '/branding':
       case '/branding/current':
+        return respond({ ...settings, businessName: `${settings.businessName} - Balayan` });
+      case '/branding':
       case '/settings':
         return respond(settings);
       case '/branches':

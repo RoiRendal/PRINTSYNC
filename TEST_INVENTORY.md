@@ -2,6 +2,10 @@
 
 ## Responsive browser suite
 
+- On November 9, 2026, all 81 Chromium checks passed after stacking the sidebar
+  logo, business name, and parenthesized branch suffix. Shell checks verified
+  the centered three-line identity at drawer and desktop widths from 320 through
+  1440px. Responses were synthetic; no database writes were made.
 - On November 9, 2026, all six shell checks passed at 320, 390, 768, 1023,
   1024, and 1440px, including header labels, sidebar brand placement, navigation
   toggle, drawer behavior, and toolbar removal. An initial 81-check run found
