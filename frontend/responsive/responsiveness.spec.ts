@@ -37,7 +37,13 @@ for (const width of [320, 390, 768, 1023, 1024, 1440]) {
       await expect(page.getByRole('navigation')).toHaveCount(0);
       await trigger.click();
       const drawer = page.getByRole('dialog', { name: 'Navigation' });
-      await expect(drawer.getByText('IC Printing Services', { exact: true })).toBeVisible();
+      const brand = drawer.locator('.app-sidebar-brand');
+      await expect(brand.getByText('IC Printing Services', { exact: true })).toBeVisible();
+      await expect(brand.getByText('(Balayan)', { exact: true })).toBeVisible();
+      expect(await brand.evaluate((element) => {
+        const style = getComputedStyle(element);
+        return [style.flexDirection, style.alignItems, style.textAlign];
+      })).toEqual(['column', 'center', 'center']);
       const close = drawer.getByRole('button', { name: 'Close navigation' });
       await expect(close).toBeFocused();
       await page.keyboard.press('Shift+Tab');
@@ -48,7 +54,13 @@ for (const width of [320, 390, 768, 1023, 1024, 1440]) {
       await expect(drawer).toBeHidden();
       await expect(trigger).toBeFocused();
     } else {
-      await expect(page.getByRole('complementary').getByText('IC Printing Services', { exact: true })).toBeVisible();
+      const brand = page.getByRole('complementary').locator('.app-sidebar-brand');
+      await expect(brand.getByText('IC Printing Services', { exact: true })).toBeVisible();
+      await expect(brand.getByText('(Balayan)', { exact: true })).toBeVisible();
+      expect(await brand.evaluate((element) => {
+        const style = getComputedStyle(element);
+        return [style.flexDirection, style.alignItems, style.textAlign];
+      })).toEqual(['column', 'center', 'center']);
       await expect(page.getByRole('navigation').getByRole('link', { name: 'Inventory' })).toBeVisible();
     }
 

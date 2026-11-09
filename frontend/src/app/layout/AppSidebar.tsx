@@ -25,6 +25,15 @@ function isBranchAwarePath(pathname: string): boolean {
   return BRANCH_AWARE_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
 }
 
+function splitBranchSuffix(displayName: string): { businessName: string; branchName: string } {
+  const separator = displayName.lastIndexOf(' - ');
+  if (separator < 1) return { businessName: displayName, branchName: '' };
+
+  const businessName = displayName.slice(0, separator).trim();
+  const branchName = displayName.slice(separator + 3).trim();
+  return branchName ? { businessName, branchName } : { businessName: displayName, branchName: '' };
+}
+
 export const Sidebar = ({
   isCollapsed,
   isMinimized,
@@ -48,6 +57,7 @@ export const Sidebar = ({
 }) => {
   const { currentUser } = useAuth();
   const { businessLogoUrl, businessDisplayName } = useBusinessBranding();
+  const { businessName, branchName } = splitBranchSuffix(businessDisplayName);
   const location = useLocation();
   const [logoFailed, setLogoFailed] = useState(false);
 
@@ -105,15 +115,17 @@ export const Sidebar = ({
           string, not interpolated — Tailwind scans source text, so a built
           `min-w-[176px]` would never be generated. */}
       <div className={cn('flex h-full flex-col', !isMinimized && 'min-w-[176px]')}>
-        {/* Brand identity belongs with the navigation in the sidebar. Keep the
-            row aligned with the app header beside it. */}
+        {/* Center the mark, business name, and signed-in branch as one identity. */}
         <div
-          className={cn('flex h-12 shrink-0 items-center gap-2 px-2.5', isMinimized ? 'justify-center' : 'justify-start')}
+          className={cn(
+            'app-sidebar-brand flex shrink-0 flex-col items-center justify-center px-2.5 text-center',
+            isMinimized ? 'h-12' : 'min-h-12 gap-0.5 py-3',
+          )}
           title={isMinimized ? businessDisplayName : undefined}
         >
           {showInitials ? (
             <div className="flex h-7 w-7 shrink-0 items-center justify-center text-sm font-bold text-surface-gray-10 dark:text-app-accent-soft">
-              {businessInitials(businessDisplayName)}
+              {businessInitials(businessName)}
             </div>
           ) : (
             <span className="flex h-7 w-7 shrink-0 items-center justify-center">
@@ -127,9 +139,14 @@ export const Sidebar = ({
               />
             </span>
           )}
-          <span className={cn('min-w-0 truncate text-xs font-semibold text-ink-gray-8', isMinimized && 'sr-only')} title={businessDisplayName}>
-            {businessDisplayName}
+          <span className={cn('max-w-full truncate text-xs font-semibold leading-tight text-ink-gray-8', isMinimized && 'sr-only')} title={businessName}>
+            {businessName}
           </span>
+          {branchName && (
+            <span className={cn('max-w-full truncate text-2xs leading-tight text-ink-gray-6', isMinimized && 'sr-only')}>
+              ({branchName})
+            </span>
+          )}
         </div>
 
         {/* Navigation. The top padding is the gap between the brand and the first
