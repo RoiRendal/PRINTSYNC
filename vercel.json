@@ -1,10 +1,11 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "framework": "express",
-  "installCommand": "npm ci && npm ci --prefix packages/shared-types && npm ci --prefix backend && npm ci --prefix frontend",
+  "framework": "other",
+  "installCommand": "npm ci --prefix packages/shared-types && npm ci --prefix backend && npm ci --prefix frontend",
+  "outputDirectory": "public",
   "buildCommand": "npm run build:vercel",
   "functions": {
-    "index.ts": {
+    "api/[...path].ts": {
       "maxDuration": 300
     }
   },
