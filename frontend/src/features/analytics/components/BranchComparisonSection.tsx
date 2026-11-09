@@ -106,7 +106,7 @@ export function BranchComparisonSection({ comparison, error, isLoading }: Branch
                 <TableHead className="text-right">Share</TableHead>
                 <TableHead className="text-right">Transactions</TableHead>
                 <TableHead className="text-right">Orders</TableHead>
-                <TableHead className="text-right">Avg ticket</TableHead>
+                <TableHead className="text-right">Avg sales</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
