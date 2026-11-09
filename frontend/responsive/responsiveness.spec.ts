@@ -839,6 +839,62 @@ test('admin routes retain page identity and fit at ' + group + ' widths', async 
 });
 }
 
+for (const width of [320, 390, 768, 1280]) {
+  test('retail sales calendar stays usable at ' + width + 'px', async ({ page }) => {
+    await page.setViewportSize({ width, height: 860 });
+    await fixtureApi(page, 'admin', 'with-rows');
+    await page.goto('/orders?view=retail&layout=month&cursor=2026-11-06');
+
+    await expect(page.getByRole('button', { name: 'Retail sales view' })).toBeVisible();
+    await expect(page.getByText('November 2026')).toBeVisible();
+    let sale = page.getByRole('button', { name: /Fixture Retail Customer/ }).first();
+    if (width < 768) {
+      const mobileGrid = page.getByRole('group', { name: 'Retail sales by month' }).first();
+      await expect.poll(() => mobileGrid.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(' ').length)).toBe(4);
+      await page.locator('button[data-date="2026-11-05"]').first().click();
+      const dayDialog = page.getByRole('dialog', { name: 'Thursday, 5 November 2026' });
+      await expect(dayDialog).toBeVisible();
+      sale = dayDialog.getByRole('button', { name: /Fixture Retail Customer/ }).first();
+    } else {
+      const dayCell = page.locator('div[data-date="2026-11-05"]');
+      await expect(dayCell.getByRole('button', { name: /Fixture Retail Customer/ })).toHaveCount(9);
+      const more = dayCell.getByRole('button', { name: 'Show all 11 sales on 2026-11-05' });
+      await expect(more).toHaveText('+2 more');
+      await more.click();
+      const dayDialog = page.getByRole('dialog', { name: 'Thursday, 5 November 2026' });
+      await expect(dayDialog.getByRole('button', { name: /Fixture Retail Customer/ })).toHaveCount(11);
+      sale = dayDialog.getByRole('button', { name: /Fixture Retail Customer/ }).first();
+    }
+    await expect(sale).toBeVisible();
+    await fitsWidth(page);
+    await sale.click();
+    await expect(page.getByRole('dialog', { name: 'Transaction Details' })).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    await page.getByRole('button', { name: 'Next month' }).click();
+    await expect(page.getByText('December 2026')).toBeVisible();
+    await page.getByRole('button', { name: 'Retail sales view' }).click();
+    await expect(page.getByRole('menuitemradio', { name: 'Week View' })).toBeVisible();
+    await page.getByRole('menuitemradio', { name: 'Week View' }).click();
+    await expect(page.getByRole('group', { name: 'Retail sales by week' })).toBeVisible();
+    await fitsWidth(page);
+  });
+}
+
+test('custom order month cells show nine chips before the overflow list', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await fixtureApi(page, 'admin', 'with-rows');
+  await page.goto('/orders?layout=month&cursor=2026-11-06');
+
+  const dayCell = page.locator('td[data-date="2026-11-08"]');
+  await expect(dayCell.getByRole('button', { name: /Calendar Customer/ })).toHaveCount(9);
+  const more = dayCell.getByRole('button', { name: 'Show all 11 orders on 2026-11-08' });
+  await expect(more).toHaveText('+2 more');
+  await more.click();
+  const dayDialog = page.getByRole('dialog', { name: 'Sunday, 8 November 2026' });
+  expect(await dayDialog.getByRole('button', { name: /Calendar Customer/ }).count()).toBeGreaterThanOrEqual(11);
+});
+
 test('page and card headings follow the shell heading hierarchy', async ({ page }) => {
   await fixtureApi(page, 'admin', 'with-rows');
   const routes = [

@@ -46,9 +46,9 @@ interface CalendarDayDialogProps {
  * day and of the undated tail, so a second dialog would be a second layout to
  * keep in step.
  *
- * A day cell holds three chips comfortably and a busy day holds six; the rest
- * are one click away rather than truncated, because a month that hides work
- * behind a scroll or a cut-off is a month that lies about the workload.
+ * The month grid can overflow its nine visible chips and the undated tail can
+ * contain many jobs; the rest are one click away rather than truncated, because
+ * a calendar that hides work behind a scroll or a cut-off lies about workload.
  */
 export function CalendarDayDialog({
   isOpen,

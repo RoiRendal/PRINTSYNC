@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Archive, Ban, Plus, RefreshCw, Trash2 } from '../../../../shared/components/ui/icons';
+import { Archive, Ban, Plus, RefreshCw, Trash2, ChevronLeft, ChevronRight } from '../../../../shared/components/ui/icons';
 import type { Transaction } from '../../types';
 import {
   Badge, Button, Card, CardContent, CardHeader, Checkbox, DeleteConfirmModal, Modal,
-  Pagination, SearchInput, StatusLabel, Table, TableBody, TableCell, TableContainer,
+  Pagination, SearchInput, StatusLabel, Table, TableBody, TableCell, TableContainer, ViewSelect,
   TableHead, TableHeader, TableRecordButton, TableRow, TableSelectCell, TableSelectHead, cellTitle,
 } from '../../../../shared/components/ui';
 import { EmptyState } from '../../../../shared/components/feedback/EmptyState';
@@ -19,6 +19,8 @@ import { usePOSTransactions } from '../../hooks/usePOSTransactions';
 import { printDocument, usePOSReceipts } from '../../hooks/usePOSReceipts';
 import { OrderListSwitch, type OrderListView } from './OrderListSwitch';
 import { ReceiptModal } from '../pos/ReceiptModal';
+import type { ViewShape } from '../../../../shared/components/ui';
+import { addDays, addMonths, formatDayTitle, formatMonthTitle, formatWeekTitle, isSameMonth, monthGridDays, toDateKey, today, weekDays, WEEKDAY_LABELS } from '../../../../shared/lib/calendar';
 
 const HISTORY_PAGE_SIZE = DEFAULT_PAGE_SIZE;
 
@@ -61,6 +63,10 @@ interface RetailSalesTableProps {
    * `InventoryTable` for the full note.
    */
   isRefreshing?: boolean;
+  layout: 'list' | 'month' | 'week';
+  onLayoutChange: (layout: ViewShape) => void;
+  cursor: Date;
+  onCursorChange: (date: Date) => void;
 }
 
 /**
@@ -132,7 +138,7 @@ interface RetailSalesTableProps {
  * here — the square stays dead unless a voided receipt is ticked, so this
  * screen cannot reach the live-sale path.
  */
-export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRefresh, isRefreshing = false }: RetailSalesTableProps) {
+export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRefresh, isRefreshing = false, layout, onLayoutChange, cursor, onCursorChange }: RetailSalesTableProps) {
   /*
    * The whole shelf, never the Inventory table's page.
    *
@@ -165,8 +171,24 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
     orders: [],
     inventory,
     page: historyPage,
-    pageSize: HISTORY_PAGE_SIZE,
+    pageSize: layout === 'list' ? HISTORY_PAGE_SIZE : Math.max(1, transactions.length),
   });
+
+  const calendarDays = layout === 'month' ? monthGridDays(cursor) : weekDays(cursor);
+  const calendarSales = useMemo(() => {
+    const query = history.historySearchTerm.trim().toLowerCase();
+    const byDate = new Map<string, Transaction[]>();
+    for (const row of history.rows) {
+      if (row.source !== 'trx') continue;
+      const sale = row.trx!;
+      if (query && !sale.id.toLowerCase().includes(query) && !sale.customer.toLowerCase().includes(query) && !sale.items.some((item) => item.name.toLowerCase().includes(query))) continue;
+      const bucket = byDate.get(sale.date) ?? [];
+      bucket.push(sale);
+      byDate.set(sale.date, bucket);
+    }
+    return byDate;
+  }, [history.rows, history.historySearchTerm]);
+  const [daySalesDialog, setDaySalesDialog] = useState<{ date: Date; sales: Transaction[] } | null>(null);
 
   const selection = useRowSelection(
     useMemo(
@@ -419,6 +441,7 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
           */}
           <OrderListSwitch value={listView} onChange={onListViewChange} />
           <div className={TOOLBAR_ROW_CLASS}>
+            <ViewSelect value={layout} onChange={onLayoutChange} ariaLabel="Retail sales view" shapes={['list', 'month', 'week']} className="shrink-0" />
             <SearchInput className={TOOLBAR_SEARCH_WIDTH_CLASS} aria-label="Filter transaction history" value={history.historySearchTerm} onChange={(e) => history.setHistorySearchTerm(e.target.value)} />
             {/*
               Re-reads the sales history. To the LEFT of the action squares —
@@ -459,7 +482,7 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
               onClick={openVoidConfirm}
               aria-label={selectedCompleted.length > 0 ? `Void ${selectedCompleted.length} selected sale${selectedCompleted.length === 1 ? '' : 's'}` : 'Void selected sales'}
               title={selectedCompleted.length === 0 ? 'Tick the completed sales you want to void first.' : `Void ${selectedCompleted.length} sale${selectedCompleted.length === 1 ? '' : 's'}`}
-              className="shrink-0"
+              className={layout === 'list' ? 'shrink-0' : 'hidden'}
             >
               <Ban className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
@@ -484,7 +507,7 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
               onClick={openDeleteConfirm}
               aria-label={selectedVoidedReceipts.length > 0 ? `Delete ${selectedVoidedReceipts.length} selected receipt${selectedVoidedReceipts.length === 1 ? '' : 's'}` : 'Delete selected receipts'}
               title={selectedVoidedReceipts.length === 0 ? 'Tick the voided sales you want to delete first.' : `Delete ${selectedVoidedReceipts.length} receipt${selectedVoidedReceipts.length === 1 ? '' : 's'}`}
-              className="shrink-0"
+              className={layout === 'list' ? 'shrink-0' : 'hidden'}
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
@@ -508,7 +531,7 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
               onClick={openArchiveConfirm}
               aria-label={selectedArchivable.length > 0 ? `Archive ${selectedArchivable.length} selected record${selectedArchivable.length === 1 ? '' : 's'}` : 'Archive selected records'}
               title={selectedArchivable.length === 0 ? 'Tick the records you want to archive first.' : `Archive ${selectedArchivable.length} record${selectedArchivable.length === 1 ? '' : 's'}`}
-              className="shrink-0"
+              className={layout === 'list' ? 'shrink-0' : 'hidden'}
             >
               <Archive className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
@@ -529,8 +552,24 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
           </div>
+          {layout !== 'list' && (() => {
+            const current = today();
+            const showingToday = layout === 'month'
+              ? cursor.getFullYear() === current.getFullYear() && cursor.getMonth() === current.getMonth()
+              : weekDays(cursor).some((day) => toDateKey(day) === toDateKey(current));
+            const period = layout === 'month' ? 'month' : 'week';
+            return <div className={`${TOOLBAR_ROW_CLASS} border-t pt-3`}>
+              <div className="flex min-w-0 items-center gap-1">
+                <Button type="button" variant="secondary" size="icon" aria-label={`Previous ${period}`} title={`Previous ${period}`} onClick={() => onCursorChange(layout === 'month' ? addMonths(cursor, -1) : addDays(cursor, -7))}><ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" /></Button>
+                <span aria-live="polite" className="min-w-36 px-2 text-center text-sm font-medium text-ink-gray-8">{layout === 'month' ? formatMonthTitle(cursor) : formatWeekTitle(cursor)}</span>
+                <Button type="button" variant="secondary" size="icon" aria-label={`Next ${period}`} title={`Next ${period}`} onClick={() => onCursorChange(layout === 'month' ? addMonths(cursor, 1) : addDays(cursor, 7))}><ChevronRight className="h-3.5 w-3.5" aria-hidden="true" /></Button>
+              </div>
+              <div className="grow" />
+              <Button type="button" variant="secondary" onClick={() => onCursorChange(current)} disabled={showingToday} title={showingToday ? 'This period is already on screen.' : 'Go to today'}>Today</Button>
+            </div>;
+          })()}
         </CardHeader>
-        <CardContent>
+        {layout === 'list' ? <CardContent>
           {/* A refresh dims the rows rather than deleting the card. */}
           <div aria-busy={isRefreshing} className={isRefreshing ? 'opacity-60' : undefined}>
             <TableContainer className="rounded-none border-0 bg-transparent">
@@ -679,7 +718,48 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
               </Table>
             </TableContainer>
           </div>
-        </CardContent>
+        </CardContent> : <CardContent>
+          <div className="grid grid-cols-4 gap-1.5 md:hidden" role="group" aria-label={`Retail sales by ${layout === 'month' ? 'month' : 'week'}`}>
+            {calendarDays.map((day) => {
+              const key = toDateKey(day);
+              const sales = calendarSales.get(key) ?? [];
+              const dateText = `${WEEKDAY_LABELS[day.getDay()]} ${day.getDate()}`;
+              return <button key={key} type="button" data-date={key} onClick={() => setDaySalesDialog({ date: day, sales })} aria-current={key === toDateKey(today()) ? 'date' : undefined} aria-label={`${formatDayTitle(day)}, ${sales.length} ${sales.length === 1 ? 'sale' : 'sales'}`} className={`flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg border p-1 text-xs tabular-nums text-ink-gray-8 hover:bg-app-state-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink-gray-7 ${layout === 'month' && !isSameMonth(day, cursor) ? 'text-ink-gray-5' : ''} ${key === toDateKey(today()) ? 'border-ink-gray-7' : 'border-app-line'}`}>
+                <span className="truncate">{dateText}</span>
+                <span className="text-ink-gray-6">{sales.length} {sales.length === 1 ? 'sale' : 'sales'}</span>
+              </button>;
+            })}
+          </div>
+          <div className="hidden md:block">
+          <div className="mb-2 grid grid-cols-7" aria-hidden="true">{WEEKDAY_LABELS.map((label) => <div key={label} className="px-2 pb-1 text-2xs font-medium uppercase tracking-wide text-ink-gray-6">{label}</div>)}</div>
+          <div className="grid grid-cols-7 border-l border-t border-app-line" role="group" aria-label={`Retail sales by ${layout === 'month' ? 'month' : 'week'}`}>
+            {calendarDays.map((day) => {
+              const key = toDateKey(day);
+              const sales = calendarSales.get(key) ?? [];
+              const currentMonth = layout !== 'month' || isSameMonth(day, cursor);
+              const isToday = key === toDateKey(today());
+              return <div key={key} data-date={key} className={`min-h-24 min-w-0 rounded-md border border-app-line p-2 md:min-h-24 md:rounded-none md:border-0 md:border-b md:border-r md:p-1 ${layout === 'week' ? 'md:min-h-72' : ''} ${!currentMonth ? 'text-ink-gray-5 md:bg-surface-gray-1' : ''}`}>
+                <div className="mb-1 flex items-center justify-between gap-1 text-xs text-ink-gray-6">
+                  <span className={`flex h-6 min-w-6 items-center justify-center rounded-full px-1 tabular-nums ${isToday ? 'font-medium text-ink-gray-9 outline outline-1 outline-ink-gray-7' : ''}`}>{day.getDate()}</span>
+                  <span className="ml-auto text-2xs">{sales.length || ''}</span>
+                </div>
+                <div className={`space-y-1 ${layout === 'week' ? 'md:max-h-64 md:overflow-y-auto' : ''}`}>
+                  {sales.slice(0, layout === 'month' ? 9 : undefined).map((sale) => <button key={sale.id} type="button" onClick={() => history.selectTransaction(sale)} aria-label={`${saleRef(sale)}, ${sale.customer.trim() || 'Walk-in'}, ${sale.total.toFixed(2)}`} className="block min-h-8 w-full truncate rounded px-1.5 py-1 text-left text-2xs text-ink-gray-8 hover:bg-app-state-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink-gray-7 md:min-h-0 md:bg-app-surface-raised">{saleRef(sale)} · ₱{sale.total.toFixed(2)}</button>)}
+                  {layout === 'month' && sales.length > 9 && <button type="button" onClick={() => setDaySalesDialog({ date: day, sales })} aria-label={`Show all ${sales.length} sales on ${key}`} className="min-h-8 rounded px-1.5 text-left text-2xs text-ink-gray-6 hover:bg-app-state-hover hover:text-ink-gray-8 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink-gray-7 md:min-h-0">+{sales.length - 9} more</button>}
+                </div>
+              </div>;
+            })}
+          </div>
+          </div>
+          <Modal isOpen={daySalesDialog !== null} onClose={() => setDaySalesDialog(null)} title={daySalesDialog ? formatDayTitle(daySalesDialog.date) : 'Sales for the day'} maxWidth="max-w-sm">
+            <div className="max-h-[60vh] space-y-2 overflow-y-auto pr-1 scrollbar-hide">
+              {daySalesDialog?.sales.length ? daySalesDialog.sales.map((sale) => <button key={sale.id} type="button" onClick={() => { setDaySalesDialog(null); history.selectTransaction(sale); }} className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg border border-app-line px-3 py-2 text-left hover:bg-app-state-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink-gray-7">
+                <span className="min-w-0"><span className="block truncate text-sm font-medium text-ink-gray-8">{saleRef(sale)}</span><span className="block truncate text-xs text-ink-gray-6">{sale.customer.trim() || 'Walk-in'}</span></span>
+                <span className="shrink-0 text-sm tabular-nums text-ink-gray-8">₱{sale.total.toFixed(2)}</span>
+              </button>) : <EmptyState title={history.historySearchTerm ? 'No sales match filters' : 'No retail sales'} />}
+            </div>
+          </Modal>
+        </CardContent>}
         {/*
           Only when there is more than one page — the band frames the pager, so an
           empty pager would leave a stray strip under the last row.

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import type { AuditLogRecord, Customer, Design, InsightHistoryRecord, InventoryItem, Order, UserSummary } from '@printsync/shared-types';
+import type { AuditLogRecord, Customer, Design, InsightHistoryRecord, InventoryItem, Order, Transaction, UserSummary } from '@printsync/shared-types';
 import { appOrigin, welcomeOrigin } from '../playwright.responsive.config';
 
 export const item: InventoryItem = {
@@ -46,6 +46,20 @@ export const order: Order = {
   isCustom: true,
   notes: '',
   updatedAt: '2026-11-05T04:00:00Z',
+};
+
+export const transaction: Transaction = {
+  id: 'TRX-20261105-0001',
+  status: 'completed',
+  items: [{ name: 'Heavyweight paper', quantity: 2, unitPrice: 250 }],
+  subtotal: 500,
+  discount: 0,
+  tax: 0,
+  total: 500,
+  paymentMethod: 'Cash',
+  paymentAmount: 500,
+  customer: 'Fixture Retail Customer',
+  date: '2026-11-05',
 };
 
 export const customer: Customer = {
@@ -216,6 +230,10 @@ export async function fixtureApi(page: Page, role: 'admin' | 'staff' | 'signed-o
         return respond(paginated(scenario === 'with-rows' ? [directoryUser] : []));
       case '/orders':
         return respond(paginated([currentOrder]));
+      case '/payments/transactions':
+        return respond(paginated(scenario === 'with-rows'
+          ? Array.from({ length: 11 }, (_, index) => ({ ...transaction, id: `TRX-20261105-${String(index + 1).padStart(4, '0')}`, customer: index === 0 ? transaction.customer : `Fixture Retail Customer ${index + 1}` }))
+          : []));
       case '/orders/summary':
         return respond({
           total: 1, asOf: '2026-11-06T04:00:00', dueToday: 0, overdue: 0,
@@ -233,7 +251,12 @@ export async function fixtureApi(page: Page, role: 'admin' | 'staff' | 'signed-o
       case '/order-payments/' + order.id:
         return respond([]);
       case '/orders/calendar':
-        return respond({ events: [currentOrder], undated: { count: 0, events: [] }, anchor: 'due' });
+        return respond({
+          events: scenario === 'with-rows'
+            ? Array.from({ length: 11 }, (_, index) => ({ ...currentOrder, id: `fixture-calendar-${index + 1}`, customer: `Calendar Customer ${index + 1}` }))
+            : [currentOrder],
+          undated: { count: 0, events: [] }, anchor: 'due',
+        });
       case '/audit-logs':
         return respond({ items: scenario === 'with-rows' ? [auditRecord] : [], total: scenario === 'with-rows' ? 1 : 0, page: 1, pageSize: 20 });
       case '/analytics/summary':
