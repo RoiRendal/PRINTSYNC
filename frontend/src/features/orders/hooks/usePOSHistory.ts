@@ -210,7 +210,9 @@ export function usePOSHistory({
       if (row.source === 'trx') {
         const t = row.trx!;
         return (
-          t.id.toLowerCase().includes(q) || t.items.some((i) => i.name.toLowerCase().includes(q))
+          t.id.toLowerCase().includes(q) ||
+          t.customer.toLowerCase().includes(q) ||
+          t.items.some((i) => i.name.toLowerCase().includes(q))
         );
       }
       const o = row.order!;

@@ -17,7 +17,7 @@ Run the suite from the repository root with `npm --prefix frontend run test:resp
 For a local WebKit run, install `webkit` the same way and append `-- --browser=webkit`.
 CI runs the Chromium suite in the frontend job.
 
-The 76 checks use two loopback servers for the production build and the static
+The 81 checks use two loopback servers for the production build and the static
 welcome page. The browser supplies synthetic admin, staff, and signed-out
 sessions, intercepts API requests, and blocks traffic outside the test origins.
 No backend credentials or database are required.
@@ -52,6 +52,8 @@ No backend credentials or database are required.
 | 2 | Add Stock focuses its required Material Name field, labels and sizes the image chooser, fits the preview to phone widths, keeps submit reachable, dismisses by Escape, and restores focus to the trigger at 320px and 390px. |
 | 2 | Generated insight detail dialog stays within 640px on phone and desktop, and has no page overflow. |
 | 3 | The same twenty admin routes and view variants preserve title, overflow, and runtime-error expectations at 320/390px, 768/1024px, and 1280/1440px, split into phone/tablet/desktop runs; Order Detail checks its section heading hierarchy. |
+| 4 | Retail Sales Month and Week calendars keep period controls usable, open receipt details, apply the shared search, and avoid horizontal overflow at 320, 390, 768, and 1280px. API responses are synthetic. |
+| 1 | Custom Orders month cells show nine event chips before +N more; the overflow dialog retains the full day list. API responses are synthetic. |
 | 1 | Staff routes retain page identity and avoid horizontal overflow at 320, 390, 768, and 1280px; admin-only deep links return to the permitted Orders page and stay out of the staff navigation. |
 | 1 | Customer create save remains open during the pending request, rejects Escape dismissal, announces saving and refusal states, and preserves entered values. |
 | 1 | Customer edit refusal announces the server error and preserves edited values for correction. |
@@ -78,6 +80,21 @@ No backend credentials or database are required.
 | 1 | Design image view exposes each edit action as a keyboard button with a visible focus ring, opens the edit dialog on Enter, and restores focus after Escape at phone width. |
 | 1 | Shared DateField provides 44px phone controls, stays inside 320px and 390px viewports, moves focus into month/year grids, and returns focus to its input on Escape. |
 | 1 | User create save blocks Escape and header dismissal while pending, retains entered staff fields and announces a synthetic server refusal, then dismisses normally with trigger focus restoration. |
+
+- On November 9, 2026, all 80 Chromium responsive checks and `npm run
+  check:full` passed after polishing Retail Sales calendar layouts and adding
+  Month/Week coverage at phone, tablet, and desktop widths. Receipt and API data
+  were synthetic; no backend or database writes occurred. Impeccable returned
+  no findings for the changed UI targets.
+
+- On November 9, 2026, the 5 focused Retail Sales and Custom Orders month-view
+  checks passed with 11 synthetic records per day, verifying nine visible cards,
+  `+2 more`, and access to the full day list. `npm run check:full` passed, and
+  Impeccable returned no findings. The suite now contains 81 checks.
+- On November 9, 2026, the full 81-check Chromium responsive suite and
+  `npm run check:full` passed after the nine-card month-view change. The first
+  concurrent run had one unrelated 30-second Inventory button timeout; the
+  sequential full rerun passed all checks. Impeccable reported no findings.
 
 - On November 7, 2026, all 73 responsive Chromium checks and `npm run
   check:full` passed after verifying pending User save dismissal protection and

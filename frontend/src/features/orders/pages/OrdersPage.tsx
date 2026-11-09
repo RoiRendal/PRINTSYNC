@@ -398,6 +398,10 @@ export default function Orders() {
           onNewOrder={() => navigate('/pos')}
           onRefresh={refresh}
           isRefreshing={isLoading}
+          layout={layout === 'month' || layout === 'week' ? layout : 'list'}
+          onLayoutChange={setLayout}
+          cursor={cursor}
+          onCursorChange={handleCursorChange}
         />
       ) : (
         <>

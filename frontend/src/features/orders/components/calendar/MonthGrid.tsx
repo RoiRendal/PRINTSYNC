@@ -27,11 +27,11 @@ interface MonthGridProps {
 /**
  * How many chips a cell shows before the rest move behind "+N more".
  *
- * A cell is 104px: a 20px day number plus padding leaves room for three 18px
- * chips and the overflow link. Any more and the cell either grows (moving every
- * row below it) or scrolls (hiding work in a place nobody thinks to look).
+ * Show up to nine jobs in each month cell, matching the Retail Sales month view.
+ * Busy weeks can grow to fit; hiding jobs behind a scroll area would make the
+ * month harder to scan and the overflow link less discoverable.
  */
-const MONTH_CELL_VISIBLE_EVENTS = 3;
+const MONTH_CELL_VISIBLE_EVENTS = 9;
 
 /**
  * Six weeks of days, Sunday first, with a chip per job.
@@ -181,7 +181,7 @@ export function MonthGrid({ cursor, events, todayKey, onOpen, onShowDay, drag }:
                     </span>
                   </div>
                   {/*
-                    Three chips, then the overflow link. The rest of the day is
+                    Nine chips, then the overflow link. The rest of the day is
                     one click away rather than truncated: a month that hides work
                     is a month that lies about the workload, which is the one
                     thing this grid must not do.
