@@ -2,8 +2,10 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { logger } from '../shared/logger.js';
 import {
   objectPathFromPublicUrl,
-  uploadStorageImage,
+  completeStorageImageUpload,
+  prepareStorageImageUpload,
   type ImageUploadInput,
+  type ImageUploadIntent,
   type UploadedImage,
 } from './imageAssetService.js';
 
@@ -23,19 +25,35 @@ export const MAX_PROFILE_PHOTO_BYTES = 2 * 1024 * 1024;
 export type UploadProfilePhotoInput = ImageUploadInput;
 export type UploadedProfilePhoto = UploadedImage;
 
-export async function uploadProfilePhoto(
-  supabase: SupabaseClient,
-  input: UploadProfilePhotoInput,
-  actorId: string,
-): Promise<UploadedProfilePhoto> {
-  return uploadStorageImage(supabase, input, actorId, {
+function profilePhotoTarget(subjectId: string) {
+  return {
     bucket: PROFILE_ASSET_BUCKET,
     maxBytes: MAX_PROFILE_PHOTO_BYTES,
     invalidCode: 'INVALID_PROFILE_PHOTO',
     uploadFailedCode: 'PROFILE_PHOTO_UPLOAD_FAILED',
     requirement: 'Use a PNG, JPG, WebP, or SVG image up to 2 MB.',
     label: 'profile photo',
-  });
+    purpose: 'profile-photo' as const,
+    subjectId,
+  };
+}
+
+export async function prepareProfilePhotoUpload(
+  supabase: SupabaseClient,
+  input: UploadProfilePhotoInput,
+  actorId: string,
+  subjectId: string,
+): Promise<ImageUploadIntent> {
+  return prepareStorageImageUpload(supabase, input, actorId, profilePhotoTarget(subjectId));
+}
+
+export async function completeProfilePhotoUpload(
+  supabase: SupabaseClient,
+  ticket: string,
+  actorId: string,
+  subjectId: string,
+) {
+  return completeStorageImageUpload(supabase, ticket, actorId, profilePhotoTarget(subjectId));
 }
 
 // ─── Orphaned object cleanup ────────────────────────────────────────

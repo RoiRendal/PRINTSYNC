@@ -6,7 +6,7 @@
 --
 -- `npm run check:schema-snapshot` fails when this file is stale.
 --
--- Source: 83 migrations in supabase/migrations/.
+-- Source: 84 migrations in supabase/migrations/.
 -- Rules: the LAST definition of each signature wins, and a `drop function`
 -- removes one. Signatures are keyed by name and argument types, so an
 -- accidental overload shows up as a separate entry rather than replacing
@@ -87,6 +87,55 @@ begin
   values (p_item_id, p_quantity, btrim(p_reason), p_actor_id);
 
   return updated_item;
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- consume_api_rate_limit(text,text,integer,integer)
+-- Last defined in: 20261109005047_vercel_function_support.sql
+-- ---------------------------------------------------------------------------
+create or replace function public.consume_api_rate_limit(
+  p_scope text,
+  p_client_key text,
+  p_limit integer,
+  p_window_ms integer
+)
+returns table (total_hits integer, reset_at timestamptz)
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $$
+declare
+  v_now timestamptz := clock_timestamp();
+begin
+  if p_scope not in ('api', 'auth_login', 'auth_refresh')
+    or p_client_key is null or length(p_client_key) = 0 or length(p_client_key) > 256
+    or p_limit < 1 or p_limit > 10000
+    or p_window_ms < 1000 or p_window_ms > 86400000 then
+    raise exception 'Invalid API rate limit parameters';
+  end if;
+
+  return query
+    insert into public.api_rate_limit_counters as current (scope, client_key, total_hits, reset_at, updated_at)
+    values (p_scope, p_client_key, 1, v_now + (p_window_ms * interval '1 millisecond'), v_now)
+    on conflict (scope, client_key) do update
+      set total_hits = case
+            when current.reset_at <= v_now then 1
+            else least(current.total_hits + 1, p_limit + 1)
+          end,
+          reset_at = case
+            when current.reset_at <= v_now then v_now + (p_window_ms * interval '1 millisecond')
+            else current.reset_at
+          end,
+          updated_at = v_now
+    returning current.total_hits, current.reset_at;
+
+  -- Avoid an extra cleanup service. Occasional requests prune expired keys; the
+  -- index keeps cleanup bounded to rows that have already aged out.
+  if random() < 0.001 then
+    delete from public.api_rate_limit_counters
+    where reset_at < v_now - interval '1 day';
+  end if;
 end;
 $$;
 
@@ -1106,6 +1155,39 @@ begin
 end; $$;
 
 -- ---------------------------------------------------------------------------
+-- publish_api_data_change(uuid,text[])
+-- Last defined in: 20261109005047_vercel_function_support.sql
+-- ---------------------------------------------------------------------------
+create or replace function public.publish_api_data_change(p_branch_id uuid, p_domains text[])
+returns void
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $$
+declare
+  v_domains text[];
+  v_now timestamptz := clock_timestamp();
+begin
+  select array_agg(distinct domain order by domain)
+  into v_domains
+  from unnest(p_domains) as input(domain)
+  where domain = any(array['orders', 'inventory', 'customers', 'designs', 'users', 'payments', 'settings']::text[]);
+
+  if v_domains is null or cardinality(v_domains) = 0 or cardinality(v_domains) <> cardinality(p_domains) then
+    raise exception 'Invalid data-change event domains';
+  end if;
+
+  insert into public.api_data_change_events (branch_id, domains, created_at)
+  values (p_branch_id, v_domains, v_now);
+
+  if random() < 0.01 then
+    delete from public.api_data_change_events
+    where created_at < v_now - interval '1 hour';
+  end if;
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
 -- replace_order_with_items(uuid,text,text,numeric,text,boolean,jsonb,uuid,uuid,date,timestamptz,text,inet,text,uuid,numeric,numeric)
 -- Last defined in: 20261023000100_order_vat_and_cart_discount.sql
 -- ---------------------------------------------------------------------------
@@ -1283,6 +1365,20 @@ begin
 
   return updated_order;
 end;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- reset_api_rate_limit(text,text)
+-- Last defined in: 20261109005047_vercel_function_support.sql
+-- ---------------------------------------------------------------------------
+create or replace function public.reset_api_rate_limit(p_scope text, p_client_key text)
+returns void
+language sql
+security definer
+set search_path = pg_catalog, public
+as $$
+  delete from public.api_rate_limit_counters
+  where scope = p_scope and client_key = p_client_key;
 $$;
 
 -- ---------------------------------------------------------------------------

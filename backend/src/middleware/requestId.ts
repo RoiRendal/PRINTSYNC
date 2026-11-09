@@ -59,8 +59,8 @@ function resolveRequestId(request: Request): string {
  * the address, it would roll back the sale. Validating here means that can never
  * happen, and it costs nothing: `isIP` is a string check.
  *
- * It is not a hypothetical. `trust proxy` is set to `1` because Render is the only
- * thing that ever fronts this process (see `app.ts`). If the service were ever
+ * It is not a hypothetical. `trust proxy` is set to `1` because Vercel's edge is
+ * the only thing that ever fronts this process (see `app.ts`). If the service were ever
  * exposed directly, `request.ip` would be whatever the client put in
  * `X-Forwarded-For` — and a forged header must not be able to stop a cashier from
  * completing a sale. A missing address in an audit row is a small loss; a failed

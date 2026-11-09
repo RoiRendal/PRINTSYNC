@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { uploadStorageImage, type ImageUploadInput, type UploadedImage } from './imageAssetService.js';
+import { completeStorageImageUpload, prepareStorageImageUpload, type ImageUploadInput, type ImageUploadIntent, type UploadedImage } from './imageAssetService.js';
 
 /**
  * Stock item photo uploads. The bucket, ceiling and error codes are the only
@@ -24,17 +24,24 @@ export const INVENTORY_ASSET_BUCKET = 'inventory-assets';
 export type UploadInventoryImageInput = ImageUploadInput;
 export type UploadedInventoryImage = UploadedImage;
 
-export async function uploadInventoryImage(
+const TARGET = {
+  bucket: INVENTORY_ASSET_BUCKET,
+  maxBytes: MAX_INVENTORY_IMAGE_BYTES,
+  invalidCode: 'INVALID_INVENTORY_ASSET',
+  uploadFailedCode: 'INVENTORY_ASSET_UPLOAD_FAILED',
+  requirement: 'Use a PNG, JPG, WebP, or SVG image up to 2 MB.',
+  label: 'stock photo',
+  purpose: 'inventory' as const,
+};
+
+export async function prepareInventoryImageUpload(
   supabase: SupabaseClient,
   input: UploadInventoryImageInput,
   actorId: string,
-): Promise<UploadedInventoryImage> {
-  return uploadStorageImage(supabase, input, actorId, {
-    bucket: INVENTORY_ASSET_BUCKET,
-    maxBytes: MAX_INVENTORY_IMAGE_BYTES,
-    invalidCode: 'INVALID_INVENTORY_ASSET',
-    uploadFailedCode: 'INVENTORY_ASSET_UPLOAD_FAILED',
-    requirement: 'Use a PNG, JPG, WebP, or SVG image up to 2 MB.',
-    label: 'stock photo',
-  });
+): Promise<ImageUploadIntent> {
+  return prepareStorageImageUpload(supabase, input, actorId, TARGET);
+}
+
+export async function completeInventoryImageUpload(supabase: SupabaseClient, ticket: string, actorId: string) {
+  return completeStorageImageUpload(supabase, ticket, actorId, TARGET);
 }

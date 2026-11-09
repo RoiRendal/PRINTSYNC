@@ -4,7 +4,6 @@ import { Image as ImageIcon, Plus, RefreshCw, Trash2 } from '../../../shared/com
 import { designsApi } from '../api/designsApi';
 import { useDesigns } from '../../../app/stores/useDesignStore';
 import type { Design } from '../types';
-import { readFileAsDataUrl } from '../../../shared/lib/readFileAsDataUrl';
 import { TOOLBAR_ROW_CLASS, TOOLBAR_SEARCH_WIDTH_CLASS } from '../../../shared/lib/toolbar';
 import { ApiError } from '../../../shared/api/errors';
 import { EmptyState } from '../../../shared/components/feedback/EmptyState';
@@ -271,13 +270,7 @@ export function DesignRepository({
 
     setIsUploading(true);
     try {
-      const dataUrl = await readFileAsDataUrl(addAsset);
-      const uploaded = await designsApi.uploadAsset({
-        dataUrl,
-        fileName: addAsset.name,
-        contentType: addAsset.type,
-        sizeBytes: addAsset.size,
-      });
+      const uploaded = await designsApi.uploadAsset(addAsset);
       await addDesign({
         name: newDesign.name,
         category: newDesign.category,
@@ -338,13 +331,7 @@ export function DesignRepository({
        */
       let image: { imageUrl: string; assetType: string; assetSizeBytes: number } | null = null;
       if (editAsset) {
-        const dataUrl = await readFileAsDataUrl(editAsset);
-        image = await designsApi.uploadAsset({
-          dataUrl,
-          fileName: editAsset.name,
-          contentType: editAsset.type,
-          sizeBytes: editAsset.size,
-        });
+        image = await designsApi.uploadAsset(editAsset);
       }
       await updateDesign(editDesignData.id, {
         name: editDesignData.name,

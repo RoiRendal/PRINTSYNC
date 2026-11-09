@@ -1,5 +1,6 @@
 import type { Request } from 'express';
 import rateLimit from 'express-rate-limit';
+import { SupabaseRateLimitStore } from './supabaseRateLimitStore.js';
 
 /** One minute. Long enough to smooth a burst, short enough to recover quickly. */
 export const API_RATE_LIMIT_WINDOW_MS = 60_000;
@@ -29,9 +30,9 @@ export const API_RATE_LIMIT_WINDOW_MS = 60_000;
  * pointed at the API. Those do thousands of requests a minute, and 25 a second
  * stops one within seconds while leaving the shop untouched.
  *
- * If it ever does bite, the fix is this number. Raising it is cheap; the reason it
- * can be raised safely is that Render's edge, not this process, is what absorbs a
- * deliberate flood.
+ * The counters live in Postgres so every Vercel function instance shares the
+ * same ceiling. Vercel Firewall can add edge-level flood protection separately;
+ * this application limit protects auth and keeps accidental client loops bounded.
  */
 export const API_RATE_LIMIT_MAX = 1_500;
 
@@ -44,8 +45,7 @@ export const API_RATE_LIMIT_MAX = 1_500;
  *     — punishing exactly the client that is behaving correctly.
  *   - **`/api/v1/health`** and **`/api/v1/ready`** are polled by the platform, not
  *     by a person. A health check answered with `429` is a health check reporting
- *     the service as unhealthy, and Render is entitled to act on that by
- *     recycling the instance. The cost of refusing one is a restart loop; the cost
+ *     the service as unhealthy. The cost of refusing one is a restart loop; the cost
  *     of never counting one is nothing.
  */
 const SKIPPED_PREFIXES = ['/api/v1/events', '/api/v1/health', '/api/v1/ready'];
@@ -91,6 +91,7 @@ export function shouldSkipRateLimit(request: Pick<Request, 'originalUrl'>): bool
 export const apiRateLimit = rateLimit({
   windowMs: API_RATE_LIMIT_WINDOW_MS,
   max: API_RATE_LIMIT_MAX,
+  store: new SupabaseRateLimitStore('api', API_RATE_LIMIT_MAX, API_RATE_LIMIT_WINDOW_MS),
   standardHeaders: true,
   legacyHeaders: false,
   skip: shouldSkipRateLimit,

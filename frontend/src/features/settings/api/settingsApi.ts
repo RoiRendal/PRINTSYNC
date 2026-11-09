@@ -3,12 +3,7 @@ import type { BranchBranding, BusinessSettings, PublicBranding } from '@printsyn
 
 export type { BranchBranding, BusinessSettings, PublicBranding };
 
-export interface LogoUploadPayload {
-  dataUrl: string;
-  fileName: string;
-  contentType: string;
-  sizeBytes: number;
-}
+import { uploadImageThroughApi } from '../../../shared/lib/uploadImage';
 
 export function createSettingsApi(client: ApiClient = apiClient) {
   return {
@@ -46,7 +41,9 @@ export function createSettingsApi(client: ApiClient = apiClient) {
      * file and no "reset" endpoint: the database holds the one logo the shop
      * has, so replacing it means uploading another.
      */
-    uploadLogo: (payload: LogoUploadPayload) => client.post<BusinessSettings, LogoUploadPayload>('/settings/logo', payload),
+    uploadLogo: (file: File) => uploadImageThroughApi<BusinessSettings>(
+      '/settings/logo', file, { fileName: file.name, contentType: file.type, sizeBytes: file.size }, client,
+    ),
   };
 }
 

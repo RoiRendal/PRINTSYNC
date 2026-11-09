@@ -2,7 +2,7 @@ import { Router } from 'express';
 import type { Response } from 'express';
 import type { DataChangeEvent, DataDomain, RealtimeEventName } from '@printsync/shared-types';
 import { authenticate } from '../middleware/authenticate.js';
-import { countDataChangeSubscribers, subscribeToDataChange } from '../services/domainEventBus.js';
+import { subscribeToDataChange } from '../services/domainEventBus.js';
 import { visibleDomainsFor } from '../services/dataChangePermissions.js';
 import { logger } from '../shared/logger.js';
 
@@ -78,7 +78,7 @@ function writeFrame(response: Response, event: RealtimeEventName, payload: unkno
  * owner's open tab receives both shops' activity continuously, which is the
  * leak this route was fixed to close.
  */
-eventsRouter.get('/', authenticate, (request, response) => {
+eventsRouter.get('/', authenticate, async (request, response) => {
   const allowedDomains = visibleDomainsFor(request.auth?.permissions ?? []);
   const allowed = new Set<DataDomain>(allowedDomains);
 
@@ -147,13 +147,9 @@ eventsRouter.get('/', authenticate, (request, response) => {
     writeFrame(response, event, payload);
   };
 
-  // Tells the client which domains it will actually receive, so the UI can
-  // distinguish "connected but nothing to watch" from "connected". The branch is
-  // included for the same reason: a stream scoped to the wrong branch is a bug
-  // that is otherwise invisible from the browser.
-  send('connected', { domains: allowedDomains, branchId: subBranchId, at: new Date().toISOString() });
+  let unsubscribe: (() => void) | null = null;
 
-  const unsubscribe = subscribeToDataChange((event: DataChangeEvent) => {
+  const stopRealtime = (event: DataChangeEvent) => {
     /*
      * Two filters, and both matter.
      *
@@ -171,7 +167,7 @@ eventsRouter.get('/', authenticate, (request, response) => {
     const visible = event.domains.filter((domain) => allowed.has(domain));
     if (visible.length === 0) return;
     send('data-change', { domains: visible, branchId: event.branchId, at: event.at });
-  });
+  };
 
   const heartbeat = setInterval(() => {
     if (closed || response.writableEnded) return;
@@ -191,14 +187,15 @@ eventsRouter.get('/', authenticate, (request, response) => {
     if (closed) return;
     closed = true;
     clearInterval(heartbeat);
-    unsubscribe();
+    unsubscribe?.();
     logger.debug(
-      { userId: request.auth?.user.id, reason, remaining: countDataChangeSubscribers() },
+      { userId: request.auth?.user.id, reason },
       'SSE client disconnected',
     );
   };
 
   request.on('close', () => teardown('client closed'));
+  response.on('close', () => teardown('response closed'));
   response.on('error', (error) => {
     logger.warn('SSE response stream errored', {
       userId: request.auth?.user.id,
@@ -211,6 +208,24 @@ eventsRouter.get('/', authenticate, (request, response) => {
     userId: request.auth?.user.id,
     branchId: subBranchId,
     domains: allowedDomains,
-    subscribers: countDataChangeSubscribers(),
   });
+
+  try {
+    unsubscribe = await subscribeToDataChange(stopRealtime);
+    if (closed) {
+      unsubscribe();
+      return;
+    }
+
+    // Send this only after the shared subscription has joined, so the browser's
+    // "connected" state means events from other Vercel instances will arrive.
+    send('connected', { domains: allowedDomains, branchId: subBranchId, at: new Date().toISOString() });
+  } catch (error) {
+    logger.warn('Could not attach the SSE stream to Supabase Realtime', {
+      userId: request.auth?.user.id,
+      message: error instanceof Error ? error.message : String(error),
+    });
+    response.end();
+    teardown('realtime subscription failed');
+  }
 });

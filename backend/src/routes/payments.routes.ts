@@ -105,7 +105,7 @@ paymentsRouter.post('/transactions', authenticate, requirePermission('payments.c
   // Customer resolution, the sale, stock and audit share one transaction.
   const transaction = await createTransaction(supabase, parsed.data, request.auth.user.id, branchId);
   // A retail sale writes a payment *and* decrements stock in one RPC.
-  publishDataChange(branchId, 'payments', 'inventory', 'customers');
+  await publishDataChange(branchId, 'payments', 'inventory', 'customers');
   response.status(201).json({ data: transaction });
 });
 
@@ -116,7 +116,7 @@ paymentsRouter.post('/transactions/:id/void', authenticate, requirePermission('p
   // as the reversal of the sale, its stock and its payment.
   const transaction = await voidTransaction(getSupabase(), transactionId, request.auth.user.id, getCallerBranch(request));
   // Voiding restores the deducted stock and voids the payment.
-  publishDataChange(getCallerBranch(request), 'payments', 'inventory');
+  await publishDataChange(getCallerBranch(request), 'payments', 'inventory');
   sendSuccess(response, transaction);
 });
 
@@ -155,7 +155,7 @@ paymentsRouter.delete('/transactions/:id', authenticate, requirePermission('paym
     entityType: 'sales_transaction',
     entityId: transactionId,
   });
-  publishDataChange(branchId, 'payments', 'inventory');
+  await publishDataChange(branchId, 'payments', 'inventory');
   response.status(204).send();
 });
 
@@ -183,7 +183,7 @@ paymentsRouter.post('/transactions/:id/archive', authenticate, requirePermission
     entityType: 'sales_transaction',
     entityId: transactionId,
   });
-  publishDataChange(branchId, 'payments');
+  await publishDataChange(branchId, 'payments');
   response.status(204).send();
 });
 
@@ -208,6 +208,6 @@ paymentsRouter.post('/transactions/:id/restore', authenticate, requirePermission
     entityType: 'sales_transaction',
     entityId: transactionId,
   });
-  publishDataChange(branchId, 'payments');
+  await publishDataChange(branchId, 'payments');
   response.status(204).send();
 });

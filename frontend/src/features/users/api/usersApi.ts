@@ -9,6 +9,7 @@ import type {
   UpdateUserInput,
   UserSummary,
 } from '../types';
+import { dataUrlToBlob, uploadImageThroughApi } from '../../../shared/lib/uploadImage';
 
 export function createUsersApi(client: ApiClient = apiClient) {
   return {
@@ -30,8 +31,16 @@ export function createUsersApi(client: ApiClient = apiClient) {
      * to attach to. Its two endpoints answer with just the identity and the new
      * URL — the caller patches that onto the row it already has.
      */
-    setPhoto: (id: string, payload: ProfilePhotoPayload) =>
-      client.post<ProfilePhotoResponse, ProfilePhotoPayload>(`/users/${id}/photo`, payload),
+    setPhoto: async (id: string, payload: ProfilePhotoPayload) => {
+      const image = await dataUrlToBlob(payload.dataUrl);
+      return uploadImageThroughApi<ProfilePhotoResponse>(
+        `/users/${id}/photo`, image, {
+          fileName: payload.fileName,
+          contentType: payload.contentType,
+          sizeBytes: payload.sizeBytes,
+        }, client,
+      );
+    },
     removePhoto: (id: string) => client.delete<ProfilePhotoResponse>(`/users/${id}/photo`),
   };
 }

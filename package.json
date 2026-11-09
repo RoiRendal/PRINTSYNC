@@ -1,11 +1,15 @@
 {
   "name": "printsync",
   "private": true,
+  "engines": {
+    "node": "22.x"
+  },
   "description": "Repository-level verification. Each workspace owns its own lint/build; this file makes 'check everything' one command, in the order the workspaces actually depend on each other.",
   "scripts": {
     "check": "npm run build:contracts && npm run check:schema-snapshot && npm --prefix backend run check && npm --prefix frontend run check",
     "check:full": "npm run check && npm --prefix frontend run build && npm --prefix backend run build",
     "build": "npm run build:contracts && npm --prefix frontend run build && npm --prefix backend run build",
+    "build:vercel": "npm run build && node scripts/prepare-vercel-output.mjs",
     "build:contracts": "node backend/node_modules/typescript/bin/tsc -p packages/shared-types/tsconfig.json",
     "schema:snapshot": "node supabase/scripts/generate-function-snapshot.mjs",
     "check:schema-snapshot": "node supabase/scripts/generate-function-snapshot.mjs --check"

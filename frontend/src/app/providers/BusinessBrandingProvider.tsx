@@ -3,7 +3,6 @@ import {
   DEFAULT_BUSINESS_DISPLAY_NAME,
   MAX_BUSINESS_LOGO_BYTES,
 } from '../../shared/constants/branding';
-import { readFileAsDataUrl } from '../../shared/lib/readFileAsDataUrl';
 import { settingsApi } from '../../features/settings/api/settingsApi';
 import { ApiError } from '../../shared/api/errors';
 import { useAuth } from '../../app/stores/useAuthStore';
@@ -155,13 +154,7 @@ export function BusinessBrandingProvider({ children }: { children: React.ReactNo
   }, [businessDisplayName]);
 
   const uploadBusinessLogo = useCallback(async (file: File) => {
-    const dataUrl = await readFileAsDataUrl(file);
-    const settings = await settingsApi.uploadLogo({
-      dataUrl,
-      fileName: file.name,
-      contentType: file.type,
-      sizeBytes: file.size,
-    });
+    const settings = await settingsApi.uploadLogo(file);
     setBusinessLogoUrlState(toHostedLogoUrl(settings.logoUrl));
     setBrandingError(null);
   }, []);

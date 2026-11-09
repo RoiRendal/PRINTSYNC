@@ -13,7 +13,6 @@ import {
   Stepper,
   Textarea,
 } from '../../../shared/components/ui';
-import { readFileAsDataUrl } from '../../../shared/lib/readFileAsDataUrl';
 import type { CreateInventoryItem, InventoryItem } from '../types';
 import { inventoryApi, type InventoryCategory, type UnitOfMeasure } from '../api/inventoryApi';
 
@@ -206,13 +205,7 @@ export function InventoryFormModal({
     try {
       let imageUrl = formData.imageUrl || null;
       if (selectedAsset) {
-        const dataUrl = await readFileAsDataUrl(selectedAsset);
-        const uploaded = await inventoryApi.uploadAsset({
-          dataUrl,
-          fileName: selectedAsset.name,
-          contentType: selectedAsset.type,
-          sizeBytes: selectedAsset.size,
-        });
+        const uploaded = await inventoryApi.uploadAsset(selectedAsset);
         imageUrl = uploaded.imageUrl;
       }
       await onSubmit({ ...toCreatePayload(formData), imageUrl });

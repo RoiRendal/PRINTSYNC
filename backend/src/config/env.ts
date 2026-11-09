@@ -66,20 +66,22 @@ const envSchema = z.object({
    * ### Why the API needs to know its own build
    *
    * "Is the new code live?" was, until this existed, answerable only by looking at
-   * the Render dashboard or by finding a behaviour that had changed. The frontend
+   * the hosting dashboard or by finding a behaviour that had changed. The frontend
    * bundle's hash proves a deploy when the frontend changed — but a backend-only
    * change leaves that hash byte-identical, so it proves nothing. That gap cost a
    * verification twice on 2026-10-29.
    *
    * `/api/v1/health` reports it, so one `curl` answers the question for any
-   * deploy. Render sets `RENDER_GIT_COMMIT` automatically for Docker services; the
-   * value is public information anyway (the repository is public), and a commit
+   * deploy. Vercel sets `VERCEL_GIT_COMMIT_SHA` automatically; the value is public
+   * information anyway (the repository is public), and a commit
    * hash reveals nothing about the running system.
    *
    * Optional because local development has no platform to
    * inject it. Absent is reported as `null`, never as a placeholder — a made-up
    * build id would be worse than none.
    */
+  VERCEL_GIT_COMMIT_SHA: z.string().min(1).optional(),
+  /** Kept while the existing Render deployment remains available during cutover. */
   RENDER_GIT_COMMIT: z.string().min(1).optional(),
 });
 

@@ -1,5 +1,7 @@
+import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { imageSize } from 'image-size';
+import { env } from '../config/env.js';
 import { AppError } from '../shared/errors.js';
 
 /**
@@ -64,10 +66,14 @@ function detectImageFormat(buffer: Buffer): string | null {
 }
 
 export interface ImageUploadInput {
-  dataUrl: string;
   fileName: string;
   contentType: string;
   sizeBytes: number;
+}
+
+export interface ImageUploadIntent {
+  uploadUrl: string;
+  uploadTicket: string;
 }
 
 export interface UploadedImage {
@@ -79,19 +85,29 @@ export interface UploadedImage {
 }
 
 export interface StorageImageTarget {
-  /** Bucket id, e.g. `business-assets`. */
   bucket: string;
-  /** Ceiling for a single upload in bytes; mirrored by the bucket's own limit. */
   maxBytes: number;
-  /** Error code for a request the caller can fix (wrong type, too large, bad payload). */
   invalidCode: string;
-  /** Error code for a Storage-side failure the caller cannot fix. */
   uploadFailedCode: string;
-  /** How the accepted formats and ceiling are described back to the caller. */
   requirement: string;
-  /** Used in the Storage failure message, e.g. `business logo`. */
   label: string;
+  purpose: 'design' | 'inventory' | 'business-logo' | 'profile-photo';
+  subjectId?: string;
 }
+
+interface ImageUploadTicketPayload {
+  version: 1;
+  actorId: string;
+  purpose: StorageImageTarget['purpose'];
+  subjectId: string | null;
+  bucket: string;
+  pendingPath: string;
+  assetId: string;
+  input: ImageUploadInput;
+  expiresAt: number;
+}
+
+const TICKET_TTL_MS = 2 * 60 * 60 * 1000;
 
 /** `2 MB` / `1.5 MB` — keeps size messages readable for non-round ceilings. */
 function formatMegabytes(bytes: number): string {
@@ -99,80 +115,158 @@ function formatMegabytes(bytes: number): string {
   return `${Number.isInteger(megabytes) ? megabytes : megabytes.toFixed(1)} MB`;
 }
 
-export async function uploadStorageImage(
+function signTicket(encodedPayload: string): string {
+  if (!env.SUPABASE_SERVICE_ROLE_KEY) {
+    throw new AppError(503, 'SUPABASE_NOT_CONFIGURED', 'Supabase has not been configured for this environment.');
+  }
+  return createHmac('sha256', env.SUPABASE_SERVICE_ROLE_KEY).update(encodedPayload).digest('base64url');
+}
+
+function makeTicket(payload: ImageUploadTicketPayload): string {
+  const encodedPayload = Buffer.from(JSON.stringify(payload)).toString('base64url');
+  return `${encodedPayload}.${signTicket(encodedPayload)}`;
+}
+
+function readTicket(ticket: string): ImageUploadTicketPayload | null {
+  const [encodedPayload, signature, extra] = ticket.split('.');
+  if (!encodedPayload || !signature || extra !== undefined) return null;
+
+  let expected: Buffer;
+  let received: Buffer;
+  try {
+    expected = Buffer.from(signTicket(encodedPayload));
+    received = Buffer.from(signature);
+  } catch {
+    return null;
+  }
+  if (expected.length !== received.length || !timingSafeEqual(expected, received)) return null;
+
+  try {
+    const payload = JSON.parse(Buffer.from(encodedPayload, 'base64url').toString('utf8')) as ImageUploadTicketPayload;
+    if (
+      payload.version !== 1
+      || typeof payload.actorId !== 'string'
+      || typeof payload.bucket !== 'string'
+      || typeof payload.pendingPath !== 'string'
+      || typeof payload.assetId !== 'string'
+      || !Number.isFinite(payload.expiresAt)
+      || payload.expiresAt <= Date.now()
+      || !payload.input
+      || typeof payload.input.fileName !== 'string'
+      || typeof payload.input.contentType !== 'string'
+      || typeof payload.input.sizeBytes !== 'number'
+    ) return null;
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
+function inspectImage(buffer: Buffer, target: StorageImageTarget): { contentType: string; extension: string } {
+  if (buffer.length === 0 || buffer.length > target.maxBytes) {
+    throw new AppError(400, target.invalidCode, `The uploaded image is empty or exceeds ${formatMegabytes(target.maxBytes)}.`);
+  }
+
+  const detectedFormat = detectImageFormat(buffer);
+  const contentType = detectedFormat ? FORMAT_CONTENT_TYPES[detectedFormat] : undefined;
+  if (!contentType) throw new AppError(400, target.invalidCode, 'The uploaded file is not a readable image.');
+  if (!allowedContentTypes.has(contentType)) {
+    throw new AppError(400, target.invalidCode, `That image is a ${detectedFormat!.toUpperCase()} file — ${target.requirement}`);
+  }
+
+  const extension = contentType === 'image/jpeg' ? 'jpg' : contentType.split('/')[1];
+  if (!extension) throw new AppError(400, target.invalidCode, 'The uploaded image format is not supported.');
+  return { contentType, extension };
+}
+
+/** Creates a one-object Supabase Storage upload capability after API authorization. */
+export async function prepareStorageImageUpload(
   supabase: SupabaseClient,
   input: ImageUploadInput,
   actorId: string,
   target: StorageImageTarget,
-): Promise<UploadedImage> {
-  const { bucket, maxBytes, invalidCode, uploadFailedCode, requirement, label } = target;
-
-  // The declared type is still checked first, because it is cheap and because a
-  // data URL whose header disagrees with its own payload is a malformed request
-  // rather than a mislabelled file.
-  if (!allowedContentTypes.has(input.contentType) || input.sizeBytes > maxBytes) {
-    throw new AppError(400, invalidCode, requirement);
+): Promise<ImageUploadIntent> {
+  if (!allowedContentTypes.has(input.contentType) || input.sizeBytes > target.maxBytes) {
+    throw new AppError(400, target.invalidCode, target.requirement);
+  }
+  if (input.fileName.length > 255 || input.sizeBytes <= 0) {
+    throw new AppError(400, target.invalidCode, 'The uploaded image details are invalid.');
   }
 
-  const match = input.dataUrl.match(/^data:([^;]+);base64,(.+)$/);
-  const encodedData = match?.[2];
-  if (!match || !encodedData || match[1] !== input.contentType) {
-    throw new AppError(400, invalidCode, 'The uploaded image data is invalid.');
+  const assetId = randomUUID();
+  const pendingPath = `${actorId}/.pending/${assetId}.upload`;
+  const { data, error } = await supabase.storage.from(target.bucket).createSignedUploadUrl(pendingPath);
+  if (error || !data) {
+    throw new AppError(503, target.uploadFailedCode, `The ${target.label} upload could not be prepared.`);
   }
 
-  // Decoding is the only way to know the true size; `sizeBytes` is client-supplied
-  // and a base64 payload is ~33% larger than the bytes it represents.
-  const buffer = Buffer.from(encodedData, 'base64');
-  if (buffer.length === 0 || buffer.length > maxBytes) {
-    throw new AppError(400, invalidCode, `The uploaded image is empty or exceeds ${formatMegabytes(maxBytes)}.`);
-  }
-
-  /*
-   * The bytes, not the name, decide the format.
-   *
-   * The browser's `file.type` is a guess derived from the file's EXTENSION, so a
-   * PNG-named AVIF arrives declared as `image/png`. Storing it under that label
-   * publishes an object whose served content type contradicts its contents —
-   * the exact mislabelling that `scripts/check-image-formats.mjs` was written to
-   * catch in committed files, except this one is created at runtime and no gate
-   * can see it. (`inventory-assets` held four such objects before this check.)
-   *
-   * So: identify the real format, and store under it. A format the bucket does
-   * not allow is refused here, which is what makes the allow-list real rather
-   * than decorative.
-   */
-  const detectedFormat = detectImageFormat(buffer);
-  const actualContentType = detectedFormat ? FORMAT_CONTENT_TYPES[detectedFormat] : undefined;
-
-  if (!actualContentType) {
-    throw new AppError(400, invalidCode, 'The uploaded file is not a readable image.');
-  }
-
-  if (!allowedContentTypes.has(actualContentType)) {
-    throw new AppError(
-      400,
-      invalidCode,
-      `That image is a ${detectedFormat!.toUpperCase()} file — ${requirement}`,
-    );
-  }
-
-  const extension = actualContentType === 'image/jpeg' ? 'jpg' : actualContentType.split('/')[1];
-  // Namespacing by actor keeps one user's uploads grouped and makes a per-actor
-  // cleanup policy possible later without a schema change.
-  const path = `${actorId}/${crypto.randomUUID()}.${extension}`;
-
-  const { error } = await supabase.storage.from(bucket).upload(path, buffer, {
-    contentType: actualContentType,
-    upsert: false,
+  const uploadTicket = makeTicket({
+    version: 1,
+    actorId,
+    purpose: target.purpose,
+    subjectId: target.subjectId ?? null,
+    bucket: target.bucket,
+    pendingPath,
+    assetId,
+    input,
+    expiresAt: Date.now() + TICKET_TTL_MS,
   });
-  if (error) throw new AppError(503, uploadFailedCode, `The ${label} could not be uploaded.`);
-
-  const { data } = supabase.storage.from(bucket).getPublicUrl(path);
-  // `assetType` reports the type the object was actually stored under, so a
-  // caller persisting it cannot reintroduce the mismatch this function removed.
-  return { imageUrl: data.publicUrl, assetType: actualContentType, assetSizeBytes: buffer.length };
+  return { uploadUrl: data.signedUrl, uploadTicket };
 }
 
+/** Validates uploaded bytes, rewrites the object with its actual MIME type, and returns a public URL. */
+export async function completeStorageImageUpload(
+  supabase: SupabaseClient,
+  uploadTicket: string,
+  actorId: string,
+  target: StorageImageTarget,
+): Promise<UploadedImage & { fileName: string }> {
+  const ticket = readTicket(uploadTicket);
+  if (
+    !ticket
+    || ticket.actorId !== actorId
+    || ticket.purpose !== target.purpose
+    || ticket.subjectId !== (target.subjectId ?? null)
+    || ticket.bucket !== target.bucket
+    || ticket.pendingPath !== `${actorId}/.pending/${ticket.assetId}.upload`
+    || !allowedContentTypes.has(ticket.input.contentType)
+    || ticket.input.sizeBytes > target.maxBytes
+  ) {
+    throw new AppError(400, target.invalidCode, 'The image upload ticket is invalid or expired.');
+  }
+
+  const { data, error } = await supabase.storage.from(target.bucket).download(ticket.pendingPath);
+  if (error || !data) {
+    throw new AppError(400, target.invalidCode, 'Upload the image before completing the request.');
+  }
+
+  const buffer = Buffer.from(await data.arrayBuffer());
+  let inspected: ReturnType<typeof inspectImage>;
+  try {
+    inspected = inspectImage(buffer, target);
+  } catch (error) {
+    await supabase.storage.from(target.bucket).remove([ticket.pendingPath]);
+    throw error;
+  }
+
+  const path = `${actorId}/${ticket.assetId}.${inspected.extension}`;
+  const { error: storeError } = await supabase.storage.from(target.bucket).upload(path, buffer, {
+    contentType: inspected.contentType,
+    upsert: true,
+  });
+  if (storeError) {
+    throw new AppError(503, target.uploadFailedCode, `The ${target.label} could not be finalized.`);
+  }
+
+  await supabase.storage.from(target.bucket).remove([ticket.pendingPath]);
+  const { data: publicUrl } = supabase.storage.from(target.bucket).getPublicUrl(path);
+  return {
+    imageUrl: publicUrl.publicUrl,
+    assetType: inspected.contentType,
+    assetSizeBytes: buffer.length,
+    fileName: ticket.input.fileName,
+  };
+}
 /** Marks the object path inside a Supabase public object URL. */
 const PUBLIC_URL_MARKER = '/object/public/';
 

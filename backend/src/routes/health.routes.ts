@@ -15,7 +15,7 @@ export const healthRouter = Router();
  * nothing at all. That is not hypothetical: it cost a verification twice on
  * 2026-10-29, and both times the honest answer was "I cannot tell".
  *
- * `RENDER_GIT_COMMIT` is injected by Render, so `curl /api/v1/health` now returns
+ * `VERCEL_GIT_COMMIT_SHA` is injected by Vercel, so `curl /api/v1/health` now returns
  * the commit this process was built from. Absent is `null`, never a placeholder —
  * a fabricated build id would be worse than none, because it would look like an
  * answer.
@@ -31,7 +31,7 @@ export const healthRouter = Router();
  * absent — are testable without setting an environment variable before a module
  * import.
  */
-export function healthPayload(commit: string | undefined = env.RENDER_GIT_COMMIT) {
+export function healthPayload(commit: string | undefined = env.VERCEL_GIT_COMMIT_SHA ?? env.RENDER_GIT_COMMIT) {
   return {
     status: 'ok',
     service: 'printsync-api',

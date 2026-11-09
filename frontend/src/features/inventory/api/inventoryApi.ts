@@ -2,6 +2,7 @@ import { apiClient, type ApiClient } from '../../../shared/api/client';
 import { ApiError } from '../../../shared/api/errors';
 import type { PaginatedResponse } from '@printsync/shared-types';
 import type { CreateInventoryItem, InventoryItem, UpdateInventoryItem } from '../types';
+import { uploadImageThroughApi } from '../../../shared/lib/uploadImage';
 
 /**
  * The inventory list's domain filter, declared next to the request that sends it.
@@ -22,13 +23,6 @@ export type InventoryListFilters = { lowStock?: 1; branch?: string };
  * uses. The response is only `imageUrl`: `inventory_items` has no columns for the
  * asset's type or byte size, so returning them would be dead data.
  */
-export type InventoryAssetUpload = {
-  dataUrl: string;
-  fileName: string;
-  contentType: string;
-  sizeBytes: number;
-};
-
 export type UnitOfMeasure = { id: string; name: string };
 export type UpdateUnitOfMeasure = Pick<UnitOfMeasure, 'name'>;
 export type InventoryCategory = { id: string; name: string };
@@ -59,8 +53,10 @@ export function createInventoryApi(client: ApiClient = apiClient) {
     createCategory: (name: string) => client.post<InventoryCategory, { name: string }>('/inventory/categories', { name }),
     updateCategory: (id: string, updates: UpdateInventoryCategory) => client.patch<InventoryCategory, UpdateInventoryCategory>(`/inventory/categories/${id}`, updates),
     removeCategory: (id: string) => client.delete<void>(`/inventory/categories/${id}`),
-    uploadAsset: (payload: InventoryAssetUpload) =>
-      client.post<{ imageUrl: string }, InventoryAssetUpload>('/inventory/assets', payload),
+    uploadAsset: (file: File) =>
+      uploadImageThroughApi<{ imageUrl: string }>(
+        '/inventory/assets', file, { fileName: file.name, contentType: file.type, sizeBytes: file.size }, client,
+      ),
     list: (query?: { page?: number; limit?: number } & InventoryListFilters) =>
       client.get<PaginatedResponse<InventoryItem>>('/inventory', query),
     /**
