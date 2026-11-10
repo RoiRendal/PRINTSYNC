@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { InventoryItem } from '../../inventory/types';
 import type { CartItem, Order, OrderLineItem, PrintType } from '../types';
+import { currentDiscountPercent, discountAmount, quantityDiscountPercent } from '../utils/quantityDiscount';
 
 /** What the till is being used for: a counter sale, or a job going into production. */
 export type PosMode = 'retail' | 'custom';
@@ -20,7 +21,6 @@ export interface POSCartController {
   discardDraft: () => void;
   draftStorageError: boolean;
   cart: CartItem[];
-  cartDiscount: number;
   /** Editable per sale, seeded from the shop's configured rate. */
   vatRatePercent: number;
   customerName: string;
@@ -56,7 +56,6 @@ export interface POSCartController {
   setCustomerEmail: (email: string) => void;
   setOrderNotes: (notes: string) => void;
   setDueDate: (date: string) => void;
-  setCartDiscount: (discount: number) => void;
   setVatRatePercent: (rate: number) => void;
   addToCart: (product: InventoryItem, mode: PosMode) => void;
   removeFromCart: (cartIndex: number) => void;
@@ -93,7 +92,8 @@ export interface POSCartController {
    * never exceed the subtotal. A discount larger than the line is not a bigger
    * discount, it is a negative line.
    */
-  setLineDiscount: (cartIndex: number, amount: number) => void;
+  setLineDiscount: (cartIndex: number, percent: number) => void;
+  setQuantityDiscountEnabled: (cartIndex: number, enabled: boolean) => void;
   /**
    * Sets one line's apparel printing charge, in currency.
    *
@@ -145,7 +145,7 @@ export interface POSCartController {
  *     an item removed after a discount was typed in would otherwise leave a
  *     negative total on screen.
  */
-type Draft = Pick<POSCartController, "cart" | "cartDiscount" | "vatRatePercent" | "customerName" | "customerId" | "customerPhone" | "customerEmail" | "orderNotes" | "dueDate" | "editingOrderId" | "editingOrderVersion">;
+type Draft = Pick<POSCartController, "cart" | "vatRatePercent" | "customerName" | "customerId" | "customerPhone" | "customerEmail" | "orderNotes" | "dueDate" | "editingOrderId" | "editingOrderVersion">;
 const drafts = new Map<string, Draft>();
 const storageKey = (key: string) => 'printsync:pos-draft:v1:' + key;
 function readDraft(key?: string): (Draft & { savedAt: number }) | undefined {
@@ -157,7 +157,7 @@ function readDraft(key?: string): (Draft & { savedAt: number }) | undefined {
       !['customerName', 'orderNotes', 'dueDate'].every(k => typeof d[k] === 'string') ||
       !['customerPhone', 'customerEmail'].every(k => d[k] === undefined || typeof d[k] === 'string') ||
       !['customerId', 'editingOrderId', 'editingOrderVersion'].every(k => d[k] === null || typeof d[k] === 'string') ||
-      !Number.isFinite(d.cartDiscount) || !Number.isFinite(d.vatRatePercent) ||
+      !Number.isFinite(d.vatRatePercent) ||
       !d.cart.every((item: CartItem) => item && typeof item.id === 'string' && typeof item.name === 'string' && Number.isFinite(item.price) && item.price >= 0 && Number.isFinite(item.qty) && item.qty > 0)) return;
     return { ...d, customerPhone: d.customerPhone ?? '', customerEmail: d.customerEmail ?? '', savedAt: entry.savedAt };
   } catch { return; }
@@ -172,7 +172,6 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
   const [draftStorageError, setDraftStorageError] = useState(false);
   const spent = useRef(false);
   const [cart, setCart] = useState<CartItem[]>(saved?.cart ?? []);
-  const [cartDiscount, setCartDiscount] = useState(saved?.cartDiscount ?? 0);
   const [vatRatePercent, setVatRatePercent] = useState(saved?.vatRatePercent ?? vatRate);
   const [customerName, setCustomerName] = useState(saved?.customerName ?? '');
   const [customerId, setCustomerId] = useState<string | null>(saved?.customerId ?? null);
@@ -187,14 +186,14 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
 
   useEffect(() => {
     if (!draftKey || spent.current || recovery) return;
-    const draft = { cart, cartDiscount, vatRatePercent, customerName, customerId, customerPhone, customerEmail, orderNotes, dueDate, editingOrderId, editingOrderVersion };
+    const draft = { cart, vatRatePercent, customerName, customerId, customerPhone, customerEmail, orderNotes, dueDate, editingOrderId, editingOrderVersion };
     drafts.set(draftKey, draft);
     try {
       if (cart.length || customerName || orderNotes || editingOrderId) localStorage.setItem(storageKey(draftKey), JSON.stringify({ savedAt: Date.now(), draft }));
       else localStorage.removeItem(storageKey(draftKey));
       setDraftStorageError(false);
     } catch { setDraftStorageError(true); }
-  }, [recovery, draftKey, cart, cartDiscount, vatRatePercent, customerName, customerId, customerPhone, customerEmail, orderNotes, dueDate, editingOrderId, editingOrderVersion]);
+  }, [recovery, draftKey, cart, vatRatePercent, customerName, customerId, customerPhone, customerEmail, orderNotes, dueDate, editingOrderId, editingOrderVersion]);
   const forgetDraft = () => {
     spent.current = true;
     if (draftKey) { drafts.delete(draftKey); try { localStorage.removeItem(storageKey(draftKey)); } catch { setDraftStorageError(true); } }
@@ -202,17 +201,12 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
   const discardDraft = () => { setRecovery(undefined); };
   const restoreDraft = (): PosMode => {
     if (!recovery) return 'retail';
-    setCart(recovery.cart); setCartDiscount(recovery.cartDiscount); setVatRatePercent(recovery.vatRatePercent);
+    setCart(recovery.cart); setVatRatePercent(recovery.vatRatePercent);
     setCustomerName(recovery.customerName); setCustomerId(recovery.customerId); setCustomerPhone(recovery.customerPhone); setCustomerEmail(recovery.customerEmail); setOrderNotes(recovery.orderNotes);
     setDueDate(recovery.dueDate); setEditingOrderId(recovery.editingOrderId); setEditingOrderVersion(recovery.editingOrderVersion);
     setRecovery(undefined);
     return recovery.editingOrderId || recovery.cart.some(item => item.isCustom) ? 'custom' : 'retail';
   };
-
-  useEffect(() => {
-    const s = cart.reduce((acc, item) => acc + item.price * item.qty, 0);
-    setCartDiscount((d) => Math.min(Math.max(0, d), s));
-  }, [cart]);
 
   useEffect(() => {
     if (!saved) setVatRatePercent(vatRate);
@@ -226,9 +220,14 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
       const existing = previous.find((item) => item.id === product.id && !item.isCustom);
       if (existing && mode === 'retail') {
         if (existing.qty >= product.stock) return previous;
-        return previous.map((item) =>
-          item.id === product.id && !item.isCustom ? { ...item, qty: item.qty + 1 } : item,
-        );
+        return previous.map((item) => {
+          if (item.id !== product.id || item.isCustom) return item;
+          const qty = item.qty + 1;
+          const tierPercent = quantityDiscountPercent(qty);
+          const enabled = item.quantityDiscountEnabled ?? true;
+          const percent = tierPercent ?? item.customDiscountPercent ?? currentDiscountPercent(item.price * item.qty, item.lineDiscount ?? 0);
+          return { ...item, qty, lineDiscount: enabled ? discountAmount(item.price * qty, percent) : 0 };
+        });
       }
       return [...previous, { ...product, qty: 1, isCustom: mode === 'custom', cataloguePrice: product.price }];
     });
@@ -260,10 +259,13 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
           // invariant that a line is never discounted below zero — the sale RPC
           // refuses such a cart, and it would refuse it at the last step.
           const lineGross = current.price * qty;
+          const tierPercent = quantityDiscountPercent(qty);
+          const enabled = current.quantityDiscountEnabled ?? true;
+          const percent = tierPercent ?? current.customDiscountPercent ?? currentDiscountPercent(current.price * current.qty, current.lineDiscount ?? 0);
           return {
             ...current,
             qty,
-            lineDiscount: Math.min(current.lineDiscount ?? 0, lineGross),
+            lineDiscount: enabled ? discountAmount(lineGross, percent) : 0,
           };
         });
       });
@@ -299,9 +301,12 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
         if (next === item.qty) return previous;
 
         const lineGross = item.price * next;
+        const tierPercent = quantityDiscountPercent(next);
+        const enabled = item.quantityDiscountEnabled ?? true;
+        const percent = tierPercent ?? item.customDiscountPercent ?? currentDiscountPercent(item.price * item.qty, item.lineDiscount ?? 0);
         return previous.map((current, idx) =>
           idx === cartIndex
-            ? { ...current, qty: next, lineDiscount: Math.min(current.lineDiscount ?? 0, lineGross) }
+            ? { ...current, qty: next, lineDiscount: enabled ? discountAmount(lineGross, percent) : 0 }
             : current,
         );
       });
@@ -328,22 +333,42 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
          * of a sale. The discount is a property of the line, so it moves with it.
          */
         const lineGross = next * item.qty;
-        const clampedDiscount = Math.min(item.lineDiscount ?? 0, lineGross);
+        const tierPercent = quantityDiscountPercent(item.qty);
+        const enabled = item.quantityDiscountEnabled ?? true;
+        const percent = tierPercent ?? item.customDiscountPercent ?? currentDiscountPercent(item.price * item.qty, item.lineDiscount ?? 0);
+        const clampedDiscount = enabled ? discountAmount(lineGross, percent) : 0;
         if (item.price === next && item.lineDiscount === clampedDiscount) return item;
         return { ...item, price: next, lineDiscount: clampedDiscount };
       }),
     );
   }, []);
 
-  const setLineDiscount = useCallback((cartIndex: number, amount: number) => {
+  const setLineDiscount = useCallback((cartIndex: number, percent: number) => {
     setCart((previous) =>
       previous.map((item, idx) => {
         if (idx !== cartIndex) return item;
         const lineGross = item.price * item.qty;
-        const next = Math.min(Math.max(0, Number.isFinite(amount) ? amount : 0), lineGross);
-        return (item.lineDiscount ?? 0) === next ? item : { ...item, lineDiscount: next };
+        const tierPercent = quantityDiscountPercent(item.qty);
+        const customPercent = tierPercent ?? Math.min(100, Math.max(0, Number.isFinite(percent) ? percent : 0));
+        const next = item.quantityDiscountEnabled === false ? 0 : discountAmount(lineGross, customPercent);
+        return (item.lineDiscount ?? 0) === next && (tierPercent !== null || item.customDiscountPercent === customPercent)
+          ? item
+          : { ...item, lineDiscount: next, ...(tierPercent === null ? { customDiscountPercent: customPercent } : {}) };
       }),
     );
+  }, []);
+
+  const setQuantityDiscountEnabled = useCallback((cartIndex: number, enabled: boolean) => {
+    setCart((previous) => previous.map((item, idx) => {
+      if (idx !== cartIndex) return item;
+      const tierPercent = quantityDiscountPercent(item.qty);
+      const percent = tierPercent ?? item.customDiscountPercent ?? currentDiscountPercent(item.price * item.qty, item.lineDiscount ?? 0);
+      return {
+        ...item,
+        quantityDiscountEnabled: enabled,
+        lineDiscount: enabled ? discountAmount(item.price * item.qty, percent) : 0,
+      };
+    }));
   }, []);
 
   /**
@@ -452,6 +477,11 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
           // A legacy order has no per-line discount to recover; 0 is the same
           // "no discount" the column defaults to.
           lineDiscount: lineItem.lineDiscount ?? 0,
+          quantityDiscountEnabled: quantityDiscountPercent(lineItem.quantity) === 0
+            ? true
+            : quantityDiscountPercent(lineItem.quantity) === null
+              ? true
+              : (lineItem.lineDiscount ?? 0) > 0,
           /*
            * The process and charge the order was saved with, so reopening a job
            * shows what the shop floor is actually running and what it costs.
@@ -493,7 +523,6 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
      * off — and survives because the test is nullish, not falsy.
      */
     setVatRatePercent(order.vatRate ?? vatRate);
-    setCartDiscount(order.cartDiscount ?? 0);
     spent.current = false;
     setCart(hydratedCart);
     setEditingOrderId(order.id);
@@ -509,7 +538,6 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
     setCart([]);
     setEditingOrderId(null);
     setEditingOrderVersion(null);
-    setCartDiscount(0);
     setVatRatePercent(vatRate);
     setCustomerId(null);
     setDueDate('');
@@ -521,7 +549,6 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
     setCustomerEmail('');
     setOrderNotes('');
     setCart([]);
-    setCartDiscount(0);
     setVatRatePercent(vatRate);
     setCustomerId(null);
     setDueDate('');
@@ -542,7 +569,6 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
   return {
     recoveryDraft: recovery, pendingDraft: !!recovery, restoreDraft, discardDraft, draftStorageError,
     cart,
-    cartDiscount,
     vatRatePercent,
     customerName,
     customerId,
@@ -559,7 +585,6 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
     setCustomerEmail,
     setOrderNotes,
     setDueDate,
-    setCartDiscount,
     setVatRatePercent,
     addToCart,
     removeFromCart,
@@ -567,6 +592,7 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
     setQty,
     setLinePrice,
     setLineDiscount,
+    setQuantityDiscountEnabled,
     setLinePrintingCost,
     setPrintType,
     openDesignSelector,

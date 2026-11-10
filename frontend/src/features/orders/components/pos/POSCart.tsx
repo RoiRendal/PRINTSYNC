@@ -32,7 +32,6 @@ interface POSCartProps {
    * no date to be promised by.
    */
   dueDate: string;
-  cartDiscount: number;
   vatRatePercent: number;
   totals: CartTotals;
   currencySymbol: string;
@@ -42,13 +41,13 @@ interface POSCartProps {
   onCustomerEmailChange: (value: string) => void;
   onOrderNotesChange: (value: string) => void;
   onDueDateChange: (value: string) => void;
-  onCartDiscountChange: (value: number) => void;
   onVatRatePercentChange: (value: number) => void;
   onUpdateQty: (index: number, delta: number) => void;
   /** Sets one line's quantity outright, for the typed path. */
   onSetQty: (index: number, qty: number) => void;
   onSetLinePrice: (index: number, price: number) => void;
   onSetLineDiscount: (index: number, amount: number) => void;
+  onSetQuantityDiscountEnabled: (index: number, enabled: boolean) => void;
   /** Sets one line's apparel printing charge, in currency. */
   onSetLinePrintingCost: (index: number, amount: number) => void;
   /** Sets one line's printing process, or clears it (`null` = no printing). */
@@ -94,7 +93,6 @@ export function POSCart({
   onAllowDuplicateCustomerChange,
   orderNotes,
   dueDate,
-  cartDiscount,
   vatRatePercent,
   totals,
   currencySymbol,
@@ -104,12 +102,12 @@ export function POSCart({
   onCustomerEmailChange,
   onOrderNotesChange,
   onDueDateChange,
-  onCartDiscountChange,
   onVatRatePercentChange,
   onUpdateQty,
   onSetQty,
   onSetLinePrice,
   onSetLineDiscount,
+  onSetQuantityDiscountEnabled,
   onSetLinePrintingCost,
   onSetPrintType,
   onRemoveFromCart,
@@ -167,7 +165,7 @@ export function POSCart({
    * because the printing charge is the other direction — but the rule is the
    * same one, and it is about money the cashier must be able to see.
    */
-  const hasMoneyAdjustment = cartDiscount > 0 || totals.lineDiscounts > 0 || totals.printingCost > 0;
+  const hasMoneyAdjustment = totals.discount > 0 || totals.printingCost > 0;
   /**
    * Whether that money was live on the PREVIOUS render.
    *
@@ -459,51 +457,12 @@ export function POSCart({
           {isBreakdownOpen && (
             <div id="pos-breakdown" className="space-y-1.5">
               <div className="flex justify-between text-sm tabular-nums text-ink-gray-6"><span className="font-regular">Subtotal</span><span className="text-ink-gray-8">{currencySymbol}{subtotal.toFixed(2)}</span></div>
-              {/*
-                Shown only when there is one, and read-only: a line discount is set
-                on its own line in Item Details. Listing the sum here is what stops
-                the footer's "Discount" field from reading as the whole story — the
-                grand discount is this figure PLUS whatever is typed below, which is
-                also what the sale RPC is sent and checks.
-              */}
-              {totals.lineDiscounts > 0 && (
+              {totals.discount > 0 && (
                 <div className="flex justify-between text-sm tabular-nums text-ink-gray-6">
-                  <span className="font-regular">Line discounts</span>
-                  <span className="text-ink-gray-8">{currencySymbol}{totals.lineDiscounts.toFixed(2)}</span>
+                  <span className="font-regular">Discount</span>
+                  <span className="text-ink-gray-8">{currencySymbol}{totals.discount.toFixed(2)}</span>
                 </div>
               )}
-              {/*
-                The discount is a plain numeric field, always visible once the
-                breakdown is open — the same shape as the VAT rate below it.
-
-                It used to be ERPNext's `add-discount-wrapper`: a dashed button
-                that opened the field on click, on the grounds that most sales
-                have no discount and a permanent field spends footer height on a
-                control that is usually zero. That was overruled (2026-10-12):
-                the VAT rate beside it was already permanent, the pair should
-                read the same way, and a number the cashier may need to correct
-                at any time should not cost a click to reach.
-              */}
-              <div className="flex flex-wrap items-center justify-between gap-2 text-sm tabular-nums text-ink-gray-6">
-                <span className="shrink-0 font-regular">Discount ({currencySymbol})</span>
-                <NumberField
-                  aria-label="Cart discount"
-                  min={0}
-                  className="w-28"
-                  /*
-                    The arrows sit on the LEFT edge for both money fields in this
-                    breakdown: the value is right-aligned, and arrows on the
-                    right edge used to land exactly on top of the digits — a `−`
-                    printed over the number. `pr-2` keeps the 8px gutter on the
-                    value's side; the 54px gutter on the arrow side is the
-                    component's own.
-                  */
-                  inputClassName="pr-2 text-right tabular-nums text-sm"
-                  value={String(cartDiscount)}
-                  onChange={(raw) => { const v = parseFloat(raw); onCartDiscountChange(Number.isFinite(v) ? Math.max(0, v) : 0); }}
-                  arrowSide="left"
-                />
-              </div>
               {appliedDiscount > 0 && <div className="flex justify-between text-sm tabular-nums text-ink-gray-6"><span className="font-regular">After discount</span><span className="text-ink-gray-8">{currencySymbol}{totals.afterDiscount.toFixed(2)}</span></div>}
               {/*
                 The printing charge — what the apparel printing service costs on
@@ -664,6 +623,7 @@ export function POSCart({
         onSetQty={onSetQty}
         onSetLinePrice={onSetLinePrice}
         onSetLineDiscount={onSetLineDiscount}
+        onSetQuantityDiscountEnabled={onSetQuantityDiscountEnabled}
         onSetLinePrintingCost={onSetLinePrintingCost}
         onSetPrintType={onSetPrintType}
         onOpenDesignSelector={onOpenDesignSelector}

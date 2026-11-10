@@ -3,6 +3,7 @@ import type { Design } from '../../../designs/types';
 import type { CartItem, PrintType } from '../../types';
 import { Button, Label, NumberField, Select, Stepper } from '../../../../shared/components/ui';
 import { PRINT_TYPE_OPTIONS } from '../../utils/printType';
+import { currentDiscountPercent, quantityDiscountPercent } from '../../utils/quantityDiscount';
 
 export interface POSItemDetailsProps {
   /** The line being inspected. Owned by `POSCart`. */
@@ -17,6 +18,7 @@ export interface POSItemDetailsProps {
   onSetQty: (index: number, qty: number) => void;
   onSetLinePrice: (index: number, price: number) => void;
   onSetLineDiscount: (index: number, amount: number) => void;
+  onSetQuantityDiscountEnabled: (index: number, enabled: boolean) => void;
   /** Sets this line's apparel printing charge, in currency. */
   onSetLinePrintingCost: (index: number, amount: number) => void;
   /** Sets this line's printing process, or clears it (`null` = no printing). */
@@ -48,6 +50,7 @@ export function POSItemDetails({
   onSetQty,
   onSetLinePrice,
   onSetLineDiscount,
+  onSetQuantityDiscountEnabled,
   onSetLinePrintingCost,
   onSetPrintType,
   onRemove,
@@ -58,6 +61,9 @@ export function POSItemDetails({
   const lineGross = item.price * item.qty;
   const lineDiscount = Math.min(item.lineDiscount ?? 0, lineGross);
   const lineTotal = lineGross - lineDiscount;
+  const tierPercent = quantityDiscountPercent(item.qty);
+  const customPercent = currentDiscountPercent(lineGross, lineDiscount);
+  const discountEnabled = item.quantityDiscountEnabled ?? true;
   const cataloguePrice = item.cataloguePrice ?? item.price;
   const isOverridden = cataloguePrice !== item.price;
 
@@ -166,24 +172,33 @@ export function POSItemDetails({
         it, so the field is honest.
       */}
       <div className="space-y-1.5">
-        <span className="block text-xs font-regular text-ink-gray-6">Discount ({currencySymbol})</span>
-        <NumberField
+        <span className="block text-xs font-regular text-ink-gray-6">
+          {tierPercent === null ? 'Custom discount (%)' : tierPercent === 0 ? 'Regular price' : `Discount (${tierPercent}%)`}
+        </span>
+        {tierPercent !== 0 && (
+        <label className="flex items-center gap-2 text-xs text-ink-gray-7">
+          <input
+            type="checkbox"
+            aria-label={`Apply quantity discount to ${item.name}`}
+            checked={discountEnabled}
+            onChange={(event) => onSetQuantityDiscountEnabled(index, event.target.checked)}
+          />
+          Apply quantity discount
+        </label>
+        )}
+        {tierPercent === null && discountEnabled && <NumberField
           aria-label={`Discount for ${item.name}`}
           min={0}
-          max={lineGross}
+          max={100}
           className="w-32"
           inputClassName="text-right tabular-nums text-xs"
-          value={String(lineDiscount)}
+          value={String(tierPercent === null ? customPercent : tierPercent)}
           onChange={(raw) => {
             const v = parseFloat(raw);
             onSetLineDiscount(index, Number.isFinite(v) ? v : 0);
           }}
-        />
-        {lineGross > 0 && lineDiscount >= lineGross && (
-          <span className="block text-xs text-ink-gray-6">
-            Capped at the line value ({currencySymbol}{lineGross.toFixed(2)}).
-          </span>
-        )}
+        />}
+        {tierPercent === null && <span className="block text-xs text-ink-gray-6">{currencySymbol}{lineDiscount.toFixed(2)} off</span>}
       </div>
 
       {/*
