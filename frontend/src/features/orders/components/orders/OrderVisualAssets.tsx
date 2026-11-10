@@ -15,7 +15,7 @@ interface OrderVisualAssetsProps {
 
 function ImageFallback({ label }: { label: string }) {
   return (
-    <div className="flex aspect-square flex-col items-center justify-center gap-2 rounded-[var(--radius-card)] border border-dashed bg-[var(--color-surface-gray-2)] text-ink-gray-6 dark:bg-[var(--color-surface-gray-2)]">
+    <div className="flex aspect-[3/2] flex-col items-center justify-center gap-2 rounded-[var(--radius-card)] border border-dashed bg-[var(--color-surface-gray-2)] text-ink-gray-6 dark:bg-[var(--color-surface-gray-2)]">
       <ImageIcon className="h-8 w-8 opacity-35" aria-hidden="true" />
       <p className="px-3 text-center text-2xs font-regular">{label}</p>
     </div>
@@ -61,18 +61,11 @@ export function OrderVisualAssets({ order, activeLineItem }: OrderVisualAssetsPr
         Visual Assets
       </h3>
       {isCustom ? (
-        /*
-          Product left, Custom design right — side by side again, at the Boss's
-          call (2026-10-20). They were a column for one round, when this panel
-          shared a row with the job's specifications; now the panel is full
-          width and sits under it, so two tiles across the page are each half of
-          it rather than two very tall blocks.
-        */
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1.5">
             <Label as="span">Product</Label>
             {activeLineInventoryItem?.imageUrl ? (
-              <div className="relative aspect-square overflow-hidden rounded-[var(--radius-card)] border">
+              <div className="relative aspect-[3/2] overflow-hidden rounded-[var(--radius-card)] border">
                 <img src={activeLineInventoryItem.imageUrl} alt={activeLineInventoryItem.name} className="h-full w-full object-contain" />
               </div>
             ) : <ImageFallback label="No product image" />}
@@ -80,7 +73,7 @@ export function OrderVisualAssets({ order, activeLineItem }: OrderVisualAssetsPr
           <div className="space-y-1.5">
             <Label as="span">Custom design</Label>
             {activeLineItemDesign ? (
-              <div className="relative aspect-square overflow-hidden rounded-[var(--radius-card)] border">
+              <div className="relative aspect-[3/2] overflow-hidden rounded-[var(--radius-card)] border">
                 <img src={activeLineItemDesign.imageUrl} alt="Custom design" className="h-full w-full object-contain" />
               </div>
             ) : <ImageFallback label="No design attached" />}
@@ -90,7 +83,7 @@ export function OrderVisualAssets({ order, activeLineItem }: OrderVisualAssetsPr
         <div className="space-y-1.5">
           <Label as="span">Product</Label>
           {activeLineInventoryItem?.imageUrl ? (
-            <div className="relative aspect-square max-w-md overflow-hidden rounded-[var(--radius-card)] border">
+            <div className="relative aspect-[3/2] max-w-md overflow-hidden rounded-[var(--radius-card)] border">
               <img src={activeLineInventoryItem.imageUrl} alt={activeLineInventoryItem.name} className="h-full w-full object-contain" />
             </div>
           ) : <ImageFallback label="No product image" />}
