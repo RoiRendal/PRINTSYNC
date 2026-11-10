@@ -278,24 +278,16 @@ export default function OrderDetailPage() {
         />
       )}
 
-      {/*
-        One column, top to bottom — the Boss's call (2026-10-20): what the job
-        IS (specifications, then the notes on how it is made), then what it looks
-        like (artwork), then where it stands (the board), then what is owed
-        against it (the money).
-
-        These four used to share a two-column page, then a row of two panels
-        beside the board. The two-across tiles made a 1260px row, so the page
-        went long to the point of being work — the reason the Boss asked for this
-        arrangement. Full width, one thing at a time.
-      */}
       <div className="space-y-4">
-        <OrderSpecificationsCard
-          order={order}
-          lineItems={lineItems}
-          selectedLineItemIndex={selectedLineItemIndex}
-          onSelectLineItem={setSelectedLineItemIndex}
-        />
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(18rem,1fr)]">
+          <OrderSpecificationsCard
+            order={order}
+            lineItems={lineItems}
+            selectedLineItemIndex={selectedLineItemIndex}
+            onSelectLineItem={setSelectedLineItemIndex}
+          />
+          <OrderVisualAssets order={order} activeLineItem={activeLineItem} />
+        </div>
 
         {order.notes && (
           <section className="space-y-2">
@@ -308,7 +300,6 @@ export default function OrderDetailPage() {
           </section>
         )}
 
-        <OrderVisualAssets order={order} activeLineItem={activeLineItem} />
       </div>
 
       <div aria-busy={pendingOrderIds.has(order.id)}>
