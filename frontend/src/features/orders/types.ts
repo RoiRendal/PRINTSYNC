@@ -53,6 +53,10 @@ export interface CartItem extends InventoryItem {
    * can never be claimed without being taken off the total.
    */
   lineDiscount?: number;
+  /** Whether the quantity based discount is applied to this cart line. */
+  quantityDiscountEnabled?: boolean;
+  /** Keeps the 101+ custom rate available while the discount is toggled off. */
+  customDiscountPercent?: number;
   /**
    * The apparel printing charge for this line, in currency.
    *

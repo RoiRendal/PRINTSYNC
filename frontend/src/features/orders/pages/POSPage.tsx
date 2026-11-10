@@ -86,7 +86,6 @@ export default function POS() {
   const basket = usePOSCart({ inventory, vatRate, draftKey: currentUser ? `${currentUser.id}:${currentUser.branchId ?? 'unassigned'}` : undefined });
   const {
     cart,
-    cartDiscount,
     vatRatePercent,
     customerName,
     customerId,
@@ -175,9 +174,9 @@ export default function POS() {
   // follows, in the order the inventory reports it.
   const categories = [ALL_CATEGORIES, ...new Set(inventory.map(item => item.category))];
   const filteredProducts = useFilteredProducts(inventory, searchTerm, activeCategory);
-  const totals = useCartTotals(cart, cartDiscount, vatRatePercent);
+  const totals = useCartTotals(cart, 0, vatRatePercent);
   const recoveredDraft = basket.recoveryDraft;
-  const recoveryTotals = useCartTotals(recoveredDraft?.cart ?? [], recoveredDraft?.cartDiscount ?? 0, recoveredDraft?.vatRatePercent ?? vatRate);
+  const recoveryTotals = useCartTotals(recoveredDraft?.cart ?? [], 0, recoveredDraft?.vatRatePercent ?? vatRate);
 
   /**
    * Identifies what is being sold, so a change in the cart can be told apart from
@@ -199,7 +198,7 @@ export default function POS() {
    * original sale instead of a second charge.
    */
   const { beginAttempt, peekAttempt, completeAttempt, getAttemptPayload, markAttemptResolved } = useCheckoutAttemptKey(cartSignature, currentUser ? `${currentUser.id}:${currentUser.branchId ?? 'unassigned'}` : undefined);
-  const orderSignature = useMemo(() => JSON.stringify({ cart, customerName, customerId, customerPhone, customerEmail, allowDuplicateCustomer, orderNotes, dueDate, cartDiscount, vatRatePercent }), [cart, customerName, customerId, customerPhone, customerEmail, allowDuplicateCustomer, orderNotes, dueDate, cartDiscount, vatRatePercent]);
+  const orderSignature = useMemo(() => JSON.stringify({ cart, customerName, customerId, customerPhone, customerEmail, allowDuplicateCustomer, orderNotes, dueDate, vatRatePercent }), [cart, customerName, customerId, customerPhone, customerEmail, allowDuplicateCustomer, orderNotes, dueDate, vatRatePercent]);
   const orderAttempt = usePOSOrderAttemptKey(orderSignature, currentUser ? `${currentUser.id}:${currentUser.branchId ?? 'unassigned'}` : undefined);
 
   /*
@@ -580,7 +579,6 @@ export default function POS() {
             onAllowDuplicateCustomerChange={setAllowDuplicateCustomer}
             orderNotes={orderNotes}
             dueDate={dueDate}
-            cartDiscount={cartDiscount}
             vatRatePercent={vatRatePercent}
             totals={totals}
             currencySymbol={currencySymbol}
@@ -590,12 +588,12 @@ export default function POS() {
             onCustomerEmailChange={basket.setCustomerEmail}
             onOrderNotesChange={basket.setOrderNotes}
             onDueDateChange={basket.setDueDate}
-            onCartDiscountChange={basket.setCartDiscount}
             onVatRatePercentChange={basket.setVatRatePercent}
             onUpdateQty={basket.updateQty}
             onSetQty={basket.setQty}
             onSetLinePrice={basket.setLinePrice}
             onSetLineDiscount={basket.setLineDiscount}
+            onSetQuantityDiscountEnabled={basket.setQuantityDiscountEnabled}
             onSetLinePrintingCost={basket.setLinePrintingCost}
             onSetPrintType={basket.setPrintType}
             onRemoveFromCart={basket.removeFromCart}

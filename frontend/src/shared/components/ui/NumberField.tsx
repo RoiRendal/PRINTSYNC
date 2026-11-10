@@ -73,6 +73,7 @@ export const NumberField = forwardRef<HTMLInputElement, NumberFieldProps>(
       step = 1,
       min,
       max,
+      disabled,
       arrowSide = 'right',
       className,
       inputClassName,
@@ -95,7 +96,7 @@ export const NumberField = forwardRef<HTMLInputElement, NumberFieldProps>(
     };
 
     const arrowClasses =
-      'flex h-6 w-6 cursor-pointer items-center justify-center rounded-[calc(var(--radius-button)-2px)] text-ink-gray-8 hover:bg-[var(--color-surface-gray-3)]';
+      'flex h-6 w-6 items-center justify-center rounded-[calc(var(--radius-button)-2px)] text-ink-gray-8 disabled:cursor-not-allowed disabled:opacity-40 enabled:cursor-pointer enabled:hover:bg-[var(--color-surface-gray-3)]';
 
     /*
       The arrows must not TAKE focus on a mouse press.
@@ -126,6 +127,7 @@ export const NumberField = forwardRef<HTMLInputElement, NumberFieldProps>(
           step="any"
           min={min}
           max={max}
+          disabled={disabled}
           value={value}
           onChange={(event) => onChange(event.target.value)}
           aria-label={ariaLabel}
@@ -135,6 +137,7 @@ export const NumberField = forwardRef<HTMLInputElement, NumberFieldProps>(
         <div className={cn('absolute top-1/2 flex -translate-y-1/2 items-center gap-0.5', edgeClass)}>
           <button
             type="button"
+            disabled={disabled}
             onMouseDown={keepFocus}
             onClick={() => nudge(-1)}
             aria-label={`${ariaLabel}: decrease`}
@@ -144,6 +147,7 @@ export const NumberField = forwardRef<HTMLInputElement, NumberFieldProps>(
           </button>
           <button
             type="button"
+            disabled={disabled}
             onMouseDown={keepFocus}
             onClick={() => nudge(1)}
             aria-label={`${ariaLabel}: increase`}
