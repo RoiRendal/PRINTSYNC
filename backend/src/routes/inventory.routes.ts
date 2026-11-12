@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { getSupabaseAdminClient } from '../integrations/supabase/adminClient.js';
 import { authenticate } from '../middleware/authenticate.js';
@@ -12,8 +12,7 @@ import {
 } from '../modules/inventory/inventory.service.js';
 import { AppError } from '../shared/errors.js';
 import { sendSuccess } from '../shared/apiResponse.js';
-import { getCallerBranch } from '../shared/branchContext.js';
-import { scopeFromRequest } from '../shared/branchScope.js';
+import { scopeFromRequest, writeBranchFromRequest } from '../shared/branchScope.js';
 import { isAllowedStoredImageUrl } from '../shared/imageUrlPolicy.js';
 import { env } from '../config/env.js';
 import { writeAuditLog } from '../services/auditLogService.js';
@@ -270,6 +269,16 @@ const listInventoryQuerySchema = paginationQuerySchema.extend({
   branch: z.string().optional(),
 });
 
+function selectedWriteBranch(request: Request): string {
+  const parsed = listInventoryQuerySchema.safeParse(request.query);
+  if (!parsed.success) throw new AppError(400, 'INVALID_BRANCH_SELECTION', 'The branch selection is invalid.');
+  const branchId = writeBranchFromRequest(request, parsed.data.branch);
+  if (request.auth?.profile.branchId !== branchId) {
+    throw new AppError(403, 'INVENTORY_CROSS_BRANCH_WRITE_FORBIDDEN', 'Inventory changes are limited to your assigned branch.');
+  }
+  return branchId;
+}
+
 inventoryRouter.get('/', authenticate, requirePermission('inventory.read'), async (request, response) => {
   const parsed = listInventoryQuerySchema.safeParse(request.query);
   if (!parsed.success) {
@@ -285,9 +294,10 @@ inventoryRouter.get('/', authenticate, requirePermission('inventory.read'), asyn
 inventoryRouter.post('/', authenticate, requirePermission('inventory.manage'), async (request, response) => {
   const parsed = itemSchema.safeParse(request.body);
   if (!parsed.success) throw new AppError(400, 'INVALID_INVENTORY_REQUEST', 'The inventory details are invalid.');
-  const item = await createInventoryItem(getSupabase(), getCallerBranch(request), parsed.data);
-  await writeAuditLog(getSupabase(), { actorId: request.auth?.user.id, action: 'inventory.created', entityType: 'inventory_item', entityId: item.id, metadata: { sku: item.sku } });
-  await publishDataChange(getCallerBranch(request), 'inventory');
+  const branchId = selectedWriteBranch(request);
+  const item = await createInventoryItem(getSupabase(), branchId, parsed.data);
+  await writeAuditLog(getSupabase(), { actorId: request.auth?.user.id, action: 'inventory.created', entityType: 'inventory_item', entityId: item.id, branchId, metadata: { sku: item.sku } });
+  await publishDataChange(branchId, 'inventory');
   response.status(201).json({ data: item });
 });
 
@@ -295,9 +305,10 @@ inventoryRouter.patch('/:id', authenticate, requirePermission('inventory.manage'
   const parsed = itemSchema.omit({ stock: true }).safeParse(request.body);
   if (!parsed.success) throw new AppError(400, 'INVALID_INVENTORY_REQUEST', 'The inventory details are invalid.');
   const itemId = getItemId(request);
-  const item = await updateInventoryItem(getSupabase(), itemId, getCallerBranch(request), parsed.data);
-  await writeAuditLog(getSupabase(), { actorId: request.auth?.user.id, action: 'inventory.updated', entityType: 'inventory_item', entityId: item.id, metadata: { sku: item.sku } });
-  await publishDataChange(getCallerBranch(request), 'inventory');
+  const branchId = selectedWriteBranch(request);
+  const item = await updateInventoryItem(getSupabase(), itemId, branchId, parsed.data);
+  await writeAuditLog(getSupabase(), { actorId: request.auth?.user.id, action: 'inventory.updated', entityType: 'inventory_item', entityId: item.id, branchId, metadata: { sku: item.sku } });
+  await publishDataChange(branchId, 'inventory');
   sendSuccess(response, item);
 });
 
@@ -305,17 +316,19 @@ inventoryRouter.post('/:id/movements', authenticate, requirePermission('inventor
   const parsed = adjustmentSchema.safeParse(request.body);
   if (!parsed.success || !request.auth) throw new AppError(400, 'INVALID_INVENTORY_MOVEMENT', 'The inventory movement is invalid.');
   const itemId = getItemId(request);
-  const item = await adjustInventoryStock(getSupabase(), itemId, getCallerBranch(request), parsed.data.quantity, parsed.data.reason, request.auth.user.id);
-  await writeAuditLog(getSupabase(), { actorId: request.auth.user.id, action: 'inventory.adjusted', entityType: 'inventory_item', entityId: item.id, metadata: { quantity: parsed.data.quantity, reason: parsed.data.reason } });
-  await publishDataChange(getCallerBranch(request), 'inventory');
+  const branchId = selectedWriteBranch(request);
+  const item = await adjustInventoryStock(getSupabase(), itemId, branchId, parsed.data.quantity, parsed.data.reason, request.auth.user.id);
+  await writeAuditLog(getSupabase(), { actorId: request.auth.user.id, action: 'inventory.adjusted', entityType: 'inventory_item', entityId: item.id, branchId, metadata: { quantity: parsed.data.quantity, reason: parsed.data.reason } });
+  await publishDataChange(branchId, 'inventory');
   sendSuccess(response, item);
 });
 
 inventoryRouter.delete('/:id', authenticate, requirePermission('inventory.manage'), async (request, response) => {
   const itemId = getItemId(request);
-  await deleteInventoryItem(getSupabase(), itemId, getCallerBranch(request));
-  await writeAuditLog(getSupabase(), { actorId: request.auth?.user.id, action: 'inventory.deleted', entityType: 'inventory_item', entityId: itemId });
-  await publishDataChange(getCallerBranch(request), 'inventory');
+  const branchId = selectedWriteBranch(request);
+  await deleteInventoryItem(getSupabase(), itemId, branchId);
+  await writeAuditLog(getSupabase(), { actorId: request.auth?.user.id, action: 'inventory.deleted', entityType: 'inventory_item', entityId: itemId, branchId });
+  await publishDataChange(branchId, 'inventory');
   response.status(204).send();
 });
 

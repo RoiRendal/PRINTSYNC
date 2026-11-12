@@ -17,6 +17,9 @@ export interface Design {
   updatedAt: string;
   assetType: string | null;
   assetSizeBytes: number | null;
+  /** Owning branch, included on cross-branch catalogue reads. */
+  branchId?: string;
+  branchName?: string;
 }
 
 export type CreateDesign = Omit<Design, 'id' | 'createdAt' | 'updatedAt'>;

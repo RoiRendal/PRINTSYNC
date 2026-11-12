@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { getSupabaseAdminClient } from '../integrations/supabase/adminClient.js';
 import { authenticate } from '../middleware/authenticate.js';
@@ -13,13 +13,19 @@ import { isAllowedStoredImageUrl } from '../shared/imageUrlPolicy.js';
 import { env } from '../config/env.js';
 import { AppError } from '../shared/errors.js';
 import { sendSuccess } from '../shared/apiResponse.js';
-import { getCallerBranch } from '../shared/branchContext.js';
+import { scopeFromRequest, writeBranchFromRequest } from '../shared/branchScope.js';
 import { writeAuditLog } from '../services/auditLogService.js';
 import { publishDataChange } from '../services/domainEventBus.js';
 import { completeDesignAssetUpload, prepareDesignAssetUpload } from '../services/designAssetService.js';
 import { parsePaginationQuery } from '../shared/pagination.js';
 
 export const designsRouter = Router();
+const branchQuerySchema = z.object({ branch: z.string().optional() });
+function selectedBranch(request: Request, write = false): string | null {
+  const parsed = branchQuerySchema.safeParse(request.query);
+  if (!parsed.success) throw new AppError(400, 'INVALID_BRANCH_SELECTION', 'The branch selection is invalid.');
+  return write ? writeBranchFromRequest(request, parsed.data.branch) : scopeFromRequest(request, parsed.data.branch).branchId;
+}
 
 /**
  * The artwork link. See `shared/imageUrlPolicy.ts` for why this is not
@@ -67,15 +73,16 @@ function getDesignId(request: { params: Record<string, string | string[] | undef
 }
 
 designsRouter.get('/', authenticate, requirePermission('designs.read'), async (request, response) => {
-  sendSuccess(response, await listDesigns(getSupabase(), parsePaginationQuery(request.query), getCallerBranch(request)));
+  sendSuccess(response, await listDesigns(getSupabase(), parsePaginationQuery(request.query), selectedBranch(request)));
 });
 
 designsRouter.post('/', authenticate, requirePermission('designs.manage'), async (request, response) => {
   const parsed = designSchema.safeParse(request.body);
   if (!parsed.success || !request.auth) throw new AppError(400, 'INVALID_DESIGN_REQUEST', 'The design details are invalid.');
-  const design = await createDesign(getSupabase(), parsed.data, request.auth.user.id, getCallerBranch(request));
-  await writeAuditLog(getSupabase(), { actorId: request.auth.user.id, action: 'design.created', entityType: 'design', entityId: design.id, metadata: { category: design.category, month: design.month } });
-  await publishDataChange(getCallerBranch(request), 'designs');
+  const branchId = selectedBranch(request, true)!;
+  const design = await createDesign(getSupabase(), parsed.data, request.auth.user.id, branchId);
+  await writeAuditLog(getSupabase(), { actorId: request.auth.user.id, action: 'design.created', entityType: 'design', entityId: design.id, branchId, metadata: { category: design.category, month: design.month } });
+  await publishDataChange(branchId, 'designs');
   response.status(201).json({ data: design });
 });
 
@@ -96,17 +103,19 @@ designsRouter.patch('/:id', authenticate, requirePermission('designs.manage'), a
   const parsed = designUpdateSchema.safeParse(request.body);
   if (!parsed.success) throw new AppError(400, 'INVALID_DESIGN_REQUEST', 'The design details are invalid.');
   const designId = getDesignId(request);
-  const design = await updateDesign(getSupabase(), designId, parsed.data, getCallerBranch(request));
-  await writeAuditLog(getSupabase(), { actorId: request.auth?.user.id, action: 'design.updated', entityType: 'design', entityId: design.id, metadata: { category: design.category, month: design.month } });
-  await publishDataChange(getCallerBranch(request), 'designs');
+  const branchId = selectedBranch(request, true)!;
+  const design = await updateDesign(getSupabase(), designId, parsed.data, branchId);
+  await writeAuditLog(getSupabase(), { actorId: request.auth?.user.id, action: 'design.updated', entityType: 'design', entityId: design.id, branchId, metadata: { category: design.category, month: design.month } });
+  await publishDataChange(branchId, 'designs');
   sendSuccess(response, design);
 });
 
 designsRouter.delete('/:id', authenticate, requirePermission('designs.manage'), async (request, response) => {
   const designId = getDesignId(request);
-  await deleteDesign(getSupabase(), designId, getCallerBranch(request));
-  await writeAuditLog(getSupabase(), { actorId: request.auth?.user.id, action: 'design.deleted', entityType: 'design', entityId: designId });
-  await publishDataChange(getCallerBranch(request), 'designs');
+  const branchId = selectedBranch(request, true)!;
+  await deleteDesign(getSupabase(), designId, branchId);
+  await writeAuditLog(getSupabase(), { actorId: request.auth?.user.id, action: 'design.deleted', entityType: 'design', entityId: designId, branchId });
+  await publishDataChange(branchId, 'designs');
   response.status(204).send();
 });
 

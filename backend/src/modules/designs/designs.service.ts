@@ -15,6 +15,8 @@ export interface DesignRecord {
   updatedAt: string;
   assetType: string | null;
   assetSizeBytes: number | null;
+  branchId?: string;
+  branchName?: string;
 }
 
 export interface DesignInput {
@@ -50,7 +52,7 @@ export interface DesignUpdateInput {
 }
 
 const designSelect =
-  'id, name, category, month, image_url, created_at, updated_at, asset_type, asset_size_bytes';
+  'id, name, category, month, image_url, created_at, updated_at, asset_type, asset_size_bytes, branch_id, branches(name)';
 
 function toRecord(row: Record<string, unknown>, timeZone: string): DesignRecord {
   return {
@@ -63,25 +65,25 @@ function toRecord(row: Record<string, unknown>, timeZone: string): DesignRecord 
     updatedAt: String(row.updated_at),
     assetType: row.asset_type ? String(row.asset_type) : null,
     assetSizeBytes: row.asset_size_bytes == null ? null : Number(row.asset_size_bytes),
+    branchId: String(row.branch_id),
+    branchName: String((row.branches as Record<string, unknown> | null)?.name ?? ''),
   };
 }
 
 export async function listDesigns(
   supabase: SupabaseClient,
   params: PaginationParams,
-  branchId: string,
+  branchId: string | null,
 ): Promise<PaginatedResponse<DesignRecord>> {
   const { start, end } = calculateRange(params.page, params.limit);
-  const { data, error, count } = await supabase
+  let query = supabase
     .from('designs')
     .select(designSelect, { count: 'exact' })
-    // A branch's catalogue is its own. Nasugbu's started as a copy of Balayan's
-    // but the two diverge, so the list is the caller's branch and nothing else.
-    .eq('branch_id', branchId)
-    .order('created_at', { ascending: false })
-    .range(start, end);
+    .order('created_at', { ascending: false });
+  if (branchId) query = query.eq('branch_id', branchId);
+  const { data, error, count } = await query.range(start, end);
   if (error) throw new AppError(503, 'DESIGNS_LOOKUP_FAILED', 'Designs could not be loaded.');
-  const timeZone = await getShopTimeZone(supabase, branchId);
+  const timeZone = await getShopTimeZone(supabase, branchId ?? undefined);
   return createPaginatedResponse(data.map((row) => toRecord(row, timeZone)), count ?? 0, params.page, params.limit);
 }
 

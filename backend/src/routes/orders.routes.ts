@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { getSupabaseAdminClient } from '../integrations/supabase/adminClient.js';
 import { authenticate } from '../middleware/authenticate.js';
@@ -8,8 +8,7 @@ import { ORDER_STATUSES } from '../modules/orders/orderStatuses.js';
 import { PRINT_TYPES } from '../modules/orders/printTypes.js';
 import { AppError } from '../shared/errors.js';
 import { sendSuccess } from '../shared/apiResponse.js';
-import { getCallerBranch } from '../shared/branchContext.js';
-import { scopeFromRequest } from '../shared/branchScope.js';
+import { scopeFromRequest, writeBranchFromRequest } from '../shared/branchScope.js';
 import { writeAuditLog } from '../services/auditLogService.js';
 import { publishDataChange } from '../services/domainEventBus.js';
 import { paginationQuerySchema } from '../shared/pagination.js';
@@ -144,6 +143,11 @@ const summaryQuerySchema = z.object(branchQuery);
 
 /** The order's own page takes nothing but the branch. */
 const orderDetailQuerySchema = z.object(branchQuery);
+function selectedWriteBranch(request: Request): string {
+  const parsed = orderDetailQuerySchema.safeParse(request.query);
+  if (!parsed.success) throw new AppError(400, 'INVALID_BRANCH_SELECTION', 'The branch selection is invalid.');
+  return writeBranchFromRequest(request, parsed.data.branch);
+}
 
 /**
  * The dashboard's three scheduling filters, declared once for both views.
@@ -391,7 +395,7 @@ ordersRouter.post('/', authenticate, requirePermission('orders.create'), async (
   const parsed = orderSchema.safeParse(request.body);
   if (!parsed.success || !request.auth) throw new AppError(400, 'INVALID_ORDER_REQUEST', 'The order details are invalid.');
   const supabase = getSupabase();
-  const branchId = getCallerBranch(request);
+  const branchId = selectedWriteBranch(request);
   // Customer resolution, order, stock reservation and audit share one transaction.
   const order = await createOrder(supabase, parsed.data, request.auth.user.id, branchId);
   // `create_order_with_items` reserves stock, so the inventory pages are stale too.
@@ -404,7 +408,7 @@ ordersRouter.patch('/:id', authenticate, requirePermission('orders.update'), asy
   if (!parsed.success || !request.auth) throw new AppError(400, 'INVALID_ORDER_REQUEST', 'The order details are invalid.');
   const orderId = getOrderId(request);
   const supabase = getSupabase();
-  const branchId = getCallerBranch(request);
+  const branchId = selectedWriteBranch(request);
   // The version precondition is not part of the order, so it is kept out of the
   // payload the service writes.
   const { expectedUpdatedAt, ...updates } = parsed.data;
@@ -448,9 +452,10 @@ ordersRouter.delete('/:id', authenticate, requirePermission('orders.delete'), as
   if (!request.auth) throw new AppError(401, 'AUTHENTICATION_REQUIRED', 'Authentication is required.');
   const orderId = getOrderId(request);
   // Audited by `delete_order_with_items`, in the same transaction as the delete.
-  await deleteOrder(getSupabase(), orderId, request.auth.user.id, getCallerBranch(request));
+  const branchId = selectedWriteBranch(request);
+  await deleteOrder(getSupabase(), orderId, request.auth.user.id, branchId);
   // `delete_order_with_items` releases the reserved stock back to inventory.
-  await publishDataChange(getCallerBranch(request), 'orders', 'inventory');
+  await publishDataChange(branchId, 'orders', 'inventory');
   response.status(204).send();
 });
 
@@ -473,7 +478,7 @@ ordersRouter.delete('/:id', authenticate, requirePermission('orders.delete'), as
 ordersRouter.post('/:id/archive', authenticate, requirePermission('orders.delete'), async (request, response) => {
   if (!request.auth) throw new AppError(401, 'AUTHENTICATION_REQUIRED', 'Authentication is required.');
   const orderId = getOrderId(request);
-  const branchId = getCallerBranch(request);
+  const branchId = selectedWriteBranch(request);
   await archiveOrder(getSupabase(), orderId, branchId);
   await writeAuditLog(getSupabase(), {
     actorId: request.auth.user.id,
@@ -498,7 +503,7 @@ ordersRouter.post('/:id/archive', authenticate, requirePermission('orders.delete
 ordersRouter.post('/:id/restore', authenticate, requirePermission('orders.delete'), async (request, response) => {
   if (!request.auth) throw new AppError(401, 'AUTHENTICATION_REQUIRED', 'Authentication is required.');
   const orderId = getOrderId(request);
-  const branchId = getCallerBranch(request);
+  const branchId = selectedWriteBranch(request);
   await restoreOrder(getSupabase(), orderId, branchId);
   await writeAuditLog(getSupabase(), {
     actorId: request.auth.user.id,

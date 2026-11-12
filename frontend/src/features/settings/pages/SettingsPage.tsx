@@ -14,6 +14,10 @@ import { useAuthStore } from '../../../app/stores/useAuthStore';
 import { inventoryApi, type InventoryCategory, type UnitOfMeasure } from '../../inventory/api/inventoryApi';
 import { showSuccessToast } from '../../../shared/lib/toast';
 import { exportApi, type ExportPeriod, type ExportSummary } from '../api/exportApi';
+import { useAuth } from '../../../app/stores/useAuthStore';
+import { useBranches } from '../../../shared/hooks/useBranches';
+import { useUrlFilter } from '../../../shared/hooks/useUrlFilter';
+import { BranchScopeBar } from '../../../shared/components/BranchScopeBar';
 
 const SETTINGS_TABS = [
   { id: 'business', label: 'Business' },
@@ -74,6 +78,10 @@ function ExportButton({ label, detail, onClick }: { label: string; detail: strin
 
 export default function Settings() {
   const navigate = useNavigate();
+  const { currentUser } = useAuth();
+  const { branches } = useBranches();
+  const [branchParam, setBranchParam] = useUrlFilter('branch', '');
+  const branchScope = branchParam || undefined;
   const canReadInventory = useAuthStore((state) => state.permissions.includes('inventory.read'));
   const { theme, setTheme } = useTheme();
   const [activeTab, setActiveTab] = useState<SettingsTab>('business');
@@ -107,6 +115,7 @@ export default function Settings() {
     setCurrencySymbol,
     maxBusinessLogoBytes,
     brandingError,
+    loadBranchSettings,
   } = useBusinessBranding();
   const { settings, toggleStockAlerts, toggleExportAlerts } = useNotifications();
   const [companyDraft, setCompanyDraft] = useState(businessDisplayName);
@@ -132,6 +141,19 @@ export default function Settings() {
   const [categories, setCategories] = useState<InventoryCategory[]>([]);
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [catalogError, setCatalogError] = useState('');
+  useEffect(() => {
+    let active = true;
+    void loadBranchSettings().then((branchSettings) => {
+      if (!active) return;
+      setCompanyDraft(branchSettings.businessName);
+      setAddressDraft(branchSettings.address);
+      setVatDraft(String(branchSettings.vatRate));
+      setCurrencyDraft(branchSettings.currencySymbol);
+    }).catch(() => {
+      // `brandingError` carries the provider's user-facing load failure.
+    });
+    return () => { active = false; };
+  }, [branchScope, loadBranchSettings]);
   const logoFileInputRef = useRef<HTMLInputElement>(null);
   /**
    * The logo row can fail from either side — the upload, or the branding
@@ -303,7 +325,9 @@ export default function Settings() {
   };
 
   return (
-    <div className="surface-panel mx-auto min-w-0 max-w-7xl rounded-[var(--radius-card)]">
+    <div className="mx-auto min-w-0 max-w-7xl space-y-5">
+    {currentUser?.canViewAllBranches && <BranchScopeBar value={branchScope} onChange={(next) => setBranchParam(next ?? '')} branches={branches} ownBranchId={currentUser.branchId ?? null} includeAllBranches={false} />}
+    <div className="surface-panel rounded-[var(--radius-card)]">
       <div
         role="tablist"
         aria-label="Settings sections"
@@ -583,6 +607,7 @@ export default function Settings() {
           )}
         </SettingsSection>
       </div>
+    </div>
     </div>
   );
 }

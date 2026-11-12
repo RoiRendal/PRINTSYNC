@@ -64,6 +64,8 @@ export interface AuditLogRecord {
 export interface ListAuditLogsParams {
   page: number;
   pageSize: number;
+  /** null = all branches for head office; undefined = legacy combined scope. */
+  branchScope?: string | null | undefined;
   /*
    * `| undefined` is written out on purpose, not by accident of style.
    *

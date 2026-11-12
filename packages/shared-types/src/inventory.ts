@@ -22,6 +22,7 @@ export interface InventoryItem {
   updatedAt: string;
   /** Owning branch, included on reads so cross-branch lists can identify stock. */
   branchId?: string;
+  branchName?: string;
 }
 
 /**

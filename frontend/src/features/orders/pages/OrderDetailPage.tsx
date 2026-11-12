@@ -6,6 +6,7 @@ import { cn } from '../../../shared/lib/cn';
 import { useBusinessBranding } from '../../../app/providers/BusinessBrandingProvider';
 import { useOrders } from '../../../app/stores/useOrderStore';
 import { useOrderPhaseAdvance } from '../hooks/useOrderPhaseAdvance';
+import { withBranchScope } from '../../../shared/lib/branchScope';
 import { useOrderReschedule } from '../hooks/useOrderReschedule';
 import { canReschedule } from '../utils/orderEditability';
 import { canEditOrder, ORDER_EDIT_LOCKED_REASON } from '../utils/orderEditability';
@@ -38,6 +39,7 @@ import type { Order } from '../types';
 export default function OrderDetailPage() {
   const { orderId } = useParams<{ orderId: string }>();
   const location = useLocation();
+  const readOnlyScope = new URLSearchParams(location.search).get('branch') === 'all';
   const navigate = useNavigate();
   const { orders, refreshOrder } = useOrders();
   const { advance, pendingOrderIds, error: phaseError, dismissError } = useOrderPhaseAdvance();
@@ -162,7 +164,7 @@ export default function OrderDetailPage() {
     // `returnTo` is this page's own address, so Cancel in the till comes back
     // here — the same hand-off the list used to make, minus the router-state
     // dance that put a dialog back on screen afterwards.
-    navigate('/pos', { state: { editOrderId: order.id, returnTo: location.pathname } });
+    navigate(withBranchScope('/pos', new URLSearchParams(location.search).get('branch') ?? undefined), { state: { editOrderId: order.id, returnTo: `${location.pathname}${location.search}` } });
   };
 
   if (isLoading && !order) {
@@ -228,7 +230,7 @@ export default function OrderDetailPage() {
               <span className={cn('tabular-nums', isOverdue && 'text-ink-red-8')}>
                 {order.dueDate ? `Due ${order.dueDate}` : 'No due date'}
               </span>
-              <Button
+              {!readOnlyScope && <Button
                 type="button"
                 variant="secondary"
                 disabled={!canReschedule(order) || isSavingDueDate}
@@ -239,7 +241,7 @@ export default function OrderDetailPage() {
                 }}
               >
                 Move Due Date
-              </Button>
+              </Button>}
             </div>
           </div>
         </div>
@@ -259,14 +261,14 @@ export default function OrderDetailPage() {
             list tables' delete control puts it. Gated rather than hidden, so the
             action stays discoverable.
           */}
-          <Button
+          {!readOnlyScope && <Button
             type="button"
             disabled={!editable}
             onClick={handleEditOrder}
             title={editable ? undefined : ORDER_EDIT_LOCKED_REASON}
           >
             Edit Order
-          </Button>
+          </Button>}
         </div>
       </div>
 
@@ -302,12 +304,12 @@ export default function OrderDetailPage() {
 
       </div>
 
-      <div aria-busy={pendingOrderIds.has(order.id)}>
+      {!readOnlyScope && <div aria-busy={pendingOrderIds.has(order.id)}>
         <OrderPhaseControl
           order={order}
           onAdvancePhase={(target, direction) => void handleAdvancePhase(target, direction)}
         />
-      </div>
+      </div>}
       {isCustom && (
         <>
           {balanceDue > 0 && order.status === 'In Transit' && (
@@ -317,7 +319,7 @@ export default function OrderDetailPage() {
               message={`Balance due of ${currencySymbol}${balanceDue.toFixed(2)} remains unpaid. Confirm payment before delivery.`}
             />
           )}
-          <OrderPaymentPanel order={order} onRefreshOrder={handleRefreshOrder} />
+          <OrderPaymentPanel order={order} onRefreshOrder={handleRefreshOrder} readOnly={readOnlyScope} />
         </>
       )}
 

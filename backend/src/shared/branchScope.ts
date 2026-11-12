@@ -158,3 +158,19 @@ export function scopeFromRequest(
     requestedBranchId,
   });
 }
+
+/**
+ * Resolve a single branch for a write. Head-office admins may target a selected
+ * branch, while staff remain fixed to their assigned branch. The combined scope
+ * is never a valid write target.
+ */
+export function writeBranchFromRequest(
+  request: { auth?: { profile: { canViewAllBranches: boolean; branchId: string | null } } },
+  requestedBranchId: string | undefined,
+): string {
+  const scope = scopeFromRequest(request, requestedBranchId);
+  if (!scope.branchId) {
+    throw new AppError(400, 'BRANCH_REQUIRED_FOR_WRITE', 'Choose one branch before making changes.');
+  }
+  return scope.branchId;
+}

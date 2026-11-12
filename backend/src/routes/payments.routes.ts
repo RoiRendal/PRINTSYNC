@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { getSupabaseAdminClient } from '../integrations/supabase/adminClient.js';
 import { authenticate } from '../middleware/authenticate.js';
@@ -6,12 +6,18 @@ import { requirePermission } from '../middleware/authorize.js';
 import { archiveTransaction, createTransaction, deleteTransaction, findTransactionByIdempotencyKey, getTransaction, listTransactions, restoreTransaction, voidTransaction } from '../modules/payments/payments.service.js';
 import { AppError } from '../shared/errors.js';
 import { sendSuccess } from '../shared/apiResponse.js';
-import { getCallerBranch } from '../shared/branchContext.js';
+import { scopeFromRequest, writeBranchFromRequest } from '../shared/branchScope.js';
 import { publishDataChange } from '../services/domainEventBus.js';
 import { writeAuditLog } from '../services/auditLogService.js';
 import { parsePaginationQuery } from '../shared/pagination.js';
 
 export const paymentsRouter = Router();
+const branchQuerySchema = z.object({ branch: z.string().optional() });
+function selectedBranch(request: Request, write = false): string | null {
+  const parsed = branchQuerySchema.safeParse(request.query);
+  if (!parsed.success) throw new AppError(400, 'INVALID_BRANCH_SELECTION', 'The branch selection is invalid.');
+  return write ? writeBranchFromRequest(request, parsed.data.branch) : scopeFromRequest(request, parsed.data.branch).branchId;
+}
 
 const paymentMethods = ['Cash', 'Card', 'Custom Order'] as const;
 const itemSchema = z.object({
@@ -69,7 +75,7 @@ function getTransactionId(request: { params: Record<string, string | string[] | 
  */
 paymentsRouter.get('/transactions', authenticate, requirePermission('payments.read'), async (request, response) => {
   const archived = request.query.archived === 'true';
-  sendSuccess(response, await listTransactions(getSupabase(), parsePaginationQuery(request.query), getCallerBranch(request), archived));
+  sendSuccess(response, await listTransactions(getSupabase(), parsePaginationQuery(request.query), selectedBranch(request), archived));
 });
 
 const idempotencyKeySchema = z.string().uuid();
@@ -90,18 +96,18 @@ paymentsRouter.get('/transactions/by-key/:key', authenticate, requirePermission(
   const rawKey = request.params.key;
   const parsedKey = idempotencyKeySchema.safeParse(Array.isArray(rawKey) ? rawKey[0] : rawKey);
   if (!parsedKey.success) throw new AppError(400, 'INVALID_IDEMPOTENCY_KEY', 'The checkout reference is invalid.');
-  sendSuccess(response, await findTransactionByIdempotencyKey(getSupabase(), parsedKey.data, getCallerBranch(request)));
+  sendSuccess(response, await findTransactionByIdempotencyKey(getSupabase(), parsedKey.data, selectedBranch(request)));
 });
 
 paymentsRouter.get('/transactions/:id', authenticate, requirePermission('payments.read'), async (request, response) => {
-  sendSuccess(response, await getTransaction(getSupabase(), getTransactionId(request), getCallerBranch(request)));
+  sendSuccess(response, await getTransaction(getSupabase(), getTransactionId(request), selectedBranch(request) ?? undefined));
 });
 
 paymentsRouter.post('/transactions', authenticate, requirePermission('payments.create'), async (request, response) => {
   const parsed = transactionSchema.safeParse(request.body);
   if (!parsed.success || !request.auth) throw new AppError(400, 'INVALID_TRANSACTION_REQUEST', 'The transaction details are invalid.');
   const supabase = getSupabase();
-  const branchId = getCallerBranch(request);
+  const branchId = selectedBranch(request, true)!;
   // Customer resolution, the sale, stock and audit share one transaction.
   const transaction = await createTransaction(supabase, parsed.data, request.auth.user.id, branchId);
   // A retail sale writes a payment *and* decrements stock in one RPC.
@@ -114,9 +120,10 @@ paymentsRouter.post('/transactions/:id/void', authenticate, requirePermission('p
   const transactionId = getTransactionId(request);
   // `transaction.voided` is audited by `void_transaction`, in the same transaction
   // as the reversal of the sale, its stock and its payment.
-  const transaction = await voidTransaction(getSupabase(), transactionId, request.auth.user.id, getCallerBranch(request));
+  const branchId = selectedBranch(request, true)!;
+  const transaction = await voidTransaction(getSupabase(), transactionId, request.auth.user.id, branchId);
   // Voiding restores the deducted stock and voids the payment.
-  await publishDataChange(getCallerBranch(request), 'payments', 'inventory');
+  await publishDataChange(branchId, 'payments', 'inventory');
   sendSuccess(response, transaction);
 });
 
@@ -147,13 +154,14 @@ paymentsRouter.post('/transactions/:id/void', authenticate, requirePermission('p
 paymentsRouter.delete('/transactions/:id', authenticate, requirePermission('payments.delete'), async (request, response) => {
   if (!request.auth) throw new AppError(401, 'AUTHENTICATION_REQUIRED', 'Authentication is required.');
   const transactionId = getTransactionId(request);
-  const branchId = getCallerBranch(request);
+  const branchId = selectedBranch(request, true)!;
   await deleteTransaction(getSupabase(), transactionId, request.auth.user.id, branchId);
   await writeAuditLog(getSupabase(), {
     actorId: request.auth.user.id,
     action: 'transaction.deleted',
     entityType: 'sales_transaction',
     entityId: transactionId,
+    branchId,
   });
   await publishDataChange(branchId, 'payments', 'inventory');
   response.status(204).send();
@@ -175,13 +183,14 @@ paymentsRouter.delete('/transactions/:id', authenticate, requirePermission('paym
 paymentsRouter.post('/transactions/:id/archive', authenticate, requirePermission('payments.delete'), async (request, response) => {
   if (!request.auth) throw new AppError(401, 'AUTHENTICATION_REQUIRED', 'Authentication is required.');
   const transactionId = getTransactionId(request);
-  const branchId = getCallerBranch(request);
+  const branchId = selectedBranch(request, true)!;
   await archiveTransaction(getSupabase(), transactionId, branchId);
   await writeAuditLog(getSupabase(), {
     actorId: request.auth.user.id,
     action: 'transaction.archived',
     entityType: 'sales_transaction',
     entityId: transactionId,
+    branchId,
   });
   await publishDataChange(branchId, 'payments');
   response.status(204).send();
@@ -200,13 +209,14 @@ paymentsRouter.post('/transactions/:id/archive', authenticate, requirePermission
 paymentsRouter.post('/transactions/:id/restore', authenticate, requirePermission('payments.delete'), async (request, response) => {
   if (!request.auth) throw new AppError(401, 'AUTHENTICATION_REQUIRED', 'Authentication is required.');
   const transactionId = getTransactionId(request);
-  const branchId = getCallerBranch(request);
+  const branchId = selectedBranch(request, true)!;
   await restoreTransaction(getSupabase(), transactionId, branchId);
   await writeAuditLog(getSupabase(), {
     actorId: request.auth.user.id,
     action: 'transaction.restored',
     entityType: 'sales_transaction',
     entityId: transactionId,
+    branchId,
   });
   await publishDataChange(branchId, 'payments');
   response.status(204).send();

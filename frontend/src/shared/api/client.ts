@@ -38,8 +38,20 @@ function buildQueryString(query: Record<string, string | number | undefined>): s
   return string ? `?${string}` : '';
 }
 
+/** Carry the page's explicit branch selection through reads and mutations. */
+function withPageBranch(path: string): string {
+  if (typeof window === 'undefined') return path;
+  const branch = new URLSearchParams(window.location.search).get('branch');
+  if (!branch || !/^\/(inventory|designs|customers|expenses|settings|orders|order-payments|payments|audit-logs)(\/|\?|$)/.test(path)) return path;
+  const [pathname, query = ''] = path.split('?');
+  const params = new URLSearchParams(query);
+  if (!params.has('branch')) params.set('branch', branch);
+  return `${pathname}?${params.toString()}`;
+}
+
 async function request<TResponse>(path: string, options: RequestInit = {}, allowRefresh = true): Promise<TResponse> {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const scopedPath = withPageBranch(path);
+  const response = await fetch(`${API_BASE_URL}${scopedPath}`, {
     ...options,
     headers: {
       Accept: 'application/json',
@@ -50,14 +62,14 @@ async function request<TResponse>(path: string, options: RequestInit = {}, allow
   });
   const payload = await parseResponse(response);
 
-  if (allowRefresh && response.status === 401 && !path.startsWith('/auth/login') && !path.startsWith('/auth/refresh')) {
+  if (allowRefresh && response.status === 401 && !scopedPath.startsWith('/auth/login') && !scopedPath.startsWith('/auth/refresh')) {
     const refreshed = await fetch(`${API_BASE_URL}/auth/refresh`, {
       method: 'POST',
       headers: { Accept: 'application/json' },
       credentials: 'include',
     });
     if (refreshed.ok) {
-      return request<TResponse>(path, options, false);
+      return request<TResponse>(scopedPath, options, false);
     }
   }
 

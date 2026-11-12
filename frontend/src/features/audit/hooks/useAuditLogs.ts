@@ -4,11 +4,13 @@ import { describeApiError } from '../../../shared/api/errors';
 import { subscribeToDataChanges } from '../../../shared/store/dataEvents';
 import { DEFAULT_PAGE_SIZE } from '../../../shared/store/createListStore';
 import type { AuditLogListResult, AuditLogRecord } from '../types';
+import { useUrlFilter } from '../../../shared/hooks/useUrlFilter';
 
 /** Coalesces a burst of mutations into one refetch. */
 const AUDIT_RELOAD_DEBOUNCE_MS = 400;
 
 export function useAuditLogs() {
+  const [branchParam] = useUrlFilter('branch', '');
   const [result, setResult] = useState<AuditLogListResult | null>(null);
   const [items, setItems] = useState<AuditLogRecord[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -40,6 +42,7 @@ export function useAuditLogs() {
         pageSize,
         action: actionFilter || undefined,
         entityType: entityTypeFilter || undefined,
+        branch: branchParam || undefined,
       });
       // A superseded response is discarded whole — rows and the total together,
       // so the pager can never describe a different page than the rows show.
@@ -55,7 +58,7 @@ export function useAuditLogs() {
     } finally {
       if (requestId === requestIdRef.current) setIsLoading(false);
     }
-  }, [page, pageSize, actionFilter, entityTypeFilter]);
+  }, [page, pageSize, actionFilter, entityTypeFilter, branchParam]);
 
   useEffect(() => {
     void fetchLogs();

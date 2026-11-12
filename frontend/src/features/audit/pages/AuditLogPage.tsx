@@ -25,6 +25,10 @@ import {
 import type { BadgeVariant } from '../../../shared/components/ui';
 import { TOOLBAR_ROW_CLASS, TOOLBAR_SEARCH_WIDTH_CLASS } from '../../../shared/lib/toolbar';
 import { useAuditLogs } from '../hooks/useAuditLogs';
+import { useAuth } from '../../../app/stores/useAuthStore';
+import { useBranches } from '../../../shared/hooks/useBranches';
+import { useUrlFilter } from '../../../shared/hooks/useUrlFilter';
+import { BranchScopeBar } from '../../../shared/components/BranchScopeBar';
 import { AuditLogDetailModal } from '../components/AuditLogDetailModal';
 import { formatOrderRef } from '../../../shared/lib/orderRef';
 import type { AuditLogRecord } from '../types';
@@ -160,6 +164,13 @@ function ActionBadge({ action, label }: { action: string; label: string }) {
 }
 
 export default function AuditLogPage() {
+  const { currentUser } = useAuth();
+  const { branches } = useBranches();
+  const [branchParam, setBranchParam] = useUrlFilter('branch', '');
+  const branchScope = branchParam || undefined;
+  const scopeBar = currentUser?.canViewAllBranches
+    ? <BranchScopeBar value={branchScope} onChange={(next) => setBranchParam(next ?? '')} branches={branches} ownBranchId={currentUser.branchId ?? null} />
+    : null;
   const {
     items,
     isLoading,
@@ -202,11 +213,12 @@ export default function AuditLogPage() {
    * and pressing Refresh hid the toolbar the button lives in. `isLoading` is also
    * what the debounced realtime refetch sets, so the page could blink on its own.
    */
-  if (isLoading && items.length === 0) return <TableSkeleton columns={6} select={false} className="min-h-64" />;
-  if (error && items.length === 0) return <ErrorState message={error} onRetry={refresh} className="min-h-64" />;
+  if (isLoading && items.length === 0) return <div className="space-y-5">{scopeBar}<TableSkeleton columns={6} select={false} className="min-h-64" /></div>;
+  if (error && items.length === 0) return <div className="space-y-5">{scopeBar}<ErrorState message={error} onRetry={refresh} className="min-h-64" /></div>;
 
   return (
     <div className="space-y-5">
+      {scopeBar}
       {error && items.length > 0 && (
         <InlineAlert message={`${error} Showing the last loaded audit events.`} />
       )}

@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Plus, RefreshCw, Trash2 } from '../../../shared/components/ui/icons';
 
 import { ErrorState } from '../../../shared/components/feedback/ErrorState';
@@ -35,6 +35,10 @@ import { useRowSelection } from '../../../shared/hooks/useRowSelection';
 import { formatSelectedCount } from '../../../shared/lib/selectionLabels';
 import { TOOLBAR_ROW_CLASS, TOOLBAR_SEARCH_WIDTH_CLASS } from '../../../shared/lib/toolbar';
 import type { Customer } from '../types';
+import { useAuth } from '../../../app/stores/useAuthStore';
+import { useBranches } from '../../../shared/hooks/useBranches';
+import { useUrlFilter } from '../../../shared/hooks/useUrlFilter';
+import { BranchScopeBar } from '../../../shared/components/BranchScopeBar';
 
 interface FormState {
   name: string;
@@ -70,6 +74,20 @@ export default function CustomersPage() {
   const [isCheckingOrders, setIsCheckingOrders] = useState(false);
   /** Invalidates an in-flight order count so a late reply cannot land on a newer dialog. */
   const orderCountRequestRef = useRef(0);
+  const { currentUser } = useAuth();
+  const { branches } = useBranches();
+  const isHeadOffice = currentUser?.canViewAllBranches === true;
+  const [branchParam, setBranchParam] = useUrlFilter('branch', '');
+  const branchScope = branchParam || undefined;
+  const readOnly = branchScope === 'all';
+  useEffect(() => { void refresh(); }, [branchScope, refresh]);
+  useEffect(() => {
+    setIsModalOpen(false);
+    setIsDeleteModalOpen(false);
+    setCustomersToDelete([]);
+    setActionError(null);
+    orderCountRequestRef.current += 1;
+  }, [branchScope]);
 
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -90,6 +108,7 @@ export default function CustomersPage() {
   const selection = useRowSelection(useMemo(() => filtered.map((customer) => customer.id), [filtered]));
 
   const openCreate = () => {
+    if (readOnly) return;
     setEditingId(null);
     setForm(EMPTY_FORM);
     setActionError(null);
@@ -97,6 +116,7 @@ export default function CustomersPage() {
   };
 
   const openEdit = (customer: Customer) => {
+    if (readOnly) return;
     setEditingId(customer.id);
     setForm({
       name: customer.name,
@@ -116,6 +136,7 @@ export default function CustomersPage() {
   };
 
   const openDeleteSelected = () => {
+    if (readOnly) return;
     const targets = filtered.filter((customer) => selection.selectedIds.has(customer.id));
     if (targets.length === 0) return;
     const requestId = ++orderCountRequestRef.current;
@@ -238,6 +259,7 @@ export default function CustomersPage() {
 
   return (
     <div className="space-y-5">
+      {isHeadOffice && <BranchScopeBar value={branchScope} onChange={(next) => setBranchParam(next ?? '')} branches={branches} ownBranchId={currentUser?.branchId ?? null} />}
       {error && customers.length > 0 && (
         <InlineAlert message={`${error} Showing the last loaded customers.`} />
       )}
@@ -271,7 +293,7 @@ export default function CustomersPage() {
                   type="button"
                   variant="secondary"
                   size="icon"
-                  disabled={selection.count === 0}
+                  disabled={readOnly || selection.count === 0}
                   onClick={openDeleteSelected}
                   aria-label={selection.count > 0 ? `Delete ${selection.count} selected customer${selection.count === 1 ? '' : 's'}` : 'Delete selected customers'}
                   title={selection.count === 0 ? 'Tick the rows you want to delete first.' : `Delete ${selection.count} customer${selection.count === 1 ? '' : 's'}`}
@@ -289,6 +311,7 @@ export default function CustomersPage() {
                   type="button"
                   variant="primary"
                   size="icon"
+                  disabled={readOnly}
                   onClick={openCreate}
                   aria-label="Add Customer"
                   title="Add Customer"
@@ -350,10 +373,11 @@ export default function CustomersPage() {
                     </TableHeader>
                     <TableBody>
                       {filtered.map((customer) => (
-                        <TableRow key={customer.id} className="cursor-pointer" onClick={() => openEdit(customer)}>
+                        <TableRow key={customer.id} className={readOnly ? undefined : 'cursor-pointer'} onClick={() => openEdit(customer)}>
                           <TableSelectCell onClick={(event) => event.stopPropagation()}>
                             <Checkbox
                               checked={selection.has(customer.id)}
+                              disabled={readOnly}
                               onChange={() => selection.toggle(customer.id)}
                               aria-label={`Select ${customer.name}`}
                             />
@@ -364,7 +388,8 @@ export default function CustomersPage() {
                             a table row is identified by its text, not by a badge.
                           */}
                           <TableCell recordLabel="Name" recordPrimary title={cellTitle('Name', customer.name)}>
-                            <TableRecordButton className="text-ink-gray-8" onClick={() => openEdit(customer)}>{customer.name}</TableRecordButton>
+                            {readOnly ? <span className="text-ink-gray-8">{customer.name}</span> : <TableRecordButton className="text-ink-gray-8" onClick={() => openEdit(customer)}>{customer.name}</TableRecordButton>}
+                            {branchScope === 'all' && customer.branchName && <span className="mt-0.5 block text-2xs text-ink-gray-6">{customer.branchName}</span>}
                           </TableCell>
                           <TableCell recordLabel="Phone" title={cellTitle('Phone', customer.phone)}>{customer.phone || '—'}</TableCell>
                           <TableCell recordLabel="Email" title={cellTitle('Email', customer.email)}>{customer.email || '—'}</TableCell>

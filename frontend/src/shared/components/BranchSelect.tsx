@@ -13,6 +13,7 @@ export interface BranchSelectProps {
   ownBranchId: string | null;
   className?: string;
   ariaLabel?: string;
+  includeAllBranches?: boolean;
 }
 
 /**
@@ -38,9 +39,9 @@ export interface BranchSelectProps {
  * account that may cross branches (the page decides), and the server refuses the
  * rest regardless — so this is a convenience, never the control.
  */
-export function BranchSelect({ value, onChange, branches, ownBranchId, className, ariaLabel = 'Branch scope' }: BranchSelectProps) {
+export function BranchSelect({ value, onChange, branches, ownBranchId, className, ariaLabel = 'Branch scope', includeAllBranches = true }: BranchSelectProps) {
   const options: readonly DropdownOption<string>[] = [
-    { value: ALL_BRANCHES, label: 'All branches' },
+    ...(includeAllBranches ? [{ value: ALL_BRANCHES, label: 'All branches' }] : []),
     ...branches.map((branch) => ({ value: branch.id, label: branch.name })),
   ];
   const selectedValue = value ?? ownBranchId ?? branches[0]?.id ?? ALL_BRANCHES;

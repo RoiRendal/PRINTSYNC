@@ -37,6 +37,7 @@ const DEFAULT_STOCK_VIEW: ViewShape = 'list';
 
 export default function Inventory() {
   const canManageStock = useAuthStore(state => state.permissions.includes('inventory.manage'));
+  const canManageDesigns = useAuthStore(state => state.permissions.includes('designs.manage'));
   const { currentUser } = useAuth();
   const isHeadOffice = currentUser?.canViewAllBranches === true;
   const { branches } = useBranches();
@@ -54,10 +55,9 @@ export default function Inventory() {
   const [surfaceParam, setSurfaceParam] = useUrlFilter('surface', 'inventory');
   const [branchParam, setBranchParam] = useUrlFilter('branch', '');
   const branchScope = branchParam || undefined;
-  const isOwnBranchScope = !branchScope || branchScope === currentUser?.branchId;
-  const readOnly = !canManageStock || !isOwnBranchScope;
+  const readOnly = !canManageStock || branchScope === 'all' || Boolean(branchScope && currentUser?.branchId && branchScope !== currentUser.branchId);
   const viewMode: 'inventory' | 'designs' = surfaceParam === 'designs' ? 'designs' : 'inventory';
-  const scopeBar = isHeadOffice && viewMode === 'inventory'
+  const scopeBar = isHeadOffice
     ? <BranchScopeBar value={branchScope} onChange={(next) => setBranchParam(next ?? '')} branches={branches} ownBranchId={currentUser?.branchId ?? null} />
     : null;
   const [searchTerm, setSearchTerm] = useState('');
@@ -360,7 +360,7 @@ export default function Inventory() {
           )}
         </div>
       ) : (
-        <DesignRepository surface={viewMode} onSurfaceChange={setSurfaceParam} />
+        <DesignRepository surface={viewMode} onSurfaceChange={setSurfaceParam} branchScope={branchScope} readOnly={branchScope === 'all' || !canManageDesigns} />
       )}
 
       <InventoryFormModal

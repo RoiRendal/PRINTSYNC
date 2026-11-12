@@ -132,7 +132,7 @@ function paginated<T>(data: T[]) {
 
 export async function fixtureApi(page: Page, role: 'admin' | 'staff' | 'signed-out', scenario: 'empty' | 'with-rows' = 'empty') {
   const staffPermissions = ['orders.read', 'orders.update', 'inventory.read', 'customers.read', 'pos.read', 'payments.read', 'settings.read'];
-  const adminPermissions = ['analytics.read', 'dashboard.read', 'audit.read', 'users.manage', 'inventory.manage'];
+  const adminPermissions = ['analytics.read', 'dashboard.read', 'audit.read', 'users.manage', 'inventory.manage', 'designs.manage'];
   let currentOrder = { ...order };
   let fixtureUoms = [
     { id: 'uom-pc', name: 'pc' },

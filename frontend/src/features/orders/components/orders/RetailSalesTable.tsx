@@ -67,6 +67,8 @@ interface RetailSalesTableProps {
   onLayoutChange: (layout: ViewShape) => void;
   cursor: Date;
   onCursorChange: (date: Date) => void;
+  branchScope?: string;
+  readOnly?: boolean;
 }
 
 /**
@@ -138,7 +140,7 @@ interface RetailSalesTableProps {
  * here — the square stays dead unless a voided receipt is ticked, so this
  * screen cannot reach the live-sale path.
  */
-export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRefresh, isRefreshing = false, layout, onLayoutChange, cursor, onCursorChange }: RetailSalesTableProps) {
+export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRefresh, isRefreshing = false, layout, onLayoutChange, cursor, onCursorChange, branchScope, readOnly = false }: RetailSalesTableProps) {
   /*
    * The whole shelf, never the Inventory table's page.
    *
@@ -152,10 +154,11 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
    * till sells against, and it is primed at sign-in, so it needs no loading
    * form of its own here.
    */
-  const { items: inventory } = useCatalog();
-  const { transactions, error: transactionError, voidTransaction, deleteTransaction, archiveTransaction } = usePOSTransactions({ inventory });
+  const { items: inventory, refresh: refreshInventory } = useCatalog();
+  const { transactions, error: transactionError, voidTransaction, deleteTransaction, archiveTransaction } = usePOSTransactions({ inventory, branchScope });
   /** Every piece of paper this list can reopen, frozen at the moment of sale. */
   const receipts = usePOSReceipts();
+  useEffect(() => { void refreshInventory(); }, [branchScope, refreshInventory]);
 
   const [historyPage, setHistoryPage] = useState(1);
   const history = usePOSHistory({
@@ -478,7 +481,7 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
               type="button"
               variant="secondary"
               size="icon"
-              disabled={selectedCompleted.length === 0}
+              disabled={readOnly || selectedCompleted.length === 0}
               onClick={openVoidConfirm}
               aria-label={selectedCompleted.length > 0 ? `Void ${selectedCompleted.length} selected sale${selectedCompleted.length === 1 ? '' : 's'}` : 'Void selected sales'}
               title={selectedCompleted.length === 0 ? 'Tick the completed sales you want to void first.' : `Void ${selectedCompleted.length} sale${selectedCompleted.length === 1 ? '' : 's'}`}
@@ -503,7 +506,7 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
               type="button"
               variant="secondary"
               size="icon"
-              disabled={selectedVoidedReceipts.length === 0}
+              disabled={readOnly || selectedVoidedReceipts.length === 0}
               onClick={openDeleteConfirm}
               aria-label={selectedVoidedReceipts.length > 0 ? `Delete ${selectedVoidedReceipts.length} selected receipt${selectedVoidedReceipts.length === 1 ? '' : 's'}` : 'Delete selected receipts'}
               title={selectedVoidedReceipts.length === 0 ? 'Tick the voided sales you want to delete first.' : `Delete ${selectedVoidedReceipts.length} receipt${selectedVoidedReceipts.length === 1 ? '' : 's'}`}
@@ -527,7 +530,7 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
               type="button"
               variant="secondary"
               size="icon"
-              disabled={selectedArchivable.length === 0}
+              disabled={readOnly || selectedArchivable.length === 0}
               onClick={openArchiveConfirm}
               aria-label={selectedArchivable.length > 0 ? `Archive ${selectedArchivable.length} selected record${selectedArchivable.length === 1 ? '' : 's'}` : 'Archive selected records'}
               title={selectedArchivable.length === 0 ? 'Tick the records you want to archive first.' : `Archive ${selectedArchivable.length} record${selectedArchivable.length === 1 ? '' : 's'}`}
@@ -544,6 +547,7 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
               type="button"
               variant="primary"
               size="icon"
+              disabled={readOnly}
               onClick={onNewOrder}
               aria-label="New POS Order"
               title="New POS Order"
@@ -594,7 +598,7 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
                       <Checkbox
                         checked={selection.allSelected}
                         indeterminate={selection.isIndeterminate}
-                        disabled={history.selectableRows.length === 0}
+                        disabled={readOnly || history.selectableRows.length === 0}
                         onChange={selection.toggleAll}
                         aria-label="Select all sales on this page"
                       />
@@ -662,6 +666,7 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
                         <TableSelectCell onClick={(event) => event.stopPropagation()}>
                           <Checkbox
                             checked={selection.has(key)}
+                            disabled={readOnly}
                             onChange={() => selection.toggle(key)}
                             aria-label={`Select ${refDisplay}`}
                           />

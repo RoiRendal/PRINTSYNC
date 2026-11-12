@@ -267,6 +267,8 @@ export async function listAuditLogs(
    */
   if (!input.canViewAllBranches) {
     query = query.eq('branch_id', input.branchId ?? ZERO_UUID);
+  } else if (input.branchScope) {
+    query = query.eq('branch_id', input.branchScope);
   }
 
   const { data, error, count } = await query;

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Image as ImageIcon, Plus, RefreshCw, Trash2 } from '../../../shared/components/ui/icons';
 
 import { designsApi } from '../api/designsApi';
@@ -143,6 +143,8 @@ function DesignGridSkeleton() {
 export function DesignRepository({
   surface,
   onSurfaceChange,
+  readOnly = false,
+  branchScope,
 }: {
   /**
    * Which of the Inventory page's two surfaces is on screen, and the way to
@@ -155,8 +157,11 @@ export function DesignRepository({
    */
   surface: InventorySurface;
   onSurfaceChange: (surface: InventorySurface) => void;
+  readOnly?: boolean;
+  branchScope?: string;
 }) {
   const { designs, total, page, limit, isLoading, error, refresh, goToPage, addDesign, deleteDesign, updateDesign } = useDesigns();
+  useEffect(() => { void refresh(); }, [branchScope, refresh]);
   /*
    * The chosen view lives in the URL (D3), the same way the stock surface's
    * does: it survives a refresh, Back returns to the previous shape, and a link
@@ -204,6 +209,13 @@ export function DesignRepository({
   const [assetError, setAssetError] = useState('');
   const [isUploading, setIsUploading] = useState(false);
   const [mutationError, setMutationError] = useState<string | null>(null);
+  useEffect(() => {
+    setIsAddModalOpen(false);
+    setIsEditModalOpen(false);
+    setIsDeleteConfirmOpen(false);
+    setEditDesignData(null);
+    setDesignsToDelete([]);
+  }, [branchScope]);
 
   // An object URL pins the whole file in memory until it is released, so each
   // one is revoked when it is replaced and when this component goes away.
@@ -233,6 +245,7 @@ export function DesignRepository({
   const selection = useRowSelection(useMemo(() => filteredDesigns.map((design) => design.id), [filteredDesigns]));
 
   const openAddModal = () => {
+    if (readOnly) return;
     setNewDesign({ name: '', category: '', month: null });
     setAddAsset(null);
     setAddPreviewUrl(null);
@@ -297,6 +310,7 @@ export function DesignRepository({
   };
 
   const openEditModal = (design: Design) => {
+    if (readOnly) return;
     setEditDesignData({ ...design });
     // A file picked for a previous design must not be uploaded into this one.
     setEditAsset(null);
@@ -486,7 +500,7 @@ export function DesignRepository({
               type="button"
               variant="secondary"
               size="icon"
-              disabled={selection.count === 0}
+              disabled={readOnly || selection.count === 0}
               onClick={openDeleteSelected}
               aria-label={selection.count > 0 ? `Delete ${selection.count} selected design${selection.count === 1 ? '' : 's'}` : 'Delete selected designs'}
               title={selection.count === 0 ? 'Tick the rows you want to delete first.' : `Delete ${selection.count} design${selection.count === 1 ? '' : 's'}`}
@@ -504,6 +518,7 @@ export function DesignRepository({
               type="button"
               variant="primary"
               size="icon"
+              disabled={readOnly}
               onClick={openAddModal}
               aria-label="Upload Design"
               title="Upload Design"
@@ -560,6 +575,7 @@ export function DesignRepository({
                     <span onClick={(event) => event.stopPropagation()}>
                       <Checkbox
                         checked={selection.has(design.id)}
+                        disabled={readOnly}
                         onChange={() => selection.toggle(design.id)}
                         aria-label={`Select ${design.name}`}
                       />
@@ -583,6 +599,7 @@ export function DesignRepository({
                     */}
                     <span className="mt-2 flex flex-wrap gap-1">
                       <StatusLabel tone="gray" className="text-2xs">{design.category}</StatusLabel>
+                      {branchScope === 'all' && design.branchName && <StatusLabel tone="gray" className="text-2xs">{design.branchName}</StatusLabel>}
                       {design.month !== null && (
                         <StatusLabel tone="gray" className="text-2xs">{monthLabel(design.month)}</StatusLabel>
                       )}

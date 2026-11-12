@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useBusinessBranding } from '../../../app/providers/BusinessBrandingProvider';
+import { settingsApi } from '../../settings/api/settingsApi';
 import { useAuthStore } from '../../../app/stores/useAuthStore';
 import { useDesigns } from '../../../app/stores/useDesignStore';
 import { usePOSCustomers } from '../hooks/usePOSCustomers';
@@ -62,19 +63,35 @@ export default function POS() {
     refresh: refreshCatalog,
     ensureLoaded: ensureCatalogLoaded,
   } = useCatalog();
-  const { designs } = useDesigns();
+  const { designs, refresh: refreshDesigns } = useDesigns();
   const { addOrder, orders, updateOrder } = useOrders();
   const { customers, loading: customersLoading, error: customersError, refresh: refreshCustomers } = usePOSCustomers();
+  const location = useLocation();
+  const branchScope = new URLSearchParams(location.search).get('branch') || undefined;
   // The cashier, for the receipt's `Sold by` line.
   const currentUser = useAuthStore((state) => state.currentUser);
   const { vatRate, currencySymbol } = useBusinessBranding();
-  const location = useLocation();
+  const [selectedBranchSettings, setSelectedBranchSettings] = useState<{ vatRate: number; currencySymbol: string } | null>(null);
+  useEffect(() => {
+    if (!branchScope || branchScope === 'all') { setSelectedBranchSettings(null); return; }
+    let active = true;
+    void settingsApi.getBusiness().then((settings) => {
+      if (active) setSelectedBranchSettings({ vatRate: settings.vatRate, currencySymbol: settings.currencySymbol });
+    }).catch(() => { if (active) setSelectedBranchSettings(null); });
+    return () => { active = false; };
+  }, [branchScope]);
+  const activeVatRate = selectedBranchSettings?.vatRate ?? vatRate;
+  const activeCurrencySymbol = selectedBranchSettings?.currencySymbol ?? currencySymbol;
   const navigate = useNavigate();
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
+    if (branchScope) {
+      void Promise.all([refreshCatalog(), refreshDesigns(), refreshCustomers()]);
+      return;
+    }
     void ensureCatalogLoaded();
-  }, [ensureCatalogLoaded]);
+  }, [branchScope, ensureCatalogLoaded, refreshCatalog, refreshDesigns, refreshCustomers]);
 
   /**
    * The basket, and everything typed into it.
@@ -83,7 +100,7 @@ export default function POS() {
    * the cart is hydrated from an order and must never be re-read from the store,
    * which is a rule about the cart, not about the screen.
    */
-  const basket = usePOSCart({ inventory, vatRate, draftKey: currentUser ? `${currentUser.id}:${currentUser.branchId ?? 'unassigned'}` : undefined });
+  const basket = usePOSCart({ inventory, vatRate: activeVatRate, draftKey: currentUser ? `${currentUser.id}:${branchScope ?? currentUser.branchId ?? 'unassigned'}` : undefined });
   const {
     cart,
     vatRatePercent,
@@ -107,7 +124,7 @@ export default function POS() {
    * records sales, it does not browse them. The store is a module-level
    * singleton, so a sale recorded here is already in the list that page reads.
    */
-  const { recordCommitted, recordReconciled } = usePOSTransactions({ inventory });
+  const { recordCommitted, recordReconciled } = usePOSTransactions({ inventory, branchScope });
   const [searchTerm, setSearchTerm] = useState('');
   const [allowDuplicateCustomer, setAllowDuplicateCustomer] = useState(false);
   useEffect(() => { setAllowDuplicateCustomer(false); }, [customerName, customerId]);
@@ -176,7 +193,7 @@ export default function POS() {
   const filteredProducts = useFilteredProducts(inventory, searchTerm, activeCategory);
   const totals = useCartTotals(cart, 0, vatRatePercent);
   const recoveredDraft = basket.recoveryDraft;
-  const recoveryTotals = useCartTotals(recoveredDraft?.cart ?? [], 0, recoveredDraft?.vatRatePercent ?? vatRate);
+  const recoveryTotals = useCartTotals(recoveredDraft?.cart ?? [], 0, recoveredDraft?.vatRatePercent ?? activeVatRate);
 
   /**
    * Identifies what is being sold, so a change in the cart can be told apart from
@@ -432,6 +449,10 @@ export default function POS() {
    * `xl:` only. Below that the two panels stack, and THIS container is the thing
    * that scrolls — a ceiling there would cut the stack off mid-panel.
    */
+  if (branchScope === 'all') {
+    return <ErrorState message="Select Balayan or Nasugbu before using the POS. All branches is view only." />;
+  }
+
   return (
     <div className="pos-workspace flex h-full min-h-0 flex-col gap-2 xl:gap-5">
       {/*
@@ -453,7 +474,7 @@ export default function POS() {
           <dt>Saved on this device</dt><dd>{new Date(recoveredDraft.savedAt).toLocaleString()}</dd>
           <dt>Customer</dt><dd>{recoveredDraft.customerName || 'Walk-in customer'}</dd>
           <dt>Items</dt><dd>{recoveredDraft.cart.reduce((sum, item) => sum + item.qty, 0)}</dd>
-          <dt>Saved total</dt><dd>{currencySymbol}{recoveryTotals.total.toFixed(2)}</dd>
+          <dt>Saved total</dt><dd>{activeCurrencySymbol}{recoveryTotals.total.toFixed(2)}</dd>
           <dt>Work</dt><dd>{recoveredDraft.editingOrderId ? 'Changes to an existing order' : recoveredDraft.cart.some(item => item.isCustom) ? 'New custom order' : 'Retail sale'}</dd>
         </dl>}
         {recoveredDraft && Date.now() - recoveredDraft.savedAt > 86400000 && <p role="note" className="mb-3 text-sm text-ink-gray-8">This draft is more than a day old. Review its prices, stock and due date before checkout.</p>}
@@ -498,7 +519,7 @@ export default function POS() {
             categories={categories}
             searchTerm={searchTerm}
             activeCategory={activeCategory}
-            currencySymbol={currencySymbol}
+            currencySymbol={activeCurrencySymbol}
             /*
              * The till's first read of the catalogue runs when this page opens,
              * so the grid needs its loading form for that moment. A background
@@ -553,7 +574,7 @@ export default function POS() {
             cart={cart}
             totals={totals}
             paymentMethod={checkout.paymentMethod}
-            currencySymbol={currencySymbol}
+            currencySymbol={activeCurrencySymbol}
             recovered={checkout.checkoutRecovered}
             onPaymentMethodChange={checkout.handlePaymentMethodChange}
             onConfirm={checkout.finalize}
@@ -581,7 +602,7 @@ export default function POS() {
             dueDate={dueDate}
             vatRatePercent={vatRatePercent}
             totals={totals}
-            currencySymbol={currencySymbol}
+            currencySymbol={activeCurrencySymbol}
             onCustomerNameChange={basket.setCustomerName}
             onCustomerIdChange={basket.setCustomerId}
             onCustomerPhoneChange={basket.setCustomerPhone}
@@ -607,7 +628,7 @@ export default function POS() {
       </div>
 
       <div className="shrink-0 xl:hidden">
-        <Button variant="primary" fullWidth aria-controls="pos-basket" aria-expanded={showBasket} onClick={() => setShowBasket(value => !value)}>{showBasket ? 'Back to catalog' : 'Review basket'} · {cart.reduce((sum, item) => sum + item.qty, 0)} {cart.reduce((sum, item) => sum + item.qty, 0) === 1 ? 'item' : 'items'} · {currencySymbol}{totals.total.toFixed(2)}</Button>
+        <Button variant="primary" fullWidth aria-controls="pos-basket" aria-expanded={showBasket} onClick={() => setShowBasket(value => !value)}>{showBasket ? 'Back to catalog' : 'Review basket'} · {cart.reduce((sum, item) => sum + item.qty, 0)} {cart.reduce((sum, item) => sum + item.qty, 0) === 1 ? 'item' : 'items'} · {activeCurrencySymbol}{totals.total.toFixed(2)}</Button>
       </div>
 
       <POSDesignSelectorModal
