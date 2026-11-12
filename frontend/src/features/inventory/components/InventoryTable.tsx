@@ -70,6 +70,7 @@ interface InventoryTableProps {
    */
   isRefreshing?: boolean;
   readOnly?: boolean;
+  showBranch?: boolean;
   onAddItem: () => void;
   onOpenItem: (item: InventoryItem) => void;
   /**
@@ -98,6 +99,7 @@ export function InventoryTable({
   onRefresh,
   isRefreshing = false,
   readOnly = false,
+  showBranch = false,
   onAddItem,
   onOpenItem,
   onDeleteSelected,
@@ -222,7 +224,8 @@ export function InventoryTable({
               <colgroup>
                 <col style={{ width: '44px' }} />
                 <col style={{ width: '120px' }} />
-                <col style={{ width: '240px' }} />
+                <col style={{ width: showBranch ? '200px' : '240px' }} />
+                {showBranch && <col style={{ width: '120px' }} />}
                 <col style={{ width: '120px' }} />
                 <col style={{ width: '100px' }} />
                 <col style={{ width: '110px' }} />
@@ -238,21 +241,18 @@ export function InventoryTable({
                       aria-label="Select all stock items on this page"
                     />}
                   </TableSelectHead>
-                  {/*
-                    When rows are ticked the whole header collapses to just the
-                    "# items selected" message (ERPNext item-list behaviour); every
-                    column label disappears. colSpan 5 = all five data columns.
-                  */}
+                  {/* When rows are selected, the label spans the active data columns. */}
                   {selection.count === 0 ? (
                     <>
                       <TableHead>SKU</TableHead>
                       <TableHead>Material Description</TableHead>
+                      {showBranch && <TableHead>Branch</TableHead>}
                       <TableHead className="text-center">Category</TableHead>
                       <TableHead className="text-right">Stock</TableHead>
                       <TableHead className="text-right">Price</TableHead>
                     </>
                   ) : (
-                    <TableHead colSpan={5} className="!font-medium">
+                    <TableHead colSpan={5 + (showBranch ? 1 : 0)} className="!font-medium">
                       {formatSelectedCount(selection.count)}
                     </TableHead>
                   )}
@@ -278,7 +278,8 @@ export function InventoryTable({
                         />}
                       </TableSelectCell>
                       <TableCell className="text-ink-gray-6" recordLabel="SKU" title={cellTitle('SKU', item.sku)}>{item.sku}</TableCell>
-                      <TableCell className="text-ink-gray-8" recordLabel="Material Description" recordPrimary title={cellTitle('Material Description', item.name)}><TableRecordButton onClick={() => onOpenItem(item)}>{item.name}</TableRecordButton>{readOnly && item.branchName && <span className="mt-0.5 block text-2xs text-ink-gray-6">{item.branchName}</span>}</TableCell>
+                      <TableCell className="text-ink-gray-8" recordLabel="Material Description" recordPrimary title={cellTitle('Material Description', item.name)}><TableRecordButton onClick={() => onOpenItem(item)}>{item.name}</TableRecordButton></TableCell>
+                      {showBranch && <TableCell recordLabel="Branch" title={cellTitle('Branch', item.branchName || '—')}>{item.branchName || '—'}</TableCell>}
                       <TableCell className="text-center" recordLabel="Category" title={cellTitle('Category', item.category)}>{item.category}</TableCell>
                       {/*
                         A pill, matching the POS tile's own corner badge.
@@ -305,7 +306,7 @@ export function InventoryTable({
                 })}
                 {items.length === 0 && (
                   <TableRow className="hover:bg-transparent">
-                    <TableCell colSpan={6} className="whitespace-normal py-14 text-center">
+                    <TableCell colSpan={6 + (showBranch ? 1 : 0)} className="whitespace-normal py-14 text-center">
                       <EmptyState title="No stock items found" />
                     </TableCell>
                   </TableRow>

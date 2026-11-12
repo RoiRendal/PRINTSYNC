@@ -3,6 +3,8 @@ import { Image as ImageIcon, Plus, RefreshCw, Trash2 } from '../../../shared/com
 
 import { designsApi } from '../api/designsApi';
 import { useDesigns } from '../../../app/stores/useDesignStore';
+import { useAuth } from '../../../app/stores/useAuthStore';
+import { useAuthStore } from '../../../app/stores/useAuthStore';
 import type { Design } from '../types';
 import { TOOLBAR_ROW_CLASS, TOOLBAR_SEARCH_WIDTH_CLASS } from '../../../shared/lib/toolbar';
 import { ApiError } from '../../../shared/api/errors';
@@ -160,6 +162,8 @@ export function DesignRepository({
   readOnly?: boolean;
   branchScope?: string;
 }) {
+  const { currentUser } = useAuth();
+  const canManageDesigns = useAuthStore((state) => state.permissions.includes('designs.manage'));
   const { designs, total, page, limit, isLoading, error, refresh, goToPage, addDesign, deleteDesign, updateDesign } = useDesigns();
   useEffect(() => { void refresh(); }, [branchScope, refresh]);
   /*
@@ -174,6 +178,7 @@ export function DesignRepository({
   // The clear value IS the default (see the stock surface): choosing the grid
   // removes the param rather than storing `?designView=image`.
   const [designView, setDesignViewParam] = usePersistentView('designView', 'designs', DEFAULT_DESIGN_VIEW, ['list', 'image'] as const);
+  const showBranchColumn = branchScope === 'all';
 
   // Switching shape rebuilds the header that holds the picker, so focus is put
   // back on the rebuilt one. Same reason as the stock surface.
@@ -181,6 +186,7 @@ export function DesignRepository({
   const [searchTerm, setSearchTerm] = useState('');
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [isReadOnlyPreview, setIsReadOnlyPreview] = useState(false);
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
   const [editDesignData, setEditDesignData] = useState<Design | null>(null);
   /** The designs the confirmed delete is about to take, named in full in the dialog. */
@@ -212,6 +218,7 @@ export function DesignRepository({
   useEffect(() => {
     setIsAddModalOpen(false);
     setIsEditModalOpen(false);
+    setIsReadOnlyPreview(false);
     setIsDeleteConfirmOpen(false);
     setEditDesignData(null);
     setDesignsToDelete([]);
@@ -310,8 +317,9 @@ export function DesignRepository({
   };
 
   const openEditModal = (design: Design) => {
-    if (readOnly) return;
+    const canEditDesign = canManageDesigns && design.branchId === currentUser?.branchId;
     setEditDesignData({ ...design });
+    setIsReadOnlyPreview(!canEditDesign);
     // A file picked for a previous design must not be uploaded into this one.
     setEditAsset(null);
     setEditPreviewUrl(null);
@@ -333,6 +341,7 @@ export function DesignRepository({
 
   const handleEditSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isReadOnlyPreview || !canManageDesigns || editDesignData?.branchId !== currentUser?.branchId) return;
     if (!editDesignData) return;
     setAssetError('');
     setMutationError(null);
@@ -539,13 +548,14 @@ export function DesignRepository({
         <CardContent className={designView === 'list' ? undefined : 'p-4'}>
           {isLoading ? (
             designView === 'list'
-              ? <TableSkeleton columns={5} />
+              ? <TableSkeleton columns={5 + (showBranchColumn ? 1 : 0)} />
               : <DesignGridSkeleton />
           ) : designView === 'list' ? (
             <DesignTable
               designs={filteredDesigns}
               onEdit={(design) => openEditModal(design)}
               selection={selection}
+              showBranch={showBranchColumn}
               footer={pager}
             />
           ) : filteredDesigns.length > 0 ? (
@@ -657,9 +667,10 @@ export function DesignRepository({
         </form>
       </Modal>
 
-      <Modal isOpen={isEditModalOpen} onClose={() => setIsEditModalOpen(false)} title="Edit Design" maxWidth="max-w-3xl">
+      <Modal isOpen={isEditModalOpen} onClose={() => { setIsEditModalOpen(false); setIsReadOnlyPreview(false); }} title={editDesignData ? (isReadOnlyPreview ? editDesignData.name : `Edit ${editDesignData.name}`) : 'Edit Design'} maxWidth="max-w-3xl">
         {editDesignData && (
           <form onSubmit={handleEditSubmit} className="flex flex-col gap-4">
+            <fieldset disabled={isReadOnlyPreview} className="min-w-0 border-0 p-0">
             {/*
               Exactly the Stock List's arrangement: the current artwork, then the
               control that replaces it. The old form showed the stored URL in a
@@ -676,7 +687,7 @@ export function DesignRepository({
                 <Input id="design-image-edit" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="h-auto cursor-pointer py-2 text-xs file:mr-3 file:rounded-full file:border-0 file:bg-surface-gray-10 file:px-3 file:py-1.5 file:text-2xs file:font-regular file:text-[var(--color-ink-base)]" onChange={(event) => handleEditAssetSelected(event.target.files?.[0])} />
                 {editAsset && <p className="text-2xs text-ink-gray-6">Selected: {editAsset.name}</p>}
                 {assetError && <InlineAlert variant="inline" message={assetError} />}
-                <p className="text-2xs leading-relaxed text-ink-gray-6">Choose a file to replace the artwork. Leave it empty and the current image is kept.</p>
+                {!isReadOnlyPreview && <p className="text-2xs leading-relaxed text-ink-gray-6">Choose a file to replace the artwork. Leave it empty and the current image is kept.</p>}
               </div>
 
               <div className="space-y-4">
@@ -698,6 +709,7 @@ export function DesignRepository({
               </div>
             </div>
             {mutationError && <InlineAlert message={mutationError} />}
+            </fieldset>
             {/*
               Download Assets takes the slot Cancel had, so the form ends in the
               two things you can actually do with a design: take the artwork, or
@@ -714,7 +726,7 @@ export function DesignRepository({
               >
                 Download Assets
               </Button>
-              <Button type="submit" fullWidth isLoading={isUploading}>Save Changes</Button>
+              {isReadOnlyPreview ? <Button type="button" fullWidth onClick={() => { setIsEditModalOpen(false); setIsReadOnlyPreview(false); }}>Close</Button> : <Button type="submit" fullWidth isLoading={isUploading}>Save Changes</Button>}
             </div>
           </form>
         )}

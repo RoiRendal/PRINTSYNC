@@ -168,6 +168,7 @@ export default function AuditLogPage() {
   const { branches } = useBranches();
   const [branchParam, setBranchParam] = useUrlFilter('branch', '');
   const branchScope = branchParam || undefined;
+  const showBranchColumn = branchScope === 'all';
   const scopeBar = currentUser?.canViewAllBranches
     ? <BranchScopeBar value={branchScope} onChange={(next) => setBranchParam(next ?? '')} branches={branches} ownBranchId={currentUser.branchId ?? null} />
     : null;
@@ -293,9 +294,9 @@ export default function AuditLogPage() {
                       <col style={{ width: 'min(140px, 13.2%)' }} />
                       <col style={{ width: 'min(170px, 16.03%)' }} />
                       <col style={{ width: 'min(180px, 16.98%)' }} />
-                      <col style={{ width: 'min(140px, 13.2%)' }} />
-                      <col style={{ width: 'min(130px, 12.26%)' }} />
-                      <col style={{ width: 'min(300px, 28.3%)' }} />
+                      {showBranchColumn && <col style={{ width: 'min(140px, 13.2%)' }} />}
+                      <col style={{ width: showBranchColumn ? 'min(130px, 12.26%)' : 'min(150px, 15%)' }} />
+                      <col style={{ width: showBranchColumn ? 'min(300px, 28.3%)' : 'min(390px, 39%)' }} />
                     </colgroup>
                     <TableHeader>
                       <TableRow className="hover:bg-transparent">
@@ -303,7 +304,7 @@ export default function AuditLogPage() {
                         <TableHead>What Happened</TableHead>
                         <TableHead>Record</TableHead>
                         <TableHead>Who</TableHead>
-                        <TableHead>Branch</TableHead>
+                        {showBranchColumn && <TableHead>Branch</TableHead>}
                         <TableHead>Details</TableHead>
                       </TableRow>
                     </TableHeader>
@@ -351,12 +352,12 @@ export default function AuditLogPage() {
                             reader is viewing from (which would be a guess). The
                             muted colour marks it as a caveat rather than a value.
                           */}
-                          <TableCell
+                          {showBranchColumn && <TableCell
                             className={row.branchUnknown ? 'text-ink-gray-5 italic' : 'text-ink-gray-8'}
                             recordLabel="Branch" title={cellTitle('Branch', row.branchText)}
                           >
                             {row.branchText}
-                          </TableCell>
+                          </TableCell>}
                           <TableCell recordLabel="Details" title={cellTitle('Details', row.details)}>
                             {row.details ? (
                               <span className="text-ink-gray-6">{row.details}</span>
@@ -368,7 +369,7 @@ export default function AuditLogPage() {
                       ))}
                       {filteredRows.length === 0 && (
                         <TableRow className="hover:bg-transparent">
-                          <TableCell colSpan={6} className="whitespace-normal py-10 text-center text-sm text-ink-gray-6">
+                          <TableCell colSpan={5 + (showBranchColumn ? 1 : 0)} className="whitespace-normal py-10 text-center text-sm text-ink-gray-6">
                             {hasActiveFilters
                               ? 'No audit events match your search or filters.'
                               : 'No audit events yet.'}

@@ -25,12 +25,11 @@ interface DesignTableProps {
   onEdit: (design: Design) => void;
   /** Tick state, owned by the page. See `useRowSelection`. */
   selection: RowSelection;
+  /** Adds branch provenance only in the combined view. */
+  showBranch?: boolean;
   /** Rendered under the table — the shared pagination control. */
   footer?: ReactNode;
 }
-
-/** The number of data columns to the right of the tick column. */
-const DATA_COLUMNS = 4;
 
 /**
  * The design repository drawn as a table — the List View of the card grid.
@@ -42,7 +41,8 @@ const DATA_COLUMNS = 4;
  * buttons this table used to carry are gone, and with them the width they needed.
  * A staff member who has used the stock list should already know this screen.
  */
-export function DesignTable({ designs, onEdit, selection, footer }: DesignTableProps) {
+export function DesignTable({ designs, onEdit, selection, showBranch = false, footer }: DesignTableProps) {
+  const dataColumns = 4 + (showBranch ? 1 : 0);
   return (
     <>
       {/* The list pages nest the table inside a card and cancel the container's
@@ -51,10 +51,11 @@ export function DesignTable({ designs, onEdit, selection, footer }: DesignTableP
         <Table compact>
           <colgroup>
             <col style={{ width: '44px' }} />
-            <col style={{ width: 'min(320px, 37%)' }} />
-            <col style={{ width: 'min(160px, 19%)' }} />
-            <col style={{ width: 'min(140px, 17%)' }} />
-            <col style={{ width: 'min(180px, 21%)' }} />
+            <col style={{ width: showBranch ? 'min(270px, 28%)' : 'min(320px, 37%)' }} />
+            {showBranch && <col style={{ width: 'min(130px, 14%)' }} />}
+            <col style={{ width: showBranch ? 'min(160px, 18%)' : 'min(160px, 19%)' }} />
+            <col style={{ width: showBranch ? 'min(140px, 16%)' : 'min(140px, 17%)' }} />
+            <col style={{ width: showBranch ? 'min(180px, 20%)' : 'min(180px, 21%)' }} />
           </colgroup>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
@@ -75,12 +76,13 @@ export function DesignTable({ designs, onEdit, selection, footer }: DesignTableP
               {selection.count === 0 ? (
                 <>
                   <TableHead>Name</TableHead>
+                  {showBranch && <TableHead>Branch</TableHead>}
                   <TableHead>Category</TableHead>
                   <TableHead>Month</TableHead>
                   <TableHead>Added</TableHead>
                 </>
               ) : (
-                <TableHead colSpan={DATA_COLUMNS} className="!font-medium">
+                <TableHead colSpan={dataColumns} className="!font-medium">
                   {formatSelectedCount(selection.count)}
                 </TableHead>
               )}
@@ -104,6 +106,7 @@ export function DesignTable({ designs, onEdit, selection, footer }: DesignTableP
                 <TableCell className="text-ink-gray-8" recordLabel="Name" recordPrimary title={cellTitle('Name', design.name)}>
                   <TableRecordButton onClick={() => onEdit(design)}>{design.name}</TableRecordButton>
                 </TableCell>
+                {showBranch && <TableCell recordLabel="Branch" title={cellTitle('Branch', design.branchName || '—')}>{design.branchName || '—'}</TableCell>}
                 <TableCell recordLabel="Category" title={cellTitle('Category', design.category)}>{design.category}</TableCell>
                 {/*
                   The owner's month bucket, beside the category it sits next to in
@@ -133,7 +136,7 @@ export function DesignTable({ designs, onEdit, selection, footer }: DesignTableP
             ))}
             {designs.length === 0 && (
               <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={DATA_COLUMNS + 1} className="whitespace-normal py-14 text-center">
+                <TableCell colSpan={dataColumns + 1} className="whitespace-normal py-14 text-center">
                   <EmptyState title="No designs found" />
                 </TableCell>
               </TableRow>

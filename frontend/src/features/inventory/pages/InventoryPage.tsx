@@ -55,6 +55,7 @@ export default function Inventory() {
   const [surfaceParam, setSurfaceParam] = useUrlFilter('surface', 'inventory');
   const [branchParam, setBranchParam] = useUrlFilter('branch', '');
   const branchScope = branchParam || undefined;
+  const showBranchColumn = branchScope === 'all';
   const readOnly = !canManageStock || branchScope === 'all' || Boolean(branchScope && currentUser?.branchId && branchScope !== currentUser.branchId);
   const viewMode: 'inventory' | 'designs' = surfaceParam === 'designs' ? 'designs' : 'inventory';
   const scopeBar = isHeadOffice
@@ -64,6 +65,7 @@ export default function Inventory() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<InventoryItem | null>(null);
+  const [isReadOnlyPreview, setIsReadOnlyPreview] = useState(false);
   const [itemsToDelete, setItemsToDelete] = useState<InventoryItem[]>([]);
   const [isDeleting, setIsDeleting] = useState(false);
   const [mutationError, setMutationError] = useState<string | null>(null);
@@ -129,6 +131,13 @@ export default function Inventory() {
   };
 
   const handleOpenItem = (item: InventoryItem) => {
+    const canEditItem = canManageStock && item.branchId === currentUser?.branchId;
+    if (!canEditItem) {
+      setEditingItem(item);
+      setIsReadOnlyPreview(true);
+      setIsModalOpen(true);
+      return;
+    }
     setRestockingItem(item);
   };
 
@@ -139,12 +148,15 @@ export default function Inventory() {
 
   const handleEditFullForm = (item: InventoryItem) => {
     setRestockingItem(null);
-    handleOpenModal(item);
+    setEditingItem(item);
+    setIsReadOnlyPreview(false);
+    setIsModalOpen(true);
   };
 
   const handleCloseModal = () => {
     setIsModalOpen(false);
     setEditingItem(null);
+    setIsReadOnlyPreview(false);
   };
 
   const handleSubmit = async (formData: CreateInventoryItem) => {
@@ -268,7 +280,7 @@ export default function Inventory() {
           {scopeBar}
           {stockView === 'image'
             ? <ImageGridSkeleton label="stock items" className="min-h-64" />
-            : <TableSkeleton columns={5} className="min-h-64" />}
+            : <TableSkeleton columns={5 + (showBranchColumn ? 1 : 0)} className="min-h-64" />}
         </div>
       );
     }
@@ -349,6 +361,7 @@ export default function Inventory() {
               onRefresh={refresh}
               isRefreshing={isLoading}
               readOnly={readOnly}
+              showBranch={showBranchColumn}
               onAddItem={() => handleOpenModal()}
               onOpenItem={handleOpenItem}
               onDeleteSelected={handleDeleteSelected}
@@ -364,7 +377,8 @@ export default function Inventory() {
       )}
 
       <InventoryFormModal
-        isOpen={!readOnly && isModalOpen}
+        isOpen={isModalOpen}
+        readOnly={isReadOnlyPreview || !canManageStock || Boolean(editingItem && editingItem.branchId !== currentUser?.branchId)}
         editingItem={editingItem}
         mutationError={mutationError}
         onClose={handleCloseModal}
@@ -389,7 +403,7 @@ export default function Inventory() {
 
       <InventoryRestockModal
         item={restockingItem}
-        readOnly={readOnly}
+        readOnly={!canManageStock || Boolean(restockingItem && restockingItem.branchId !== currentUser?.branchId)}
         branchName={branches.find((branch) => branch.id === restockingItem?.branchId)?.name}
         isBusy={false}
         error={null}

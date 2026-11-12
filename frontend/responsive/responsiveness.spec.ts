@@ -287,7 +287,7 @@ test.describe('touch workflows', () => {
     await expect(page.getByRole('button', { name: 'Add Stock' })).toHaveCount(0);
     await stock.focus();
     await page.keyboard.press('Enter');
-    const details = page.getByRole('dialog', { name: 'Stock item details' });
+    const details = page.getByRole('dialog', { name: item.name });
     await expect(details.getByText(item.sku, { exact: true })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(stock).toBeFocused();
@@ -1421,7 +1421,7 @@ test('design create and edit forms focus their required name fields and restore 
 
     const designRow = page.getByRole('button', { name: design.name, exact: true });
     await designRow.click();
-    const editDialog = page.getByRole('dialog', { name: 'Edit Design' });
+    const editDialog = page.getByRole('dialog', { name: `Edit ${design.name}` });
     await expect(editDialog.getByRole('textbox', { name: /Design Name/ })).toBeFocused();
     const save = editDialog.getByRole('button', { name: 'Save Changes' });
     await save.scrollIntoViewIfNeeded();
@@ -1635,7 +1635,7 @@ test('Design image cards open for keyboard users and restore focus after Escape'
   expect(await editButton.evaluate((element) => getComputedStyle(element).boxShadow)).not.toBe('none');
   await page.keyboard.press('Enter');
 
-  const dialog = page.getByRole('dialog', { name: 'Edit Design' });
+  const dialog = page.getByRole('dialog', { name: `Edit ${design.name}` });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('textbox', { name: /Design Name/ })).toBeFocused();
   await page.keyboard.press('Escape');
