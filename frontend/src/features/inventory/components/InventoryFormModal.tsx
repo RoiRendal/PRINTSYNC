@@ -23,6 +23,7 @@ const ALLOWED_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/svg
 
 interface InventoryFormModalProps {
   isOpen: boolean;
+  readOnly?: boolean;
   editingItem: InventoryItem | null;
   mutationError: string | null;
   onClose: () => void;
@@ -66,6 +67,7 @@ function toCreatePayload(form: InventoryFormState): CreateInventoryItem {
 
 export function InventoryFormModal({
   isOpen,
+  readOnly = false,
   editingItem,
   mutationError,
   onClose,
@@ -200,6 +202,7 @@ export function InventoryFormModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (readOnly) return;
     setAssetError('');
     setIsUploading(true);
     try {
@@ -219,8 +222,9 @@ export function InventoryFormModal({
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={editingItem ? `Edit ${editingItem.name}` : 'Add New Item'} maxWidth="max-w-3xl">
+    <Modal isOpen={isOpen} onClose={onClose} title={editingItem ? (readOnly ? editingItem.name : `Edit ${editingItem.name}`) : 'Add New Item'} maxWidth="max-w-3xl">
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <fieldset disabled={readOnly} className="min-w-0 border-0 p-0">
         <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
           <div className="space-y-3">
             <Label htmlFor="inventory-image-upload">Item Image</Label>
@@ -238,7 +242,7 @@ export function InventoryFormModal({
             {selectedAsset && <p className="text-2xs text-ink-gray-6">Selected: {selectedAsset.name}</p>}
             {assetError && <InlineAlert variant="inline" message={assetError} />}
             {(previewUrl || formData.imageUrl) && <Button type="button" variant="danger" fullWidth onClick={clearImage}>Remove Image</Button>}
-            {editingItem && <p className="text-2xs leading-relaxed text-ink-gray-6">SKU <span className="tabular-nums font-medium text-ink-gray-8">{editingItem.sku}</span> updates are saved when you submit this dialog.</p>}
+            {editingItem && <p className="text-2xs leading-relaxed text-ink-gray-6">SKU <span className="tabular-nums font-medium text-ink-gray-8">{editingItem.sku}</span>{readOnly ? ' is shown for reference.' : ' updates are saved when you submit this dialog.'}</p>}
           </div>
 
           <div className="space-y-4">
@@ -378,10 +382,17 @@ export function InventoryFormModal({
         </div>
 
         {mutationError && <InlineAlert message={mutationError} />}
+        </fieldset>
 
         <div className="flex gap-3 border-t pt-4">
-          <Button type="button" variant="secondary" fullWidth onClick={onClose}>Cancel</Button>
-          <Button type="submit" variant="primary" fullWidth isLoading={isUploading} disabled={isUploading || (isLoadingCategories && !editingItem)}>{isUploading ? 'Uploading...' : editingItem ? 'Save Changes' : 'Create Item'}</Button>
+          {readOnly ? (
+            <Button type="button" variant="secondary" fullWidth onClick={onClose}>Close</Button>
+          ) : (
+            <>
+              <Button type="button" variant="secondary" fullWidth onClick={onClose}>Cancel</Button>
+              <Button type="submit" variant="primary" fullWidth isLoading={isUploading} disabled={isUploading || (isLoadingCategories && !editingItem)}>{isUploading ? 'Uploading...' : editingItem ? 'Save Changes' : 'Create Item'}</Button>
+            </>
+          )}
         </div>
       </form>
     </Modal>
