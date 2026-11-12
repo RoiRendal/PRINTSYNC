@@ -2,6 +2,9 @@
 
 ## Responsive browser suite
 
+- On November 12, 2026, all 81 Chromium checks and `npm run check:full`
+  passed after the Settings layout update. Settings coverage verified tab
+  navigation, panel width, and draft retention using synthetic responses.
 - On November 9, 2026, all 81 Chromium checks passed after stacking the sidebar
   logo, business name, and parenthesized branch suffix. Shell checks verified
   the centered three-line identity at drawer and desktop widths from 320 through
@@ -48,7 +51,7 @@ No backend credentials or database are required.
 | 1 | POS customer lookup beyond page one, readonly linked contact details, strict phone digits/length, and contact preservation while editing a new customer's name. |
 | 1 | POS customer details focuses search, fits at 320, 390, 768, and 1280px, has no page overflow, and restores focus to its basket trigger after Escape. |
 | 1 | POS design selection focuses the first available template, fits at 320, 768, and 1280px, avoids overflow, and restores focus to the cart control after Escape. |
-| 1 | Dashboard, Analytics, and Settings card headings follow the shell h1 with h2 sections and a nested h3, at phone and desktop widths. |
+| 1 | Dashboard, Analytics, and Settings headings follow the shell h1 with h2 sections and a nested h3, at phone and desktop widths. Settings also checks keyboard tab selection, focus, panel visibility, and page width across all tabs. |
 | 1 | Short landscape stock form, numeric input, reachable actions, and focus restoration. |
 | 1 | Sales chart data disclosure at phone width. |
 | 1 | Public welcome sign-in link and short-landscape sign-in validation. |
@@ -80,7 +83,7 @@ No backend credentials or database are required.
 | 2 | Orders list toolbar controls stay visible, at least 44px tall, and within the viewport at 320px and 390px. |
 | 2 | Customers toolbar and form, Inventory table/gallery toolbars, and the Design Repository toolbar meet 44px minimum phone target heights at 320px and 390px; stock/design actions have visible narrow-screen labels. |
 | 1 | Settings explains the effect of VAT and currency defaults and fits at 320px, 390px, and 1280px. |
-| 1 | Refused Settings identity save shows its error beside identity controls, not the logo uploader, and keeps the edited name and address. |
+| 1 | Settings retains the edited name and address through tab switches and after a refused save, with the error shown beside the identity controls. |
 | 1 | Users create form focuses the required identity field, contains its dialog, exposes the role access summary, keeps submission reachable, and restores trigger focus at 320px, 768px, and 1280px. |
 | 1 | Profile photo crop focuses Cancel, supports keyboard zoom, fits at phone/tablet/desktop widths, closes with Escape, restores focus to Choose photo, and does not upload on cancellation. |
 | 1 | Destructive confirmation focuses Cancel, dismisses safely before a request, blocks Escape and header dismissal while busy, retains refusal feedback, and restores focus at 390px. |

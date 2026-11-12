@@ -922,7 +922,7 @@ test('page and card headings follow the shell heading hierarchy', async ({ page 
     { path: '/analytics/sales', title: 'Sales Performance', sections: ['Sales Performance', 'Sales Comparison Chart'] },
     { path: '/analytics/products', title: 'Product Trends', sections: ['Product Trends'] },
     { path: '/analytics/forecast', title: 'Inventory Forecast', sections: ['Inventory Forecast'] },
-    { path: '/settings', title: 'Settings', sections: ['Business identity', 'Business Defaults', 'Appearance', 'Data Export', 'Notifications'] },
+    { path: '/settings', title: 'Settings', sections: ['Business identity', 'Business logo', 'Business Defaults'] },
   ];
 
   for (const width of [320, 1280]) {
@@ -935,6 +935,21 @@ test('page and card headings follow the shell heading hierarchy', async ({ page 
       }
       if (route.path === '/settings') {
         await expect(page.getByRole('heading', { level: 3, name: 'Current Defaults', exact: true })).toBeVisible();
+        const businessTab = page.getByRole('tab', { name: 'Business', exact: true });
+        await expect(businessTab).toHaveAttribute('aria-selected', 'true');
+        await businessTab.focus();
+        await businessTab.press('ArrowRight');
+        await expect(page.getByRole('tab', { name: 'Appearance' })).toBeFocused();
+        await expect(page.getByRole('heading', { level: 2, name: 'Appearance' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Business identity' })).toBeHidden();
+        await fitsWidth(page);
+
+        for (const name of ['Notifications', 'Data Export']) {
+          await page.getByRole('tab', { name, exact: true }).click();
+          await expect(page.getByRole('tabpanel', { name })).toBeVisible();
+          await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
+          await fitsWidth(page);
+        }
       }
       await fitsWidth(page);
     }
@@ -1180,6 +1195,8 @@ test.describe('settings context', () => {
     const logoArea = page.getByRole('button', { name: 'Upload image' }).locator('xpath=../..');
     await page.getByRole('textbox', { name: 'Company name' }).fill('Updated IC Printing Services');
     await page.getByRole('textbox', { name: /Address/ }).fill('Balayan, Batangas');
+    await page.getByRole('tab', { name: 'Notifications' }).click();
+    await page.getByRole('tab', { name: 'Business', exact: true }).click();
     await identitySave.click();
     await expect(identityFields.getByRole('alert')).toContainText('Business identity could not be saved right now.');
     await expect(logoArea.getByRole('alert')).toHaveCount(0);
