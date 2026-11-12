@@ -922,7 +922,7 @@ test('page and card headings follow the shell heading hierarchy', async ({ page 
     { path: '/analytics/sales', title: 'Sales Performance', sections: ['Sales Performance', 'Sales Comparison Chart'] },
     { path: '/analytics/products', title: 'Product Trends', sections: ['Product Trends'] },
     { path: '/analytics/forecast', title: 'Inventory Forecast', sections: ['Inventory Forecast'] },
-    { path: '/settings', title: 'Settings', sections: ['Business identity', 'Business Defaults', 'Appearance', 'Data Export', 'Notifications'] },
+    { path: '/settings', title: 'Settings', sections: ['Business identity', 'Business logo', 'Business Defaults'] },
   ];
 
   for (const width of [320, 1280]) {
@@ -934,7 +934,49 @@ test('page and card headings follow the shell heading hierarchy', async ({ page 
         await expect(page.getByRole('heading', { level: 2, name: section, exact: true })).toBeVisible();
       }
       if (route.path === '/settings') {
-        await expect(page.getByRole('heading', { level: 3, name: 'Current Defaults', exact: true })).toBeVisible();
+        const businessTab = page.getByRole('tab', { name: 'Business', exact: true });
+        await expect(businessTab).toHaveAttribute('aria-selected', 'true');
+        await businessTab.focus();
+        await businessTab.press('ArrowRight');
+        await expect(page.getByRole('tab', { name: 'Appearance' })).toBeFocused();
+        await expect(page.getByRole('heading', { level: 2, name: 'Appearance' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Business identity' })).toBeHidden();
+        await fitsWidth(page);
+
+        const appearancePanel = page.getByRole('tabpanel', { name: 'Appearance' });
+        await expect(appearancePanel.getByRole('checkbox', { name: 'Light' })).toBeVisible();
+        await expect(appearancePanel.getByRole('checkbox', { name: 'Dark' })).toBeVisible();
+        await expect(appearancePanel.getByRole('checkbox', { name: 'Use system setting' })).toBeVisible();
+        const lightTheme = appearancePanel.getByRole('checkbox', { name: 'Light' });
+        await lightTheme.check();
+        await expect(lightTheme).toBeChecked();
+        await appearancePanel.getByRole('checkbox', { name: 'Dark' }).check();
+        await expect(lightTheme).not.toBeChecked();
+        await expect(appearancePanel.getByRole('checkbox', { name: 'Dark' })).toBeChecked();
+
+        await page.getByRole('tab', { name: 'Data Export', exact: true }).click();
+        const exportPanel = page.getByRole('tabpanel', { name: 'Data Export' });
+        const exportButton = exportPanel.getByRole('button', { name: /Export Orders/ });
+        const periodControl = exportPanel.getByRole('button', { name: 'Download period' });
+        expect((await exportButton.boundingBox())!.x).toBeLessThan((await periodControl.boundingBox())!.x);
+
+        for (const name of ['Notifications', 'Data Export', 'Inventory']) {
+          await page.getByRole('tab', { name, exact: true }).click();
+          await expect(page.getByRole('tabpanel', { name })).toBeVisible();
+          if (name === 'Inventory') {
+            await expect(page.getByRole('heading', { level: 2, name: 'Inventory catalogs' })).toBeVisible();
+            await expect(page.getByText('pc', { exact: true })).toBeVisible();
+            await expect(page.getByText('Paper', { exact: true })).toBeVisible();
+            await expect(page.getByRole('button', { name: 'Manage UOMs' })).toBeVisible();
+            await expect(page.getByRole('button', { name: 'Manage categories' })).toBeVisible();
+            const uomPreview = page.getByRole('heading', { name: 'Units of measure' });
+            const categoryPreview = page.getByRole('heading', { name: 'Inventory categories' });
+            expect((await categoryPreview.boundingBox())!.y).toBeGreaterThan((await uomPreview.boundingBox())!.y);
+          } else {
+            await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
+          }
+          await fitsWidth(page);
+        }
       }
       await fitsWidth(page);
     }
@@ -1180,6 +1222,8 @@ test.describe('settings context', () => {
     const logoArea = page.getByRole('button', { name: 'Upload image' }).locator('xpath=../..');
     await page.getByRole('textbox', { name: 'Company name' }).fill('Updated IC Printing Services');
     await page.getByRole('textbox', { name: /Address/ }).fill('Balayan, Batangas');
+    await page.getByRole('tab', { name: 'Notifications' }).click();
+    await page.getByRole('tab', { name: 'Business', exact: true }).click();
     await identitySave.click();
     await expect(identityFields.getByRole('alert')).toContainText('Business identity could not be saved right now.');
     await expect(logoArea.getByRole('alert')).toHaveCount(0);
