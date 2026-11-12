@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useTheme } from '../../../app/providers/ThemeProvider';
 import { useBusinessBranding } from '../../../app/providers/BusinessBrandingProvider';
 import { useNotifications } from '../../../app/providers/NotificationProvider';
@@ -6,6 +7,11 @@ import { businessInitials, BUSINESS_LOGO_CONTENT_TYPES, DEFAULT_BUSINESS_DISPLAY
 import { Button, Checkbox, DropdownMenu, Input, Label, NumberField, Select, Textarea } from '../../../shared/components/ui';
 import type { DropdownOption } from '../../../shared/components/ui';
 import { InlineAlert } from '../../../shared/components/feedback/InlineAlert';
+import { EmptyState } from '../../../shared/components/feedback/EmptyState';
+import { ErrorState } from '../../../shared/components/feedback/ErrorState';
+import { TableSkeleton } from '../../../shared/components/feedback/TableSkeleton';
+import { useAuthStore } from '../../../app/stores/useAuthStore';
+import { inventoryApi, type InventoryCategory, type UnitOfMeasure } from '../../inventory/api/inventoryApi';
 import { showSuccessToast } from '../../../shared/lib/toast';
 import { exportApi, type ExportPeriod, type ExportSummary } from '../api/exportApi';
 
@@ -14,6 +20,7 @@ const SETTINGS_TABS = [
   { id: 'appearance', label: 'Appearance' },
   { id: 'notifications', label: 'Notifications' },
   { id: 'exports', label: 'Data Export' },
+  { id: 'inventory', label: 'Inventory' },
 ] as const;
 
 type SettingsTab = (typeof SETTINGS_TABS)[number]['id'];
@@ -66,6 +73,8 @@ function ExportButton({ label, detail, onClick }: { label: string; detail: strin
 }
 
 export default function Settings() {
+  const navigate = useNavigate();
+  const canReadInventory = useAuthStore((state) => state.permissions.includes('inventory.read'));
   const { theme, setTheme } = useTheme();
   const [activeTab, setActiveTab] = useState<SettingsTab>('business');
   const tabRefs = useRef<Partial<Record<SettingsTab, HTMLButtonElement>>>({});
@@ -119,6 +128,10 @@ export default function Settings() {
   const [exportPeriod, setExportPeriod] = useState<ExportPeriod>('all');
   /** The totals the files themselves carry. `null` while loading, or not permitted. */
   const [exportSummary, setExportSummary] = useState<ExportSummary | null>(null);
+  const [uoms, setUoms] = useState<UnitOfMeasure[]>([]);
+  const [categories, setCategories] = useState<InventoryCategory[]>([]);
+  const [catalogLoading, setCatalogLoading] = useState(false);
+  const [catalogError, setCatalogError] = useState('');
   const logoFileInputRef = useRef<HTMLInputElement>(null);
   /**
    * The logo row can fail from either side — the upload, or the branding
@@ -127,6 +140,27 @@ export default function Settings() {
    * `string | null`, which the inline `||` could not narrow for the prop.
    */
   const logoError = logoUploadError || brandingError;
+
+  const loadInventoryCatalogs = async () => {
+    setCatalogLoading(true);
+    setCatalogError('');
+    try {
+      const [loadedUoms, loadedCategories] = await Promise.all([
+        inventoryApi.listUoms(),
+        inventoryApi.listCategories(),
+      ]);
+      setUoms(loadedUoms);
+      setCategories(loadedCategories);
+    } catch (error) {
+      setCatalogError(error instanceof Error ? error.message : 'Inventory catalogs could not be loaded.');
+    } finally {
+      setCatalogLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === 'inventory' && canReadInventory) void loadInventoryCatalogs();
+  }, [activeTab, canReadInventory]);
 
   useEffect(() => {
     setCompanyDraft(businessDisplayName);
@@ -472,7 +506,7 @@ export default function Settings() {
         tabIndex={0}
       >
         <SettingsSection title="Data Export" description="Download your business data as an Excel workbook for backup or analysis.">
-          <div className="max-w-xl space-y-3">
+          <div className="w-full space-y-3">
             {exportError && <InlineAlert variant="inline" message={exportError} />}
             <div className="flex items-center justify-between gap-3">
               <Label as="span">Download period</Label>
@@ -499,6 +533,54 @@ export default function Settings() {
               onClick={handleExportTransactions}
             />
           </div>
+        </SettingsSection>
+      </div>
+
+      <div
+        id="settings-panel-inventory"
+        role="tabpanel"
+        aria-labelledby="settings-tab-inventory"
+        hidden={activeTab !== 'inventory'}
+        tabIndex={0}
+      >
+        <SettingsSection title="Inventory catalogs" description="Preview the units and categories available when managing inventory.">
+          {!canReadInventory ? (
+            <EmptyState title="Inventory access required" message="Your account does not have permission to view inventory catalogs." className="min-h-24" />
+          ) : catalogLoading ? (
+            <div className="space-y-6" aria-label="Loading inventory catalogs">
+              <TableSkeleton columns={1} rows={4} />
+              <TableSkeleton columns={1} rows={4} />
+            </div>
+          ) : catalogError ? (
+            <ErrorState message={catalogError} onRetry={() => void loadInventoryCatalogs()} />
+          ) : (
+            <div className="space-y-6">
+              <div className="space-y-3">
+                <div className="flex min-h-8 items-center justify-between gap-3">
+                  <h3 className="text-sm font-semibold text-ink-gray-8">Units of measure</h3>
+                  <Button type="button" variant="secondary" onClick={() => navigate('/uoms')}>Manage UOMs</Button>
+                </div>
+                {uoms.length > 0 ? (
+                  <ul className="divide-y border-y">
+                    {uoms.slice(0, 6).map((unit) => <li key={unit.id} className="py-2 text-sm text-ink-gray-7">{unit.name}</li>)}
+                  </ul>
+                ) : <EmptyState title="No units of measure" message="Add a UOM to make it available when setting up inventory items." className="min-h-24" />}
+                {uoms.length > 6 && <p className="text-xs text-ink-gray-6">{uoms.length - 6} more available</p>}
+              </div>
+              <div className="space-y-3">
+                <div className="flex min-h-8 items-center justify-between gap-3">
+                  <h3 className="text-sm font-semibold text-ink-gray-8">Inventory categories</h3>
+                  <Button type="button" variant="secondary" onClick={() => navigate('/inventory/categories')}>Manage categories</Button>
+                </div>
+                {categories.length > 0 ? (
+                  <ul className="divide-y border-y">
+                    {categories.slice(0, 6).map((category) => <li key={category.id} className="py-2 text-sm text-ink-gray-7">{category.name}</li>)}
+                  </ul>
+                ) : <EmptyState title="No inventory categories" message="Add a category to make it available when setting up inventory items." className="min-h-24" />}
+                {categories.length > 6 && <p className="text-xs text-ink-gray-6">{categories.length - 6} more available</p>}
+              </div>
+            </div>
+          )}
         </SettingsSection>
       </div>
     </div>

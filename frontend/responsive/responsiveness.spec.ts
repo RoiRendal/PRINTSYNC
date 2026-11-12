@@ -954,10 +954,27 @@ test('page and card headings follow the shell heading hierarchy', async ({ page 
         await expect(lightTheme).not.toBeChecked();
         await expect(appearancePanel.getByRole('checkbox', { name: 'Dark' })).toBeChecked();
 
-        for (const name of ['Notifications', 'Data Export']) {
+        await page.getByRole('tab', { name: 'Data Export', exact: true }).click();
+        const exportPanel = page.getByRole('tabpanel', { name: 'Data Export' });
+        const exportButton = exportPanel.getByRole('button', { name: /Export Orders/ });
+        const periodControl = exportPanel.getByRole('button', { name: 'Download period' });
+        expect((await exportButton.boundingBox())!.x).toBeLessThan((await periodControl.boundingBox())!.x);
+
+        for (const name of ['Notifications', 'Data Export', 'Inventory']) {
           await page.getByRole('tab', { name, exact: true }).click();
           await expect(page.getByRole('tabpanel', { name })).toBeVisible();
-          await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
+          if (name === 'Inventory') {
+            await expect(page.getByRole('heading', { level: 2, name: 'Inventory catalogs' })).toBeVisible();
+            await expect(page.getByText('pc', { exact: true })).toBeVisible();
+            await expect(page.getByText('Paper', { exact: true })).toBeVisible();
+            await expect(page.getByRole('button', { name: 'Manage UOMs' })).toBeVisible();
+            await expect(page.getByRole('button', { name: 'Manage categories' })).toBeVisible();
+            const uomPreview = page.getByRole('heading', { name: 'Units of measure' });
+            const categoryPreview = page.getByRole('heading', { name: 'Inventory categories' });
+            expect((await categoryPreview.boundingBox())!.y).toBeGreaterThan((await uomPreview.boundingBox())!.y);
+          } else {
+            await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
+          }
           await fitsWidth(page);
         }
       }
