@@ -417,13 +417,6 @@ export default function Settings() {
             <Button type="button" onClick={handleSaveDefaults}>Save defaults</Button>
           </div>
           {defaultsError && <InlineAlert variant="inline" message={defaultsError} />}
-          <div className="max-w-xs space-y-2 border-t pt-3">
-            <h3 className="label-caps text-ink-gray-6">Current Defaults</h3>
-            <div className="space-y-3 text-2xs">
-              <div className="flex justify-between gap-3"><span className="font-regular text-ink-gray-6">VAT Rate</span><span className="tabular-nums font-medium text-ink-gray-8">{vatRate}%</span></div>
-              <div className="flex justify-between gap-3"><span className="font-regular text-ink-gray-6">Currency</span><span className="tabular-nums font-medium text-ink-gray-8">{currencySymbol}</span></div>
-            </div>
-          </div>
         </SettingsSection>
       </div>
 

@@ -934,7 +934,6 @@ test('page and card headings follow the shell heading hierarchy', async ({ page 
         await expect(page.getByRole('heading', { level: 2, name: section, exact: true })).toBeVisible();
       }
       if (route.path === '/settings') {
-        await expect(page.getByRole('heading', { level: 3, name: 'Current Defaults', exact: true })).toBeVisible();
         const businessTab = page.getByRole('tab', { name: 'Business', exact: true });
         await expect(businessTab).toHaveAttribute('aria-selected', 'true');
         await businessTab.focus();
