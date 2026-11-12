@@ -943,6 +943,17 @@ test('page and card headings follow the shell heading hierarchy', async ({ page 
         await expect(page.getByRole('heading', { name: 'Business identity' })).toBeHidden();
         await fitsWidth(page);
 
+        const appearancePanel = page.getByRole('tabpanel', { name: 'Appearance' });
+        await expect(appearancePanel.getByRole('checkbox', { name: 'Light' })).toBeVisible();
+        await expect(appearancePanel.getByRole('checkbox', { name: 'Dark' })).toBeVisible();
+        await expect(appearancePanel.getByRole('checkbox', { name: 'Use system setting' })).toBeVisible();
+        const lightTheme = appearancePanel.getByRole('checkbox', { name: 'Light' });
+        await lightTheme.check();
+        await expect(lightTheme).toBeChecked();
+        await appearancePanel.getByRole('checkbox', { name: 'Dark' }).check();
+        await expect(lightTheme).not.toBeChecked();
+        await expect(appearancePanel.getByRole('checkbox', { name: 'Dark' })).toBeChecked();
+
         for (const name of ['Notifications', 'Data Export']) {
           await page.getByRole('tab', { name, exact: true }).click();
           await expect(page.getByRole('tabpanel', { name })).toBeVisible();

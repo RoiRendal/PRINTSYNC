@@ -3,7 +3,7 @@ import { useTheme } from '../../../app/providers/ThemeProvider';
 import { useBusinessBranding } from '../../../app/providers/BusinessBrandingProvider';
 import { useNotifications } from '../../../app/providers/NotificationProvider';
 import { businessInitials, BUSINESS_LOGO_CONTENT_TYPES, DEFAULT_BUSINESS_DISPLAY_NAME } from '../../../shared/constants/branding';
-import { Button, Checkbox, DropdownMenu, Input, Label, NumberField, Select, SegmentedControl, Textarea } from '../../../shared/components/ui';
+import { Button, Checkbox, DropdownMenu, Input, Label, NumberField, Select, Textarea } from '../../../shared/components/ui';
 import type { DropdownOption } from '../../../shared/components/ui';
 import { InlineAlert } from '../../../shared/components/feedback/InlineAlert';
 import { showSuccessToast } from '../../../shared/lib/toast';
@@ -428,16 +428,18 @@ export default function Settings() {
         tabIndex={0}
       >
         <SettingsSection title="Appearance" description="Apply a persistent app color scheme.">
-          <SegmentedControl
-            aria-label="Color scheme"
-            value={theme}
-            onChange={setTheme}
-            options={([
-              { value: 'light', label: 'light' },
-              { value: 'dark', label: 'dark' },
-              { value: 'system', label: 'system' },
-            ])}
-          />
+          <div className="grid gap-3 sm:grid-cols-3">
+            {([
+              { value: 'light', label: 'Light' },
+              { value: 'dark', label: 'Dark' },
+              { value: 'system', label: 'Use system setting' },
+            ] as const).map(({ value, label }) => (
+              <label key={value} className="flex min-h-10 cursor-pointer items-center gap-2 text-md font-medium text-ink-gray-8">
+                <Checkbox checked={theme === value} onChange={() => setTheme(value)} />
+                {label}
+              </label>
+            ))}
+          </div>
         </SettingsSection>
       </div>
 
