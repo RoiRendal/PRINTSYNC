@@ -4,6 +4,7 @@ import {
   MAX_BUSINESS_LOGO_BYTES,
 } from '../../shared/constants/branding';
 import { settingsApi } from '../../features/settings/api/settingsApi';
+import type { BusinessSettings } from '../../features/settings/api/settingsApi';
 import { ApiError } from '../../shared/api/errors';
 import { useAuth } from '../../app/stores/useAuthStore';
 
@@ -43,6 +44,8 @@ type BusinessBrandingContextValue = {
   /** Client-side pre-check ceiling, mirrored by the backend and the bucket. */
   maxBusinessLogoBytes: number;
   brandingError: string | null;
+  /** Reloads the explicit branch selected on the Settings page. */
+  loadBranchSettings: () => Promise<BusinessSettings>;
 };
 
 const BusinessBrandingContext = createContext<BusinessBrandingContextValue | null>(null);
@@ -126,6 +129,17 @@ export function BusinessBrandingProvider({ children }: { children: React.ReactNo
     return () => { mounted = false; };
   }, [currentUser]);
 
+  const loadBranchSettings = useCallback(async () => {
+    const settings = await settingsApi.getBusiness();
+    setBusinessDisplayNameState(settings.businessName);
+    setBusinessAddress(settings.address);
+    setBusinessLogoUrlState(toHostedLogoUrl(settings.logoUrl));
+    setVatRate(settings.vatRate);
+    setCurrencySymbol(settings.currencySymbol);
+    setBrandingError(null);
+    return settings;
+  }, []);
+
   // Every setter below writes only its own fields: the logo has a dedicated
   // endpoint, so a name or defaults save can no longer wipe it.
 
@@ -185,8 +199,9 @@ export function BusinessBrandingProvider({ children }: { children: React.ReactNo
       setCurrencySymbol: setCurrencySymbolCallback,
       maxBusinessLogoBytes: MAX_BUSINESS_LOGO_BYTES,
       brandingError,
+      loadBranchSettings,
     }),
-    [businessDisplayName, setBusinessDisplayName, businessAddress, setBusinessAddressCallback, businessLogoUrl, uploadBusinessLogo, vatRate, setVatRateCallback, currencySymbol, setCurrencySymbolCallback, brandingError],
+    [businessDisplayName, setBusinessDisplayName, businessAddress, setBusinessAddressCallback, businessLogoUrl, uploadBusinessLogo, vatRate, setVatRateCallback, currencySymbol, setCurrencySymbolCallback, brandingError, loadBranchSettings],
   );
 
   return (

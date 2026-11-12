@@ -72,6 +72,7 @@ export function mapPaymentTransaction(
 export interface UsePOSTransactionsOptions {
   /** Used to put a price and a category back on a line the record only names. */
   inventory: InventoryItem[];
+  branchScope?: string;
 }
 
 export interface POSTransactionsController {
@@ -111,12 +112,12 @@ export interface POSTransactionsController {
  * full list after its staleness window — which is why this hook no longer
  * subscribes to the bus itself.
  */
-export function usePOSTransactions({ inventory }: UsePOSTransactionsOptions): POSTransactionsController {
-  const { transactions: raw, error, ensureLoaded, voidTransaction, deleteTransaction, archiveTransaction, prependTransaction } = usePayments();
+export function usePOSTransactions({ inventory, branchScope }: UsePOSTransactionsOptions): POSTransactionsController {
+  const { transactions: raw, error, refresh, voidTransaction, deleteTransaction, archiveTransaction, prependTransaction } = usePayments();
 
   useEffect(() => {
-    void ensureLoaded();
-  }, [ensureLoaded]);
+    void refresh();
+  }, [branchScope, refresh]);
 
   const transactions = useMemo(
     () => raw.map((transaction) => mapPaymentTransaction(transaction, inventory)),

@@ -69,15 +69,15 @@ const SKIP_DIRECTORIES = new Set(['node_modules', 'dist', 'coverage']);
  *
  * ### The entries, and exactly what each covers
  *
- * A head-office account may *ask for* a branch on **read** routes. It is read-only
- * (no write path consults it — writes call `getCallerBranch` and refuse head office
- * the same as staff), and every one of these is gated by
- * `resolveBranchScope`, which refuses any account without `canViewAllBranches`
- * with a 403.
+ * A head-office account may ask for a specific branch or `all` on approved routes.
+ * Reads resolve through `resolveBranchScope`; writes resolve through
+ * `writeBranchFromRequest`, which refuses `all` and refuses callers without
+ * `canViewAllBranches`. The selector is therefore explicit at the route and never
+ * acts as a permission by itself.
  *
  * There were two readers when this list was written and four when it was last
- * amended (2026-10-24, when the Workspace's combined view arrived): analytics, user
- * administration, and the orders and inventory read routes. The exemption is
+ * amended: analytics, user administration, and approved operational branch scopes.
+ * The exemption is
  * **line-scoped on purpose**. `{ file, line }` rather than a bare filename means a
  * second branch read added anywhere else in the same file still fails the gate, and
  * moving the sanctioned read to a different line fails it too — so the entry has to
@@ -105,23 +105,64 @@ const ALLOWED = [
   },
   {
     file: 'src/routes/orders.routes.ts',
-    line: 140,
+    line: 139,
     reason:
       'The Workspace’s branch selector: one `branchQuery` fragment shared by this file’s ' +
-      'five READ routes (list, summary, calendar, one order by id). Read-only — every ' +
-      'write in this file still calls `getCallerBranch` — and each handler resolves it ' +
-      'through `scopeFromRequest`, which is `resolveBranchScope`: no `canViewAllBranches`, ' +
-      'no cross-branch answer, 403 instead. The id form is needed so a combined-view ' +
+      'five read routes and the corresponding explicit write target. Reads resolve it ' +
+      'through `scopeFromRequest`; writes through `writeBranchFromRequest`, which ' +
+      'rejects `all` and callers without `canViewAllBranches`. The id form is needed so a combined-view ' +
       'worklist row can open an order belonging to the other shop.',
   },
   {
     file: 'src/routes/inventory.routes.ts',
-    line: 270,
+    line: 269,
     reason:
       'The same selector on the inventory LIST, so the Workspace’s stock card can link ' +
-      'to a combined low-stock list. Read-only: create/update/adjust/delete in this file ' +
-      'all call `getCallerBranch`, so a shelf a head-office account may SEE across ' +
-      'branches is never a shelf it can CHANGE. Gated by `resolveBranchScope` like the rest.',
+      'to a combined low-stock list. Reads use `resolveBranchScope`; mutations require ' +
+      'one concrete selected branch through `writeBranchFromRequest`. `all` is rejected ' +
+      'for writes, and callers without `canViewAllBranches` cannot target another branch.',
+  },
+  {
+    file: 'src/routes/customers.routes.ts',
+    line: 29,
+    reason:
+      'Customers list and mutations accept the page branch scope. Reads are permission-gated; ' +
+      'writes require one concrete branch and reject `all` through `writeBranchFromRequest`.',
+  },
+  {
+    file: 'src/routes/designs.routes.ts',
+    line: 23,
+    reason:
+      'Design catalogue reads and mutations accept the page branch scope. Writes require one ' +
+      'concrete branch and reject `all` through `writeBranchFromRequest`.',
+  },
+  {
+    file: 'src/routes/orderPayments.routes.ts',
+    line: 14,
+    reason:
+      'Order payment reads and mutations accept the page branch scope. Writes require one ' +
+      'concrete branch and reject `all` through `writeBranchFromRequest`.',
+  },
+  {
+    file: 'src/routes/audit.routes.ts',
+    line: 18,
+    reason:
+      'Head-office audit filter. `scopeFromRequest` gates branch selection; `all` retains ' +
+      'unknown-branch audit rows, and specific branches are filtered server-side.',
+  },
+  {
+    file: 'src/routes/settings.routes.ts',
+    line: 19,
+    reason:
+      'Head-office settings target. Reads and writes use one selected branch; `all` is ' +
+      'rejected for settings because no combined settings record is meaningful.',
+  },
+  {
+    file: 'src/routes/payments.routes.ts',
+    line: 15,
+    reason:
+      'Retail sales branch scope. Reads support a combined view; writes resolve one selected ' +
+      'branch and reject `all` through `writeBranchFromRequest`.',
   },
 ];
 

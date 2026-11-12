@@ -161,7 +161,7 @@ async function mapTransactions(
 export async function listTransactions(
   supabase: SupabaseClient,
   params: PaginationParams,
-  branchId: string,
+  branchId: string | null,
   /** `true` reads the archive instead of the live history. */
   archived = false,
 ): Promise<PaginatedResponse<TransactionRecord>> {
@@ -179,17 +179,17 @@ export async function listTransactions(
    * Archived rows are still counted by analytics and exports, which read this
    * table directly rather than through the list — see `archiveTransaction`.
    */
-  const base = supabase
+  let base = supabase
     .from('sales_transactions')
-    .select(transactionSelect, { count: 'exact' })
-    .eq('branch_id', branchId);
+    .select(transactionSelect, { count: 'exact' });
+  if (branchId) base = base.eq('branch_id', branchId);
   const { data, error, count } = await (archived
     ? base.not('archived_at', 'is', null)
     : base.is('archived_at', null))
     .order('created_at', { ascending: false })
     .range(start, end);
   if (error) throw new AppError(503, 'TRANSACTIONS_LOOKUP_FAILED', 'Transactions could not be loaded.');
-  const transactions = await mapTransactions(supabase, data, branchId);
+  const transactions = await mapTransactions(supabase, data, branchId ?? undefined);
   return createPaginatedResponse(transactions, count ?? 0, params.page, params.limit);
 }
 
@@ -198,7 +198,7 @@ export async function getTransaction(supabase: SupabaseClient, id: string, branc
   if (branchId) query = query.eq('branch_id', branchId);
   const { data, error } = await query.maybeSingle();
   if (error || !data) throw new AppError(404, 'TRANSACTION_NOT_FOUND', 'The transaction was not found.');
-  const [transaction] = await mapTransactions(supabase, [data], branchId);
+  const [transaction] = await mapTransactions(supabase, [data], branchId ?? undefined);
   return transaction as TransactionRecord;
 }
 
@@ -221,20 +221,21 @@ export async function getTransaction(supabase: SupabaseClient, id: string, branc
 export async function findTransactionByIdempotencyKey(
   supabase: SupabaseClient,
   key: string,
-  branchId: string,
+  branchId: string | null,
 ): Promise<TransactionRecord | null> {
-  const { data, error } = await supabase
+  let query = supabase
     .from('sales_transactions')
     .select(transactionSelect)
-    .eq('idempotency_key', key)
+    .eq('idempotency_key', key);
+  if (branchId) query = query
     // Scoped, so a guessed key from one branch cannot reveal another branch's
     // sale. The key is a uuid and unguessable, but a lookup that returns another
     // shop's receipt is still the wrong answer to give.
-    .eq('branch_id', branchId)
-    .maybeSingle();
+    .eq('branch_id', branchId);
+  const { data, error } = await query.maybeSingle();
   if (error) throw new AppError(503, 'TRANSACTION_LOOKUP_FAILED', 'The checkout could not be verified.');
   if (!data) return null;
-  const [transaction] = await mapTransactions(supabase, [data], branchId);
+  const [transaction] = await mapTransactions(supabase, [data], branchId ?? undefined);
   return transaction as TransactionRecord;
 }
 

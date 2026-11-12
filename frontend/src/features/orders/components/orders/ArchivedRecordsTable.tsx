@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { RefreshCw, Trash2, Undo } from '../../../../shared/components/ui/icons';
 import type { Order, Transaction } from '../../types';
 import {
@@ -60,6 +60,8 @@ interface ArchivedRecordsTableProps {
   /** Re-reads whatever the Orders page owns, after a restore lands. */
   onRefresh: () => void;
   isRefreshing?: boolean;
+  branchScope?: string;
+  readOnly?: boolean;
 }
 
 /**
@@ -93,7 +95,7 @@ interface ArchivedRecordsTableProps {
  * this app gave up on), and a custom order has its own delete in the custom
  * orders table.
  */
-export function ArchivedRecordsTable({ listView, onListViewChange, onRefresh, isRefreshing = false }: ArchivedRecordsTableProps) {
+export function ArchivedRecordsTable({ listView, onListViewChange, onRefresh, isRefreshing = false, branchScope, readOnly = false }: ArchivedRecordsTableProps) {
   /*
    * The whole shelf, never the Inventory table's page.
    *
@@ -106,6 +108,8 @@ export function ArchivedRecordsTable({ listView, onListViewChange, onRefresh, is
    */
   const { items: inventory } = useCatalog();
   const archive = useArchivedRecords();
+  const refreshArchive = archive.refresh;
+  useEffect(() => { void refreshArchive(); }, [branchScope, refreshArchive]);
   const [page, setPage] = useState(1);
   const [viewing, setViewing] = useState<{ transaction: Transaction; reference: string } | null>(null);
   const [recordsToRestore, setRecordsToRestore] = useState<ArchivedRecord[]>([]);
@@ -310,7 +314,7 @@ export function ArchivedRecordsTable({ listView, onListViewChange, onRefresh, is
               type="button"
               variant="secondary"
               size="icon"
-              disabled={selected.length === 0}
+              disabled={readOnly || selected.length === 0}
               onClick={openRestoreConfirm}
               aria-label={selected.length > 0 ? `Restore ${selected.length} selected record${selected.length === 1 ? '' : 's'}` : 'Restore selected records'}
               title={selected.length === 0 ? 'Tick the records you want to restore first.' : `Restore ${selected.length} record${selected.length === 1 ? '' : 's'}`}
@@ -333,7 +337,7 @@ export function ArchivedRecordsTable({ listView, onListViewChange, onRefresh, is
               type="button"
               variant="secondary"
               size="icon"
-              disabled={selectedVoidedReceipts.length === 0}
+              disabled={readOnly || selectedVoidedReceipts.length === 0}
               onClick={openDeleteConfirm}
               aria-label={selectedVoidedReceipts.length > 0 ? `Delete ${selectedVoidedReceipts.length} selected receipt${selectedVoidedReceipts.length === 1 ? '' : 's'}` : 'Delete selected receipts'}
               title={selectedVoidedReceipts.length === 0 ? 'Tick the voided sales you want to delete first.' : `Delete ${selectedVoidedReceipts.length} receipt${selectedVoidedReceipts.length === 1 ? '' : 's'}`}
@@ -366,7 +370,7 @@ export function ArchivedRecordsTable({ listView, onListViewChange, onRefresh, is
                       <Checkbox
                         checked={selection.allSelected}
                         indeterminate={selection.isIndeterminate}
-                        disabled={history.selectableRows.length === 0}
+                        disabled={readOnly || history.selectableRows.length === 0}
                         onChange={selection.toggleAll}
                         aria-label="Select all archived records on this page"
                       />
@@ -417,6 +421,7 @@ export function ArchivedRecordsTable({ listView, onListViewChange, onRefresh, is
                         <TableSelectCell>
                           <Checkbox
                             checked={selection.has(key)}
+                            disabled={readOnly}
                             onChange={() => selection.toggle(key)}
                             aria-label={`Select ${refDisplay}`}
                           />

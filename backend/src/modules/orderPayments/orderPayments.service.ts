@@ -100,12 +100,12 @@ async function assertOrderOwnedByBranch(
 export async function listOrderPayments(
   supabase: SupabaseClient,
   orderId: string,
-  branchId: string,
+  branchId: string | null,
 ): Promise<OrderPayment[]> {
   // The parent is resolved first. Without this an id from the other branch
   // returned its payments — and a filtered-empty list would have been worse,
   // because it reads as "this order has no payments" rather than "not yours".
-  await assertOrderOwnedByBranch(supabase, orderId, branchId);
+  if (branchId) await assertOrderOwnedByBranch(supabase, orderId, branchId);
 
   const { data, error } = await supabase
     .from('order_payments')

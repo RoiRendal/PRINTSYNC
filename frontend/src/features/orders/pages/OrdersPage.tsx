@@ -22,6 +22,7 @@ import type { ScheduleFilter } from '../components/orders/orderFilterOptions';
 import { useAuth } from '../../../app/stores/useAuthStore';
 import { useBranches } from '../../../shared/hooks/useBranches';
 import { BranchScopeBar } from '../../../shared/components/BranchScopeBar';
+import { withBranchScope } from '../../../shared/lib/branchScope';
 import type { OrderCalendarAnchor, OrderCalendarEvent } from '@printsync/shared-types';
 
 export default function Orders() {
@@ -65,6 +66,7 @@ export default function Orders() {
    */
   const [branchParam, setBranchParam] = useUrlFilter('branch', '');
   const branchScope = branchParam || undefined;
+  const readOnlyScope = branchScope === 'all';
   const { currentUser } = useAuth();
   const isHeadOffice = currentUser?.canViewAllBranches === true;
   const { branches } = useBranches();
@@ -255,7 +257,7 @@ export default function Orders() {
    * back to it.
    */
   const handleSeeFull = (order: Order) => {
-    navigate(`/orders/${order.id}`, {
+    navigate(withBranchScope(`/orders/${order.id}`, branchScope), {
       state: { from: `${location.pathname}${location.search}` },
     });
   };
@@ -275,7 +277,7 @@ export default function Orders() {
    * rather than on a bare list.
    */
   const handleOpenCalendarEvent = (event: OrderCalendarEvent) => {
-    navigate(`/orders/${event.id}`, {
+    navigate(withBranchScope(`/orders/${event.id}`, branchScope), {
       state: { from: `${location.pathname}${location.search}` },
     });
   };
@@ -354,7 +356,7 @@ export default function Orders() {
 
   return (
     <div className="space-y-5">
-      {isHeadOffice && !isArchived && !isRetail && (
+      {isHeadOffice && (
         <BranchScopeBar
           value={branchScope}
           onChange={(next) => setBranchParam(next ?? '')}
@@ -389,19 +391,23 @@ export default function Orders() {
           onListViewChange={setListView}
           onRefresh={refresh}
           isRefreshing={isLoading}
+          branchScope={branchScope}
+          readOnly={readOnlyScope}
         />
       ) : isRetail ? (
         // No mode to ask for here: Retail is what the till opens as.
         <RetailSalesTable
           listView={activeView}
           onListViewChange={setListView}
-          onNewOrder={() => navigate('/pos')}
+          onNewOrder={() => navigate(withBranchScope('/pos', branchScope))}
           onRefresh={refresh}
           isRefreshing={isLoading}
           layout={layout === 'month' || layout === 'week' ? layout : 'list'}
           onLayoutChange={setLayout}
           cursor={cursor}
           onCursorChange={handleCursorChange}
+          branchScope={branchScope}
+          readOnly={readOnlyScope}
         />
       ) : (
         <>
@@ -466,6 +472,7 @@ export default function Orders() {
                 dialogs.
               */}
               <OrdersTable
+                readOnly={readOnlyScope}
                 onClearFilters={() => {
                   setSearchTerm(''); setDateFrom(''); setDateTo('');
                   setSearchParams(params => {
@@ -501,7 +508,7 @@ export default function Orders() {
                 onSelectOrder={setSelectedOrder}
                 // The custom-orders "+" opens the till already switched to Custom,
                 // so a job ticket does not begin with a mode change.
-                onNewOrder={() => navigate('/pos', { state: { posMode: 'custom' } })}
+                onNewOrder={() => navigate(withBranchScope('/pos', branchScope), { state: { posMode: 'custom' } })}
                 onRefresh={refresh}
                 isRefreshing={isLoading}
                 onDeleteSelected={openDeleteConfirm}

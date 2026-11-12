@@ -107,6 +107,7 @@ export function usePayments() {
       error: state.error,
       hasLoaded: state.hasLoaded,
       ensureLoaded: state.ensureLoaded,
+      refresh: state.refresh,
       voidTransaction: state.voidTransaction,
       deleteTransaction: state.deleteTransaction,
       archiveTransaction: state.archiveTransaction,

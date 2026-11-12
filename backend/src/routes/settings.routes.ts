@@ -5,7 +5,7 @@ import { authenticate } from '../middleware/authenticate.js';
 import { requirePermission } from '../middleware/authorize.js';
 import { getBusinessSettings, setBusinessLogo, updateBusinessSettings } from '../modules/settings/settings.service.js';
 import { AppError } from '../shared/errors.js';
-import { getCallerBranch } from '../shared/branchContext.js';
+import { scopeFromRequest, writeBranchFromRequest } from '../shared/branchScope.js';
 import { sendSuccess } from '../shared/apiResponse.js';
 import { writeAuditLog } from '../services/auditLogService.js';
 import { publishDataChange } from '../services/domainEventBus.js';
@@ -16,6 +16,15 @@ import {
 } from '../services/businessAssetService.js';
 
 export const settingsRouter = Router();
+const branchQuerySchema = z.object({ branch: z.string().optional() });
+function selectedBranch(request: Parameters<typeof writeBranchFromRequest>[0], write = false): string {
+  const parsed = branchQuerySchema.safeParse((request as { query?: unknown }).query);
+  if (!parsed.success) throw new AppError(400, 'INVALID_BRANCH_SELECTION', 'The branch selection is invalid.');
+  if (write) return writeBranchFromRequest(request, parsed.data.branch);
+  const scope = scopeFromRequest(request, parsed.data.branch);
+  if (!scope.branchId) throw new AppError(400, 'BRANCH_REQUIRED_FOR_SETTINGS', 'Choose one branch to view business settings.');
+  return scope.branchId;
+}
 
 /**
  * Business name and defaults only.
@@ -69,13 +78,13 @@ function getSupabase() {
  */
 
 settingsRouter.get('/', authenticate, requirePermission('settings.read'), async (request, response) => {
-  sendSuccess(response, await getBusinessSettings(getSupabase(), getCallerBranch(request)));
+  sendSuccess(response, await getBusinessSettings(getSupabase(), selectedBranch(request)));
 });
 
 settingsRouter.patch('/', authenticate, requirePermission('settings.manage'), async (request, response) => {
   const parsed = settingsSchema.safeParse(request.body);
   if (!parsed.success || !request.auth) throw new AppError(400, 'INVALID_SETTINGS_REQUEST', 'The business settings are invalid.');
-  const branchId = getCallerBranch(request);
+  const branchId = selectedBranch(request, true);
   const settings = await updateBusinessSettings(getSupabase(), branchId, parsed.data, request.auth.user.id);
   await writeAuditLog(getSupabase(), {
     actorId: request.auth.user.id,
@@ -90,7 +99,7 @@ settingsRouter.patch('/', authenticate, requirePermission('settings.manage'), as
   });
   // The business name and currency symbol appear in page headers and every
   // receipt, so the whole app needs to pick the new values up.
-  await publishDataChange(getCallerBranch(request), 'settings');
+  await publishDataChange(branchId, 'settings');
   sendSuccess(response, settings);
 });
 
@@ -118,7 +127,7 @@ settingsRouter.post('/logo', authenticate, requirePermission('settings.manage'),
 settingsRouter.post('/logo/complete', authenticate, requirePermission('settings.manage'), async (request, response) => {
   const parsed = logoTicketSchema.safeParse(request.body);
   if (!parsed.success || !request.auth) throw new AppError(400, 'INVALID_BUSINESS_LOGO', 'The business logo is invalid.');
-  const branchId = getCallerBranch(request);
+  const branchId = selectedBranch(request, true);
   const asset = await completeBusinessLogoUpload(getSupabase(), parsed.data.uploadTicket, request.auth.user.id);
   const settings = await setBusinessLogo(getSupabase(), branchId, asset.imageUrl, request.auth.user.id);
   await writeAuditLog(getSupabase(), {
@@ -128,7 +137,7 @@ settingsRouter.post('/logo/complete', authenticate, requirePermission('settings.
     entityId: branchId,
     metadata: { fileName: asset.fileName, assetType: asset.assetType, assetSizeBytes: asset.assetSizeBytes, branchId },
   });
-  await publishDataChange(getCallerBranch(request), 'settings');
+  await publishDataChange(branchId, 'settings');
   // Housekeeping runs after the response is ready and never throws: the logo is
   // already persisted, so a Storage hiccup here must not fail the request.
   await sweepOrphanedBusinessLogosSafely(getSupabase(), settings.logoUrl);

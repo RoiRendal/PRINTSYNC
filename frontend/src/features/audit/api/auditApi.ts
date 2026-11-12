@@ -6,6 +6,7 @@ export interface AuditLogQuery {
   pageSize?: number;
   action?: string;
   entityType?: string;
+  branch?: string;
 }
 
 export function createAuditApi(client: ApiClient = apiClient) {
@@ -16,6 +17,7 @@ export function createAuditApi(client: ApiClient = apiClient) {
       if (query.pageSize) params.set('pageSize', String(query.pageSize));
       if (query.action) params.set('action', query.action);
       if (query.entityType) params.set('entityType', query.entityType);
+      if (query.branch) params.set('branch', query.branch);
       const queryString = params.toString();
       return client.get<AuditLogListResult>(`/audit-logs${queryString ? `?${queryString}` : ''}`);
     },

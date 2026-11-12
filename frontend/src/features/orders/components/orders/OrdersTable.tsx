@@ -132,6 +132,7 @@ interface OrdersTableProps {
    * first. See `InventoryTable` for the full note.
    */
   isRefreshing?: boolean;
+  readOnly?: boolean;
   /**
    * Deletes every ticked row. The table no longer deletes one row at a time: the
    * row's trash button was removed so a delete can only come from the header
@@ -179,6 +180,7 @@ export function OrdersTable({
   onNewOrder,
   onRefresh,
   isRefreshing = false,
+  readOnly = false,
   onDeleteSelected,
   onArchiveSelected,
   selection,
@@ -225,15 +227,15 @@ export function OrdersTable({
           <Button size="icon" className="max-sm:h-11 max-sm:w-11" onClick={onRefresh} aria-label="Refresh" title="Refresh orders" disabled={isRefreshing}>
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
           </Button>
-          <Button variant="primary" className="max-sm:h-11" onClick={onNewOrder} aria-label="New POS Order">
+          {!readOnly && <Button variant="primary" className="max-sm:h-11" onClick={onNewOrder} aria-label="New POS Order">
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-          </Button>
-          <Button size="icon" className="max-sm:h-11 max-sm:w-11" onClick={onArchiveSelected} aria-label={`Archive ${selection.count} selected order${selection.count === 1 ? '' : 's'}`} title="Archive selected orders" disabled={selection.count === 0}>
+          </Button>}
+          {!readOnly && <Button size="icon" className="max-sm:h-11 max-sm:w-11" onClick={onArchiveSelected} aria-label={`Archive ${selection.count} selected order${selection.count === 1 ? '' : 's'}`} title="Archive selected orders" disabled={selection.count === 0}>
             <Archive className="h-3.5 w-3.5" aria-hidden="true" />
-          </Button>
-          <Button size="icon" className="max-sm:h-11 max-sm:w-11" onClick={onDeleteSelected} aria-label={`Delete ${selection.count} selected order${selection.count === 1 ? '' : 's'}`} title="Delete selected orders" disabled={selection.count === 0}>
+          </Button>}
+          {!readOnly && <Button size="icon" className="max-sm:h-11 max-sm:w-11" onClick={onDeleteSelected} aria-label={`Delete ${selection.count} selected order${selection.count === 1 ? '' : 's'}`} title="Delete selected orders" disabled={selection.count === 0}>
             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-          </Button>
+          </Button>}
         </div>
         <div id={filtersId} hidden={!filtersOpen} className="w-full">
           <div className="flex flex-wrap items-center gap-3 border-t pt-3">
@@ -315,7 +317,7 @@ export function OrdersTable({
                     <Checkbox
                       checked={selection.allSelected}
                       indeterminate={selection.isIndeterminate}
-                      disabled={orders.length === 0}
+                      disabled={readOnly || orders.length === 0}
                       onChange={selection.toggleAll}
                       aria-label="Select all orders on this page"
                     />
@@ -372,6 +374,7 @@ export function OrdersTable({
                       <TableSelectCell onClick={(event) => event.stopPropagation()}>
                         <Checkbox
                           checked={selection.has(order.id)}
+                          disabled={readOnly}
                           onChange={() => selection.toggle(order.id)}
                           aria-label={`Select order ${order.id}`}
                         />

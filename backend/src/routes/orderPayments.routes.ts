@@ -1,16 +1,22 @@
-import { Router } from 'express';
+import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { getSupabaseAdminClient } from '../integrations/supabase/adminClient.js';
 import { authenticate } from '../middleware/authenticate.js';
 import { requirePermission } from '../middleware/authorize.js';
 import { createOrderPayment, deleteOrderPayment, listOrderPayments } from '../modules/orderPayments/orderPayments.service.js';
-import { getCallerBranch } from '../shared/branchContext.js';
+import { scopeFromRequest, writeBranchFromRequest } from '../shared/branchScope.js';
 import { AppError } from '../shared/errors.js';
 import { sendSuccess } from '../shared/apiResponse.js';
 import { writeAuditLog } from '../services/auditLogService.js';
 import { publishDataChange } from '../services/domainEventBus.js';
 
 export const orderPaymentsRouter = Router();
+const branchQuerySchema = z.object({ branch: z.string().optional() });
+function selectedBranch(request: Request, write = false): string | null {
+  const parsed = branchQuerySchema.safeParse(request.query);
+  if (!parsed.success) throw new AppError(400, 'INVALID_BRANCH_SELECTION', 'The branch selection is invalid.');
+  return write ? writeBranchFromRequest(request, parsed.data.branch) : scopeFromRequest(request, parsed.data.branch).branchId;
+}
 
 const paymentSchema = z.object({
   orderId: z.string().uuid(),
@@ -38,13 +44,13 @@ orderPaymentsRouter.get('/:orderId', authenticate, requirePermission('order_paym
   if (!orderId || Array.isArray(orderId)) throw new AppError(400, 'INVALID_ORDER_ID', 'The order id is invalid.');
   // Branch-scoped through the parent order: an id from the other branch is
   // refused rather than answered with an empty list.
-  sendSuccess(response, await listOrderPayments(getSupabase(), orderId, getCallerBranch(request)));
+  sendSuccess(response, await listOrderPayments(getSupabase(), orderId, selectedBranch(request)));
 });
 
 orderPaymentsRouter.post('/', authenticate, requirePermission('order_payments.create'), async (request, response) => {
   const parsed = paymentSchema.safeParse(request.body);
   if (!parsed.success || !request.auth) throw new AppError(400, 'INVALID_PAYMENT_REQUEST', 'The payment details are invalid.');
-  const branchId = getCallerBranch(request);
+  const branchId = selectedBranch(request, true)!;
   const payment = await createOrderPayment(getSupabase(), parsed.data, request.auth.user.id, branchId);
   await writeAuditLog(getSupabase(), {
     actorId: request.auth.user.id,
@@ -78,7 +84,7 @@ orderPaymentsRouter.delete('/:id', authenticate, requirePermission('order_paymen
   if (!request.auth) throw new AppError(401, 'AUTHENTICATION_REQUIRED', 'Authentication is required.');
   const id = request.params.id;
   if (!id || Array.isArray(id)) throw new AppError(400, 'INVALID_PAYMENT_ID', 'The payment id is invalid.');
-  const branchId = getCallerBranch(request);
+  const branchId = selectedBranch(request, true)!;
   await deleteOrderPayment(getSupabase(), id, branchId);
   await writeAuditLog(getSupabase(), { actorId: request.auth.user.id, action: 'order_payment.deleted', entityType: 'order_payment', entityId: id });
   // Removing a payment also moves the order's balance due.

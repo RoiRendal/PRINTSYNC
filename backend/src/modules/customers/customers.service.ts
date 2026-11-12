@@ -21,25 +21,24 @@ function toCustomer(row: Record<string, unknown>): Customer {
     notes: String(row.notes ?? ''),
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
+    branchId: String(row.branch_id),
+    branchName: String((row.branches as Record<string, unknown> | null)?.name ?? ''),
   };
 }
 
 export async function listCustomers(
   supabase: SupabaseClient,
   params: PaginationParams,
-  branchId: string,
+  branchId: string | null,
 ): Promise<PaginatedResponse<Customer>> {
   const { start, end } = calculateRange(params.page, params.limit);
-  const { data, error, count } = await supabase
+  let query = supabase
     .from('customers')
-    .select('*', { count: 'exact' })
-    // Customers are not shared between branches, so the list is the caller's
-    // branch and nothing else. `count: 'exact'` is what keeps the pager honest
-    // for that filtered set rather than for the whole table.
-    .eq('branch_id', branchId)
+    .select('*, branches(name)', { count: 'exact' })
     .order('name')
-    .order('id')
-    .range(start, end);
+    .order('id');
+  if (branchId) query = query.eq('branch_id', branchId);
+  const { data, error, count } = await query.range(start, end);
   if (error) throw new AppError(503, 'CUSTOMERS_LOOKUP_FAILED', 'Customers could not be loaded.');
   return createPaginatedResponse(data.map((row) => toCustomer(row)), count ?? 0, params.page, params.limit);
 }
@@ -52,13 +51,13 @@ export async function listCustomers(
  * returns 404 rather than a row from the other shop. That is the difference
  * between branch separation and branch filtering.
  */
-export async function getCustomer(supabase: SupabaseClient, id: string, branchId: string): Promise<Customer> {
-  const { data, error } = await supabase
+export async function getCustomer(supabase: SupabaseClient, id: string, branchId: string | null): Promise<Customer> {
+  let query = supabase
     .from('customers')
-    .select('*')
-    .eq('id', id)
-    .eq('branch_id', branchId)
-    .maybeSingle();
+    .select('*, branches(name)')
+    .eq('id', id);
+  if (branchId) query = query.eq('branch_id', branchId);
+  const { data, error } = await query.maybeSingle();
   if (error) throw new AppError(503, 'CUSTOMERS_LOOKUP_FAILED', 'The customer could not be loaded.');
   if (!data) throw new AppError(404, 'CUSTOMER_NOT_FOUND', 'The customer was not found.');
   return toCustomer(data);
@@ -127,16 +126,18 @@ export async function updateCustomer(
  * customer is never blocked by their history — it silently unlinks the orders.
  * The delete flow asks for this number first so the warning can name it.
  */
-export async function countOrdersForCustomer(supabase: SupabaseClient, id: string, branchId: string): Promise<number> {
-  const { count, error } = await supabase
+export async function countOrdersForCustomer(supabase: SupabaseClient, id: string, branchId: string | null): Promise<number> {
+  let query = supabase
     .from('orders')
     .select('id', { count: 'exact', head: true })
-    .eq('customer_id', id)
+    .eq('customer_id', id);
+  if (branchId) query = query
     // Scoped for the same reason as the update: the count is shown in a warning
     // about *this* customer, and orders belong to the branch that took them. The
     // customer is already branch-scoped, so this can only ever match its own
     // branch's orders — but stating it keeps the index in use.
     .eq('branch_id', branchId);
+  const { count, error } = await query;
   if (error) throw new AppError(503, 'ORDER_COUNT_FAILED', "This customer's order history could not be checked.");
   return count ?? 0;
 }

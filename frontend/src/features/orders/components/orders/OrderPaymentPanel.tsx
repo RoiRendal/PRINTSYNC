@@ -21,6 +21,7 @@ import type { Order } from '../../types';
 
 interface OrderPaymentPanelProps {
   order: Order;
+  readOnly?: boolean;
   /** Re-reads the order after a payment is recorded, so the figures move. */
   onRefreshOrder: (id: string) => Promise<Order>;
 }
@@ -35,7 +36,7 @@ interface OrderPaymentPanelProps {
  * `utils/orderBalance` — the same derivation the specifications card uses, so
  * "what is owed" cannot be answered two ways on one screen.
  */
-export function OrderPaymentPanel({ order, onRefreshOrder }: OrderPaymentPanelProps) {
+export function OrderPaymentPanel({ order, onRefreshOrder, readOnly = false }: OrderPaymentPanelProps) {
   const { currencySymbol } = useBusinessBranding();
   const [payments, setPayments] = useState<OrderPayment[]>([]);
   const [paymentsLoading, setPaymentsLoading] = useState(false);
@@ -205,7 +206,7 @@ export function OrderPaymentPanel({ order, onRefreshOrder }: OrderPaymentPanelPr
                   names the money and says the balance goes back up
                   before anything is written.
                 */}
-                <Button
+                {!readOnly && <Button
                   type="button"
                   variant="secondary"
                   size="icon"
@@ -214,14 +215,14 @@ export function OrderPaymentPanel({ order, onRefreshOrder }: OrderPaymentPanelPr
                   title={`Undo ${paymentLabel(payment)}`}
                 >
                   <Undo className="h-3.5 w-3.5" aria-hidden="true" />
-                </Button>
+                </Button>}
               </div>
             </div>
           ))}
         </div>
       )}
 
-      <form onSubmit={handleRecordPayment} className="space-y-2 border-t pt-3">
+      {!readOnly && <form onSubmit={handleRecordPayment} className="space-y-2 border-t pt-3">
         <p className="text-2xs font-semibold text-ink-gray-6">Record Payment</p>
         <div className="grid grid-cols-2 gap-2">
           <div className="space-y-1.5">
@@ -262,7 +263,7 @@ export function OrderPaymentPanel({ order, onRefreshOrder }: OrderPaymentPanelPr
         {balanceDue <= 0 && (
           <p className="text-2xs text-ink-gray-6">This order is paid in full.</p>
         )}
-      </form>
+      </form>}
 
       {/*
         The question that stands between the undo and the write.
@@ -273,7 +274,7 @@ export function OrderPaymentPanel({ order, onRefreshOrder }: OrderPaymentPanelPr
         and the balance due goes back up — rather than the default warning
         about permanence, which is the one sentence an undo must not say.
       */}
-      <DeleteConfirmModal
+      {!readOnly && <DeleteConfirmModal
         isOpen={undoPayment !== null}
         itemLabels={undoPayment ? [paymentLabel(undoPayment)] : []}
         isBusy={isUndoing}
@@ -286,7 +287,7 @@ export function OrderPaymentPanel({ order, onRefreshOrder }: OrderPaymentPanelPr
             ? `The payment is taken off this order and the balance due goes back up by ${currencySymbol}${undoPayment.amount.toFixed(2)}. You can record it again if this was a mistake.`
             : ''
         }
-      />
+      />}
     </Card>
   );
 }
