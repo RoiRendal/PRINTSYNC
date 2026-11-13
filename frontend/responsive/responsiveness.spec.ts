@@ -588,6 +588,52 @@ test.describe('touch workflows', () => {
     }
   });
 
+  test('POS DTF and sublimation printing charges calculate from size and quantity', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 850 });
+    await fixtureApi(page, 'staff');
+    await page.goto('/pos');
+    await page.getByRole('radio', { name: 'Custom' }).click();
+    await page.getByRole('button', { name: new RegExp(item.name) }).click();
+    const basket = page.locator('#pos-basket');
+    await expect(basket.getByRole('button', { name: item.name, exact: true })).toBeVisible();
+    await basket.getByRole('button', { name: item.name, exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: item.name });
+    const printType = dialog.getByRole('combobox', { name: `Print type for ${item.name}` });
+    const frontSize = dialog.getByRole('combobox', { name: `Front print size for ${item.name}` });
+    const printSides = dialog.getByRole('combobox', { name: `Print sides for ${item.name}` });
+    const backSize = dialog.getByRole('combobox', { name: `Back print size for ${item.name}` });
+    const printingCost = dialog.getByRole('spinbutton', { name: `Printing cost for ${item.name}` });
+
+    await printType.selectOption('dtf');
+    await expect(frontSize).toHaveValue('4x4');
+    await expect(printSides).toHaveValue('front-only');
+    await expect(backSize).toBeDisabled();
+    await expect(printingCost).toHaveValue('60');
+
+    await dialog.getByRole('button', { name: `Increase ${item.name}` }).click();
+    await expect(printingCost).toHaveValue('120');
+    await frontSize.selectOption('a3');
+    await expect(printingCost).toHaveValue('440');
+
+    await printSides.selectOption('front-back');
+    await expect(backSize).toBeEnabled();
+    await expect(backSize).toHaveValue('a4');
+    await expect(printingCost).toHaveValue('760');
+    await backSize.selectOption('12x16');
+    await expect(printingCost).toHaveValue('1080');
+
+    await printType.selectOption('sublimation');
+    await expect(dialog.getByText('Full sublimation · ₱250.00 per garment; garment price is separate.')).toBeVisible();
+    await expect(printingCost).toHaveValue('500');
+    await printingCost.fill('999.66');
+    await expect(printingCost).toHaveValue('999.66');
+
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(basket.getByRole('button', { name: 'Hide details', exact: true })).toBeVisible();
+    await expect(basket.getByText('+₱999.66', { exact: true })).toBeVisible();
+  });
+
   test('POS item details opens on a safe quantity control and restores its cart trigger', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await fixtureApi(page, 'staff');

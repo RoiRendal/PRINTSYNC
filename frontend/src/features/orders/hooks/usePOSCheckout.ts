@@ -378,6 +378,9 @@ export function usePOSCheckout(options: UsePOSCheckoutOptions): POSCheckoutContr
              * these, so the header can never disagree with the lines.
              */
             printType: i.printType,
+            dtfFrontPrintSize: i.dtfFrontPrintSize,
+            dtfBackPrintSize: i.dtfBackPrintSize,
+            printSides: i.printSides,
             printingCost: i.printingCost ?? 0,
           })),
           amount: trxTotal,

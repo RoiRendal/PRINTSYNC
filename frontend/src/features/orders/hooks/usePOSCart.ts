@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { InventoryItem } from '../../inventory/types';
 import type { CartItem, Order, OrderLineItem, PrintType } from '../types';
 import { currentDiscountPercent, discountAmount, quantityDiscountPercent } from '../utils/quantityDiscount';
+import { calculatePrintingCost } from '../utils/printingPricing';
 
 /** What the till is being used for: a counter sale, or a job going into production. */
 export type PosMode = 'retail' | 'custom';
@@ -111,7 +112,11 @@ export interface POSCartController {
    * shop's two processes or absent. It travels with the line item to the order
    * RPC, which validates it against the same two.
    */
-  setPrintType: (cartIndex: number, printType: PrintType | null) => void;
+  setPrintType: (cartIndex: number, printType: PrintType | null, specs?: {
+    dtfFrontPrintSize?: CartItem['dtfFrontPrintSize'];
+    dtfBackPrintSize?: CartItem['dtfBackPrintSize'];
+    printSides?: CartItem['printSides'];
+  }) => void;
   openDesignSelector: (cartIndex: number) => void;
   selectDesignForItem: (designId: string) => void;
   closeDesignSelector: () => void;
@@ -265,6 +270,9 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
           return {
             ...current,
             qty,
+            ...(current.printType === 'sublimation' || (current.printType === 'dtf' && current.dtfFrontPrintSize && current.printSides)
+              ? { printingCost: calculatePrintingCost({ printType: current.printType, quantity: qty, frontSize: current.dtfFrontPrintSize, backSize: current.dtfBackPrintSize, printSides: current.printSides }) }
+              : {}),
             lineDiscount: enabled ? discountAmount(lineGross, percent) : 0,
           };
         });
@@ -306,7 +314,14 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
         const percent = tierPercent ?? item.customDiscountPercent ?? currentDiscountPercent(item.price * item.qty, item.lineDiscount ?? 0);
         return previous.map((current, idx) =>
           idx === cartIndex
-            ? { ...current, qty: next, lineDiscount: enabled ? discountAmount(lineGross, percent) : 0 }
+            ? {
+                ...current,
+                qty: next,
+                ...(current.printType === 'sublimation' || (current.printType === 'dtf' && current.dtfFrontPrintSize && current.printSides)
+                  ? { printingCost: calculatePrintingCost({ printType: current.printType, quantity: next, frontSize: current.dtfFrontPrintSize, backSize: current.dtfBackPrintSize, printSides: current.printSides }) }
+                  : {}),
+                lineDiscount: enabled ? discountAmount(lineGross, percent) : 0,
+              }
             : current,
         );
       });
@@ -381,34 +396,48 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
    * value means nothing, which is the kind of ghost the details pane would then
    * have to special-case.
    */
-  const setPrintType = useCallback((cartIndex: number, printType: PrintType | null) => {
+  const setPrintType = useCallback((cartIndex: number, printType: PrintType | null, specs?: {
+    dtfFrontPrintSize?: CartItem['dtfFrontPrintSize'];
+    dtfBackPrintSize?: CartItem['dtfBackPrintSize'];
+    printSides?: CartItem['printSides'];
+  }) => {
     setCart((previous) =>
       previous.map((item, idx) => {
         if (idx !== cartIndex) return item;
         if (printType === null) {
-          if (item.printType === undefined) return item;
-          const { printType: _cleared, ...rest } = item;
-          return rest;
+          if (item.printType === undefined && !item.printingCost) return item;
+          const { printType: _type, dtfFrontPrintSize: _front, dtfBackPrintSize: _back, printSides: _sides, ...rest } = item;
+          return { ...rest, printingCost: 0 };
         }
-        return item.printType === printType ? item : { ...item, printType };
+        const next = printType === 'dtf'
+          ? {
+              ...item,
+              printType,
+              dtfFrontPrintSize: specs?.dtfFrontPrintSize ?? item.dtfFrontPrintSize ?? '4x4' as const,
+              dtfBackPrintSize: specs?.dtfBackPrintSize ?? item.dtfBackPrintSize,
+              printSides: specs?.printSides ?? item.printSides ?? 'front-only' as const,
+            }
+          : { ...item, printType, dtfFrontPrintSize: undefined, dtfBackPrintSize: undefined, printSides: undefined };
+        const merged = { ...next, ...specs };
+        if (printType === 'dtf' && specs?.printSides === 'front-only') merged.dtfBackPrintSize = undefined;
+        if (printType === 'dtf' && specs?.printSides === 'front-back' && !merged.dtfBackPrintSize) merged.dtfBackPrintSize = 'a4';
+        return { ...merged, printingCost: calculatePrintingCost({
+          printType,
+          quantity: item.qty,
+          frontSize: merged.dtfFrontPrintSize,
+          backSize: merged.dtfBackPrintSize,
+          printSides: merged.printSides,
+        }) };
       }),
     );
   }, []);
 
-  /**
-   * A printing charge is a money value, so it is clamped the way every other
-   * money input in the cart is: never negative, never NaN. Unlike a discount it
-   * has no upper clamp — a charge is money ADDED for a service, and capping it
-   * would be the till presuming to know the shop's price.
-   */
   const setLinePrintingCost = useCallback((cartIndex: number, amount: number) => {
-    setCart((previous) =>
-      previous.map((item, idx) => {
-        if (idx !== cartIndex) return item;
-        const next = Number.isFinite(amount) ? Math.max(0, amount) : 0;
-        return (item.printingCost ?? 0) === next ? item : { ...item, printingCost: next };
-      }),
-    );
+    setCart((previous) => previous.map((item, idx) => {
+      if (idx !== cartIndex) return item;
+      const next = Number.isFinite(amount) ? Math.max(0, amount) : 0;
+      return (item.printingCost ?? 0) === next ? item : { ...item, printingCost: next };
+    }));
   }, []);
 
   const openDesignSelector = useCallback((cartIndex: number) => {
@@ -492,6 +521,9 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
            * the smaller total back over the order, silently under-charging it.
            */
           printType: lineItem.printType,
+          dtfFrontPrintSize: lineItem.dtfFrontPrintSize ?? (lineItem.printType === 'dtf' ? '4x4' : undefined),
+          dtfBackPrintSize: lineItem.dtfBackPrintSize,
+          printSides: lineItem.printSides ?? (lineItem.printType === 'dtf' ? 'front-only' : undefined),
           printingCost: lineItem.printingCost ?? 0,
           isCustom: true,
           designId: lineItem.designId,

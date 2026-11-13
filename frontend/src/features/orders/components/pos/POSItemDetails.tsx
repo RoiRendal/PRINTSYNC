@@ -3,6 +3,7 @@ import type { Design } from '../../../designs/types';
 import type { CartItem, PrintType } from '../../types';
 import { Button, Label, NumberField, Select, Stepper } from '../../../../shared/components/ui';
 import { PRINT_TYPE_OPTIONS } from '../../utils/printType';
+import { DTF_BACK_SIZE_OPTIONS, DTF_FRONT_SIZE_OPTIONS, DTF_FRONT_RATES, DTF_BACK_RATES, SUBLIMATION_RATE_PER_PIECE } from '../../utils/printingPricing';
 import { currentDiscountPercent, quantityDiscountPercent } from '../../utils/quantityDiscount';
 
 export interface POSItemDetailsProps {
@@ -22,7 +23,7 @@ export interface POSItemDetailsProps {
   /** Sets this line's apparel printing charge, in currency. */
   onSetLinePrintingCost: (index: number, amount: number) => void;
   /** Sets this line's printing process, or clears it (`null` = no printing). */
-  onSetPrintType: (index: number, printType: PrintType | null) => void;
+  onSetPrintType: (index: number, printType: PrintType | null, specs?: Pick<CartItem, 'dtfFrontPrintSize' | 'dtfBackPrintSize' | 'printSides'>) => void;
   onRemove: (index: number) => void;
   onOpenDesignSelector: (index: number) => void;
 }
@@ -237,9 +238,54 @@ export function POSItemDetails({
             </Select>
           </div>
 
+          {item.printType === 'dtf' && (
+            <>
+              <div className="space-y-1.5">
+                <span className="block text-xs font-regular text-ink-gray-6">Front Print Size</span>
+                <Select
+                  aria-label={`Front print size for ${item.name}`}
+                  value={item.dtfFrontPrintSize ?? ''}
+                  onChange={(event) => onSetPrintType(index, 'dtf', { dtfFrontPrintSize: event.target.value ? event.target.value as NonNullable<CartItem['dtfFrontPrintSize']> : undefined })}
+                >
+                  {!item.dtfFrontPrintSize && <option value="">Select a size</option>}
+                  {DTF_FRONT_SIZE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label} · {currencySymbol}{DTF_FRONT_RATES[option.value]}</option>)}
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <span className="block text-xs font-regular text-ink-gray-6">Print Sides</span>
+                <Select
+                  aria-label={`Print sides for ${item.name}`}
+                  value={item.printSides ?? 'front-only'}
+                  onChange={(event) => onSetPrintType(index, 'dtf', { printSides: event.target.value as CartItem['printSides'] })}
+                >
+                  <option value="front-only">Front only</option>
+                  <option value="front-back">Front + Back</option>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <span className="block text-xs font-regular text-ink-gray-6">Back Print Size</span>
+                <Select
+                  aria-label={`Back print size for ${item.name}`}
+                  value={item.dtfBackPrintSize ?? ''}
+                  disabled={item.printSides !== 'front-back'}
+                  onChange={(event) => onSetPrintType(index, 'dtf', { dtfBackPrintSize: event.target.value ? event.target.value as NonNullable<CartItem['dtfBackPrintSize']> : undefined })}
+                >
+                  {!item.dtfBackPrintSize && <option value="">Select a size</option>}
+                  {DTF_BACK_SIZE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label} · {currencySymbol}{DTF_BACK_RATES[option.value]}</option>)}
+                </Select>
+              </div>
+            </>
+          )}
+
+          {item.printType === 'sublimation' && (
+            <p className="text-xs text-ink-gray-6">
+              Full sublimation · {currencySymbol}{SUBLIMATION_RATE_PER_PIECE.toFixed(2)} per garment; garment price is separate.
+            </p>
+          )}
+
           <div className="space-y-1.5">
             <span className="block text-xs font-regular text-ink-gray-6">
-              Printing cost ({currencySymbol})
+              Printing charge total · auto-calculated, editable ({currencySymbol})
             </span>
             <NumberField
               aria-label={`Printing cost for ${item.name}`}

@@ -160,6 +160,7 @@ export function PrintableDocumentView({ document, reprintNote }: PrintableDocume
                       press guessing between two machines.
                     */}
                     {line.printType && ` · ${printTypeLabel(line.printType)}`}
+                    {line.printSpecifications && ` · ${line.printSpecifications}`}
                   </span>
                   {/* The discount sits under its own line, not only in the totals. */}
                   {discount > 0 && <span className="shrink-0 tabular-nums">−{money(discount)}</span>}

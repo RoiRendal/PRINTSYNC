@@ -1,5 +1,6 @@
 import type { CartTotals } from '../hooks/useCartTotals';
 import type { CartItem, Order, OrderLineItem, PrintType, Transaction } from '../types';
+import { printSpecificationsLabel } from '../utils/printingPricing';
 
 /**
  * Which paper a document is printed on.
@@ -51,6 +52,7 @@ export interface PrintableDocumentLine {
    * line that is not printed, and prints nothing at all in that case.
    */
   printType?: PrintType;
+  printSpecifications?: string;
 }
 
 export interface PrintableDocumentTotals {
@@ -207,6 +209,7 @@ export function documentFromSale(input: {
       uom: item.uom,
       // The process the shop floor will run — printed on the line it applies to.
       printType: item.printType,
+      printSpecifications: printSpecificationsLabel({ printType: item.printType, frontSize: item.dtfFrontPrintSize, backSize: item.dtfBackPrintSize, printSides: item.printSides }),
     })),
     totals: {
       subtotal: totals.subtotal,
@@ -447,6 +450,7 @@ export function documentFromOrder(
       // The process the shop floor runs for this line. The ticket is the paper
       // that reaches the press, so this is the field it exists for.
       printType: lineItem.printType,
+      printSpecifications: printSpecificationsLabel({ printType: lineItem.printType, frontSize: lineItem.dtfFrontPrintSize, backSize: lineItem.dtfBackPrintSize, printSides: lineItem.printSides }),
     })),
     totals: {
       // The order's own lines — the printed ITEMS block sums to this figure.

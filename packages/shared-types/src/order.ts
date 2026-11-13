@@ -13,6 +13,9 @@ export type OrderStatus =
  * guess at.
  */
 export type PrintType = 'sublimation' | 'dtf';
+export type DtfFrontPrintSize = '4x4' | '6x8' | 'a4' | 'a3';
+export type DtfBackPrintSize = '6x8' | 'a4' | 'a3' | '12x16';
+export type PrintSides = 'front-only' | 'front-back';
 
 export interface OrderLineItem {
   itemId?: string;
@@ -52,6 +55,10 @@ export interface OrderLineItem {
    * as two lines, and the production floor reads the process off the line.
    */
   printType?: PrintType;
+  /** DTF print-area selections, present only when the line uses DTF. */
+  dtfFrontPrintSize?: DtfFrontPrintSize;
+  dtfBackPrintSize?: DtfBackPrintSize;
+  printSides?: PrintSides;
 }
 
 export interface Order {

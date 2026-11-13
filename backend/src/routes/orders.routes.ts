@@ -32,6 +32,9 @@ const lineItemSchema = z.object({
    * violation inside the transaction.
    */
   printType: z.enum(PRINT_TYPES).optional(),
+  dtfFrontPrintSize: z.enum(['4x4', '6x8', 'a4', 'a3']).optional(),
+  dtfBackPrintSize: z.enum(['6x8', 'a4', 'a3', '12x16']).optional(),
+  printSides: z.enum(['front-only', 'front-back']).optional(),
   /*
    * The apparel printing charge for THIS line, in currency.
    *
@@ -41,6 +44,18 @@ const lineItemSchema = z.object({
    * of these, so the header can never disagree with the lines.
    */
   printingCost: z.number().min(0).optional(),
+}).superRefine((line, context) => {
+  const hasDtfSpecifications = line.dtfFrontPrintSize !== undefined || line.dtfBackPrintSize !== undefined || line.printSides !== undefined;
+  if (line.printType === 'dtf') {
+    if (!line.dtfFrontPrintSize || !line.printSides || (line.printSides === 'front-back' && !line.dtfBackPrintSize)) {
+      context.addIssue({ code: 'custom', path: ['dtfFrontPrintSize'], message: 'DTF orders require a front size, print sides, and a back size when printing both sides.' });
+    }
+    if (line.printSides === 'front-only' && line.dtfBackPrintSize) {
+      context.addIssue({ code: 'custom', path: ['dtfBackPrintSize'], message: 'Choose front + back to set a back print size.' });
+    }
+  } else if (hasDtfSpecifications) {
+    context.addIssue({ code: 'custom', path: ['printType'], message: 'DTF specifications require DTF print type.' });
+  }
 });
 /*
  * ⚠ **NO `.default()` on any field here, and that is load-bearing.**

@@ -21,7 +21,7 @@ interface POSItemDetailsModalProps {
   /** Sets this line's apparel printing charge, in currency. */
   onSetLinePrintingCost: (index: number, amount: number) => void;
   /** Sets this line's printing process, or clears it (`null` = no printing). */
-  onSetPrintType: (index: number, printType: PrintType | null) => void;
+  onSetPrintType: (index: number, printType: PrintType | null, specs?: Pick<CartItem, 'dtfFrontPrintSize' | 'dtfBackPrintSize' | 'printSides'>) => void;
   onOpenDesignSelector: (index: number) => void;
   onRemove: (index: number) => void;
   onClose: () => void;

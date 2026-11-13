@@ -6,7 +6,7 @@
 --
 -- `npm run check:schema-snapshot` fails when this file is stale.
 --
--- Source: 84 migrations in supabase/migrations/.
+-- Source: 85 migrations in supabase/migrations/.
 -- Rules: the LAST definition of each signature wins, and a `drop function`
 -- removes one. Signatures are keyed by name and argument types, so an
 -- accidental overload shows up as a separate entry rather than replacing
@@ -30,8 +30,8 @@
 -- live signature. The earlier generations are still in the migration
 -- directory, which is why the current body is reproduced below.
 -- ---------------------------------------------------------------------------
---   11x  create_order_with_items
---   10x  replace_order_with_items
+--   12x  create_order_with_items
+--   11x  replace_order_with_items
 --    8x  create_transaction_with_payment
 --    8x  get_orders_summary
 --    5x  get_analytics_summary
@@ -141,7 +141,7 @@ $$;
 
 -- ---------------------------------------------------------------------------
 -- create_order_with_items(text,text,numeric,text,boolean,uuid,jsonb,uuid,date,text,inet,text,uuid,numeric,numeric)
--- Last defined in: 20261023000100_order_vat_and_cart_discount.sql
+-- Last defined in: 20261113131143_dtf_print_specifications.sql
 -- ---------------------------------------------------------------------------
 create or replace function public.create_order_with_items(
   p_customer text,
@@ -184,6 +184,9 @@ declare
   item_line_discount numeric;
   item_print_type text;
   item_print_cost numeric;
+  item_front_size text;
+  item_back_size text;
+  item_print_sides text;
   calculated_print_cost numeric := 0;
 begin
   if length(btrim(coalesce(p_customer, ''))) = 0 or p_amount < 0 or jsonb_array_length(coalesce(p_items, '[]'::jsonb)) = 0 then
@@ -232,6 +235,9 @@ begin
     item_line_discount := coalesce((item->>'lineDiscount')::numeric, 0);
     item_print_type := nullif(btrim(item->>'printType'), '');
     item_print_cost := coalesce((item->>'printingCost')::numeric, 0);
+    item_front_size := nullif(btrim(item->>'dtfFrontPrintSize'), '');
+    item_back_size := nullif(btrim(item->>'dtfBackPrintSize'), '');
+    item_print_sides := nullif(btrim(item->>'printSides'), '');
 
     if item_quantity is null or item_quantity <= 0 or item_name = '' or item_price < 0 then
       raise exception 'Invalid order item';
@@ -247,6 +253,17 @@ begin
 
     if item_print_cost < 0 then
       raise exception 'Invalid order item printing cost';
+    end if;
+
+    if item_print_type = 'dtf' and (item_front_size is not null or item_back_size is not null or item_print_sides is not null) then
+      if item_front_size is null or item_front_size not in ('4x4', '6x8', 'a4', 'a3')
+        or item_print_sides is null or item_print_sides not in ('front-only', 'front-back')
+        or (item_print_sides = 'front-back' and (item_back_size is null or item_back_size not in ('6x8', 'a4', 'a3', '12x16')))
+        or (item_print_sides = 'front-only' and item_back_size is not null) then
+        raise exception 'Invalid DTF print specifications';
+      end if;
+    elsif item_print_type is distinct from 'dtf' and (item_front_size is not null or item_back_size is not null or item_print_sides is not null) then
+      raise exception 'DTF specifications require the DTF print type';
     end if;
 
     -- No accumulation here: the header's figure is summed in the pass above,
@@ -267,8 +284,8 @@ begin
       values (inventory_id, -item_quantity, 'Order stock reservation', p_created_by);
     end if;
 
-    insert into public.order_items (order_id, inventory_item_id, design_id, name, quantity, unit_price, line_discount, print_type, printing_cost)
-    values (created_order.id, inventory_id, nullif(item->>'designId', '')::uuid, item_name, item_quantity, item_price, item_line_discount, item_print_type, item_print_cost);
+    insert into public.order_items (order_id, inventory_item_id, design_id, name, quantity, unit_price, line_discount, print_type, printing_cost, dtf_front_print_size, dtf_back_print_size, print_sides)
+    values (created_order.id, inventory_id, nullif(item->>'designId', '')::uuid, item_name, item_quantity, item_price, item_line_discount, item_print_type, item_print_cost, item_front_size, item_back_size, item_print_sides);
   end loop;
 
   perform public.write_audit_log(
@@ -1189,7 +1206,7 @@ $$;
 
 -- ---------------------------------------------------------------------------
 -- replace_order_with_items(uuid,text,text,numeric,text,boolean,jsonb,uuid,uuid,date,timestamptz,text,inet,text,uuid,numeric,numeric)
--- Last defined in: 20261023000100_order_vat_and_cart_discount.sql
+-- Last defined in: 20261113131143_dtf_print_specifications.sql
 -- ---------------------------------------------------------------------------
 create or replace function public.replace_order_with_items(
   p_order_id uuid,
@@ -1229,6 +1246,9 @@ declare
   item_line_discount numeric;
   item_print_type text;
   item_print_cost numeric;
+  item_front_size text;
+  item_back_size text;
+  item_print_sides text;
   calculated_print_cost numeric := 0;
 begin
   select * into existing_order
@@ -1309,6 +1329,9 @@ begin
     item_line_discount := coalesce((item->>'lineDiscount')::numeric, 0);
     item_print_type := nullif(btrim(item->>'printType'), '');
     item_print_cost := coalesce((item->>'printingCost')::numeric, 0);
+    item_front_size := nullif(btrim(item->>'dtfFrontPrintSize'), '');
+    item_back_size := nullif(btrim(item->>'dtfBackPrintSize'), '');
+    item_print_sides := nullif(btrim(item->>'printSides'), '');
 
     if item_quantity is null or item_quantity <= 0 or item_name = '' or item_price < 0 then
       raise exception 'Invalid order item';
@@ -1324,6 +1347,17 @@ begin
 
     if item_print_cost < 0 then
       raise exception 'Invalid order item printing cost';
+    end if;
+
+    if item_print_type = 'dtf' and (item_front_size is not null or item_back_size is not null or item_print_sides is not null) then
+      if item_front_size is null or item_front_size not in ('4x4', '6x8', 'a4', 'a3')
+        or item_print_sides is null or item_print_sides not in ('front-only', 'front-back')
+        or (item_print_sides = 'front-back' and (item_back_size is null or item_back_size not in ('6x8', 'a4', 'a3', '12x16')))
+        or (item_print_sides = 'front-only' and item_back_size is not null) then
+        raise exception 'Invalid DTF print specifications';
+      end if;
+    elsif item_print_type is distinct from 'dtf' and (item_front_size is not null or item_back_size is not null or item_print_sides is not null) then
+      raise exception 'DTF specifications require the DTF print type';
     end if;
 
     -- No accumulation here: the header's figure is summed in the pass above,
@@ -1347,8 +1381,8 @@ begin
       values (inventory_id, -item_quantity, 'Order stock reservation for update', p_actor_id);
     end if;
 
-    insert into public.order_items (order_id, inventory_item_id, design_id, name, quantity, unit_price, line_discount, print_type, printing_cost)
-    values (p_order_id, inventory_id, nullif(item->>'designId', '')::uuid, item_name, item_quantity, item_price, item_line_discount, item_print_type, item_print_cost);
+    insert into public.order_items (order_id, inventory_item_id, design_id, name, quantity, unit_price, line_discount, print_type, printing_cost, dtf_front_print_size, dtf_back_print_size, print_sides)
+    values (p_order_id, inventory_id, nullif(item->>'designId', '')::uuid, item_name, item_quantity, item_price, item_line_discount, item_print_type, item_print_cost, item_front_size, item_back_size, item_print_sides);
   end loop;
 
   perform public.write_audit_log(
