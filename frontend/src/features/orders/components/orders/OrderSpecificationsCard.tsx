@@ -39,6 +39,11 @@ export function OrderSpecificationsCard({
   const isCustom = isCustomOrder(order);
   const totalPaid = orderTotalPaid(order);
   const balanceDue = orderBalanceDue(order);
+  const printingCost = order.printingCost ?? lineItems.reduce((total, lineItem) => total + (lineItem.printingCost ?? 0), 0);
+  const lineSubtotal = lineItems.reduce((total, lineItem) => total + lineItem.quantity * lineItem.unitPrice, 0);
+  const lineDiscount = lineItems.reduce((total, lineItem) => total + (lineItem.lineDiscount ?? 0), 0);
+  const taxableBase = Math.max(0, lineSubtotal - lineDiscount - (order.cartDiscount ?? 0)) + printingCost;
+  const vat = Math.max(0, order.amount - taxableBase);
 
   return (
     <section className="space-y-2">
@@ -76,6 +81,14 @@ export function OrderSpecificationsCard({
         <div className="flex justify-between py-2 text-xs">
           <span className="text-ink-gray-6">Unit Price</span>
           <span className="tabular-nums font-medium">{currencySymbol}{(order.amount / order.quantity).toFixed(2)}</span>
+        </div>
+        <div className="flex justify-between py-2 text-xs">
+          <span className="text-ink-gray-6">Printing cost</span>
+          <span className="tabular-nums font-medium">{currencySymbol}{printingCost.toFixed(2)}</span>
+        </div>
+        <div className="flex justify-between py-2 text-xs">
+          <span className="text-ink-gray-6">{order.vatRate === undefined ? 'VAT' : `VAT (${order.vatRate}%)`}</span>
+          <span className="tabular-nums font-medium">{currencySymbol}{vat.toFixed(2)}</span>
         </div>
         <div className="flex justify-between py-2 text-xs">
           <span className="font-regular text-ink-gray-6">Total Value</span>

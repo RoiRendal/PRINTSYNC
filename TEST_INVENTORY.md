@@ -7,9 +7,12 @@
 - `node supabase/scripts/replay-migrations.mjs --strict` passed with zero replay
   errors across 85 migrations. The 112 informational replay notes are existing
   non-blocking notes.
-- All 82 Chromium responsive checks passed after adding the DTF pricing
-  assertion. It verifies quantity multiplication, front-only/front-and-back size
-  rates, sublimation pricing, manual override, and the cart printing-cost line.
+- On November 14, 2026, all 83 Chromium responsive checks and `npm run
+  check:full` passed after adding Order Production Detail printing-cost and VAT
+  coverage. The Job Specifications test checks aggregate printing cost, VAT rate,
+  and VAT amount using synthetic order data. DTF pricing coverage verifies
+  quantity multiplication, front-only/front-and-back size rates, sublimation
+  pricing, manual override, and the cart breakdown.
   Browser requests use synthetic API responses; no test data was written to the
   live database.
 - The DTF migration was applied to the verified live Supabase project
@@ -124,6 +127,7 @@ No backend credentials or database are required.
 | 1 | Job Ticket waits for order payment history, shows retry and marks missing payment details on a printable fallback after failure, then displays the payment rows after retry; action is named Print Job Ticket. |
 | 1 | POS item details focuses the safe quantity value, shows keyboard focus on the next stepper action, fits at phone width, and restores focus to its cart-line trigger after Escape. |
 | 1 | POS DTF and sublimation print controls calculate front-only and front/back rates by selected sizes and quantity, enable back-size selection only for two-sided DTF, allow printing-cost override, and show the charge in the cart breakdown. API responses are synthetic. |
+| 1 | Order Production Detail displays aggregate printing cost and VAT rate/amount in Job Specifications using synthetic order data. |
 | 1 | Users image view exposes each profile edit action as a keyboard button with a visible focus ring, opens the edit dialog on Enter, and restores focus after Escape at phone width. |
 | 1 | Design image view exposes each edit action as a keyboard button with a visible focus ring, opens the edit dialog on Enter, and restores focus after Escape at phone width. |
 | 1 | Shared DateField provides 44px phone controls, stays inside 320px and 390px viewports, moves focus into month/year grids, and returns focus to its input on Escape. |

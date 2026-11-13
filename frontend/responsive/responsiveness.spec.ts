@@ -839,6 +839,33 @@ for (const theme of ['light', 'dark'] as const) {
   });
 }
 
+test('Order Production Detail shows the order printing cost in Job Specifications', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 850 });
+  await fixtureApi(page, 'admin');
+  await page.route('**/api/v1/orders/fixture-order', route => route.fulfill({
+    json: {
+      data: {
+        ...order,
+        amount: 400,
+        cartDiscount: 30,
+        vatRate: 10,
+        printingCost: 40,
+        lineItems: order.lineItems.map(lineItem => ({ ...lineItem, unitPrice: 180, lineDiscount: 10, printingCost: 40 })),
+      },
+    },
+  }));
+  await page.goto('/orders/fixture-order');
+
+  const specifications = page.locator('section').filter({
+    has: page.getByRole('heading', { name: 'Job Specifications' }),
+  });
+  const printingRow = specifications.locator('div.flex.justify-between').filter({ hasText: 'Printing cost' });
+  const vatRow = specifications.locator('div.flex.justify-between').filter({ hasText: 'VAT (10%)' });
+  await expect(printingRow.getByText('₱40.00', { exact: true })).toBeVisible();
+  await expect(vatRow.getByText('VAT (10%)', { exact: true })).toBeVisible();
+  await expect(vatRow.getByText('₱40.00', { exact: true })).toBeVisible();
+});
+
 for (const [group, widths] of [
   ['phone', [320, 390]],
   ['tablet', [768, 1024]],
