@@ -2,6 +2,11 @@
 
 ## Responsive browser suite
 
+- On November 13, 2026, all 81 Chromium checks and `npm run check:full`
+  passed. A rerun first exposed that branch-scoped design reads may omit
+  `branchId`; the ownership check now treats those rows as belonging to the
+  selected branch while still restricting explicitly foreign-branch designs.
+  Browser requests used synthetic data and made no database writes.
 - On November 12, 2026, all 81 Chromium checks and `npm run check:full`
   passed after the Settings layout update. Settings coverage verified tab
   navigation, panel width, and draft retention using synthetic responses.
