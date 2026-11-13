@@ -105,7 +105,7 @@ const ALLOWED = [
   },
   {
     file: 'src/routes/orders.routes.ts',
-    line: 139,
+    line: 154,
     reason:
       'The Workspace’s branch selector: one `branchQuery` fragment shared by this file’s ' +
       'five read routes and the corresponding explicit write target. Reads resolve it ' +

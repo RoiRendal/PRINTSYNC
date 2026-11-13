@@ -9,6 +9,9 @@ import type {
   PaginationParams,
   PaginatedResponse,
   PrintType,
+  DtfFrontPrintSize,
+  DtfBackPrintSize,
+  PrintSides,
 } from '@printsync/shared-types';
 import { AppError } from '../../shared/errors.js';
 import { databaseFailureMessage } from '../../shared/databaseErrors.js';
@@ -61,6 +64,9 @@ export interface OrderLineItem {
    * none, and the read mapper emits it only when the row names one.
    */
   printType?: PrintType | undefined;
+  dtfFrontPrintSize?: DtfFrontPrintSize | undefined;
+  dtfBackPrintSize?: DtfBackPrintSize | undefined;
+  printSides?: PrintSides | undefined;
   /**
    * The apparel printing charge for this line, in currency. Optional to match the
    * contract: the RPC defaults it to 0, and a caller that predates per-line
@@ -201,7 +207,7 @@ async function loadItems(supabase: SupabaseClient, orderIds: string[]): Promise<
   const rows = await loadInChunks(orderIds, async (chunk) => {
     const { data, error } = await supabase
       .from('order_items')
-      .select('order_id, inventory_item_id, design_id, name, quantity, unit_price, line_discount, print_type, printing_cost')
+      .select('order_id, inventory_item_id, design_id, name, quantity, unit_price, line_discount, print_type, printing_cost, dtf_front_print_size, dtf_back_print_size, print_sides')
       .in('order_id', chunk)
       .order('id');
     if (error) {
@@ -225,6 +231,9 @@ async function loadItems(supabase: SupabaseClient, orderIds: string[]): Promise<
       // Absent on a line that is not printed — the column is nullable with no
       // default, and a legacy line predates it entirely.
       printType: row.print_type ? (String(row.print_type) as PrintType) : undefined,
+      dtfFrontPrintSize: row.dtf_front_print_size ? (String(row.dtf_front_print_size) as DtfFrontPrintSize) : undefined,
+      dtfBackPrintSize: row.dtf_back_print_size ? (String(row.dtf_back_print_size) as DtfBackPrintSize) : undefined,
+      printSides: row.print_sides ? (String(row.print_sides) as PrintSides) : undefined,
       // The line's own printing charge. The column is `not null default 0`, so a
       // row read back through this mapper always carries a figure.
       printingCost: Number(row.printing_cost ?? 0),

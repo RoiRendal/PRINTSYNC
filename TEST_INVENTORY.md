@@ -1,5 +1,32 @@
 # PRINTSYNC verification inventory
 
+## November 13, 2026 — DTF and sublimation printing specifications
+
+- `npm run check:full` passed, including the generated function snapshot, shared
+  types, backend and frontend static checks, and both production builds.
+- `node supabase/scripts/replay-migrations.mjs --strict` passed with zero replay
+  errors across 85 migrations. The 112 informational replay notes are existing
+  non-blocking notes.
+- All 82 Chromium responsive checks passed after adding the DTF pricing
+  assertion. It verifies quantity multiplication, front-only/front-and-back size
+  rates, sublimation pricing, manual override, and the cart printing-cost line.
+  Browser requests use synthetic API responses; no test data was written to the
+  live database.
+- The DTF migration was applied to the verified live Supabase project
+  `PRINTSYNC`; the columns, constraints, order RPC signatures, and service-role
+  grants were confirmed with read-only SQL. Supabase recorded migration version
+  `20261113131143`.
+- The same migration was applied to the unlinked local Docker Supabase stack.
+  Rollback-only `psql` acceptance transactions passed both as the local database
+  owner and as `service_role`: DTF order creation, replacement with front/back
+  specs, legacy DTF payloads with absent size metadata, RPC rejection of
+  incomplete specs, and table-constraint rejection of invalid specs. Follow-up
+  queries confirmed the transactions left no acceptance orders behind.
+- Supabase advisors showed no health findings; security and performance findings
+  were existing project-wide items, not newly introduced by this migration.
+- `git diff --check` passed. No live order/payment/inventory write acceptance
+  check was run; those checks must use disposable local/test Supabase.
+
 ## Responsive browser suite
 
 - On November 13, 2026, all 81 Chromium checks and `npm run check:full`
@@ -96,6 +123,7 @@ No backend credentials or database are required.
 | 1 | Order phase confirmation shows the correct adjacent lifecycle phases, focuses Cancel, restores focus on Escape, and keeps both direction controls 44px square at 320px and 390px (desktop focus check at 1280px); successful synthetic phase change opens the contact prompt focused on Done with the no-contact fallback. |
 | 1 | Job Ticket waits for order payment history, shows retry and marks missing payment details on a printable fallback after failure, then displays the payment rows after retry; action is named Print Job Ticket. |
 | 1 | POS item details focuses the safe quantity value, shows keyboard focus on the next stepper action, fits at phone width, and restores focus to its cart-line trigger after Escape. |
+| 1 | POS DTF and sublimation print controls calculate front-only and front/back rates by selected sizes and quantity, enable back-size selection only for two-sided DTF, allow printing-cost override, and show the charge in the cart breakdown. API responses are synthetic. |
 | 1 | Users image view exposes each profile edit action as a keyboard button with a visible focus ring, opens the edit dialog on Enter, and restores focus after Escape at phone width. |
 | 1 | Design image view exposes each edit action as a keyboard button with a visible focus ring, opens the edit dialog on Enter, and restores focus after Escape at phone width. |
 | 1 | Shared DateField provides 44px phone controls, stays inside 320px and 390px viewports, moves focus into month/year grids, and returns focus to its input on Escape. |

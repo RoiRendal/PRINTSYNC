@@ -51,7 +51,7 @@ interface POSCartProps {
   /** Sets one line's apparel printing charge, in currency. */
   onSetLinePrintingCost: (index: number, amount: number) => void;
   /** Sets one line's printing process, or clears it (`null` = no printing). */
-  onSetPrintType: (index: number, printType: PrintType | null) => void;
+  onSetPrintType: (index: number, printType: PrintType | null, specs?: Pick<CartItem, 'dtfFrontPrintSize' | 'dtfBackPrintSize' | 'printSides'>) => void;
   onRemoveFromCart: (index: number) => void;
   onOpenDesignSelector: (index: number) => void;
   onReset: () => void;

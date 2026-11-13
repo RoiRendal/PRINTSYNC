@@ -1,7 +1,7 @@
 import type { InventoryItem } from '../inventory/types';
 // Bound locally as well as re-exported below: `CartItem` names the union, and a
 // re-export alone does not bring the name into this file's scope.
-import type { PrintType } from '@printsync/shared-types';
+import type { DtfBackPrintSize, DtfFrontPrintSize, PrintSides, PrintType } from '@printsync/shared-types';
 
 // The order contract lives in `@printsync/shared-types` — `Order`, `OrderStatus`,
 // `OrderLineItem`, `CreateOrder` and `UpdateOrder` are re-exported from there so the
@@ -23,6 +23,9 @@ export type {
   UpdateOrder,
   PaymentMethod,
   PrintType,
+  DtfFrontPrintSize,
+  DtfBackPrintSize,
+  PrintSides,
 } from '@printsync/shared-types';
 
 export interface CartItem extends InventoryItem {
@@ -76,6 +79,9 @@ export interface CartItem extends InventoryItem {
    * browser would vanish the moment the order was loaded again.
    */
   printType?: PrintType;
+  dtfFrontPrintSize?: DtfFrontPrintSize;
+  dtfBackPrintSize?: DtfBackPrintSize;
+  printSides?: PrintSides;
 }
 
 export interface Transaction {
