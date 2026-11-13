@@ -317,7 +317,10 @@ export function DesignRepository({
   };
 
   const openEditModal = (design: Design) => {
-    const canEditDesign = canManageDesigns && design.branchId === currentUser?.branchId;
+    // Branch-scoped design reads may omit branchId; only combined reads need
+    // explicit ownership to distinguish the rows from each other.
+    const belongsToCurrentBranch = !design.branchId || design.branchId === currentUser?.branchId;
+    const canEditDesign = canManageDesigns && belongsToCurrentBranch;
     setEditDesignData({ ...design });
     setIsReadOnlyPreview(!canEditDesign);
     // A file picked for a previous design must not be uploaded into this one.
@@ -341,7 +344,7 @@ export function DesignRepository({
 
   const handleEditSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isReadOnlyPreview || !canManageDesigns || editDesignData?.branchId !== currentUser?.branchId) return;
+    if (isReadOnlyPreview || !canManageDesigns || (editDesignData?.branchId && editDesignData.branchId !== currentUser?.branchId)) return;
     if (!editDesignData) return;
     setAssetError('');
     setMutationError(null);
