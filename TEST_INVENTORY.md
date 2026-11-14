@@ -26,6 +26,25 @@
   payment mutation/deletion protection, Pending-only behavior, and retail-order
   rejection. No acceptance data was committed to the local or live database.
 
+## November 14, 2026 — Supabase migration history reconciliation
+
+- Five local migration filenames now use the exact versions already recorded in
+  the live project. The obsolete local-only UOM management migration, which
+  depended on the later-removed `uoms.enabled` column, was replaced by a
+  forward-compatible UOM support migration.
+- The replacement migration was applied to the live PRINTSYNC project and local
+  Docker database as version `20261114023851`. Read-only live checks confirmed
+  the `service_role` UOM delete grant and the UOM timestamp and inventory-name
+  synchronization triggers.
+- `supabase/tests/uom_management_support.sql` passed locally in a rollback-only
+  transaction, verifying UOM rename synchronization, deletion permission, and
+  foreign-key protection for a UOM assigned to inventory.
+- `supabase migration list` reports no local/remote version mismatches, and
+  `supabase db push --dry-run --skip-vault` reports the remote database is up to
+  date with no pending migrations.
+- `npm run check:full` and `node supabase/scripts/replay-migrations.mjs
+  --strict` passed; the strict gate reported 87 migrations and zero errors.
+
 ## November 13, 2026 — DTF and sublimation printing specifications
 
 - `npm run check:full` passed, including the generated function snapshot, shared
