@@ -188,8 +188,8 @@ export async function fixtureApi(page: Page, role: 'admin' | 'staff' | 'signed-o
       return route.fulfill({ status: 201, json: { data: created } });
     }
     if (request.method() === 'POST' && path === '/public/order-tracking') {
-      const body = request.postDataJSON() as { orderId?: string; phoneLastFour?: string };
-      if (body.phoneLastFour !== '6789') return route.fulfill({ status: 404, json: { error: { message: 'We could not find an order with those details. Check them and try again.' } } });
+      const body = request.postDataJSON() as { orderIdPrefix?: string; phoneLastFour?: string };
+      if (body.orderIdPrefix !== 'a2cd679a-aa0c' || 'phoneLastFour' in body) return route.fulfill({ status: 404, json: { error: { message: 'We could not find an order starting with those characters. Check them and try again.' } } });
       return route.fulfill({ json: { data: {
         orderId: order.id,
         customerName: 'Fixture Customer',

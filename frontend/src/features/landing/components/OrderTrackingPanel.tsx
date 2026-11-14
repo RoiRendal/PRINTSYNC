@@ -88,8 +88,7 @@ async function downloadPaymentReceipt(order: PublicTrackedOrder, payment: Public
 }
 
 export function OrderTrackingPanel() {
-  const [orderId, setOrderId] = useState('');
-  const [phoneLastFour, setPhoneLastFour] = useState('');
+  const [orderIdPrefix, setOrderIdPrefix] = useState('');
   const [order, setOrder] = useState<PublicTrackedOrder | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
@@ -100,17 +99,16 @@ export function OrderTrackingPanel() {
     setOrder(null);
     setError('');
     try {
-      const result = await apiClient.post<PublicTrackedOrder, { orderId: string; phoneLastFour: string }>(
-        '/public/order-tracking', { orderId: orderId.trim(), phoneLastFour },
+      const result = await apiClient.post<PublicTrackedOrder, { orderIdPrefix: string }>(
+        '/public/order-tracking', { orderIdPrefix: orderIdPrefix.trim().toLowerCase() },
       );
       setOrder(result);
-      setPhoneLastFour('');
     } catch (lookupError) {
       setError(lookupError instanceof ApiError && lookupError.status === 429
         ? 'Too many lookup attempts. Please try again later.'
         : lookupError instanceof ApiError && lookupError.status >= 500
           ? 'Order tracking is temporarily unavailable. Please try again shortly.'
-          : 'We could not find an order with those details. Check them and try again.');
+          : 'We could not find an order starting with those characters. Check them and try again.');
     } finally {
       setIsLoading(false);
     }
@@ -121,21 +119,17 @@ export function OrderTrackingPanel() {
       <div className="landing-tracking-intro">
         <span className="landing-eyebrow">ORDER CHECK-IN</span>
         <h2 id="landing-tracking-title">Your order, at a glance.</h2>
-        <p>Enter the order ID and last four digits of the phone number on the order to see its progress and payment records.</p>
+        <p>Enter the first 8 characters and next 4 characters of your order ID to see its progress and payment records.</p>
       </div>
       <div className="landing-tracking-card">
         <form className="landing-tracking-form" onSubmit={lookup}>
           <label>
-            <span>Order ID</span>
-            <input value={orderId} onChange={(event) => setOrderId(event.target.value)} required autoComplete="off" placeholder="Paste your order ID" />
-          </label>
-          <label>
-            <span>Last 4 phone digits</span>
-            <input value={phoneLastFour} onChange={(event) => setPhoneLastFour(event.target.value.replace(/\D/g, '').slice(0, 4))} required inputMode="numeric" pattern="[0-9]{4}" maxLength={4} autoComplete="off" placeholder="••••" />
+            <span>Order ID prefix</span>
+            <input aria-describedby="landing-tracking-id-hint" value={orderIdPrefix} onChange={(event) => setOrderIdPrefix(event.target.value.slice(0, 13))} required autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} inputMode="text" pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}" maxLength={13} placeholder="a2cd679a-aa0c" />
           </label>
           <button type="submit" disabled={isLoading}>{isLoading ? 'Checking…' : 'Find my order'}</button>
         </form>
-        <p className="landing-tracking-privacy">Your phone number is checked securely and never appears in the page address.</p>
+        <p id="landing-tracking-id-hint" className="landing-tracking-privacy">Only the first 8 characters, a dash, and the next 4 are required.</p>
         {error && <p role="alert" className="landing-tracking-error">{error}</p>}
         {order && (
           <div className="landing-tracking-result" aria-live="polite">

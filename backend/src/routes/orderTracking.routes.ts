@@ -11,8 +11,7 @@ import { sendSuccess } from '../shared/apiResponse.js';
 export const orderTrackingRouter = Router();
 
 const lookupSchema = z.object({
-  orderId: z.string().uuid(),
-  phoneLastFour: z.string().regex(/^\d{4}$/),
+  orderIdPrefix: z.string().regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}$/),
 }).strict();
 
 const trackingLimiter = rateLimit({
@@ -31,32 +30,31 @@ const trackingLimiter = rateLimit({
  */
 orderTrackingRouter.post('/', trackingLimiter, async (request, response) => {
   const parsed = lookupSchema.safeParse(request.body);
-  if (!parsed.success) throw new AppError(400, 'INVALID_TRACKING_REQUEST', 'Enter an order ID and the last four phone digits.');
+  if (!parsed.success) throw new AppError(400, 'INVALID_TRACKING_REQUEST', 'Enter the first 8 characters, a dash, then 4 more from your order ID.');
   const supabase = getSupabaseAdminClient();
   if (!supabase) throw new AppError(503, 'SUPABASE_NOT_CONFIGURED', 'Order tracking is temporarily unavailable.');
 
-  let order;
-  try {
-    order = await getOrder(supabase, parsed.data.orderId);
-  } catch (error) {
-    if (error instanceof AppError && error.statusCode === 404) {
-      throw new AppError(404, 'TRACKING_NOT_FOUND', 'We could not find an order with those details. Check them and try again.');
-    }
-    throw error;
+  const prefix = parsed.data.orderIdPrefix.toLowerCase();
+  const { data: matches, error: matchError } = await supabase
+    .from('orders')
+    .select('id')
+    .gte('id', `${prefix}-0000-0000-0000-000000000000`)
+    .lte('id', `${prefix}-ffff-ffff-ffff-ffffffffffff`)
+    .limit(2);
+  if (matchError) throw new AppError(503, 'TRACKING_LOOKUP_FAILED', 'Order tracking is temporarily unavailable.');
+  const match = matches?.[0];
+  if (matches?.length !== 1 || !match) {
+    throw new AppError(404, 'TRACKING_NOT_FOUND', 'We could not find an order starting with those characters. Check them and try again.');
   }
 
-  if (!order.customerId) {
-    throw new AppError(404, 'TRACKING_NOT_FOUND', 'We could not find an order with those details. Check them and try again.');
-  }
-  const { data: customer, error: customerError } = await supabase
-    .from('customers')
-    .select('phone')
-    .eq('id', order.customerId)
-    .maybeSingle();
-  if (customerError) throw new AppError(503, 'TRACKING_LOOKUP_FAILED', 'Order tracking is temporarily unavailable.');
-  const phone = String(customer?.phone ?? '');
-  if (phone.length < 4 || phone.slice(-4) !== parsed.data.phoneLastFour) {
-    throw new AppError(404, 'TRACKING_NOT_FOUND', 'We could not find an order with those details. Check them and try again.');
+  let order;
+  try {
+    order = await getOrder(supabase, String(match.id));
+  } catch (error) {
+    if (error instanceof AppError && error.statusCode === 404) {
+      throw new AppError(404, 'TRACKING_NOT_FOUND', 'We could not find an order starting with those characters. Check them and try again.');
+    }
+    throw error;
   }
 
   const payments = await listOrderPayments(supabase, order.id, null);

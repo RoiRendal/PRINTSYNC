@@ -8,7 +8,8 @@
   errors across 88 migrations. The new migration adds the tracking rate-limit
   scope and requires an 11-digit phone when POS creates a customer record.
 - All 85 Chromium responsive checks passed. New coverage verifies the public
-  lookup and generic mismatch response, no phone digits in the URL, responsive
+  8-character-plus-4-character order ID prefix and generic mismatch response,
+  keeps the prefix out of the URL, responsive
   landing layout, and direct order-summary/payment-receipt PDF downloads. Customer
   form checks also confirm phone is required on create while legacy records can
   still be edited without it. Browser API responses were synthetic; no database
@@ -16,7 +17,12 @@
 - The public endpoint returns only order status, customer-facing item/price and
   balance details, and payment/refund receipt fields. It excludes production
   notes, contact details, branch identifiers, and staff identity. Lookup requires
-  order ID plus phone suffix and uses a separate distributed IP limit.
+  order ID prefix and uses a separate distributed IP limit.
+- Follow-up requested by the business owner: removed the phone-digit check and
+  switched lookup to the first 8 hexadecimal characters, a dash, and the next 4
+  characters of the order ID. `npm run check:full` and all 85 responsive checks
+  passed again; the browser check verifies format rejection, case normalization,
+  generic mismatches, and that no lookup value is added to the URL.
 
 ## November 14, 2026 — custom-order cancellation
 
@@ -153,7 +159,7 @@ No backend credentials or database are required.
 | 1 | Short landscape stock form, numeric input, reachable actions, and focus restoration. |
 | 1 | Sales chart data disclosure at phone width. |
 | 1 | Public welcome sign-in link and short-landscape sign-in validation. |
-| 1 | Public order lookup requires both order ID and phone suffix, shows the same mismatch response, avoids putting the digits in the URL, fits at 320/390/768/1440px, and downloads an order summary plus payment receipt PDFs. API responses are synthetic. |
+| 1 | Public order lookup requires the first 8 characters plus dash and next 4 characters of the order ID, shows a generic mismatch response, keeps the prefix out of the URL, fits at 320/390/768/1440px, and downloads an order summary plus payment receipt PDFs. API responses are synthetic. |
 | 4 | Branch context on dashboard order links, supported sidebar destinations, Analytics picker changes, API requests, report return links, and consistent labeled scope control across Dashboard, Orders, Inventory, and Analytics; verifies the POS sidebar destination drops shared branch scope. |
 | 1 | Customers, Users (table and image views), and Audit Log empty states with and without a search query. |
 | 1 | Inventory branch scope request, read-only controls for combined/other-branch stock, row ownership detail, and own-branch management action. |
