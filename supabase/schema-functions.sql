@@ -1594,7 +1594,7 @@ $$;
 
 -- ---------------------------------------------------------------------------
 -- sync_inventory_item_uom_name()
--- Last defined in: 20261114023645_restore_uom_management_support.sql
+-- Last defined in: 20261114023851_restore_uom_management_support.sql
 -- ---------------------------------------------------------------------------
 create or replace function public.sync_inventory_item_uom_name()
 returns trigger
