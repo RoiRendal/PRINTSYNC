@@ -7,6 +7,7 @@ import { listOrderPayments } from '../modules/orderPayments/orderPayments.servic
 import { getOrder } from '../modules/orders/orders.service.js';
 import { AppError } from '../shared/errors.js';
 import { sendSuccess } from '../shared/apiResponse.js';
+import { orderIdPrefixBounds } from './orderTrackingUuidRange.js';
 
 export const orderTrackingRouter = Router();
 
@@ -35,11 +36,12 @@ orderTrackingRouter.post('/', trackingLimiter, async (request, response) => {
   if (!supabase) throw new AppError(503, 'SUPABASE_NOT_CONFIGURED', 'Order tracking is temporarily unavailable.');
 
   const prefix = parsed.data.orderIdPrefix.toLowerCase();
+  const bounds = orderIdPrefixBounds(prefix);
   const { data: matches, error: matchError } = await supabase
     .from('orders')
     .select('id')
-    .gte('id', `${prefix}-0000-0000-0000-000000000000`)
-    .lte('id', `${prefix}-ffff-ffff-ffff-ffffffffffff`)
+    .gte('id', bounds.lower)
+    .lte('id', bounds.upper)
     .limit(2);
   if (matchError) throw new AppError(503, 'TRACKING_LOOKUP_FAILED', 'Order tracking is temporarily unavailable.');
   const match = matches?.[0];
