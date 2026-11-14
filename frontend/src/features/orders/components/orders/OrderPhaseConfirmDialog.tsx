@@ -1,6 +1,5 @@
 import { Button, Modal } from '../../../../shared/components/ui';
 import { useBusinessBranding } from '../../../../app/providers/BusinessBrandingProvider';
-import { isCustomOrder } from '../../utils/orderType';
 import { orderBalanceDue } from '../../utils/orderBalance';
 import { workPhases } from './PhaseProgress';
 import type { Order } from '../../types';
@@ -32,12 +31,9 @@ interface OrderPhaseConfirmDialogProps {
    * moves this job from In Transit to Delivered, because Delivered is the
  * end of the board.
  *
- * The balance warning is the rule the manager's professor gave and the arrows
- * have carried since they were drawn: a job with an unpaid balance does not
- * leave on its own. It used to be a `window.confirm` on the forward arrow only;
- * it lives here now so every move is asked the same way, and the money warning
- * rides the question instead of standing alone as a browser dialog the rest of
- * the app never uses.
+ * An order cannot leave the board for Delivered while any balance remains.
+ * The final move names the amount due and cannot be confirmed until the order
+ * has been paid in full.
  */
 export function OrderPhaseConfirmDialog({
   order,
@@ -54,14 +50,28 @@ export function OrderPhaseConfirmDialog({
   const to = workPhases[currentIndex + direction];
   const balanceDue = orderBalanceDue(order);
 
-  /*
-   * The warning rides the FORWARD move out of In Transit, and only for a
-   * custom order that still owes money — the case where the goods leave with
-   * the balance outstanding. A retail receipt has no balance to leave behind,
-   * and any other move is not a hand-over.
-   */
-  const warnsAboutBalance =
-    direction === 1 && order.status === 'In Transit' && isCustomOrder(order) && balanceDue > 0;
+  const deliversOrder = direction === 1 && order.status === 'In Transit' && to === 'Delivered';
+  const deliveryBlocked = deliversOrder && balanceDue > 0;
+
+  if (deliveryBlocked) {
+    return (
+      <Modal
+        isOpen
+        onClose={onClose}
+        title="Payment Required"
+        maxWidth="max-w-sm"
+        footer={
+          <Button data-autofocus type="button" variant="primary" onClick={onClose}>
+            Close
+          </Button>
+        }
+      >
+        <p className="text-sm text-ink-gray-8">
+          This order cannot be marked Delivered until it is paid in full. Record the remaining payment of {currencySymbol}{balanceDue.toFixed(2)} before trying again.
+        </p>
+      </Modal>
+    );
+  }
 
   return (
     <Modal
@@ -81,13 +91,13 @@ export function OrderPhaseConfirmDialog({
       }
     >
       <div className="space-y-3">
-        <p className="text-sm text-ink-gray-8">
-          Are you sure you want to move this order from {from} to {to}?
-        </p>
-        {warnsAboutBalance && (
+        {deliversOrder ? (
           <p className="text-sm text-ink-gray-8">
-            This order has an unpaid balance of {currencySymbol}
-            {balanceDue.toFixed(2)}. Proceed to Delivered anyway?
+            Move this order from {from} to {to}? Once delivered, it will be read-only.
+          </p>
+        ) : (
+          <p className="text-sm text-ink-gray-8">
+            Are you sure you want to move this order from {from} to {to}?
           </p>
         )}
       </div>
