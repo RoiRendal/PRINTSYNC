@@ -4,6 +4,7 @@ import { Layout } from './layout/AppLayout';
 import { AppProviders } from './providers/AppProviders';
 import { useAuth } from '../app/stores/useAuthStore';
 import LoginPage from '../features/auth/pages/LoginPage';
+import PublicLandingPage from '../features/landing/pages/PublicLandingPage';
 import { NAV_ITEMS } from '../shared/constants/navigation';
 import { ErrorBoundary } from '../shared/components/feedback/ErrorBoundary';
 import { PageSkeleton } from '../shared/components/feedback/PageSkeleton';
@@ -89,15 +90,13 @@ export default function App() {
       <AppProviders>
         <BrowserRouter>
           <Routes>
-            {/* Start at sign-in while the saved session is restored. A valid
-                session redirects into the app after it has been confirmed. */}
-            <Route path="/" element={<Navigate to="/login" replace />} />
+            {/* The public welcome page keeps shop information separate from staff access. */}
+            <Route path="/" element={<PublicLandingPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route element={<ProtectedLayout />}>
               {/*
-                Dashboard remains at `/dashboard`; the bare address is the
-                internal entry point and routes signed-out users to login and
-                signed-in users to the first page their role can access.
+                The bare address is the public shop welcome page. Dashboard
+                stays on its own protected route for signed-in staff.
               */}
               <Route
                 path="/dashboard"

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
-import { ClipboardList, Lock, Mail, Package, Phone, ShoppingCart } from '../../../shared/components/ui/icons';
+import { Link, Navigate, useLocation } from 'react-router-dom';
+import { ChevronLeft, ClipboardList, Lock, Mail, Package, Phone, ShoppingCart } from '../../../shared/components/ui/icons';
 import bundledBusinessLogo from '../../../../../backend/assets/brand-logo.jpg';
 import { businessInitials } from '../../../shared/constants/branding';
 import { useBusinessBranding } from '../../../app/providers/BusinessBrandingProvider';
@@ -86,6 +86,14 @@ export default function LoginPage() {
       <div className="login-shell mx-auto grid w-full max-w-[1600px] grid-cols-1 overflow-hidden bg-surface-base lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:rounded-[var(--radius-card)] lg:border lg:border-outline-gray-1">
         <section className="login-form-panel flex items-center justify-center px-4 py-10 sm:px-6 md:px-10 lg:px-12 xl:px-20" aria-labelledby="login-title">
           <div className="w-full max-w-[440px]">
+            <Link
+              to="/"
+              className="mb-6 inline-flex min-h-11 items-center gap-1.5 rounded-[var(--radius-button)] text-sm font-medium text-ink-gray-6 underline-offset-4 hover:text-ink-gray-8 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-outline-gray-5)]"
+            >
+              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+              Back to home
+            </Link>
+
             <div className="login-mobile-business flex items-center lg:hidden">
               {renderBusinessMark('compact')}
               <div className="min-w-0">
@@ -183,7 +191,7 @@ export default function LoginPage() {
             {renderBusinessMark('large')}
             <h2 id="login-brand-title" className="mt-6 text-3xl font-semibold text-ink-gray-8">{loginBusinessName}</h2>
             <p className="mt-2 text-base text-ink-gray-6">Balayan · Nasugbu</p>
-            <p className="mt-2 text-sm leading-relaxed text-ink-gray-6">Mon–Sat: Balayan 10:00 am–5:00 pm · Nasugbu 8:00 am–6:00 pm. Sunday closed.</p>
+            <p className="mt-2 text-sm leading-relaxed text-ink-gray-6">Mon–Sat: Balayan 9:00 am–5:00 pm · Nasugbu 8:00 am–6:00 pm. Sunday closed.</p>
             <p className="mt-3 max-w-[36rem] text-base leading-relaxed text-ink-gray-6">Full sublimation, jerseys, tarpaulins, T-shirts, and custom uniforms for teams, schools, and businesses.</p>
           </div>
 
