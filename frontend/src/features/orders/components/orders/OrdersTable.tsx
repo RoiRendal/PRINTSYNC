@@ -401,9 +401,8 @@ export function OrdersTable({
 
                           The colour comes from the one table that decides it
                           (`utils/phaseTone.ts`), which the calendar's chips read
-                          too. Red is never one of those colours: it means "late"
-                          on this board, and the Due Date cell in the next column
-                          already spends it on exactly that.
+                          too. Cancelled uses red; overdue dates use red text in
+                          the Due Date cell as a separate warning cue.
                         */}
                         <div className="flex min-w-0 items-center gap-1.5">
                           <Badge variant={phaseTone(order.status)} className="max-w-full truncate">
@@ -413,7 +412,7 @@ export function OrdersTable({
                       </TableCell>
                     <TableCell className="record-summary text-right tabular-nums" recordLabel="Due Date" title={cellTitle('Due Date', order.dueDate)}>
                       {order.dueDate ? (
-                        new Date(order.dueDate) < new Date(new Date().toISOString().slice(0, 10)) && order.status !== 'Delivered' ? (
+                        new Date(order.dueDate) < new Date(new Date().toISOString().slice(0, 10)) && order.status !== 'Delivered' && order.status !== 'Cancelled' ? (
                           <span className="text-ink-red-8">{order.dueDate}</span>
                         ) : (
                           <span className="text-ink-gray-6">{order.dueDate}</span>

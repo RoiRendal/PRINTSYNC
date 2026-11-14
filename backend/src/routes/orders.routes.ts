@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { getSupabaseAdminClient } from '../integrations/supabase/adminClient.js';
 import { authenticate } from '../middleware/authenticate.js';
 import { requirePermission } from '../middleware/authorize.js';
-import { archiveOrder, assertCalendarWindow, createOrder, deleteOrder, getOrder, getOrdersSummary, listOrderCalendar, listOrders, restoreOrder, updateOrder } from '../modules/orders/orders.service.js';
+import { archiveOrder, assertCalendarWindow, cancelCustomOrder, createOrder, deleteOrder, getOrder, getOrdersSummary, listOrderCalendar, listOrders, restoreOrder, updateOrder } from '../modules/orders/orders.service.js';
 import { ORDER_STATUSES } from '../modules/orders/orderStatuses.js';
 import { PRINT_TYPES } from '../modules/orders/printTypes.js';
 import { AppError } from '../shared/errors.js';
@@ -409,6 +409,7 @@ ordersRouter.get('/:id', authenticate, requirePermission('orders.read'), async (
 ordersRouter.post('/', authenticate, requirePermission('orders.create'), async (request, response) => {
   const parsed = orderSchema.safeParse(request.body);
   if (!parsed.success || !request.auth) throw new AppError(400, 'INVALID_ORDER_REQUEST', 'The order details are invalid.');
+  if (parsed.data.status === 'Cancelled') throw new AppError(400, 'INVALID_ORDER_REQUEST', 'New orders cannot start as cancelled.');
   const supabase = getSupabase();
   const branchId = selectedWriteBranch(request);
   // Customer resolution, order, stock reservation and audit share one transaction.
@@ -460,6 +461,19 @@ ordersRouter.patch('/:id', authenticate, requirePermission('orders.update'), asy
   // inventory pages for it.
   if (updates.lineItems !== undefined) await publishDataChange(branchId, 'orders', 'inventory', 'customers');
   else await publishDataChange(branchId, 'orders');
+  sendSuccess(response, order);
+});
+
+ordersRouter.post('/:id/cancel', authenticate, requirePermission('orders.cancel'), async (request, response) => {
+  if (!request.auth) throw new AppError(401, 'AUTHENTICATION_REQUIRED', 'Authentication is required.');
+  const branchId = selectedWriteBranch(request);
+  const order = await cancelCustomOrder(
+    getSupabase(),
+    getOrderId(request),
+    request.auth.user.id,
+    branchId,
+  );
+  await publishDataChange(branchId, 'orders', 'inventory', 'payments');
   sendSuccess(response, order);
 });
 

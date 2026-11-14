@@ -33,6 +33,7 @@ export const ORDER_STATUSES = [
   'In Production',
   'In Transit',
   'Delivered',
+  'Cancelled',
 ] as const;
 
 /** Re-exported so callers take the status type from the list that defines it. */

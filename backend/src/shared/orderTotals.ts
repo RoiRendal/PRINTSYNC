@@ -69,7 +69,7 @@ export async function sumPaymentsByOrder(
   const totals = new Map<string, number>();
   if (orderIds.length === 0) return totals;
 
-  const rows = await loadInChunks(orderIds, async (chunk) => {
+  const [rows, refunds] = await Promise.all([loadInChunks(orderIds, async (chunk) => {
     const { data, error } = await supabase
       .from('order_payments')
       .select('order_id, amount')
@@ -82,12 +82,24 @@ export async function sumPaymentsByOrder(
       );
     }
     return data;
-  });
+  }), loadInChunks(orderIds, async (chunk) => {
+    const { data, error } = await supabase
+      .from('order_payment_refunds')
+      .select('order_id, amount')
+      .in('order_id', chunk);
+    if (error) throw new AppError(503, 'ORDER_REFUNDS_LOOKUP_FAILED', 'Refunds on these orders could not be loaded.');
+    return data;
+  })]);
 
   for (const row of rows) {
     const orderId = String((row as Record<string, unknown>).order_id);
     const amount = Number((row as Record<string, unknown>).amount);
     totals.set(orderId, (totals.get(orderId) ?? 0) + amount);
+  }
+  for (const row of refunds) {
+    const orderId = String((row as Record<string, unknown>).order_id);
+    const amount = Number((row as Record<string, unknown>).amount);
+    totals.set(orderId, Math.max(0, (totals.get(orderId) ?? 0) - amount));
   }
   return totals;
 }
@@ -126,5 +138,14 @@ export async function loadOutstandingBalance(
     (total, row) => total + Number((row as Record<string, unknown>).amount),
     0,
   );
-  return balanceFromTotals(Number((order as Record<string, unknown>).amount), paid);
+  const { data: refunds, error: refundsError } = await supabase
+    .from('order_payment_refunds')
+    .select('amount')
+    .eq('order_id', orderId);
+  if (refundsError) throw new AppError(503, 'ORDER_REFUNDS_LOOKUP_FAILED', 'Order refunds could not be loaded.');
+  const refunded = (refunds ?? []).reduce(
+    (total, row) => total + Number((row as Record<string, unknown>).amount),
+    0,
+  );
+  return balanceFromTotals(Number((order as Record<string, unknown>).amount), Math.max(0, paid - refunded));
 }

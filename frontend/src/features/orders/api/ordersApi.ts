@@ -181,6 +181,7 @@ export function createOrdersApi(client: ApiClient = apiClient) {
       );
     },
     create: (payload: CreateOrder) => client.post<Order, CreateOrder>('/orders', payload),
+    cancel: (id: string) => client.post<Order, Record<string, never>>(`/orders/${id}/cancel`, {}),
     /**
      * @param expectedUpdatedAt the version this edit was based on, taken from the
      *   order as it was loaded. The server refuses the save if the order has moved

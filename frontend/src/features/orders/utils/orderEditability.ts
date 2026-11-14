@@ -58,5 +58,5 @@ export const ORDER_EDIT_LOCKED_REASON =
  * in two places, so it is answered once.
  */
 export function canReschedule(order: Pick<Order, 'status'>): boolean {
-  return order.status !== 'Delivered';
+  return order.status !== 'Delivered' && order.status !== 'Cancelled';
 }

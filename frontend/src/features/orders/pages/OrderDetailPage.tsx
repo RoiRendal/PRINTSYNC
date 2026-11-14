@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { Badge, Button, ButtonLink, Card, Skeleton } from '../../../shared/components/ui';
+import { Badge, Button, ButtonLink, Card, DeleteConfirmModal, Skeleton } from '../../../shared/components/ui';
 import { InlineAlert } from '../../../shared/components/feedback/InlineAlert';
 import { cn } from '../../../shared/lib/cn';
 import { useBusinessBranding } from '../../../app/providers/BusinessBrandingProvider';
 import { useOrders } from '../../../app/stores/useOrderStore';
+import { useAuthStore } from '../../../app/stores/useAuthStore';
 import { useOrderPhaseAdvance } from '../hooks/useOrderPhaseAdvance';
 import { withBranchScope } from '../../../shared/lib/branchScope';
 import { useOrderReschedule } from '../hooks/useOrderReschedule';
@@ -22,6 +23,9 @@ import { OrderContactPromptDialog } from '../components/orders/OrderContactPromp
 import { OrderSpecificationsCard } from '../components/orders/OrderSpecificationsCard';
 import { OrderVisualAssets } from '../components/orders/OrderVisualAssets';
 import { OrderDueDateConfirmDialog } from '../components/calendar/OrderDueDateConfirmDialog';
+import { ordersApi } from '../api/ordersApi';
+import { ApiError } from '../../../shared/api/errors';
+import { showSuccessToast } from '../../../shared/lib/toast';
 import type { Order } from '../types';
 
 /**
@@ -45,6 +49,7 @@ export default function OrderDetailPage() {
   const { advance, pendingOrderIds, error: phaseError, dismissError } = useOrderPhaseAdvance();
   const { reschedule, isSaving: isSavingDueDate } = useOrderReschedule();
   const { currencySymbol } = useBusinessBranding();
+  const hasCancelPermission = useAuthStore((state) => state.permissions.includes('orders.cancel'));
   const [order, setOrder] = useState<Order | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [missing, setMissing] = useState(false);
@@ -56,6 +61,9 @@ export default function OrderDetailPage() {
   const [isMoveDueDateOpen, setIsMoveDueDateOpen] = useState(false);
   const [nextDueDate, setNextDueDate] = useState('');
   const [moveDueDateError, setMoveDueDateError] = useState<string | null>(null);
+  const [isCancelOpen, setIsCancelOpen] = useState(false);
+  const [isCancelling, setIsCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
 
   /*
    * Read the record the address names.
@@ -110,7 +118,7 @@ export default function OrderDetailPage() {
   const handleAdvancePhase = async (target: Order, direction: -1 | 1) => {
     // Delivered is terminal and read-only. Keep the guard even though its
     // visible phase arrows are disabled, so a stale callback cannot reopen it.
-    if (target.status === 'Delivered') return;
+    if (target.status === 'Delivered' || target.status === 'Cancelled') return;
     const fresh = await advance(target, direction);
     // The move is optimistic on the list's rows, and this page is one of them:
     // without the write-back the phase on screen would stay the old one.
@@ -127,6 +135,22 @@ export default function OrderDetailPage() {
     const fresh = await refreshOrder(id);
     setOrder(fresh);
     return fresh;
+  };
+
+  const handleCancelOrder = async () => {
+    if (!order || order.status !== 'Pending' || !isCustom || isCancelling) return;
+    setIsCancelling(true);
+    setCancelError(null);
+    try {
+      setOrder(await ordersApi.cancel(order.id));
+      setIsCancelOpen(false);
+      showSuccessToast('Order cancelled');
+    } catch (error: unknown) {
+      setCancelError(error instanceof ApiError ? error.message : 'The order could not be cancelled.');
+      try { setOrder(await refreshOrder(order.id)); } catch { /* Keep the cancellation error visible. */ }
+    } finally {
+      setIsCancelling(false);
+    }
   };
 
   const handleDueDateMove = async () => {
@@ -213,7 +237,7 @@ export default function OrderDetailPage() {
   const isOverdue = Boolean(
     order.dueDate &&
       new Date(order.dueDate) < new Date(new Date().toISOString().slice(0, 10)) &&
-      order.status !== 'Delivered',
+      order.status !== 'Delivered' && order.status !== 'Cancelled',
   );
 
   return (
@@ -273,6 +297,13 @@ export default function OrderDetailPage() {
           >
             Edit Order
           </Button>}
+          {!readOnlyScope && isCustom && hasCancelPermission && order.status === 'Pending' && <Button
+            type="button"
+            variant="danger"
+            onClick={() => { setCancelError(null); setIsCancelOpen(true); }}
+          >
+            Cancel Order
+          </Button>}
         </div>
       </div>
 
@@ -308,7 +339,7 @@ export default function OrderDetailPage() {
 
       </div>
 
-      {!readOnlyScope && <div aria-busy={pendingOrderIds.has(order.id)}>
+      {!readOnlyScope && order.status !== 'Cancelled' && <div aria-busy={pendingOrderIds.has(order.id)}>
         <OrderPhaseControl
           order={order}
           onAdvancePhase={(target, direction) => void handleAdvancePhase(target, direction)}
@@ -323,7 +354,7 @@ export default function OrderDetailPage() {
               message={`Balance due of ${currencySymbol}${balanceDue.toFixed(2)} remains unpaid. Confirm payment before delivery.`}
             />
           )}
-          <OrderPaymentPanel order={order} onRefreshOrder={handleRefreshOrder} readOnly={readOnlyScope || isDelivered} />
+          <OrderPaymentPanel order={order} onRefreshOrder={handleRefreshOrder} readOnly={readOnlyScope || isDelivered || order.status === 'Cancelled'} />
         </>
       )}
 
@@ -351,6 +382,18 @@ export default function OrderDetailPage() {
         error={moveDueDateError}
         onConfirm={() => void handleDueDateMove()}
       />
+      <DeleteConfirmModal
+        isOpen={isCancelOpen}
+        itemLabels={[`${order.customer} — order #${order.id}`]}
+        isBusy={isCancelling}
+        onClose={() => { setIsCancelOpen(false); setCancelError(null); }}
+        onConfirm={() => void handleCancelOrder()}
+        title="Cancel Custom Order"
+        verb="cancel this order"
+        note="The order will be locked, tracked inventory will be returned, and recorded customer payments will be marked as refunded. Process any cash or card refund separately."
+      >
+        {cancelError && <InlineAlert message={cancelError} className="text-2xs" />}
+      </DeleteConfirmModal>
     </div>
   );
 }

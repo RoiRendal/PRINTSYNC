@@ -198,6 +198,11 @@ export function OrderPaymentPanel({ order, onRefreshOrder, readOnly = false }: O
                       Change {currencySymbol}{payment.change.toFixed(2)}
                     </p>
                   )}
+                  {payment.refund && (
+                    <p className="mt-1 tabular-nums text-2xs font-medium text-ink-red-8">
+                      Refunded {currencySymbol}{payment.refund.amount.toFixed(2)} · {payment.refund.createdAt.slice(0, 10)}
+                    </p>
+                  )}
                 </div>
                 {/*
                   The undo, on the row it undoes. A recording is a

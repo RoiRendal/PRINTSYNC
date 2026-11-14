@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { AppError } from '../../shared/errors.js';
 import { logger } from '../../shared/logger.js';
 import { fetchAllPages } from '../../shared/pagination.js';
-import { getShopTimeZone, shopDateParts, shopDayEnd, shopDayStart } from '../../shared/shopClock.js';
+import { getShopTimeZone, shopDateParts, shopDayEnd, shopDayStart, toShopDateKey } from '../../shared/shopClock.js';
 
 export interface AnalyticsRange {
   from: string;
@@ -324,9 +324,28 @@ export async function getAnalyticsSummary(
     topItems: Array<{ name: string; quantity: number; revenue: number }>;
     inventoryAlerts: number;
   };
-
-  const revenue = Number(summary.revenue);
-  const transactionCount = Number(summary.transactionCount);
+  const refunds = await fetchAllPages(async (start, end) => {
+    const { data, error } = await applyBranch(
+      supabase.from('order_payment_refunds').select('amount, created_at, order:orders!inner(branch_id)')
+        .gte('created_at', normalizedRange.from).lte('created_at', normalizedRange.to)
+        .order('created_at', { ascending: true }).order('id', { ascending: true }),
+      branchId,
+      'order.branch_id',
+    ).range(start, end);
+    if (error) throw new AppError(503, 'ANALYTICS_LOOKUP_FAILED', 'Order refunds could not be loaded.');
+    return data as Array<{ amount: number; created_at: string }>;
+  });
+  const refundTotal = refunds.reduce((total, refund) => total + Number(refund.amount), 0);
+  const revenue = Number(summary.revenue) - refundTotal;
+  const transactionCount = Number(summary.transactionCount) + refunds.length;
+  const salesByDay = new Map((summary.salesByDay ?? []).map((day) => [day.date, { ...day }]));
+  for (const refund of refunds) {
+    const date = toShopDateKey(refund.created_at, timeZone);
+    const day = salesByDay.get(date) ?? { date, revenue: 0, transactions: 0 };
+    day.revenue -= Number(refund.amount);
+    day.transactions += 1;
+    salesByDay.set(date, day);
+  }
 
   return {
     range,
@@ -334,7 +353,7 @@ export async function getAnalyticsSummary(
     transactionCount,
     orderCount: Number(summary.orderCount),
     averageTransactionValue: transactionCount === 0 ? 0 : revenue / transactionCount,
-    salesByDay: summary.salesByDay ?? [],
+    salesByDay: [...salesByDay.values()].sort((a, b) => a.date.localeCompare(b.date)),
     ordersByStatus: summary.ordersByStatus ?? [],
     topItems: summary.topItems ?? [],
     inventoryAlerts: Number(summary.inventoryAlerts),
@@ -492,7 +511,7 @@ export async function getSalesTimeline(
    * order: two rows can share a `created_at`, and a duplicate sort key lets a
    * page skip one row and repeat another.
    */
-  const [transactions, orderPayments] = await Promise.all([
+  const [transactions, orderPayments, refunds] = await Promise.all([
     fetchAllPages(async (start, end) => {
       const { data, error } = await applyBranch(
         supabase
@@ -529,6 +548,17 @@ export async function getSalesTimeline(
       }
       return data as OrderPaymentRow[];
     }),
+    fetchAllPages(async (start, end) => {
+      const { data, error } = await applyBranch(
+        supabase.from('order_payment_refunds').select('amount, created_at, order:orders!inner(branch_id)')
+          .gte('created_at', normalizedRange.from).lte('created_at', normalizedRange.to)
+          .order('created_at', { ascending: true }).order('id', { ascending: true }),
+        branchId,
+        'order.branch_id',
+      ).range(start, end);
+      if (error) throw new AppError(503, 'ANALYTICS_LOOKUP_FAILED', 'Order refunds could not be loaded.');
+      return data as OrderPaymentRow[];
+    }),
   ]);
 
   const revenueByBucket = new Map<string, { revenue: number; transactionCount: number; firstDate: Date }>();
@@ -551,6 +581,19 @@ export async function getSalesTimeline(
     const key = bucketKey(date, bucket, timeZone);
     const current = revenueByBucket.get(key) ?? { revenue: 0, transactionCount: 0, firstDate: date };
     current.revenue += Number(payment.amount);
+    current.transactionCount += 1;
+    if (date < current.firstDate) current.firstDate = date;
+    revenueByBucket.set(key, current);
+  }
+
+  // Refunds are negative money events on the day they are recorded, so the
+  // period that made the original sale stays intact and the refund period shows
+  // the cash leaving the business.
+  for (const refund of refunds) {
+    const date = new Date(refund.created_at);
+    const key = bucketKey(date, bucket, timeZone);
+    const current = revenueByBucket.get(key) ?? { revenue: 0, transactionCount: 0, firstDate: date };
+    current.revenue -= Number(refund.amount);
     current.transactionCount += 1;
     if (date < current.firstDate) current.firstDate = date;
     revenueByBucket.set(key, current);
@@ -608,8 +651,8 @@ export async function getProductTrends(
   //
   // The second read is the custom-job half: `order_items`, scoped through its
   // parent order the same way, and bucketed on the order's `created_at` — the
-  // day the RPC committed the stock. No status filter: a Pending job already
-  // holds its stock, so its demand is as real as a Delivered one's. No
+  // day the RPC committed the stock. Pending jobs remain demand because they
+  // hold stock; cancelled jobs are excluded because cancellation returned it. No
   // archived filter either: archiving a finished job never released its stock
   // (`archiveOrder` deliberately does not), so the material it consumed still
   // has to appear in the trend — the same call `intake14` makes.
@@ -637,6 +680,7 @@ export async function getProductTrends(
         supabase
           .from('order_items')
           .select('id, name, quantity, order:orders!inner(created_at, branch_id)')
+          .neq('order.status', 'Cancelled')
           .gte('order.created_at', normalizedRange.from)
           .lte('order.created_at', normalizedRange.to)
           .order('id', { ascending: true }),
@@ -902,8 +946,8 @@ export async function getInventoryForecast(
    *
    * The custom-job read is scoped through its parent order and bucketed on the
    * order's `created_at` — the day its stock was committed. Same rules as the
-   * trends: no status filter (a Pending job holds its stock), no archived
-   * filter (archiving never released it).
+   * trends: exclude cancelled jobs (their reserved stock was returned), but no
+   * archived filter (archiving never released stock).
    *
    * The inventory read is bounded too, though it is small today: it has no
    * filter of its own, so it is the read most likely to cross 1,000 rows as
@@ -941,6 +985,7 @@ export async function getInventoryForecast(
           .select(
             'id, inventory_item_id, name, quantity, unit_price, order:orders!inner(created_at, branch_id)',
           )
+          .neq('order.status', 'Cancelled')
           .gte('order.created_at', normalizedRange.from)
           .lte('order.created_at', normalizedRange.to)
           // `id` last, as a total order for the offset paging.

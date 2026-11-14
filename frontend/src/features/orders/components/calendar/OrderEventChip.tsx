@@ -14,7 +14,7 @@ import { phaseChipClass } from '../../utils/phaseTone';
  */
 export function isOverdue(event: OrderCalendarEvent, todayKey: string): boolean {
   if (!event.dueDate) return false;
-  if (event.status === 'Delivered') return false;
+  if (event.status === 'Delivered' || event.status === 'Cancelled') return false;
   return event.dueDate < todayKey;
 }
 
@@ -71,9 +71,8 @@ interface OrderEventChipProps {
  * phase it is in — "late, and still on the press" is the combination the shop
  * actually needs to see.
  *
- * That split is deliberate: a phase painted red would collide with the app's one
- * lateness signal, and a red chip used for a phase would make the overdue bar
- * meaningless. No phase in the table is red, for exactly this reason.
+ * Cancelled is the one terminal exception and uses a red fill. It cannot be late
+ * or moved, so its red fill cannot be mistaken for an overdue active job.
  *
  * Colour is never the only carrier. The phase is in the tooltip, in the accessible
  * name, in the day dialog, in the legend under the grid, and as a word in the

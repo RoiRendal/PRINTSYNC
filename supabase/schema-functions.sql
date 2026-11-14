@@ -6,7 +6,7 @@
 --
 -- `npm run check:schema-snapshot` fails when this file is stale.
 --
--- Source: 85 migrations in supabase/migrations/.
+-- Source: 87 migrations in supabase/migrations/.
 -- Rules: the LAST definition of each signature wins, and a `drop function`
 -- removes one. Signatures are keyed by name and argument types, so an
 -- accidental overload shows up as a separate entry rather than replacing
@@ -34,13 +34,13 @@
 --   11x  replace_order_with_items
 --    8x  create_transaction_with_payment
 --    8x  get_orders_summary
+--    5x  delete_order_with_items
 --    5x  get_analytics_summary
 --    5x  void_transaction
---    4x  delete_order_with_items
+--    3x  list_unpaid_orders
 --    3x  validate_inventory_item_uom
 --    3x  write_audit_log
 --    2x  adjust_inventory_stock
---    2x  list_unpaid_orders
 
 -- ---------------------------------------------------------------------------
 -- adjust_inventory_stock(uuid,integer,text,uuid,uuid)
@@ -87,6 +87,97 @@ begin
   values (p_item_id, p_quantity, btrim(p_reason), p_actor_id);
 
   return updated_item;
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- cancel_custom_order(uuid,uuid,uuid,text,inet,text)
+-- Last defined in: 20261114021703_cancel_custom_orders.sql
+-- ---------------------------------------------------------------------------
+create or replace function public.cancel_custom_order(
+  p_order_id uuid,
+  p_actor_id uuid,
+  p_branch_id uuid,
+  p_audit_request_id text default null,
+  p_audit_ip_address inet default null,
+  p_audit_user_agent text default null
+)
+returns public.orders
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  existing_order public.orders;
+  cancelled_order public.orders;
+  existing_item record;
+  existing_payment record;
+begin
+  select * into existing_order
+  from public.orders
+  where id = p_order_id and branch_id = p_branch_id
+  for update;
+
+  if not found then
+    raise exception 'Order not found';
+  end if;
+  if not existing_order.is_custom and not exists (
+    select 1 from public.order_items where order_id = p_order_id and design_id is not null
+  ) then
+    raise exception 'Only custom orders can be cancelled';
+  end if;
+  if existing_order.status <> 'Pending' then
+    raise exception 'Only Pending orders can be cancelled';
+  end if;
+
+  for existing_item in
+    select inventory_item_id, quantity
+    from public.order_items
+    where order_id = p_order_id and inventory_item_id is not null
+  loop
+    update public.inventory_items
+    set stock = stock + existing_item.quantity
+    where id = existing_item.inventory_item_id and branch_id = p_branch_id;
+    if not found then
+      raise exception 'An order inventory item is no longer available in this branch';
+    end if;
+
+    insert into public.inventory_movements (inventory_item_id, quantity, reason, actor_id)
+    values (existing_item.inventory_item_id, existing_item.quantity, 'Order stock release for cancellation', p_actor_id);
+  end loop;
+
+  for existing_payment in
+    select id, amount, method
+    from public.order_payments
+    where order_id = p_order_id
+    order by id
+  loop
+    insert into public.order_payment_refunds (order_id, payment_id, amount, method, notes, created_by)
+    values (p_order_id, existing_payment.id, existing_payment.amount, existing_payment.method, 'Refund for cancelled order', p_actor_id);
+  end loop;
+
+  update public.orders
+  set status = 'Cancelled'
+  where id = p_order_id
+  returning * into cancelled_order;
+
+  perform public.write_audit_log(
+    p_actor_id => p_actor_id,
+    p_action => 'order.cancelled',
+    p_entity_type => 'order',
+    p_entity_id => p_order_id::text,
+    p_metadata => jsonb_build_object(
+      'releasedInventoryItems', (select count(*) from public.order_items where order_id = p_order_id and inventory_item_id is not null),
+      'refundCount', (select count(*) from public.order_payment_refunds where order_id = p_order_id),
+      'refundTotal', coalesce((select sum(amount) from public.order_payment_refunds where order_id = p_order_id), 0)
+    ),
+    p_ip_address => p_audit_ip_address,
+    p_user_agent => p_audit_user_agent,
+    p_request_id => p_audit_request_id,
+    p_branch_id => p_branch_id
+  );
+
+  return cancelled_order;
 end;
 $$;
 
@@ -500,7 +591,7 @@ $$;
 
 -- ---------------------------------------------------------------------------
 -- delete_order_with_items(uuid,uuid,uuid,text,inet,text)
--- Last defined in: 20261011000300_audit_log_branch.sql
+-- Last defined in: 20261114021703_cancel_custom_orders.sql
 -- ---------------------------------------------------------------------------
 create or replace function public.delete_order_with_items(
   p_order_id uuid,
@@ -519,44 +610,31 @@ declare
   existing_order public.orders;
   existing_item record;
 begin
-  -- Required, and ordered before the defaulted audit params — see the note in
-  -- `void_transaction` for both.
-  select * into existing_order
-  from public.orders
-  where id = p_order_id
-    and branch_id = p_branch_id
-  for update;
-
-  if existing_order.id is null then
-    raise exception 'Order not found';
+  select * into existing_order from public.orders
+  where id = p_order_id and branch_id = p_branch_id for update;
+  if not found then raise exception 'Order not found'; end if;
+  if existing_order.status = 'Cancelled' then
+    raise exception 'A cancelled order cannot be deleted because its inventory has already been returned';
   end if;
 
   for existing_item in
-    select inventory_item_id, quantity
-    from public.order_items
+    select inventory_item_id, quantity from public.order_items
     where order_id = p_order_id and inventory_item_id is not null
   loop
     update public.inventory_items
     set stock = stock + existing_item.quantity
-    where id = existing_item.inventory_item_id;
-
+    where id = existing_item.inventory_item_id and branch_id = p_branch_id;
+    if not found then raise exception 'An order inventory item is no longer available in this branch'; end if;
     insert into public.inventory_movements (inventory_item_id, quantity, reason, actor_id)
     values (existing_item.inventory_item_id, existing_item.quantity, 'Order stock release for deletion', p_actor_id);
   end loop;
 
   delete from public.orders where id = p_order_id;
-
-  -- `entity_id` is text with no foreign key, so it survives the row it names.
   perform public.write_audit_log(
-    p_actor_id => p_actor_id,
-    p_action => 'order.deleted',
-    p_entity_type => 'order',
-    p_entity_id => p_order_id::text,
-    p_metadata => '{}'::jsonb,
-    p_ip_address => p_audit_ip_address,
-    p_user_agent => p_audit_user_agent,
-    p_request_id => p_audit_request_id,
-    p_branch_id => existing_order.branch_id
+    p_actor_id => p_actor_id, p_action => 'order.deleted', p_entity_type => 'order',
+    p_entity_id => p_order_id::text, p_metadata => '{}'::jsonb,
+    p_ip_address => p_audit_ip_address, p_user_agent => p_audit_user_agent,
+    p_request_id => p_audit_request_id, p_branch_id => p_branch_id
   );
 end;
 $$;
@@ -973,8 +1051,33 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------------
+-- guard_cancelled_order_payment()
+-- Last defined in: 20261114021703_cancel_custom_orders.sql
+-- ---------------------------------------------------------------------------
+create or replace function public.guard_cancelled_order_payment()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  parent_status text;
+  parent_order_id uuid;
+begin
+  if tg_op = 'DELETE' then parent_order_id := old.order_id;
+  else parent_order_id := new.order_id;
+  end if;
+  select status into parent_status from public.orders where id = parent_order_id for update;
+  if parent_status = 'Cancelled' then
+    raise exception 'Payments on a cancelled order cannot be changed';
+  end if;
+  if tg_op = 'DELETE' then return old; end if;
+  return new;
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
 -- list_unpaid_orders(uuid,integer,integer,text)
--- Last defined in: 20261024000200_orders_summary_all_branches.sql
+-- Last defined in: 20261114021703_cancel_custom_orders.sql
 -- ---------------------------------------------------------------------------
 create or replace function public.list_unpaid_orders(
   p_branch_id uuid,
@@ -1002,35 +1105,26 @@ begin
       select count(*) from orders o
       where (p_branch_id is null or o.branch_id = p_branch_id)
         and o.archived_at is null
+        and o.status <> 'Cancelled'
         and (p_status is null or o.status = p_status)
-        and o.amount > coalesce((
-          select sum(op.amount) from order_payments op where op.order_id = o.id
-        ), 0)
+        and o.amount > coalesce((select sum(op.amount) from order_payments op where op.order_id = o.id), 0)
     ),
     'orders', coalesce((
       select jsonb_agg(jsonb_build_object(
-        'id', o.id,
-        'customer', o.customer,
-        'customer_id', o.customer_id,
-        'due_date', o.due_date,
-        'status', o.status,
-        'amount', o.amount,
-        'notes', o.notes,
-        'is_custom', o.is_custom,
-        'created_at', o.created_at,
-        'updated_at', o.updated_at
+        'id', o.id, 'customer', o.customer, 'customer_id', o.customer_id,
+        'due_date', o.due_date, 'status', o.status, 'amount', o.amount,
+        'notes', o.notes, 'is_custom', o.is_custom,
+        'created_at', o.created_at, 'updated_at', o.updated_at
       ) order by o.created_at desc)
       from orders o
       where (p_branch_id is null or o.branch_id = p_branch_id)
         and o.archived_at is null
+        and o.status <> 'Cancelled'
         and (p_status is null or o.status = p_status)
-        and o.amount > coalesce((
-          select sum(op.amount) from order_payments op where op.order_id = o.id
-        ), 0)
+        and o.amount > coalesce((select sum(op.amount) from order_payments op where op.order_id = o.id), 0)
       limit p_limit offset p_offset
     ), '[]'::jsonb)
   ) into result;
-
   return result;
 end;
 $$;

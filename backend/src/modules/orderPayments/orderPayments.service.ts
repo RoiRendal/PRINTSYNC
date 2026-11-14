@@ -28,6 +28,15 @@ export interface OrderPayment {
    */
   change: number;
   createdAt: string;
+  refund?: {
+    id: string;
+    paymentId: string;
+    amount: number;
+    method: OrderPaymentMethod;
+    notes: string;
+    createdBy?: string | undefined;
+    createdAt: string;
+  };
 }
 
 export interface OrderPaymentInput {
@@ -46,7 +55,7 @@ export interface OrderPaymentInput {
   tendered?: number | undefined;
 }
 
-function toPayment(row: Record<string, unknown>): OrderPayment {
+function toPayment(row: Record<string, unknown>, refund?: Record<string, unknown>): OrderPayment {
   const change = Number(row.change ?? 0);
   /*
    * `tendered` is reconstructed, not read back, because it is not a column: the
@@ -65,6 +74,15 @@ function toPayment(row: Record<string, unknown>): OrderPayment {
     tendered: change > 0 ? Number(row.amount) + change : undefined,
     change,
     createdAt: String(row.created_at),
+    ...(refund ? { refund: {
+      id: String(refund.id),
+      paymentId: String(refund.payment_id),
+      amount: Number(refund.amount),
+      method: String(refund.method) as OrderPaymentMethod,
+      notes: String(refund.notes ?? ''),
+      createdBy: refund.created_by ? String(refund.created_by) : undefined,
+      createdAt: String(refund.created_at),
+    } } : {}),
   };
 }
 
@@ -113,7 +131,13 @@ export async function listOrderPayments(
     .eq('order_id', orderId)
     .order('created_at', { ascending: false });
   if (error) throw new AppError(503, 'ORDER_PAYMENTS_LOOKUP_FAILED', 'Order payments could not be loaded.');
-  return data.map((row) => toPayment(row));
+  const { data: refunds, error: refundsError } = await supabase
+    .from('order_payment_refunds')
+    .select('*')
+    .eq('order_id', orderId);
+  if (refundsError) throw new AppError(503, 'ORDER_REFUNDS_LOOKUP_FAILED', 'Order refunds could not be loaded.');
+  const refundByPayment = new Map((refunds ?? []).map((refund) => [String(refund.payment_id), refund as Record<string, unknown>]));
+  return data.map((row) => toPayment(row as Record<string, unknown>, refundByPayment.get(String(row.id))));
 }
 
 /**
@@ -146,6 +170,10 @@ export async function createOrderPayment(
   // against another branch's books, which is the failure this phase exists to
   // prevent.
   await assertOrderOwnedByBranch(supabase, input.orderId, branchId);
+  const { data: orderState, error: orderStateError } = await supabase
+    .from('orders').select('status').eq('id', input.orderId).eq('branch_id', branchId).maybeSingle();
+  if (orderStateError) throw new AppError(503, 'ORDER_LOOKUP_FAILED', 'The order could not be checked.');
+  if (orderState?.status === 'Cancelled') throw new AppError(409, 'ORDER_CANCELLED', 'Payments cannot be added to a cancelled order.');
 
   /*
    * The ceiling, and the reason this function is not a bare insert.
@@ -217,6 +245,10 @@ export async function deleteOrderPayment(
   if (!payment) throw new AppError(404, 'ORDER_PAYMENT_NOT_FOUND', 'The payment was not found.');
 
   await assertOrderOwnedByBranch(supabase, String((payment as Record<string, unknown>).order_id), branchId);
+  const { data: orderState, error: orderStateError } = await supabase
+    .from('orders').select('status').eq('id', String((payment as Record<string, unknown>).order_id)).eq('branch_id', branchId).maybeSingle();
+  if (orderStateError) throw new AppError(503, 'ORDER_LOOKUP_FAILED', 'The order could not be checked.');
+  if (orderState?.status === 'Cancelled') throw new AppError(409, 'ORDER_CANCELLED', 'Payments on a cancelled order cannot be changed.');
 
   const { error } = await supabase.from('order_payments').delete().eq('id', id);
   if (error) throw new AppError(400, 'ORDER_PAYMENT_DELETE_FAILED', 'The payment could not be deleted.');
