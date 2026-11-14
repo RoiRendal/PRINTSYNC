@@ -59,7 +59,7 @@ export function OrderPhaseControl({ order, onAdvancePhase }: OrderPhaseControlPr
             variant="secondary"
             size="icon"
             onClick={() => setConfirmDirection(-1)}
-            disabled={workPhases.indexOf(order.status) === 0}
+            disabled={order.status === 'Delivered' || workPhases.indexOf(order.status) === 0}
             aria-label="Move to the previous phase"
             title="Move to the previous phase"
             className="rounded-full max-sm:h-11 max-sm:w-11"
@@ -84,7 +84,7 @@ export function OrderPhaseControl({ order, onAdvancePhase }: OrderPhaseControlPr
             variant="secondary"
             size="icon"
             onClick={() => setConfirmDirection(1)}
-            disabled={workPhases.indexOf(order.status) === workPhases.length - 1}
+            disabled={order.status === 'Delivered' || workPhases.indexOf(order.status) === workPhases.length - 1}
             aria-label="Move to the next phase"
             title="Move to the next phase"
             className="rounded-full max-sm:h-11 max-sm:w-11"

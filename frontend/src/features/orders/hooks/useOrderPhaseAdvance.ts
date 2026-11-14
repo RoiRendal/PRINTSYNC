@@ -3,6 +3,7 @@ import { useOrders } from '../../../app/stores/useOrderStore';
 import { readOrderConflict } from '../api/ordersApi';
 import { ApiError } from '../../../shared/api/errors';
 import { workPhases } from '../components/orders/PhaseProgress';
+import { orderBalanceDue } from '../utils/orderBalance';
 import type { Order } from '../types';
 
 /**
@@ -52,6 +53,10 @@ export function useOrderPhaseAdvance(): OrderPhaseAdvance {
       if (nextIndex === currentIndex) return null;
       const nextStatus = workPhases[nextIndex];
       if (!nextStatus) return null;
+      if (nextStatus === 'Delivered' && orderBalanceDue(order) > 0) {
+        setError('Pay the remaining balance before moving this order to Delivered.');
+        return null;
+      }
 
       /*
        * The board applies this move the moment it is clicked, which makes a

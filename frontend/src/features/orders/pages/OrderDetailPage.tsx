@@ -108,6 +108,9 @@ export default function OrderDetailPage() {
   const backLabel = backTo.startsWith('/dashboard') ? 'Back to Dashboard' : 'Back to Orders';
 
   const handleAdvancePhase = async (target: Order, direction: -1 | 1) => {
+    // Delivered is terminal and read-only. Keep the guard even though its
+    // visible phase arrows are disabled, so a stale callback cannot reopen it.
+    if (target.status === 'Delivered') return;
     const fresh = await advance(target, direction);
     // The move is optimistic on the list's rows, and this page is one of them:
     // without the write-back the phase on screen would stay the old one.
@@ -204,6 +207,7 @@ export default function OrderDetailPage() {
   }
 
   const isCustom = isCustomOrder(order);
+  const isDelivered = order.status === 'Delivered';
   const balanceDue = orderBalanceDue(order);
   const editable = canEditOrder(order);
   const isOverdue = Boolean(
@@ -319,7 +323,7 @@ export default function OrderDetailPage() {
               message={`Balance due of ${currencySymbol}${balanceDue.toFixed(2)} remains unpaid. Confirm payment before delivery.`}
             />
           )}
-          <OrderPaymentPanel order={order} onRefreshOrder={handleRefreshOrder} readOnly={readOnlyScope} />
+          <OrderPaymentPanel order={order} onRefreshOrder={handleRefreshOrder} readOnly={readOnlyScope || isDelivered} />
         </>
       )}
 

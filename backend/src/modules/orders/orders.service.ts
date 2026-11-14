@@ -1101,6 +1101,19 @@ export async function updateOrder(
   expectedUpdatedAt: string,
   branchId: string,
 ): Promise<OrderRecord> {
+  // Enforce settlement at the API boundary as well as in the page's
+  // confirmation dialog so other callers cannot bypass the payment requirement.
+  if (input.status === 'Delivered') {
+    const current = await getOrder(supabase, id, branchId);
+    if (current.status !== 'Delivered' && current.balanceDue > 0) {
+      throw new AppError(
+        409,
+        'ORDER_PAYMENT_REQUIRED',
+        'Pay the remaining balance before moving this order to Delivered.',
+      );
+    }
+  }
+
   /*
    * An order's branch is fixed at creation and never moved — there is no
    * inter-branch transfer, so no update path writes `branch_id`. The branch is
