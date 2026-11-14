@@ -866,6 +866,30 @@ test('Order Production Detail shows the order printing cost in Job Specification
   await expect(vatRow.getByText('₱40.00', { exact: true })).toBeVisible();
 });
 
+test('admin cancels a Pending custom order only after confirmation and sees it locked', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 850 });
+  await fixtureApi(page, 'admin');
+  await page.route('**/api/v1/orders/fixture-order', route => route.fulfill({
+    json: { data: { ...order, status: 'Pending' } },
+  }));
+  await page.route('**/api/v1/orders/fixture-order/cancel', route => route.fulfill({
+    json: { data: { ...order, status: 'Cancelled', totalPaid: 0, balanceDue: 0 } },
+  }));
+  await page.goto('/orders/fixture-order');
+
+  await page.getByRole('button', { name: 'Cancel Order' }).click();
+  const confirmation = page.getByRole('dialog', { name: 'Cancel Custom Order' });
+  await expect(confirmation).toBeVisible();
+  await expect(confirmation.getByText(/tracked inventory will be returned/i)).toBeVisible();
+  await confirmation.getByRole('button', { name: 'Confirm' }).click();
+
+  await expect(page.getByText('Cancelled', { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Cancel Order' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Edit Order' })).toBeDisabled();
+  await expect(page.getByRole('heading', { name: 'Update Work Phase' })).toHaveCount(0);
+  await expect(page.getByText('Order cancelled', { exact: true })).toBeVisible();
+});
+
 for (const [group, widths] of [
   ['phone', [320, 390]],
   ['tablet', [768, 1024]],

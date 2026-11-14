@@ -24,14 +24,10 @@ import type { OrderStatus } from '../types';
  * vocabulary. `Badge` gained `blue` and `teal` for this; it did not gain an
  * opinion about `In Production`.
  *
- * ### Red is not in the table, on purpose
- *
- * Red is the app's *lateness* signal — the overdue bar on a chip, the Due Date cell
- * in the table, the balance owed in the Balance column. A phase painted red would
- * make "this job is late" and a work phase the same colour, and the
- * colour would stop meaning either. So no phase is red, and red keeps one meaning.
+ * Active work keeps the four progression colours distinct. Red is reserved for
+ * the terminal Cancelled state and for the app's other warning signals.
  */
-export type PhaseFamily = 'orange' | 'yellow' | 'blue' | 'teal';
+export type PhaseFamily = 'orange' | 'yellow' | 'blue' | 'teal' | 'red';
 
 /**
  * Four phases, four families.
@@ -60,6 +56,7 @@ export const PHASE_FAMILY: Record<OrderStatus, PhaseFamily> = {
   'In Production': 'yellow',
   'In Transit': 'blue',
   Delivered: 'teal',
+  Cancelled: 'red',
 };
 
 /** The phases in the order the work happens, for the legend and for tests. */
@@ -108,6 +105,7 @@ const CHIP_CLASSES: Record<PhaseFamily, string> = {
     'bg-[var(--color-surface-yellow-2)] text-ink-yellow-8 hover:bg-[var(--color-surface-yellow-3)]',
   blue: 'bg-[var(--color-surface-blue-2)] text-ink-blue-8 hover:bg-[var(--color-surface-blue-3)]',
   teal: 'bg-[var(--color-surface-teal-2)] text-ink-teal-8 hover:bg-[var(--color-surface-teal-3)]',
+  red: 'bg-[var(--color-surface-red-2)] text-ink-red-8 hover:bg-[var(--color-surface-red-3)]',
 };
 
 /** The chip's classes for one phase — fill, ink and its own hover step. */
@@ -128,6 +126,7 @@ const DOT_CLASSES: Record<PhaseFamily, string> = {
   yellow: 'bg-ink-yellow-8',
   blue: 'bg-ink-blue-8',
   teal: 'bg-ink-teal-8',
+  red: 'bg-ink-red-8',
 };
 
 /** The legend's swatch colour for one phase. */

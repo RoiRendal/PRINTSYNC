@@ -1,5 +1,31 @@
 # PRINTSYNC verification inventory
 
+## November 14, 2026 — custom-order cancellation
+
+- `npm run check:full` passed, including the schema function snapshot, shared
+  types, backend and frontend static checks, and both production builds.
+- `node supabase/scripts/replay-migrations.mjs --strict` passed with zero replay
+  errors across 87 migrations.
+- All 84 Chromium responsive checks passed. The new cancellation check verifies
+  the admin-only Pending-order action, confirmation modal, successful Cancelled
+  status, and locked controls. Browser requests used synthetic API responses;
+  no database writes were made.
+- The cancellation and refund-actor-index migrations were applied to the verified
+  live Supabase project `PRINTSYNC` and to the local Docker stack. Supabase
+  recorded live versions `20261114021703` and `20261114021812`; read-only checks
+  confirmed the Cancelled status constraint, RPC, refund table, payment guard,
+  and admin-only permission. The post-migration advisor findings for the new
+  refund table were resolved by indexing its `created_by` foreign key.
+- The linked migration list still shows six pre-existing local/remote timestamp
+  mismatches from November 7–9 (the migration names correspond, but the version
+  ids differ). They were left unchanged; review/reconcile that history before a
+  future CLI `db push` that includes other pending migrations.
+- `supabase/tests/custom_order_cancellation.sql` passed against the local Docker
+  database in a rollback-only transaction as `service_role`: stock restoration,
+  full refunds with original payments retained, balanced inventory movements,
+  payment mutation/deletion protection, Pending-only behavior, and retail-order
+  rejection. No acceptance data was committed to the local or live database.
+
 ## November 13, 2026 — DTF and sublimation printing specifications
 
 - `npm run check:full` passed, including the generated function snapshot, shared
@@ -7,7 +33,7 @@
 - `node supabase/scripts/replay-migrations.mjs --strict` passed with zero replay
   errors across 85 migrations. The 112 informational replay notes are existing
   non-blocking notes.
-- On November 14, 2026, all 83 Chromium responsive checks and `npm run
+- On November 14, 2026, all 84 Chromium responsive checks and `npm run
   check:full` passed after adding Order Production Detail printing-cost and VAT
   coverage. The Job Specifications test checks aggregate printing cost, VAT rate,
   and VAT amount using synthetic order data. DTF pricing coverage verifies

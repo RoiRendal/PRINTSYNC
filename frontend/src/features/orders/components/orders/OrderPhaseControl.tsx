@@ -47,13 +47,14 @@ export function OrderPhaseControl({ order, onAdvancePhase }: OrderPhaseControlPr
    * dialog reads "Work Phase", and the page, which really does update it, keeps
    * the verb. One rule rather than a heading each caller remembers to override.
    */
-  const heading = onAdvancePhase ? 'Update Work Phase' : 'Work Phase';
+  const canAdvance = onAdvancePhase !== undefined && order.status !== 'Cancelled';
+  const heading = canAdvance ? 'Update Work Phase' : 'Work Phase';
 
   return (
     <Card variant="raised" padding="md">
       <h3 className="mb-3 label-caps text-ink-gray-6">{heading}</h3>
       <div className="flex items-center gap-3">
-        {onAdvancePhase && (
+        {canAdvance && (
           <Button
             type="button"
             variant="secondary"
@@ -78,7 +79,7 @@ export function OrderPhaseControl({ order, onAdvancePhase }: OrderPhaseControlPr
           */}
           <Badge variant={phaseTone(order.status)} size="md">{order.status}</Badge>
         </div>
-        {onAdvancePhase && (
+        {canAdvance && (
           <Button
             type="button"
             variant="secondary"
@@ -93,7 +94,7 @@ export function OrderPhaseControl({ order, onAdvancePhase }: OrderPhaseControlPr
           </Button>
         )}
       </div>
-      {onAdvancePhase && (
+      {canAdvance && onAdvancePhase && (
         <OrderPhaseConfirmDialog
           order={order}
           direction={confirmDirection}

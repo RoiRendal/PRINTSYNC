@@ -2,7 +2,8 @@ export type OrderStatus =
   | 'Pending'
   | 'In Production'
   | 'In Transit'
-  | 'Delivered';
+  | 'Delivered'
+  | 'Cancelled';
 
 /**
  * The apparel printing process a job line is run on.
@@ -210,6 +211,18 @@ export interface OrderPayment {
    */
   createdBy?: string;
   createdAt: string;
+  /** Full amount refunded when the parent custom order was cancelled. */
+  refund?: OrderPaymentRefund;
+}
+
+export interface OrderPaymentRefund {
+  id: string;
+  paymentId: string;
+  amount: number;
+  method: 'Cash' | 'Card' | 'Other';
+  notes: string;
+  createdBy?: string;
+  createdAt: string;
 }
 
 /**
@@ -219,7 +232,7 @@ export interface OrderPayment {
  * balance as `amount` and the difference as `change`, so the wire can never
  * carry an applied amount larger than the order.
  */
-export type CreateOrderPayment = Omit<OrderPayment, 'id' | 'createdAt' | 'change'>;
+export type CreateOrderPayment = Omit<OrderPayment, 'id' | 'createdAt' | 'change' | 'refund'>;
 
 /**
  * The structured context the API attaches when an order save is refused because
@@ -364,9 +377,9 @@ export interface LowStockItem {
 export interface OrdersSummary {
   /** Every order on the board — archived jobs excluded. */
   total: number;
-  /** Orders still moving: not yet `Delivered`. */
+  /** Active work: neither `Delivered` nor `Cancelled`. */
   open: number;
-  /** All four statuses, zero-filled. */
+  /** Every status, including `Cancelled`, zero-filled. */
   byStatus: OrderStatusCount[];
   /** Inventory items at or below their reorder level. */
   lowStock: number;

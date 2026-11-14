@@ -185,7 +185,7 @@ function toRecord(
     // `shared/orderTotals.ts`. Deliberately not written out again here: two
     // copies of one money rule is exactly how the screen and the ceiling would
     // come to disagree.
-    balanceDue: balanceFromTotals(Number(row.amount), totalPaid),
+    balanceDue: String(row.status) === 'Cancelled' ? 0 : balanceFromTotals(Number(row.amount), totalPaid),
     designId: items.find((item) => item.designId)?.designId,
     notes: String(row.notes ?? ''),
     isCustom: Boolean(row.is_custom),
@@ -365,6 +365,49 @@ export async function getOrdersSummary(
     asOf?: string | null;
   };
 
+  // The SQL summary function predates cancellations. Keep cancelled orders in
+  // `byStatus` and total history, but remove them from active work and balances.
+  let cancelledQuery = supabase.from('orders').select('id, amount, due_date').eq('status', 'Cancelled').is('archived_at', null);
+  if (branchId) cancelledQuery = cancelledQuery.eq('branch_id', branchId);
+  const cancelledOrders = await fetchAllPages(async (start, end) => {
+    const { data: rows, error: cancelledError } = await cancelledQuery.order('id', { ascending: true }).range(start, end);
+    if (cancelledError) throw new AppError(503, 'ORDERS_LOOKUP_FAILED', 'Cancelled orders could not be summarized.');
+    return rows ?? [];
+  });
+
+  const timeZone = await getShopTimeZone(supabase, branchId ?? undefined);
+  const today = shopToday(timeZone);
+  const cancelled = cancelledOrders;
+  const cancelledPayments = await loadInChunks(cancelled.map((row) => String(row.id)), async (chunk) => {
+    const { data: rows, error: paymentsError } = await supabase
+      .from('order_payments').select('order_id, amount').in('order_id', chunk);
+    if (paymentsError) throw new AppError(503, 'ORDER_PAYMENTS_LOOKUP_FAILED', 'Cancelled order payments could not be summarized.');
+    return rows ?? [];
+  });
+  const cancelledPaid = new Map<string, number>();
+  for (const payment of cancelledPayments ?? []) {
+    const id = String(payment.order_id);
+    cancelledPaid.set(id, (cancelledPaid.get(id) ?? 0) + Number(payment.amount));
+  }
+  const cancelledBalances = cancelled.map((row) => Math.max(0, Number(row.amount) - (cancelledPaid.get(String(row.id)) ?? 0)));
+  const cancelledReceivable = cancelledBalances.reduce((total, amount) => total + amount, 0);
+  const cancelledUnpaidCount = cancelledBalances.filter((amount) => amount > 0).length;
+  const cancelledDueToday = cancelled.filter((row) => row.due_date === today).length;
+  const cancelledOverdue = cancelled.filter((row) => row.due_date !== null && String(row.due_date) < today).length;
+
+  const todayRefundQuery = supabase
+    .from('order_payment_refunds')
+    .select('amount, order:orders!inner(branch_id)')
+    .gte('created_at', shopDayStart(today, timeZone).toISOString())
+    .lte('created_at', shopDayEnd(today, timeZone).toISOString());
+  const scopedTodayRefundQuery = branchId ? todayRefundQuery.eq('order.branch_id', branchId) : todayRefundQuery;
+  const todayRefunds = await fetchAllPages(async (start, end) => {
+    const { data: rows, error: todayRefundsError } = await scopedTodayRefundQuery.order('id', { ascending: true }).range(start, end);
+    if (todayRefundsError) throw new AppError(503, 'ORDER_REFUNDS_LOOKUP_FAILED', 'Today’s order refunds could not be summarized.');
+    return rows ?? [];
+  });
+  const refundTotalToday = todayRefunds.reduce((total, row) => total + Number(row.amount), 0);
+
   /*
    * Zero-fill against the contract's list rather than trusting the payload's.
    *
@@ -390,7 +433,7 @@ export async function getOrdersSummary(
 
   return {
     total: Number(raw.total),
-    open: Number(raw.open),
+    open: Math.max(0, Number(raw.open) - cancelled.length),
     byStatus,
     lowStock: Number(raw.lowStock),
     /*
@@ -407,8 +450,8 @@ export async function getOrdersSummary(
      * `number`. `totalReceivable` is a snapshot — money owed, no date range —
      * which is why it may sit on the Workspace when revenue may not.
      */
-    unpaidCount: Number(raw.unpaidCount ?? 0),
-    totalReceivable: Number(raw.totalReceivable ?? 0),
+    unpaidCount: Math.max(0, Number(raw.unpaidCount ?? 0) - cancelledUnpaidCount),
+    totalReceivable: Math.max(0, Number(raw.totalReceivable ?? 0) - cancelledReceivable),
     /*
      * The intake series is shape-checked rather than date-recomputed: the RPC
      * zero-fills all 14 days against the shop's own clock, and the service does
@@ -430,9 +473,9 @@ export async function getOrdersSummary(
      * "this payload did not say", not a fabricated figure: the page's whole contract
      * is that a number it prints came from the database.
      */
-    dueToday: Number(raw.dueToday ?? 0),
-    overdue: Number(raw.overdue ?? 0),
-    collectedToday: Number(raw.collectedToday ?? 0),
+    dueToday: Math.max(0, Number(raw.dueToday ?? 0) - cancelledDueToday),
+    overdue: Math.max(0, Number(raw.overdue ?? 0) - cancelledOverdue),
+    collectedToday: Number(raw.collectedToday ?? 0) - refundTotalToday,
     /*
      * The worklist is a display-ready table, so the boundary does two jobs: it
      * coerces the numerics, and it drops rows it cannot draw. A row carrying a
@@ -443,6 +486,7 @@ export async function getOrdersSummary(
      * opinion about urgency is a second thing to keep in step.
      */
     worklist: (raw.worklist ?? [])
+      .filter((entry) => entry?.status !== 'Cancelled')
       .filter(
         (entry) =>
           entry &&
@@ -507,7 +551,8 @@ export async function getOrdersSummary(
  * Both are properties of work that is *not finished*. A job promised yesterday and
  * collected yesterday is not overdue — the shop kept its word — so a date filter
  * always carries the `open` predicate with it. The database's summary RPC reads the
- * same rule (`open_work` excludes `Delivered`), and the two must
+ * same rule (`open_work` excludes `Delivered`, and this service also removes
+ * `Cancelled`), and the two must
  * agree or a tile's count will not match the list it opens.
  *
  * ### `openOnly` is the same predicate without a date
@@ -613,7 +658,7 @@ export async function listOrders(
    * intersect to nothing rather than one silently winning.
    */
   if (filters.openOnly === true || filters.dueToday === true || filters.overdue === true) {
-    query = query.neq('status', 'Delivered');
+    query = query.not('status', 'in', '(Delivered,Cancelled)');
   }
   if (filters.dueToday === true || filters.overdue === true) {
     const today = shopToday(await getShopTimeZone(supabase, branchId ?? undefined));
@@ -774,7 +819,7 @@ export async function listOrderCalendar(
    * from the grid the browser drew.
    */
   if (query.openOnly === true || query.dueToday === true || query.overdue === true) {
-    windowQuery = windowQuery.neq('status', 'Delivered');
+    windowQuery = windowQuery.not('status', 'in', '(Delivered,Cancelled)');
   }
   if (query.dueToday === true || query.overdue === true) {
     const today = shopToday(timeZone);
@@ -959,6 +1004,9 @@ export async function getOrder(supabase: SupabaseClient, id: string, branchId?: 
 }
 
 export async function createOrder(supabase: SupabaseClient, input: OrderInput, actorId: string, branchId: string): Promise<OrderRecord> {
+  if (input.status === 'Cancelled') {
+    throw new AppError(400, 'INVALID_ORDER_STATUS', 'New orders cannot start as cancelled.');
+  }
   const { data, error } = await supabase.rpc('pos_create_order', { p_args: {
     p_customer: input.customer,
     p_status: input.status ?? 'Pending',
@@ -1101,6 +1149,9 @@ export async function updateOrder(
   expectedUpdatedAt: string,
   branchId: string,
 ): Promise<OrderRecord> {
+  if (input.status === 'Cancelled') {
+    throw new AppError(409, 'ORDER_CANCELLATION_REQUIRED', 'Use the Cancel Order action to cancel a custom order.');
+  }
   // Enforce settlement at the API boundary as well as in the page's
   // confirmation dialog so other callers cannot bypass the payment requirement.
   if (input.status === 'Delivered') {
@@ -1204,6 +1255,11 @@ export async function updateOrder(
     if (error || !data) throw mapUpdateFailure(error);
     return getOrder(supabase, id, branchId);
   }
+
+  const currentOrder = await supabase.from('orders').select('status').eq('id', id).eq('branch_id', branchId).maybeSingle();
+  if (currentOrder.error) throw new AppError(503, 'ORDER_LOOKUP_FAILED', 'The order could not be checked.');
+  if (!currentOrder.data) throw new AppError(404, 'ORDER_NOT_FOUND', 'The order was not found.');
+  if (currentOrder.data.status === 'Cancelled') throw phaseLockedError('Cancelled');
 
   const updates: Record<string, unknown> = {};
   if (input.customer !== undefined) updates.customer = input.customer;
@@ -1334,6 +1390,9 @@ export async function deleteOrder(supabase: SupabaseClient, id: string, actorId:
     ...auditRpcArguments(branchId),
   });
   if (error) {
+    if (String(error.message ?? '').toLowerCase().includes('cancelled order')) {
+      throw new AppError(409, 'ORDER_CANCELLED', 'A cancelled order cannot be deleted because its inventory has already been returned.');
+    }
     /*
      * Still a 404: the RPC's own refusal for an unknown or another branch's id is
      * `Order not found`, and that is the ordinary case this path handles. An
@@ -1346,6 +1405,28 @@ export async function deleteOrder(supabase: SupabaseClient, id: string, actorId:
       databaseFailureMessage(error, 'The order could not be deleted. Please try again.', 'delete_order_with_items'),
     );
   }
+}
+
+/** Atomically releases reserved materials, records full payment refunds and locks the order. */
+export async function cancelCustomOrder(
+  supabase: SupabaseClient,
+  id: string,
+  actorId: string,
+  branchId: string,
+): Promise<OrderRecord> {
+  const { data, error } = await supabase.rpc('cancel_custom_order', {
+    p_order_id: id,
+    p_actor_id: actorId,
+    ...auditRpcArguments(branchId),
+  });
+  if (error || !data) {
+    const message = String(error?.message ?? '').toLowerCase();
+    if (message.includes('not found')) throw new AppError(404, 'ORDER_NOT_FOUND', 'The order was not found.');
+    if (message.includes('only pending')) throw new AppError(409, 'ORDER_PHASE_LOCKED', 'Only Pending custom orders can be cancelled.');
+    if (message.includes('only custom')) throw new AppError(409, 'ORDER_NOT_CUSTOM', 'Only custom orders can be cancelled.');
+    throw new AppError(503, 'ORDER_CANCELLATION_FAILED', 'The order could not be cancelled. Please try again.');
+  }
+  return getOrder(supabase, id, branchId);
 }
 
 /**

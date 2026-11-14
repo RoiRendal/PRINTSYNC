@@ -20,6 +20,7 @@ export const STATUS_FILTER_OPTIONS: ReadonlyArray<{ label: string; value: OrderS
   { label: 'In Production', value: 'In Production' },
   { label: 'In Transit', value: 'In Transit' },
   { label: 'Delivered', value: 'Delivered' },
+  { label: 'Cancelled', value: 'Cancelled' },
 ];
 
 /**

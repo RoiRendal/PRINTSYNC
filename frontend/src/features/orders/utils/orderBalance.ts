@@ -17,5 +17,6 @@ export function orderTotalPaid(order: Order): number {
 }
 
 export function orderBalanceDue(order: Order): number {
+  if (order.status === 'Cancelled') return 0;
   return order.balanceDue ?? Math.max(0, order.amount - orderTotalPaid(order));
 }
