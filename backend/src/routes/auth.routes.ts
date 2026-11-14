@@ -35,8 +35,9 @@ export const authRouter = Router();
  * serialized. One helper, used by all three routes, so the payload cannot drift
  * back apart. The fields come from the same `auth` context the rest of the API
  * authorises against, so the client can never be told it may do more than the
- * server will allow: `canViewAllBranches` widens *reading* in analytics only, and
- * every write is still branch-scoped server-side.
+ * server will allow: `canViewAllBranches` enables cross-branch reporting and
+ * supported writes to one explicitly selected branch. The combined `all` scope is
+ * never a write target, and server-side permission checks still apply.
  *
  * Exported so `tests/unit/contract.test.ts` can assert this shape against
  * `SessionUser` at compile time. That assertion is the reason this cannot silently

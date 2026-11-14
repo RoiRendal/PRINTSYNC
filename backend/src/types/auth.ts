@@ -48,15 +48,16 @@ export interface AuthenticatedRequestContext {
      */
     branchId: string | null;
     /**
-     * Read-across access for analytics — the single exception to branch
-     * separation, and it is **read-only and analytics-only** by design: it gates a
-     * branch selector on reporting, never a cross-branch write.
+     * Head-office branch capability. It enables cross-branch reads and explicit
+     * single-branch writes on supported routes such as inventory. The combined
+     * `all` scope is never a valid write target; staff remain pinned to their own
+     * branch by `writeBranchFromRequest`.
      *
      * True for every `admin` and false for every `staff` account since the `owner`
      * role was merged into `admin` (`20261009000100_merge_owner_into_admin.sql`).
      * It is still carried as a field rather than replaced by a role comparison,
-     * because `requireHeadOffice` and `resolveBranchScope` both read it
-     * and keeping the grant explicit is what makes it auditable.
+     * because the route-level branch resolvers read it and keeping the grant
+     * explicit is what makes it auditable.
      */
     canViewAllBranches: boolean;
     /**

@@ -258,9 +258,9 @@ const listInventoryQuerySchema = paginationQuerySchema.extend({
     .transform((value) => value === '1' || value === 'true'),
   /*
    * The Workspace's stock card can show both shelves at once, and its rows link
-   * here — so this list has to be able to answer for the same scope. It is the
-   * read-only exception, checked by `resolveBranchScope`: without
-   * `canViewAllBranches` a caller who sends it gets a 403, never a wider answer.
+   * here — so this list has to be able to answer for the same scope. Combined
+   * reads are checked by `resolveBranchScope`; writes still require one explicit
+   * branch through `writeBranchFromRequest`.
    *
    * Declared here rather than shared with the orders routes because the gate in
    * `scripts/check-branch-source.mjs` pins exemptions per FILE and LINE — one
@@ -272,11 +272,10 @@ const listInventoryQuerySchema = paginationQuerySchema.extend({
 function selectedWriteBranch(request: Request): string {
   const parsed = listInventoryQuerySchema.safeParse(request.query);
   if (!parsed.success) throw new AppError(400, 'INVALID_BRANCH_SELECTION', 'The branch selection is invalid.');
-  const branchId = writeBranchFromRequest(request, parsed.data.branch);
-  if (request.auth?.profile.branchId !== branchId) {
-    throw new AppError(403, 'INVENTORY_CROSS_BRANCH_WRITE_FORBIDDEN', 'Inventory changes are limited to your assigned branch.');
-  }
-  return branchId;
+  // `writeBranchFromRequest` pins staff to their assigned branch and permits
+  // admins with the cross-branch capability to target one explicit branch.
+  // The combined `all` scope still cannot be a write target.
+  return writeBranchFromRequest(request, parsed.data.branch);
 }
 
 inventoryRouter.get('/', authenticate, requirePermission('inventory.read'), async (request, response) => {

@@ -85,11 +85,11 @@ export function createInventoryApi(client: ApiClient = apiClient) {
         503,
       );
     },
-    create: (payload: CreateInventoryItem) => client.post<InventoryItem, CreateInventoryItem>('/inventory', payload),
-    update: (id: string, payload: UpdateInventoryItem) => client.patch<InventoryItem, UpdateInventoryItem>(`/inventory/${id}`, payload),
-    adjust: (id: string, payload: { quantity: number; reason: string }) =>
-      client.post<InventoryItem, { quantity: number; reason: string }>(`/inventory/${id}/movements`, payload),
-    remove: (id: string) => client.delete<void>(`/inventory/${id}`),
+    create: (payload: CreateInventoryItem, branch?: string) => client.post<InventoryItem, CreateInventoryItem>(`/inventory${branch ? `?branch=${encodeURIComponent(branch)}` : ''}`, payload),
+    update: (id: string, payload: UpdateInventoryItem, branch?: string) => client.patch<InventoryItem, UpdateInventoryItem>(`/inventory/${id}${branch ? `?branch=${encodeURIComponent(branch)}` : ''}`, payload),
+    adjust: (id: string, payload: { quantity: number; reason: string }, branch?: string) =>
+      client.post<InventoryItem, { quantity: number; reason: string }>(`/inventory/${id}/movements${branch ? `?branch=${encodeURIComponent(branch)}` : ''}`, payload),
+    remove: (id: string, branch?: string) => client.delete<void>(`/inventory/${id}${branch ? `?branch=${encodeURIComponent(branch)}` : ''}`),
   };
 }
 

@@ -241,7 +241,7 @@ async function main() {
       `(${input.role}) at ${branch.code} — ${branch.name}. Profile ${userId}.`,
   );
   if (isAdminTier(input.role)) {
-    console.log('Admin: can read analytics across every branch. This does not grant cross-branch writes.');
+    console.log('Admin: can read across branches and target one selected branch on supported write flows.');
   }
   if (existingUser && !input.resetPassword) {
     console.log('Existing password was preserved. Set PROVISION_RESET_PASSWORD=true to replace it.');

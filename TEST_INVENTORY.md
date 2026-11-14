@@ -1,5 +1,26 @@
 # PRINTSYNC verification inventory
 
+## November 14, 2026 — admin cross-branch inventory management
+
+- Admins with `inventory.manage` can manage stock while viewing all branches or
+  any selected branch. Existing item edits, restocks, and deletes carry the
+  item's branch to the API; staff remain restricted to their assigned branch.
+  Creating an item with a specific branch selected targets that branch, while
+  creating from the combined view targets the admin's assigned branch. No
+  migration was needed.
+- `npm run check:full`, the strict migration replay gate, and the branch-source
+  gate passed. All 85 Chromium responsive checks passed, including the updated
+  admin cross-branch inventory check. A separate disposable Supabase project
+  applied all 88 migrations and passed real API write acceptance for both
+  branches: item create/edit/restock/count correction/delete, catalog create and
+  rename with reference protection, movement ledger actors and quantities,
+  branch-scoped audit/change events, combined-scope write refusals, and staff
+  read/write boundaries. A temporary `inventory.manage` grant on the staff role
+  in that isolated database proved staff branch restrictions independently of
+  route permission checks. The acceptance project and its data volumes were
+  destroyed afterward; the pre-existing local Supabase project and production
+  were untouched. No migration was needed.
+
 ## November 14, 2026 — customer order receipt and clear result
 
 - Public order tracking now opens the same `ReceiptModal` and

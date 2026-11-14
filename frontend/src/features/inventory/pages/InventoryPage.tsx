@@ -56,7 +56,7 @@ export default function Inventory() {
   const [branchParam, setBranchParam] = useUrlFilter('branch', '');
   const branchScope = branchParam || undefined;
   const showBranchColumn = branchScope === 'all';
-  const readOnly = !canManageStock || branchScope === 'all' || Boolean(branchScope && currentUser?.branchId && branchScope !== currentUser.branchId);
+  const readOnly = !canManageStock || (!isHeadOffice && (branchScope === 'all' || Boolean(branchScope && currentUser?.branchId && branchScope !== currentUser.branchId)));
   const viewMode: 'inventory' | 'designs' = surfaceParam === 'designs' ? 'designs' : 'inventory';
   const scopeBar = isHeadOffice
     ? <BranchScopeBar value={branchScope} onChange={(next) => setBranchParam(next ?? '')} branches={branches} ownBranchId={currentUser?.branchId ?? null} />
@@ -131,7 +131,7 @@ export default function Inventory() {
   };
 
   const handleOpenItem = (item: InventoryItem) => {
-    const canEditItem = canManageStock && item.branchId === currentUser?.branchId;
+    const canEditItem = canManageStock && (isHeadOffice || item.branchId === currentUser?.branchId);
     if (!canEditItem) {
       setEditingItem(item);
       setIsReadOnlyPreview(true);
@@ -142,7 +142,7 @@ export default function Inventory() {
   };
 
   const handleRestock = async (item: InventoryItem, quantity: number, reason: string) => {
-    await restockItem(item.id, quantity, reason);
+    await restockItem(item.id, quantity, reason, item.branchId);
     setRestockingItem(null);
   };
 
@@ -163,10 +163,14 @@ export default function Inventory() {
     setMutationError(null);
     try {
       if (editingItem) {
-        await updateItem(editingItem.id, formData);
+        await updateItem(editingItem.id, formData, editingItem.branchId);
         showSuccessToast('Inventory item updated');
       } else {
-        const created = await addItem(formData);
+        // A single selected branch is the create target. In the combined view,
+        // new stock goes to the admin's assigned branch; existing rows retain
+        // their own branch for every edit and stock movement.
+        const createBranch = branchScope && branchScope !== 'all' ? branchScope : currentUser?.branchId ?? undefined;
+        const created = await addItem(formData, createBranch);
         showSuccessToast(`Inventory item ${created.sku} created`);
       }
       handleCloseModal();
@@ -224,7 +228,7 @@ export default function Inventory() {
     try {
       for (const item of targets) {
         try {
-          await deleteItem(item.id);
+          await deleteItem(item.id, item.branchId);
           deleted += 1;
         } catch {
           failed.push(item.sku);
@@ -378,7 +382,7 @@ export default function Inventory() {
 
       <InventoryFormModal
         isOpen={isModalOpen}
-        readOnly={isReadOnlyPreview || !canManageStock || Boolean(editingItem && editingItem.branchId !== currentUser?.branchId)}
+        readOnly={isReadOnlyPreview || !canManageStock || Boolean(editingItem && !isHeadOffice && editingItem.branchId !== currentUser?.branchId)}
         editingItem={editingItem}
         mutationError={mutationError}
         onClose={handleCloseModal}
@@ -403,7 +407,7 @@ export default function Inventory() {
 
       <InventoryRestockModal
         item={restockingItem}
-        readOnly={!canManageStock || Boolean(restockingItem && restockingItem.branchId !== currentUser?.branchId)}
+        readOnly={!canManageStock || Boolean(restockingItem && !isHeadOffice && restockingItem.branchId !== currentUser?.branchId)}
         branchName={branches.find((branch) => branch.id === restockingItem?.branchId)?.name}
         isBusy={false}
         error={null}

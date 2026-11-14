@@ -5,10 +5,10 @@ import { createListStore } from '../../shared/store/createListStore';
 import { emitDataChange } from '../../shared/store/dataEvents';
 
 interface InventoryActions {
-  addItem: (item: CreateInventoryItem) => Promise<InventoryItem>;
-  updateItem: (id: string, item: UpdateInventoryItem) => Promise<InventoryItem>;
-  restockItem: (id: string, quantity: number, reason: string) => Promise<InventoryItem>;
-  deleteItem: (id: string) => Promise<void>;
+  addItem: (item: CreateInventoryItem, branch?: string) => Promise<InventoryItem>;
+  updateItem: (id: string, item: UpdateInventoryItem, branch?: string) => Promise<InventoryItem>;
+  restockItem: (id: string, quantity: number, reason: string, branch?: string) => Promise<InventoryItem>;
+  deleteItem: (id: string, branch?: string) => Promise<void>;
   reset: () => void;
 }
 
@@ -23,8 +23,8 @@ export const useInventoryStore = createListStore<InventoryItem, InventoryActions
   fallbackErrorMessage: 'Inventory could not be loaded.',
 
   actions: ({ snapshot, mutateItems, setError }) => ({
-    addItem: async (item) => {
-      const created = await inventoryApi.create(item);
+    addItem: async (item, branch) => {
+      const created = await inventoryApi.create(item, branch);
       mutateItems((items) => [...items, created]);
       setError(null);
       // Announce the change so derived views (dashboard stock alerts, POS
@@ -37,12 +37,12 @@ export const useInventoryStore = createListStore<InventoryItem, InventoryActions
      * Inventory stock is a ledger: quantity changes must go through the
      * movements endpoint, while descriptive fields go through `PATCH`.
      */
-    updateItem: async (id, item) => {
+    updateItem: async (id, item, branch) => {
       const existing = snapshot().items.find((current) => current.id === id);
       const nextStock = item.stock ?? existing?.stock;
       const { stock: _stock, ...details } = item;
 
-      const updated = await inventoryApi.update(id, details);
+      const updated = await inventoryApi.update(id, details, branch);
       if (nextStock === undefined || nextStock === updated.stock) {
         mutateItems((items) => items.map((current) => (current.id === id ? updated : current)));
         setError(null);
@@ -53,23 +53,23 @@ export const useInventoryStore = createListStore<InventoryItem, InventoryActions
       const adjusted = await inventoryApi.adjust(id, {
         quantity: nextStock - updated.stock,
         reason: 'Inventory count correction',
-      });
+      }, branch);
       mutateItems((items) => items.map((current) => (current.id === id ? adjusted : current)));
       setError(null);
       emitDataChange('inventory');
       return adjusted;
     },
 
-    restockItem: async (id, quantity, reason) => {
-      const adjusted = await inventoryApi.adjust(id, { quantity, reason });
+    restockItem: async (id, quantity, reason, branch) => {
+      const adjusted = await inventoryApi.adjust(id, { quantity, reason }, branch);
       mutateItems((items) => items.map((current) => (current.id === id ? adjusted : current)));
       setError(null);
       emitDataChange('inventory');
       return adjusted;
     },
 
-    deleteItem: async (id) => {
-      await inventoryApi.remove(id);
+    deleteItem: async (id, branch) => {
+      await inventoryApi.remove(id, branch);
       mutateItems((items) => items.filter((current) => current.id !== id));
       setError(null);
       emitDataChange('inventory');
