@@ -1,5 +1,18 @@
 # PRINTSYNC verification inventory
 
+## November 14, 2026 — public order tracking UUID range fix
+
+- Production Supabase logs showed valid tracking requests were rejected because
+  the API built malformed six-group UUID bounds. The lookup now constructs the
+  correct inclusive `8-4-4-4-12` UUID range.
+- The backend UUID-range regression test passed. It checks valid bound formats
+  and confirms the supplied `ce579737-723b-4823-b28f-51ed46b06f34` ID is inside
+  its range. A read-only query against live Supabase confirmed that order exists
+  and is the single match for the corrected prefix range.
+- `npm run check:full` passed. All 85 Chromium responsive checks passed; their
+  API responses remain synthetic. No production writes or schema changes were
+  made.
+
 ## November 14, 2026 — public customer order tracking
 
 - `npm run check:full` passed, including the generated function snapshot,
