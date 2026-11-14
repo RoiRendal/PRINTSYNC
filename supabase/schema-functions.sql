@@ -38,9 +38,9 @@
 --    5x  get_analytics_summary
 --    5x  void_transaction
 --    3x  list_unpaid_orders
---    3x  validate_inventory_item_uom
 --    3x  write_audit_log
 --    2x  adjust_inventory_stock
+--    2x  validate_inventory_item_uom
 
 -- ---------------------------------------------------------------------------
 -- adjust_inventory_stock(uuid,integer,text,uuid,uuid)
@@ -183,7 +183,7 @@ $$;
 
 -- ---------------------------------------------------------------------------
 -- consume_api_rate_limit(text,text,integer,integer)
--- Last defined in: 20261109005047_vercel_function_support.sql
+-- Last defined in: 20261109013035_vercel_function_support.sql
 -- ---------------------------------------------------------------------------
 create or replace function public.consume_api_rate_limit(
   p_scope text,
@@ -1175,7 +1175,7 @@ $$;
 
 -- ---------------------------------------------------------------------------
 -- pos_create_order(jsonb,text,text,boolean,uuid)
--- Last defined in: 20261107000100_pos_customer_transactions.sql
+-- Last defined in: 20261107041525_pos_customer_transactions.sql
 -- ---------------------------------------------------------------------------
 create or replace function public.pos_create_order(p_args jsonb, p_phone text, p_email text, p_allow_duplicate boolean, p_idempotency_key uuid default null)
 returns public.orders language plpgsql security definer set search_path = public as $$
@@ -1205,7 +1205,7 @@ end; $$;
 
 -- ---------------------------------------------------------------------------
 -- pos_create_sale(jsonb,text,text,boolean)
--- Last defined in: 20261107000100_pos_customer_transactions.sql
+-- Last defined in: 20261107041525_pos_customer_transactions.sql
 -- ---------------------------------------------------------------------------
 create or replace function public.pos_create_sale(p_args jsonb, p_phone text, p_email text, p_allow_duplicate boolean)
 returns public.sales_transactions language plpgsql security definer set search_path = public as $$
@@ -1232,7 +1232,7 @@ end; $$;
 
 -- ---------------------------------------------------------------------------
 -- pos_replace_order(jsonb,text,text,boolean)
--- Last defined in: 20261107000100_pos_customer_transactions.sql
+-- Last defined in: 20261107041525_pos_customer_transactions.sql
 -- ---------------------------------------------------------------------------
 create or replace function public.pos_replace_order(p_args jsonb, p_phone text, p_email text, p_allow_duplicate boolean)
 returns public.orders language plpgsql security definer set search_path = public as $$
@@ -1267,7 +1267,7 @@ end; $$;
 
 -- ---------------------------------------------------------------------------
 -- publish_api_data_change(uuid,text[])
--- Last defined in: 20261109005047_vercel_function_support.sql
+-- Last defined in: 20261109013035_vercel_function_support.sql
 -- ---------------------------------------------------------------------------
 create or replace function public.publish_api_data_change(p_branch_id uuid, p_domains text[])
 returns void
@@ -1497,7 +1497,7 @@ $$;
 
 -- ---------------------------------------------------------------------------
 -- reset_api_rate_limit(text,text)
--- Last defined in: 20261109005047_vercel_function_support.sql
+-- Last defined in: 20261109013035_vercel_function_support.sql
 -- ---------------------------------------------------------------------------
 create or replace function public.reset_api_rate_limit(p_scope text, p_client_key text)
 returns void
@@ -1511,7 +1511,7 @@ $$;
 
 -- ---------------------------------------------------------------------------
 -- resolve_pos_customer(uuid,text,uuid,text,text,boolean,uuid,text,inet,text)
--- Last defined in: 20261107000100_pos_customer_transactions.sql
+-- Last defined in: 20261107041525_pos_customer_transactions.sql
 -- ---------------------------------------------------------------------------
 create or replace function public.resolve_pos_customer(
   p_branch_id uuid, p_customer text, p_customer_id uuid, p_phone text, p_email text,
@@ -1594,7 +1594,7 @@ $$;
 
 -- ---------------------------------------------------------------------------
 -- sync_inventory_item_uom_name()
--- Last defined in: 20261108101705_uom_management_actions.sql
+-- Last defined in: 20261114023645_restore_uom_management_support.sql
 -- ---------------------------------------------------------------------------
 create or replace function public.sync_inventory_item_uom_name()
 returns trigger
