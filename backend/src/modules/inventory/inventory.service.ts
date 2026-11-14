@@ -120,9 +120,9 @@ export async function listInventory(
     .order('name');
   /*
    * `null` is the head-office combined view, allowed only through
-   * `resolveBranchScope`. Writes never reach this function — they take
-   * `getCallerBranch`, so the shelf a caller may *see* across branches is never a
-   * shelf they can *change*.
+   * `resolveBranchScope`. Writes do not call this list function; inventory routes
+   * resolve one explicit target through `writeBranchFromRequest`, which lets
+   * admins select a branch and keeps staff on their assigned branch.
    */
   if (branchId) query = query.eq('branch_id', branchId);
   if (lowStock) query = query.eq('is_low_stock', true);

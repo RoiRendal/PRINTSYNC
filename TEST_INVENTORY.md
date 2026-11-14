@@ -10,8 +10,16 @@
   migration was needed.
 - `npm run check:full`, the strict migration replay gate, and the branch-source
   gate passed. All 85 Chromium responsive checks passed, including the updated
-  admin cross-branch inventory check. Browser API responses were synthetic; no
-  inventory writes or production database changes were made.
+  admin cross-branch inventory check. A separate disposable Supabase project
+  applied all 88 migrations and passed real API write acceptance for both
+  branches: item create/edit/restock/count correction/delete, catalog create and
+  rename with reference protection, movement ledger actors and quantities,
+  branch-scoped audit/change events, combined-scope write refusals, and staff
+  read/write boundaries. A temporary `inventory.manage` grant on the staff role
+  in that isolated database proved staff branch restrictions independently of
+  route permission checks. The acceptance project and its data volumes were
+  destroyed afterward; the pre-existing local Supabase project and production
+  were untouched. No migration was needed.
 
 ## November 14, 2026 — customer order receipt and clear result
 
