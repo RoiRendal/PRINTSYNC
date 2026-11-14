@@ -26,6 +26,7 @@ const customerSchema = z.object({
   email: z.string().trim().email().or(z.literal('')).default(''),
   notes: z.string().trim().default(''),
 });
+const createCustomerSchema = customerSchema.extend({ phone: z.string().trim().regex(/^\d{11}$/) });
 const branchQuerySchema = z.object({ branch: z.string().optional() });
 function selectedBranch(request: Request, write = false): string | null {
   const parsed = branchQuerySchema.safeParse(request.query);
@@ -67,7 +68,7 @@ customersRouter.get('/:id', authenticate, requirePermission('customers.read'), a
 });
 
 customersRouter.post('/', authenticate, requirePermission('customers.manage'), async (request, response) => {
-  const parsed = customerSchema.safeParse(request.body);
+  const parsed = createCustomerSchema.safeParse(request.body);
   if (!parsed.success || !request.auth) throw new AppError(400, 'INVALID_CUSTOMER_REQUEST', 'The customer details are invalid.');
   const branchId = selectedBranch(request, true)!;
   const customer = await createCustomer(getSupabase(), branchId, parsed.data);

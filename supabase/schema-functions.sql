@@ -6,7 +6,7 @@
 --
 -- `npm run check:schema-snapshot` fails when this file is stale.
 --
--- Source: 87 migrations in supabase/migrations/.
+-- Source: 88 migrations in supabase/migrations/.
 -- Rules: the LAST definition of each signature wins, and a `drop function`
 -- removes one. Signatures are keyed by name and argument types, so an
 -- accidental overload shows up as a separate entry rather than replacing
@@ -40,6 +40,8 @@
 --    3x  list_unpaid_orders
 --    3x  write_audit_log
 --    2x  adjust_inventory_stock
+--    2x  consume_api_rate_limit
+--    2x  resolve_pos_customer
 --    2x  validate_inventory_item_uom
 
 -- ---------------------------------------------------------------------------
@@ -183,7 +185,7 @@ $$;
 
 -- ---------------------------------------------------------------------------
 -- consume_api_rate_limit(text,text,integer,integer)
--- Last defined in: 20261109013035_vercel_function_support.sql
+-- Last defined in: 20261114101500_order_tracking_phone_requirements.sql
 -- ---------------------------------------------------------------------------
 create or replace function public.consume_api_rate_limit(
   p_scope text,
@@ -199,7 +201,7 @@ as $$
 declare
   v_now timestamptz := clock_timestamp();
 begin
-  if p_scope not in ('api', 'auth_login', 'auth_refresh')
+  if p_scope not in ('api', 'auth_login', 'auth_refresh', 'order_tracking')
     or p_client_key is null or length(p_client_key) = 0 or length(p_client_key) > 256
     or p_limit < 1 or p_limit > 10000
     or p_window_ms < 1000 or p_window_ms > 86400000 then
@@ -210,22 +212,13 @@ begin
     insert into public.api_rate_limit_counters as current (scope, client_key, total_hits, reset_at, updated_at)
     values (p_scope, p_client_key, 1, v_now + (p_window_ms * interval '1 millisecond'), v_now)
     on conflict (scope, client_key) do update
-      set total_hits = case
-            when current.reset_at <= v_now then 1
-            else least(current.total_hits + 1, p_limit + 1)
-          end,
-          reset_at = case
-            when current.reset_at <= v_now then v_now + (p_window_ms * interval '1 millisecond')
-            else current.reset_at
-          end,
+      set total_hits = case when current.reset_at <= v_now then 1 else least(current.total_hits + 1, p_limit + 1) end,
+          reset_at = case when current.reset_at <= v_now then v_now + (p_window_ms * interval '1 millisecond') else current.reset_at end,
           updated_at = v_now
     returning current.total_hits, current.reset_at;
 
-  -- Avoid an extra cleanup service. Occasional requests prune expired keys; the
-  -- index keeps cleanup bounded to rows that have already aged out.
   if random() < 0.001 then
-    delete from public.api_rate_limit_counters
-    where reset_at < v_now - interval '1 day';
+    delete from public.api_rate_limit_counters where reset_at < v_now - interval '1 day';
   end if;
 end;
 $$;
@@ -1511,7 +1504,7 @@ $$;
 
 -- ---------------------------------------------------------------------------
 -- resolve_pos_customer(uuid,text,uuid,text,text,boolean,uuid,text,inet,text)
--- Last defined in: 20261107041525_pos_customer_transactions.sql
+-- Last defined in: 20261114101500_order_tracking_phone_requirements.sql
 -- ---------------------------------------------------------------------------
 create or replace function public.resolve_pos_customer(
   p_branch_id uuid, p_customer text, p_customer_id uuid, p_phone text, p_email text,
@@ -1537,11 +1530,9 @@ begin
     end if;
     return null;
   end if;
-  if coalesce(p_phone, '') !~ '^\d{0,11}$' then
-    raise exception 'Customer phone must contain only digits and be no longer than 11 digits.';
+  if coalesce(p_phone, '') !~ '^\d{11}$' then
+    raise exception 'Enter an 11-digit phone number to create a customer record.';
   end if;
-  -- Serialize POS attempts for the same name in a branch, including concurrent
-  -- retries, before checking whether a record already exists.
   perform pg_advisory_xact_lock(hashtextextended(p_branch_id::text || ':' || lower(v_name), 0));
   if not coalesce(p_allow_duplicate, false) and exists (
     select 1 from public.customers where branch_id = p_branch_id and lower(btrim(name)) = lower(v_name)
@@ -1549,7 +1540,7 @@ begin
     raise exception 'A customer with this name already exists. Select their record or confirm this is a different customer.';
   end if;
   insert into public.customers (branch_id, name, phone, email, notes)
-  values (p_branch_id, v_name, btrim(coalesce(p_phone, '')), btrim(coalesce(p_email, '')), '')
+  values (p_branch_id, v_name, btrim(p_phone), btrim(coalesce(p_email, '')), '')
   returning id into v_id;
   perform public.write_audit_log(p_actor_id => p_actor_id, p_action => 'customer.created',
     p_entity_type => 'customer', p_entity_id => v_id::text,

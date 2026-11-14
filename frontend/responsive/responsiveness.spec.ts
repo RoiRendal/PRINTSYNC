@@ -819,6 +819,43 @@ test('minimized navigation exposes link labels on keyboard focus', async ({ page
   await expect(page).toHaveURL(/\/settings$/);
 });
 
+test('public order tracking uses the order ID prefix and downloads customer PDFs responsively', async ({ page }) => {
+  await fixtureApi(page, 'signed-out');
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 860 });
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'Your order, at a glance.' })).toBeVisible();
+    await fitsWidth(page);
+  }
+
+  const form = page.locator('.landing-tracking-form');
+  expect(await form.getByLabel('Last 4 phone digits').count()).toBe(0);
+  const orderIdPrefix = form.getByLabel('Order ID prefix');
+  await expect(orderIdPrefix).toHaveAttribute('pattern', '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}');
+  await orderIdPrefix.fill('a2cd679a-aa0');
+  expect(await orderIdPrefix.evaluate((element: HTMLInputElement) => element.validity.valid)).toBe(false);
+  await orderIdPrefix.fill('A2CD679A-AA0C');
+  const lookupRequest = page.waitForRequest(request => request.url().endsWith('/api/v1/public/order-tracking'));
+  await form.getByRole('button', { name: 'Find my order' }).click();
+  const submittedLookup = await lookupRequest;
+  expect(submittedLookup.postDataJSON()).toEqual({ orderIdPrefix: 'a2cd679a-aa0c' });
+  await expect(page).not.toHaveURL(/a2cd679a-aa0c/i);
+  await expect(page.getByRole('heading', { name: order.status })).toBeVisible();
+  await expect(page.getByText('Balance due')).toBeVisible();
+
+  const summaryDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download order summary PDF' }).click();
+  expect((await summaryDownload).suggestedFilename()).toMatch(/PRINTSYNC-order-.*\.pdf$/);
+  const paymentDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download PDF' }).click();
+  expect((await paymentDownload).suggestedFilename()).toMatch(/PRINTSYNC-payment-.*\.pdf$/);
+
+  await form.getByLabel('Order ID prefix').fill('ffffffff-ffff');
+  await form.getByRole('button', { name: 'Find my order' }).click();
+  await expect(page.getByRole('alert')).toHaveText('We could not find an order starting with those characters. Check them and try again.');
+  await fitsWidth(page);
+});
+
 for (const theme of ['light', 'dark'] as const) {
   test('keyboard focus ring is rendered on the inventory toolbar in ' + theme + ' theme', async ({ page }) => {
     await page.addInitScript((selectedTheme) => localStorage.setItem('theme', selectedTheme), theme);
@@ -1829,6 +1866,7 @@ test('customer create and edit dialogs focus Full name and restore their opening
 
     const createDialog = page.getByRole('dialog', { name: 'Add Customer' });
     const createName = createDialog.getByRole('textbox', { name: 'Full name' });
+    await expect(createDialog.getByRole('textbox', { name: 'Phone number' })).toHaveAttribute('required', '');
     await expect(createName).toBeFocused();
     const createBounds = await createDialog.locator('.surface-modal').boundingBox();
     expect(createBounds).not.toBeNull();
@@ -1842,6 +1880,7 @@ test('customer create and edit dialogs focus Full name and restore their opening
     await customerRecord.click();
     const editDialog = page.getByRole('dialog', { name: 'Edit Customer' });
     await expect(editDialog.getByRole('textbox', { name: 'Full name' })).toBeFocused();
+    await expect(editDialog.getByRole('textbox', { name: 'Phone number' })).not.toHaveAttribute('required', '');
     const editBounds = await editDialog.locator('.surface-modal').boundingBox();
     expect(editBounds).not.toBeNull();
     expect(editBounds!.x).toBeGreaterThanOrEqual(0);

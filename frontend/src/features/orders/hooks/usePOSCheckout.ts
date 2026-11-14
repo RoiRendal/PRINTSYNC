@@ -270,6 +270,15 @@ export function usePOSCheckout(options: UsePOSCheckoutOptions): POSCheckoutContr
       setCheckoutError({ message: 'Please enter customer name for custom orders.', stock: null });
       return;
     }
+    if ((options.posMode === 'custom' || (!options.customerId && options.customerName.trim())) && !/^\d{11}$/.test(options.customerPhone.trim())) {
+      setCheckoutError({
+        message: options.customerId
+          ? 'This customer needs an 11-digit phone number. Update their record in Customers, then try again.'
+          : 'Enter an 11-digit phone number for this customer before continuing.',
+        stock: null,
+      });
+      return;
+    }
     /*
      * A custom order must name the day it is promised for (2026-10-23, the Boss's
      * rule). The cart's checkout button is already disabled without one, so this

@@ -187,6 +187,23 @@ export async function fixtureApi(page: Page, role: 'admin' | 'staff' | 'signed-o
       fixtureCategories.push(created);
       return route.fulfill({ status: 201, json: { data: created } });
     }
+    if (request.method() === 'POST' && path === '/public/order-tracking') {
+      const body = request.postDataJSON() as { orderIdPrefix?: string; phoneLastFour?: string };
+      if (body.orderIdPrefix !== 'a2cd679a-aa0c' || 'phoneLastFour' in body) return route.fulfill({ status: 404, json: { error: { message: 'We could not find an order starting with those characters. Check them and try again.' } } });
+      return route.fulfill({ json: { data: {
+        orderId: order.id,
+        customerName: 'Fixture Customer',
+        status: order.status,
+        createdAt: order.date,
+        updatedAt: order.updatedAt,
+        dueDate: order.dueDate,
+        lines: [{ name: 'Team shirt', quantity: 2, unitPrice: 250, discount: 0 }],
+        total: 500,
+        totalPaid: 250,
+        balanceDue: 250,
+        payments: [{ id: 'fixture-payment', date: '2026-11-05T04:00:00Z', method: 'Cash', amount: 250, change: 0, refund: null }],
+      } } });
+    }
     const categoryMatch = /^\/inventory\/categories\/([^/]+)$/.exec(path);
     if (request.method() === 'PATCH' && categoryMatch) {
       const current = fixtureCategories.find((category) => category.id === categoryMatch[1]);

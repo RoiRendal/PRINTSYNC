@@ -9,6 +9,7 @@ import { ChevronDown, Monitor, Moon, Sun } from '../../../shared/components/ui/i
 import shopProductDisplay from '../assets/shop-product-display.jpg';
 import teamJerseys from '../assets/team-jerseys.jpg';
 import customShirts from '../assets/custom-shirts.jpg';
+import { OrderTrackingPanel } from '../components/OrderTrackingPanel';
 import sportsShorts from '../assets/sports-shorts.jpg';
 import teamJackets from '../assets/team-jackets.jpg';
 import './public-landing.css';
@@ -111,6 +112,7 @@ export default function PublicLandingPage() {
 
         <nav className="landing-nav" aria-label="Main navigation">
           <a href="#work">What we make</a>
+          <a href="#track">Track an order</a>
           <a href="#locations">Find us</a>
         </nav>
 
@@ -206,6 +208,8 @@ export default function PublicLandingPage() {
           ))}
         </div>
       </section>
+
+      <OrderTrackingPanel />
 
       <section className="landing-visit" id="locations" aria-labelledby="landing-visit-title">
         <div className="landing-visit-heading">
