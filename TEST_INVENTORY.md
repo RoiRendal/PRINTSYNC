@@ -1,5 +1,18 @@
 # PRINTSYNC verification inventory
 
+## November 14, 2026 — admin cross-branch inventory management
+
+- Admins with `inventory.manage` can manage stock while viewing all branches or
+  any selected branch. Existing item edits, restocks, and deletes carry the
+  item's branch to the API; staff remain restricted to their assigned branch.
+  Creating an item with a specific branch selected targets that branch, while
+  creating from the combined view targets the admin's assigned branch. No
+  migration was needed.
+- `npm run check:full`, the strict migration replay gate, and the branch-source
+  gate passed. All 85 Chromium responsive checks passed, including the updated
+  admin cross-branch inventory check. Browser API responses were synthetic; no
+  inventory writes or production database changes were made.
+
 ## November 14, 2026 — customer order receipt and clear result
 
 - Public order tracking now opens the same `ReceiptModal` and

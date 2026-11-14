@@ -36,10 +36,11 @@ import { logger } from './logger.js';
  * cross-branch capability. The two concerns stay in two functions: `getCallerBranch`
  * answers "where am I", and this answers "what may I look at".
  *
- * It also does **not** widen writes. Nothing in a write path calls this — writes
- * call `getCallerBranch`, so head office editing a branch they are not sitting in
- * gets the same 403 a staff member would. That is the plan's requirement, and it is
- * structural rather than a rule someone has to remember.
+ * This read resolver does not widen writes implicitly. Explicit write paths use
+ * `writeBranchFromRequest`: staff remain pinned to `getCallerBranch`, while
+ * head-office admins may name one branch and the combined `all` scope is rejected.
+ * Keeping that choice explicit prevents a read selector from silently becoming a
+ * write target.
  */
 
 /** The token a caller sends to mean "every branch" — the head-office combined view. */

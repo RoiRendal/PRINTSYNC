@@ -1306,20 +1306,22 @@ test.describe('branch context routing', () => {
     await expect(page).toHaveURL(/\/analytics\?branch=nasugbu$/);
   });
 
-  test('applies inventory branch scope and makes cross-branch stock read-only', async ({ page }) => {
+  test('admins can manage inventory across branch scopes', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 850 });
     await fixtureApi(page, 'admin');
     await page.goto('/inventory?branch=all');
     await expect(page.getByRole('button', { name: 'Branch scope' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Add Stock' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Add Stock' })).toBeVisible();
     const itemRow = page.getByRole('row').filter({ hasText: item.sku });
     await itemRow.click();
     await expect(page.getByText('Balayan', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Restock', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Edit Full Form' })).toBeVisible();
 
     const inventoryRequest = page.waitForRequest(request => request.url().includes('/api/v1/inventory?') && request.url().includes('branch=nasugbu'));
     await page.goto('/inventory?branch=nasugbu');
     expect((await inventoryRequest).url()).toContain('branch=nasugbu');
-    await expect(page.getByRole('button', { name: 'Add Stock' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Add Stock' })).toBeVisible();
 
     await page.goto('/inventory');
     await expect(page.getByRole('button', { name: 'Add Stock' })).toBeVisible();
