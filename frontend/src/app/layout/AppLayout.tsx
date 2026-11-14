@@ -55,8 +55,24 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
   const { currentUser, logout } = useAuth();
   const { unreadCount } = useNotifications();
   const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState<string | null>(null);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
+
+  const confirmLogout = async () => {
+    setIsLoggingOut(true);
+    setLogoutError(null);
+    try {
+      await logout();
+      setIsLogoutConfirmOpen(false);
+    } catch {
+      setLogoutError('We could not log you out. Check your connection and try again.');
+    } finally {
+      setIsLoggingOut(false);
+    }
+  };
 
   useEffect(() => {
     const showToast = (event: Event) => setToast((event as CustomEvent<ToastMessage>).detail);
@@ -228,6 +244,40 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
      * starting where it now starts. */
     <div className="app-shell relative flex w-full justify-center overflow-hidden bg-[var(--color-surface-base)] text-[var(--color-ink-gray-8)] font-sans">
       <Toast toast={toast} onDismiss={(id) => setToast((current) => current?.id === id ? null : current)} />
+      <Modal
+        isOpen={isLogoutConfirmOpen}
+        onClose={() => {
+          setIsLogoutConfirmOpen(false);
+          setLogoutError(null);
+        }}
+        dismissible={!isLoggingOut}
+        title="Log out?"
+        maxWidth="max-w-sm"
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                setIsLogoutConfirmOpen(false);
+                setLogoutError(null);
+              }}
+              disabled={isLoggingOut}
+              data-autofocus
+            >
+              Cancel
+            </Button>
+            <Button type="button" variant="danger" isLoading={isLoggingOut} onClick={() => void confirmLogout()}>
+              Log out
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3">
+          <p className="text-sm text-ink-gray-8">Are you sure you want to log out of PRINTSYNC?</p>
+          {logoutError && <p role="alert" className="text-sm text-ink-red-8">{logoutError}</p>}
+        </div>
+      </Modal>
       <div className={cn('relative flex h-full w-full', shellCapClass)}>
       {isDesktop ? (
         <Sidebar
@@ -423,7 +473,11 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
                     </button>
                     <button
                       type="button"
-                      onClick={logout}
+                      onClick={() => {
+                        setIsProfileOpen(false);
+                        setLogoutError(null);
+                        setIsLogoutConfirmOpen(true);
+                      }}
                       /* `text-ink-red-8` (#ff3b30) measured 3.55:1 at rest on the
                          raised panel and 3.01:1 on the red hover tint — and 3.93 /
                          3.37 in dark. This label is 12px, so it needs the full
