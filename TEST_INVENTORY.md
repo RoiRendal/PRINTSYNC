@@ -1,5 +1,23 @@
 # PRINTSYNC verification inventory
 
+## November 14, 2026 — public customer order tracking
+
+- `npm run check:full` passed, including the generated function snapshot,
+  shared types, backend and frontend static checks, and both production builds.
+- `node supabase/scripts/replay-migrations.mjs --strict` passed with zero replay
+  errors across 88 migrations. The new migration adds the tracking rate-limit
+  scope and requires an 11-digit phone when POS creates a customer record.
+- All 85 Chromium responsive checks passed. New coverage verifies the public
+  lookup and generic mismatch response, no phone digits in the URL, responsive
+  landing layout, and direct order-summary/payment-receipt PDF downloads. Customer
+  form checks also confirm phone is required on create while legacy records can
+  still be edited without it. Browser API responses were synthetic; no database
+  writes were made.
+- The public endpoint returns only order status, customer-facing item/price and
+  balance details, and payment/refund receipt fields. It excludes production
+  notes, contact details, branch identifiers, and staff identity. Lookup requires
+  order ID plus phone suffix and uses a separate distributed IP limit.
+
 ## November 14, 2026 — custom-order cancellation
 
 - `npm run check:full` passed, including the schema function snapshot, shared
@@ -112,7 +130,7 @@ Run the suite from the repository root with `npm --prefix frontend run test:resp
 For a local WebKit run, install `webkit` the same way and append `-- --browser=webkit`.
 CI runs the Chromium suite in the frontend job.
 
-The 81 checks use two loopback servers for the production build and the static
+The 85 checks use two loopback servers for the production build and the static
 welcome page. The browser supplies synthetic admin, staff, and signed-out
 sessions, intercepts API requests, and blocks traffic outside the test origins.
 No backend credentials or database are required.
@@ -135,6 +153,7 @@ No backend credentials or database are required.
 | 1 | Short landscape stock form, numeric input, reachable actions, and focus restoration. |
 | 1 | Sales chart data disclosure at phone width. |
 | 1 | Public welcome sign-in link and short-landscape sign-in validation. |
+| 1 | Public order lookup requires both order ID and phone suffix, shows the same mismatch response, avoids putting the digits in the URL, fits at 320/390/768/1440px, and downloads an order summary plus payment receipt PDFs. API responses are synthetic. |
 | 4 | Branch context on dashboard order links, supported sidebar destinations, Analytics picker changes, API requests, report return links, and consistent labeled scope control across Dashboard, Orders, Inventory, and Analytics; verifies the POS sidebar destination drops shared branch scope. |
 | 1 | Customers, Users (table and image views), and Audit Log empty states with and without a search query. |
 | 1 | Inventory branch scope request, read-only controls for combined/other-branch stock, row ownership detail, and own-branch management action. |

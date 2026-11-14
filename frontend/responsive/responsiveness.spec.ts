@@ -819,6 +819,36 @@ test('minimized navigation exposes link labels on keyboard focus', async ({ page
   await expect(page).toHaveURL(/\/settings$/);
 });
 
+test('public order tracking verifies both details and downloads customer PDFs responsively', async ({ page }) => {
+  await fixtureApi(page, 'signed-out');
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 860 });
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'Your order, at a glance.' })).toBeVisible();
+    await fitsWidth(page);
+  }
+
+  const form = page.locator('.landing-tracking-form');
+  await form.getByLabel('Order ID').fill(order.id);
+  await form.getByLabel('Last 4 phone digits').fill('6789');
+  await form.getByRole('button', { name: 'Find my order' }).click();
+  await expect(page.getByRole('heading', { name: order.status })).toBeVisible();
+  await expect(page.getByText('Balance due')).toBeVisible();
+  await expect(page).not.toHaveURL(/6789/);
+
+  const summaryDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download order summary PDF' }).click();
+  expect((await summaryDownload).suggestedFilename()).toMatch(/PRINTSYNC-order-.*\.pdf$/);
+  const paymentDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download PDF' }).click();
+  expect((await paymentDownload).suggestedFilename()).toMatch(/PRINTSYNC-payment-.*\.pdf$/);
+
+  await form.getByLabel('Last 4 phone digits').fill('0000');
+  await form.getByRole('button', { name: 'Find my order' }).click();
+  await expect(page.getByRole('alert')).toHaveText('We could not find an order with those details. Check them and try again.');
+  await fitsWidth(page);
+});
+
 for (const theme of ['light', 'dark'] as const) {
   test('keyboard focus ring is rendered on the inventory toolbar in ' + theme + ' theme', async ({ page }) => {
     await page.addInitScript((selectedTheme) => localStorage.setItem('theme', selectedTheme), theme);
@@ -1829,6 +1859,7 @@ test('customer create and edit dialogs focus Full name and restore their opening
 
     const createDialog = page.getByRole('dialog', { name: 'Add Customer' });
     const createName = createDialog.getByRole('textbox', { name: 'Full name' });
+    await expect(createDialog.getByRole('textbox', { name: 'Phone number' })).toHaveAttribute('required', '');
     await expect(createName).toBeFocused();
     const createBounds = await createDialog.locator('.surface-modal').boundingBox();
     expect(createBounds).not.toBeNull();
@@ -1842,6 +1873,7 @@ test('customer create and edit dialogs focus Full name and restore their opening
     await customerRecord.click();
     const editDialog = page.getByRole('dialog', { name: 'Edit Customer' });
     await expect(editDialog.getByRole('textbox', { name: 'Full name' })).toBeFocused();
+    await expect(editDialog.getByRole('textbox', { name: 'Phone number' })).not.toHaveAttribute('required', '');
     const editBounds = await editDialog.locator('.surface-modal').boundingBox();
     expect(editBounds).not.toBeNull();
     expect(editBounds!.x).toBeGreaterThanOrEqual(0);

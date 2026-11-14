@@ -124,7 +124,7 @@ const ALLOWED = [
   },
   {
     file: 'src/routes/customers.routes.ts',
-    line: 29,
+    line: 30,
     reason:
       'Customers list and mutations accept the page branch scope. Reads are permission-gated; ' +
       'writes require one concrete branch and reject `all` through `writeBranchFromRequest`.',

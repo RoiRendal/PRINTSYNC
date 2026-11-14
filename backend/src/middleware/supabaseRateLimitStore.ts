@@ -11,12 +11,12 @@ export class SupabaseRateLimitStore implements Store {
   readonly localKeys = false;
   readonly prefix: string;
 
-  private readonly scope: 'api' | 'auth_login' | 'auth_refresh';
+  private readonly scope: 'api' | 'auth_login' | 'auth_refresh' | 'order_tracking';
   private readonly limit: number;
   private windowMs: number;
 
   constructor(
-    scope: 'api' | 'auth_login' | 'auth_refresh',
+    scope: 'api' | 'auth_login' | 'auth_refresh' | 'order_tracking',
     limit: number,
     windowMs: number,
   ) {

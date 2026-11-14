@@ -28,6 +28,7 @@ import { suppliersRouter } from './routes/suppliers.routes.js';
 import { expensesRouter } from './routes/expenses.routes.js';
 import { exportRouter } from './routes/export.routes.js';
 import { eventsRouter } from './routes/events.routes.js';
+import { orderTrackingRouter } from './routes/orderTracking.routes.js';
 
 /**
  * Routes that accept a base64 image in the request body.
@@ -236,6 +237,7 @@ export function createApp() {
   app.use('/api/v1/users', usersRouter);
   app.use('/api/v1/customers', customersRouter);
   app.use('/api/v1/order-payments', orderPaymentsRouter);
+  app.use('/api/v1/public/order-tracking', orderTrackingRouter);
   app.use('/api/v1/suppliers', suppliersRouter);
   app.use('/api/v1/expenses', expensesRouter);
   app.use('/api/v1/export', exportRouter);

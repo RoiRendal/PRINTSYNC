@@ -111,17 +111,21 @@ export function POSOrderDetailsModal({
         {matchingName && <label className="flex items-center gap-2 text-sm text-ink-gray-8"><Checkbox checked={allowDuplicateCustomer} onChange={(event) => onAllowDuplicateCustomerChange(event.target.checked)} />This is a different customer with the same name</label>}
 
         <label className="block space-y-1.5">
-          <Label as="span">Phone number</Label>
+          <Label as="span" required={posMode === 'custom' || (!customerId && Boolean(customerName.trim()))}>Phone number</Label>
           <Input
             type="tel"
             inputMode="numeric"
             pattern="[0-9]{0,11}"
+            required={posMode === 'custom' || (!customerId && Boolean(customerName.trim()))}
             value={displayedPhone}
             readOnly={customerId !== null}
             onChange={(event) => onCustomerPhoneChange(event.target.value.replace(/\D/g, '').slice(0, 11))}
             placeholder="11-digit phone number"
             autoComplete="tel"
           />
+          {posMode === 'custom' && customerId !== null && !displayedPhone && (
+            <span className="block text-xs text-ink-gray-6">Add this customer’s 11-digit phone number in Customers before creating a trackable order.</span>
+          )}
         </label>
 
         <label className="block space-y-1.5">
