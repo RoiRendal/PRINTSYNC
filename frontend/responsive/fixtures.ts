@@ -202,6 +202,17 @@ export async function fixtureApi(page: Page, role: 'admin' | 'staff' | 'signed-o
         totalPaid: 250,
         balanceDue: 250,
         payments: [{ id: 'fixture-payment', date: '2026-11-05T04:00:00Z', method: 'Cash', amount: 250, change: 0, refund: null }],
+        receipt: {
+          order: {
+            ...order,
+            customer: 'Fixture Customer',
+            item: 'Team shirt',
+            lineItems: [{ name: 'Team shirt', quantity: 2, unitPrice: 250 }],
+            notes: '',
+            payments: [{ id: 'fixture-payment', orderId: order.id, amount: 250, method: 'Cash', notes: '', change: 0, createdAt: '2026-11-05T04:00:00Z' }],
+          },
+          branding: { businessName: 'IC Printing Services - Balayan', address: 'Balayan, Batangas', currencySymbol: '₱' },
+        },
       } } });
     }
     const categoryMatch = /^\/inventory\/categories\/([^/]+)$/.exec(path);

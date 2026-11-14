@@ -6,6 +6,14 @@ interface PrintableDocumentViewProps {
   document: PrintableDocument;
   /** Optional footer line, e.g. "Reprinted 17/09/2026". */
   reprintNote?: string;
+  /** Overrides signed-in branch context when rendering a public customer copy. */
+  branding?: PrintableDocumentBranding;
+}
+
+export interface PrintableDocumentBranding {
+  businessName: string;
+  address: string;
+  currencySymbol: string;
 }
 
 /**
@@ -42,8 +50,11 @@ function Section({ label, children }: { label: string; children: React.ReactNode
  * `printsync-print-layout-verification` skill; the slip once printed as 125px of
  * itself because three ancestors were clipping it).
  */
-export function PrintableDocumentView({ document, reprintNote }: PrintableDocumentViewProps) {
-  const { businessDisplayName, businessAddress, currencySymbol } = useBusinessBranding();
+export function PrintableDocumentView({ document, reprintNote, branding }: PrintableDocumentViewProps) {
+  const contextBranding = useBusinessBranding();
+  const businessDisplayName = branding?.businessName ?? contextBranding.businessDisplayName;
+  const businessAddress = branding?.address ?? contextBranding.businessAddress;
+  const currencySymbol = branding?.currencySymbol ?? contextBranding.currencySymbol;
   const { kind, lines, totals, payment, customerName, soldBy, notes, balance, voided } = document;
   const isOrder = kind === 'order';
   const money = (value: number) => `${currencySymbol}${value.toFixed(2)}`;

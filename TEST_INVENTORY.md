@@ -1,5 +1,19 @@
 # PRINTSYNC verification inventory
 
+## November 14, 2026 — customer order receipt and clear result
+
+- Public order tracking now opens the same `ReceiptModal` and
+  `PrintableDocumentView` used by staff Job Tickets. Receipt data is built with
+  the shared `documentFromOrder` mapper and uses the order's own branch branding,
+  currency, line specifications, totals, and payment history. The public API
+  allowlist explicitly leaves out internal production notes and payment actors.
+- Customers can clear the visible order-status result; the entered prefix stays
+  in place so it can be reused. No database migration was needed.
+- Both backend unit tests passed, including a check that internal notes and
+  payment actors stay private. The focused receipt-and-clear browser test passed,
+  all 85 responsive checks passed, and `npm run check:full` passed. Browser API
+  data was synthetic; production records were not changed.
+
 ## November 14, 2026 — public order tracking UUID range fix
 
 - Production Supabase logs showed valid tracking requests were rejected because

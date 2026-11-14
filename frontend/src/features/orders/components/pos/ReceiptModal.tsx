@@ -1,6 +1,6 @@
 import { Button, Modal, Skeleton } from '../../../../shared/components/ui';
 import { InlineAlert } from '../../../../shared/components/feedback/InlineAlert';
-import { PrintableDocumentView } from './PrintableDocumentView';
+import { PrintableDocumentView, type PrintableDocumentBranding } from './PrintableDocumentView';
 import type { PrintableDocument } from '../../types/printableDocument';
 
 interface ReceiptModalProps {
@@ -26,6 +26,8 @@ interface ReceiptModalProps {
   onRetry?: () => void;
   /** Overrides the default action label for specialized printable documents. */
   printLabel?: string;
+  /** Overrides signed-in branch context for a public customer receipt. */
+  branding?: PrintableDocumentBranding;
 }
 
 const DEFAULT_TITLE: Record<PrintableDocument['kind'], string> = {
@@ -52,6 +54,7 @@ export function ReceiptModal({
   loadError = null,
   onRetry,
   printLabel,
+  branding,
 }: ReceiptModalProps) {
   const handlePrint = onPrint ?? (() => window.print());
   const resolvedTitle = title ?? (document ? DEFAULT_TITLE[document.kind] : 'Receipt');
@@ -82,7 +85,7 @@ export function ReceiptModal({
       )}
       {document && (
         <div className="space-y-5">
-          <PrintableDocumentView document={document} />
+          <PrintableDocumentView document={document} branding={branding} />
 
           {/*
             ERPNext's action row also offers "Email Receipt". It is NOT here, and

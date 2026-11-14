@@ -819,7 +819,7 @@ test('minimized navigation exposes link labels on keyboard focus', async ({ page
   await expect(page).toHaveURL(/\/settings$/);
 });
 
-test('public order tracking uses the order ID prefix and downloads customer PDFs responsively', async ({ page }) => {
+test('public order tracking opens the staff-formatted receipt and clears the status responsively', async ({ page }) => {
   await fixtureApi(page, 'signed-out');
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 860 });
@@ -843,12 +843,28 @@ test('public order tracking uses the order ID prefix and downloads customer PDFs
   await expect(page.getByRole('heading', { name: order.status })).toBeVisible();
   await expect(page.getByText('Balance due')).toBeVisible();
 
-  const summaryDownload = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Download order summary PDF' }).click();
-  expect((await summaryDownload).suggestedFilename()).toMatch(/PRINTSYNC-order-.*\.pdf$/);
+  await page.getByRole('button', { name: 'View order receipt' }).click();
+  const receiptDialog = page.getByRole('dialog', { name: 'Order Receipt' });
+  await expect(receiptDialog).toBeVisible();
+  const receipt = receiptDialog.locator('#receipt-content');
+  await expect(receipt).toContainText('IC Printing Services - Balayan');
+  await expect(receipt).toContainText('Balayan, Batangas');
+  await expect(receipt).toContainText('CUSTOM ORDER SUMMARY');
+  await expect(receipt).toContainText('Team shirt');
+  await expect(receipt).toContainText('Cash payment');
+  await expect(receiptDialog.getByRole('button', { name: 'Print or save receipt' })).toBeVisible();
+  await expect(receipt).not.toContainText('Notes:');
+  await receiptDialog.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(receiptDialog).toHaveCount(0);
+
   const paymentDownload = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download PDF' }).click();
   expect((await paymentDownload).suggestedFilename()).toMatch(/PRINTSYNC-payment-.*\.pdf$/);
+
+  await page.getByRole('button', { name: 'Clear order status' }).click();
+  await expect(page.locator('.landing-tracking-result')).toHaveCount(0);
+  await expect(page.getByText('ORDER STATUS', { exact: true })).toHaveCount(0);
+  await expect(orderIdPrefix).toHaveValue('A2CD679A-AA0C');
 
   await form.getByLabel('Order ID prefix').fill('ffffffff-ffff');
   await form.getByRole('button', { name: 'Find my order' }).click();

@@ -5,9 +5,11 @@ import { getSupabaseAdminClient } from '../integrations/supabase/adminClient.js'
 import { SupabaseRateLimitStore } from '../middleware/supabaseRateLimitStore.js';
 import { listOrderPayments } from '../modules/orderPayments/orderPayments.service.js';
 import { getOrder } from '../modules/orders/orders.service.js';
+import { getBranchBranding } from '../modules/settings/settings.service.js';
 import { AppError } from '../shared/errors.js';
 import { sendSuccess } from '../shared/apiResponse.js';
 import { orderIdPrefixBounds } from './orderTrackingUuidRange.js';
+import { publicOrderReceipt } from './publicOrderReceipt.js';
 
 export const orderTrackingRouter = Router();
 
@@ -39,7 +41,7 @@ orderTrackingRouter.post('/', trackingLimiter, async (request, response) => {
   const bounds = orderIdPrefixBounds(prefix);
   const { data: matches, error: matchError } = await supabase
     .from('orders')
-    .select('id')
+    .select('id, branch_id')
     .gte('id', bounds.lower)
     .lte('id', bounds.upper)
     .limit(2);
@@ -61,6 +63,9 @@ orderTrackingRouter.post('/', trackingLimiter, async (request, response) => {
 
   const payments = await listOrderPayments(supabase, order.id, null);
   const netPaid = payments.reduce((total, payment) => total + payment.amount - (payment.refund?.amount ?? 0), 0);
+  const branchId = match.branch_id;
+  if (!branchId) throw new AppError(503, 'TRACKING_BRANDING_UNAVAILABLE', 'Order receipt details are temporarily unavailable.');
+  const branchBranding = await getBranchBranding(supabase, String(branchId));
   sendSuccess(response, {
     orderId: order.id,
     customerName: order.customer,
@@ -89,5 +94,6 @@ orderTrackingRouter.post('/', trackingLimiter, async (request, response) => {
         method: payment.refund.method,
       } : null,
     })),
+    receipt: publicOrderReceipt(order, payments, branchBranding),
   });
 });

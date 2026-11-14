@@ -1,6 +1,11 @@
 import { useState } from 'react';
 import { apiClient } from '../../../shared/api/client';
 import { ApiError } from '../../../shared/api/errors';
+import type { Order } from '../../orders/types';
+import { documentFromOrder } from '../../orders/types/printableDocument';
+import { ReceiptModal } from '../../orders/components/pos/ReceiptModal';
+import { printDocument } from '../../orders/hooks/usePOSReceipts';
+import type { PrintableDocumentBranding } from '../../orders/components/pos/PrintableDocumentView';
 
 interface PublicTrackedOrder {
   orderId: string;
@@ -21,6 +26,10 @@ interface PublicTrackedOrder {
     change: number;
     refund: { amount: number; date: string; method: string } | null;
   }>;
+  receipt: {
+    order: Order;
+    branding: PrintableDocumentBranding;
+  };
 }
 
 function dateLabel(value: string | null | undefined): string {
@@ -45,31 +54,6 @@ function startPdf(title: string, order: PublicTrackedOrder, jsPDF: typeof import
   return pdf;
 }
 
-async function downloadOrderSummary(order: PublicTrackedOrder): Promise<void> {
-  const { jsPDF } = await import('jspdf');
-  const pdf = startPdf('Order summary', order, jsPDF);
-  pdf.text(`Status: ${order.status}`, 18, 57);
-  pdf.text(`Due date: ${dateLabel(order.dueDate)}`, 18, 63);
-  let y = 77;
-  pdf.setFont('helvetica', 'bold');
-  pdf.text('Items', 18, y);
-  pdf.setFont('helvetica', 'normal');
-  for (const line of order.lines) {
-    y += 8;
-    const lineTotal = Math.max(0, line.unitPrice * line.quantity - line.discount);
-    pdf.text(`${line.quantity} x ${line.name}`, 18, y, { maxWidth: 105 });
-    pdf.text(money(lineTotal), 192, y, { align: 'right' });
-    if (y > 260) { pdf.addPage(); y = 20; }
-  }
-  y += 13;
-  pdf.setFont('helvetica', 'bold');
-  pdf.text(`Order total: ${money(order.total)}`, 18, y);
-  pdf.setFont('helvetica', 'normal');
-  pdf.text(`Paid: ${money(order.totalPaid)}`, 18, y + 8);
-  pdf.text(`Balance due: ${money(order.balanceDue)}`, 18, y + 16);
-  pdf.save(`PRINTSYNC-order-${order.orderId.slice(0, 8)}.pdf`);
-}
-
 async function downloadPaymentReceipt(order: PublicTrackedOrder, payment: PublicTrackedOrder['payments'][number]): Promise<void> {
   const { jsPDF } = await import('jspdf');
   const pdf = startPdf('Payment receipt', order, jsPDF);
@@ -90,13 +74,16 @@ async function downloadPaymentReceipt(order: PublicTrackedOrder, payment: Public
 export function OrderTrackingPanel() {
   const [orderIdPrefix, setOrderIdPrefix] = useState('');
   const [order, setOrder] = useState<PublicTrackedOrder | null>(null);
+  const [isReceiptOpen, setIsReceiptOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
+  const receiptDocument = order ? documentFromOrder(order.receipt.order) : null;
 
   async function lookup(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setIsLoading(true);
     setOrder(null);
+    setIsReceiptOpen(false);
     setError('');
     try {
       const result = await apiClient.post<PublicTrackedOrder, { orderIdPrefix: string }>(
@@ -135,7 +122,10 @@ export function OrderTrackingPanel() {
           <div className="landing-tracking-result" aria-live="polite">
             <div className="landing-tracking-result-heading">
               <div><span className="landing-eyebrow">ORDER STATUS</span><h3>{order.status}</h3></div>
-              <span className={`landing-status-chip${order.status === 'Cancelled' ? ' is-cancelled' : ''}`}>{order.status}</span>
+              <div className="landing-tracking-result-actions">
+                <span className={`landing-status-chip${order.status === 'Cancelled' ? ' is-cancelled' : ''}`}>{order.status}</span>
+                <button type="button" className="landing-clear-button" aria-label="Clear order status" onClick={() => { setOrder(null); setIsReceiptOpen(false); setError(''); }}>Clear</button>
+              </div>
             </div>
             <p className="landing-tracking-order-id">Order {order.orderId}</p>
             <dl className="landing-tracking-totals">
@@ -147,7 +137,7 @@ export function OrderTrackingPanel() {
             <ul className="landing-tracking-lines">
               {order.lines.map((line, index) => <li key={`${line.name}-${index}`}><span>{line.quantity} × {line.name}</span><strong>{money(Math.max(0, line.unitPrice * line.quantity - line.discount))}</strong></li>)}
             </ul>
-            <button type="button" className="landing-download-button" onClick={() => downloadOrderSummary(order)}>Download order summary PDF</button>
+            <button type="button" className="landing-download-button" onClick={() => setIsReceiptOpen(true)}>View order receipt</button>
             <div className="landing-tracking-payments">
               <h4>Payment receipts</h4>
               {order.payments.length === 0 ? <p>No payments have been recorded yet.</p> : order.payments.map((payment) => (
@@ -160,6 +150,15 @@ export function OrderTrackingPanel() {
           </div>
         )}
       </div>
+      <ReceiptModal
+        isOpen={isReceiptOpen && receiptDocument !== null}
+        onClose={() => setIsReceiptOpen(false)}
+        document={receiptDocument}
+        branding={order?.receipt.branding}
+        onPrint={() => { if (receiptDocument) printDocument(receiptDocument, 'JobTicket'); }}
+        printLabel="Print or save receipt"
+        title="Order Receipt"
+      />
     </section>
   );
 }
