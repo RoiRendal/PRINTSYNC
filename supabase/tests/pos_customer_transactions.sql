@@ -14,8 +14,8 @@ declare
   n integer;
 begin
   insert into public.branches(id, code, name) values (b, 'TESTPOS', 'POS test');
-  insert into public.inventory_items(id, branch_id, sku, name, stock, price)
-    values (item_id, b, 'TESTPOS-1', 'Test item', 5, 10);
+  insert into public.inventory_items(id, branch_id, sku, name, category, stock, price)
+    values (item_id, b, 'TESTPOS-1', 'Test item', 'Supplies', 5, 10);
   args := jsonb_build_object('p_branch_id', b, 'p_customer', 'Test Customer',
     'p_subtotal', 10, 'p_discount', 0, 'p_tax', 0, 'p_total', 10,
     'p_payment_method', 'Cash', 'p_received_amount', 10,
@@ -32,7 +32,7 @@ begin
   begin
     perform public.pos_create_sale(args || jsonb_build_object('p_idempotency_key', 'a9f9838c-f0da-4dd5-9178-2fffb0861401', 'p_customer', 'Failed Sale',
       'p_items', jsonb_build_array(jsonb_build_object('itemId', item_id, 'name', 'Test item', 'quantity', 100, 'unitPrice', 10)),
-      'p_subtotal', 1000, 'p_total', 1000, 'p_received_amount', 1000), '', '', false);
+      'p_subtotal', 1000, 'p_total', 1000, 'p_received_amount', 1000), '09123456789', '', false);
     raise exception 'expected insufficient stock';
   exception when raise_exception then
     if sqlerrm not like 'Only % left in stock%' then raise; end if;
@@ -44,13 +44,31 @@ begin
     perform public.pos_create_sale(args || jsonb_build_object('p_idempotency_key', 'a9f9838c-f0da-4dd5-9178-2fffb0861406', 'p_customer', 'Invalid Phone Customer'), '09ABC123456789', '', false);
     raise exception 'expected phone validation failure';
   exception when raise_exception then
-    if sqlerrm <> 'Customer phone must contain only digits and be no longer than 11 digits.' then raise; end if;
+    if sqlerrm <> 'Enter an 11-digit phone number to create a customer record.' then raise; end if;
   end;
   if exists (select 1 from public.customers where branch_id = b and name = 'Invalid Phone Customer') then
     raise exception 'invalid phone created a customer';
   end if;
   begin
-    perform public.pos_create_sale(args || jsonb_build_object('p_idempotency_key', 'a9f9838c-f0da-4dd5-9178-2fffb0861402'), '', '', false);
+    perform public.pos_create_sale(args || jsonb_build_object('p_idempotency_key', 'a9f9838c-f0da-4dd5-9178-2fffb0861407', 'p_customer', 'Missing Phone Customer'), '', '', false);
+    raise exception 'expected missing phone validation failure';
+  exception when raise_exception then
+    if sqlerrm <> 'Enter an 11-digit phone number to create a customer record.' then raise; end if;
+  end;
+  if exists (select 1 from public.customers where branch_id = b and name = 'Missing Phone Customer') then
+    raise exception 'missing phone created a customer';
+  end if;
+  begin
+    perform public.pos_create_sale(args || jsonb_build_object('p_idempotency_key', 'a9f9838c-f0da-4dd5-9178-2fffb0861408', 'p_customer', 'Short Phone Customer'), '0912345678', '', false);
+    raise exception 'expected short phone validation failure';
+  exception when raise_exception then
+    if sqlerrm <> 'Enter an 11-digit phone number to create a customer record.' then raise; end if;
+  end;
+  if exists (select 1 from public.customers where branch_id = b and name = 'Short Phone Customer') then
+    raise exception 'short phone created a customer';
+  end if;
+  begin
+    perform public.pos_create_sale(args || jsonb_build_object('p_idempotency_key', 'a9f9838c-f0da-4dd5-9178-2fffb0861402'), '09123456789', '', false);
     raise exception 'expected duplicate name refusal';
   exception when raise_exception then
     if sqlerrm not like 'A customer with this name already exists.%' then raise; end if;
@@ -83,7 +101,7 @@ begin
   end if;
   begin
     perform public.pos_replace_order(order_args || jsonb_build_object('p_order_id', job.id, 'p_customer', 'Failed Edit',
-      'p_expected_updated_at', '2000-01-01T00:00:00Z'), '', '', false);
+      'p_expected_updated_at', '2000-01-01T00:00:00Z'), '09123456789', '', false);
     raise exception 'expected version conflict';
   exception when raise_exception then
     if sqlerrm <> 'This order was changed by someone else while you were editing it.' then raise; end if;
@@ -94,7 +112,7 @@ begin
   update public.orders set status = 'In Production' where id = job.id;
   begin
     perform public.pos_replace_order(order_args || jsonb_build_object('p_order_id', job.id, 'p_customer', 'Phase Locked Customer',
-      'p_expected_updated_at', (select updated_at from public.orders where id = job.id)), '', '', false);
+      'p_expected_updated_at', (select updated_at from public.orders where id = job.id)), '09123456789', '', false);
     raise exception 'expected phase-locked order refusal';
   exception when raise_exception then
     if sqlerrm <> 'This order can no longer be edited.' then raise; end if;

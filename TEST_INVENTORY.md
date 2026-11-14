@@ -23,6 +23,14 @@
   characters of the order ID. `npm run check:full` and all 85 responsive checks
   passed again; the browser check verifies format rejection, case normalization,
   generic mismatches, and that no lookup value is added to the URL.
+- On November 14, the live Supabase project `PRINTSYNC` (`ucpkqamnoizfpyhxywnv`)
+  received migration `20261114101500` after a dry run showed it was the only
+  pending migration. Read-only checks confirmed the migration record, 11-digit
+  phone rule, and `order_tracking` rate-limit scope. No test data was written to
+  production. On the loopback Docker stack, the migration and all three
+  rollback-only SQL acceptance scripts passed as `service_role`: POS/customer
+  phone validation, custom-order cancellation/refunds, and UOM management. A
+  post-test query confirmed no synthetic test branch remained.
 
 ## November 14, 2026 — custom-order cancellation
 
