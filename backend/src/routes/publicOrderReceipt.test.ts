@@ -7,6 +7,7 @@ import { publicOrderReceipt } from './publicOrderReceipt.js';
 test('builds staff-formatted receipt data while withholding internal notes and payment actors', () => {
   const order = {
     id: 'ce579737-723b-4823-b28f-51ed46b06f34',
+    branchId: 'balayan',
     customer: 'Fixture Customer',
     item: 'Team shirt',
     lineItems: [{ name: 'Team shirt', quantity: 2, unitPrice: 250, lineDiscount: 25, printType: 'dtf' as const, dtfFrontPrintSize: 'a4' as const }],

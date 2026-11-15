@@ -31,6 +31,7 @@ export interface TransactionItem {
 
 export interface TransactionRecord {
   id: string;
+  branchId: string;
   status: TransactionStatus;
   items: TransactionItem[];
   subtotal: number;
@@ -68,7 +69,7 @@ export interface TransactionInput {
 }
 
 const transactionSelect =
-  'id, status, subtotal, discount, tax, total, payment_method, customer, customer_id, created_at';
+  'id, branch_id, status, subtotal, discount, tax, total, payment_method, customer, customer_id, created_at';
 
 async function loadItems(supabase: SupabaseClient, transactionIds: string[]): Promise<Map<string, TransactionItem[]>> {
   const result = new Map<string, TransactionItem[]>();
@@ -140,6 +141,7 @@ async function mapTransactions(
   ]);
   return rows.map((row) => ({
     id: String(row.id),
+    branchId: String(row.branch_id),
     status: String(row.status) as TransactionStatus,
     items: items.get(String(row.id)) ?? [],
     subtotal: Number(row.subtotal),

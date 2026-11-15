@@ -163,6 +163,7 @@ export function usePOSHistory({
 
       return {
         id: order.id,
+        branchId: order.branchId,
         date: order.date,
         items,
         /*

@@ -33,6 +33,7 @@ export const design: Design = {
 
 export const order: Order = {
   id: 'fixture-order',
+  branchId: 'balayan',
   customer: 'International Community Printing Partnership and Volunteers',
   date: '2026-11-05',
   dueDate: '2026-11-08',
@@ -50,6 +51,7 @@ export const order: Order = {
 
 export const transaction: Transaction = {
   id: 'TRX-20261105-0001',
+  branchId: 'balayan',
   status: 'completed',
   items: [{ name: 'Heavyweight paper', quantity: 2, unitPrice: 250 }],
   subtotal: 500,
@@ -134,7 +136,7 @@ function paginated<T>(data: T[]) {
 
 export async function fixtureApi(page: Page, role: 'admin' | 'staff' | 'signed-out', scenario: 'empty' | 'with-rows' = 'empty') {
   const staffPermissions = ['orders.read', 'orders.update', 'inventory.read', 'customers.read', 'pos.read', 'payments.read', 'settings.read'];
-  const adminPermissions = ['analytics.read', 'dashboard.read', 'audit.read', 'users.manage', 'inventory.manage', 'customers.manage', 'designs.manage', 'orders.cancel'];
+  const adminPermissions = ['analytics.read', 'dashboard.read', 'audit.read', 'users.manage', 'inventory.manage', 'customers.manage', 'designs.manage', 'orders.create', 'orders.update', 'orders.delete', 'orders.cancel', 'payments.create', 'payments.void', 'payments.delete', 'order_payments.delete'];
   let currentOrder = { ...order };
   let fixtureUoms = [
     { id: 'uom-pc', name: 'pc' },

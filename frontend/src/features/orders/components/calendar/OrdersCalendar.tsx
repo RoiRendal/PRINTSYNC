@@ -219,7 +219,7 @@ export function OrdersCalendar({
 
   const confirmMove = async () => {
     if (!pendingMove) return;
-    const refusal = await reschedule(pendingMove.event, pendingMove.dueDate);
+    const refusal = await reschedule(pendingMove.event, pendingMove.dueDate, branchScope === 'all' ? pendingMove.event.branchId : undefined);
     if (refusal) {
       // The dialog stays open with the server's own words: a lost race and a
       // refusal both name what to do next, and closing would lose it.

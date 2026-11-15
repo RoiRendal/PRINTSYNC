@@ -22,6 +22,7 @@ import type { Order } from '../../types';
 interface OrderPaymentPanelProps {
   order: Order;
   readOnly?: boolean;
+  writeBranch?: string;
   /** Re-reads the order after a payment is recorded, so the figures move. */
   onRefreshOrder: (id: string) => Promise<Order>;
 }
@@ -36,7 +37,7 @@ interface OrderPaymentPanelProps {
  * `utils/orderBalance` — the same derivation the specifications card uses, so
  * "what is owed" cannot be answered two ways on one screen.
  */
-export function OrderPaymentPanel({ order, onRefreshOrder, readOnly = false }: OrderPaymentPanelProps) {
+export function OrderPaymentPanel({ order, onRefreshOrder, readOnly = false, writeBranch }: OrderPaymentPanelProps) {
   const { currencySymbol } = useBusinessBranding();
   const [payments, setPayments] = useState<OrderPayment[]>([]);
   const [paymentsLoading, setPaymentsLoading] = useState(false);
@@ -78,7 +79,7 @@ export function OrderPaymentPanel({ order, onRefreshOrder, readOnly = false }: O
      */
     const amount = Math.min(tendered, balanceDue);
     try {
-      await orderPaymentsApi.create({ orderId: order.id, amount, method: paymentMethod, notes: paymentNotes, tendered });
+      await orderPaymentsApi.create({ orderId: order.id, amount, method: paymentMethod, notes: paymentNotes, tendered }, writeBranch);
       setPaymentAmount('');
       setPaymentNotes('');
       setPaymentError(null);
@@ -136,7 +137,7 @@ export function OrderPaymentPanel({ order, onRefreshOrder, readOnly = false }: O
     if (!undoPayment || isUndoing) return;
     setIsUndoing(true);
     try {
-      await orderPaymentsApi.remove(undoPayment.id);
+      await orderPaymentsApi.remove(undoPayment.id, writeBranch);
       const [freshPayments] = await Promise.all([
         orderPaymentsApi.list(order.id),
         onRefreshOrder(order.id),

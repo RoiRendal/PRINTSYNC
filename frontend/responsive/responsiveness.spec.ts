@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { welcomeOrigin } from '../playwright.responsive.config';
-import { auditRecord, customer, design, directoryUser, fixtureApi, insightHistoryRecord, item, order } from './fixtures';
+import { auditRecord, customer, design, directoryUser, fixtureApi, insightHistoryRecord, item, order, transaction } from './fixtures';
 import { buy12Get1FreeQuantity } from '../src/features/orders/utils/quantityDiscount';
 
 async function fitsWidth(page: Page) {
@@ -1366,6 +1366,68 @@ test.describe('branch context routing', () => {
 
     await page.goto('/inventory');
     await expect(page.getByRole('button', { name: 'Add Stock' })).toBeVisible();
+  });
+
+  test('admins can select and manage custom orders and retail sales across branches', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 850 });
+    await fixtureApi(page, 'admin', 'with-rows');
+    const writes: Array<{ method: string; url: string }> = [];
+    await page.route('**/api/v1/orders/**', async (route) => {
+      const request = route.request();
+      const url = new URL(request.url());
+      if (request.method() === 'POST' && url.pathname === `/api/v1/orders/${order.id}/archive`) {
+        writes.push({ method: request.method(), url: request.url() });
+        return route.fulfill({ status: 204 });
+      }
+      if (request.method() === 'DELETE' && url.pathname === `/api/v1/orders/${order.id}`) {
+        writes.push({ method: request.method(), url: request.url() });
+        return route.fulfill({ status: 204 });
+      }
+      return route.fallback();
+    });
+    await page.route('**/api/v1/payments/transactions/**', async (route) => {
+      const request = route.request();
+      const url = new URL(request.url());
+      if (request.method() === 'POST' && url.pathname === `/api/v1/payments/transactions/${transaction.id}/void`) {
+        writes.push({ method: request.method(), url: request.url() });
+        return route.fulfill({ json: { data: { ...transaction, status: 'voided' } } });
+      }
+      return route.fallback();
+    });
+
+    await page.goto('/orders?branch=all');
+    const orderCheckbox = page.getByRole('checkbox', { name: `Select order ${order.id}` });
+    await expect(orderCheckbox).toBeEnabled();
+    await orderCheckbox.check();
+    await page.getByRole('button', { name: 'Archive 1 selected order' }).click();
+    const archiveOrderDialog = page.getByRole('dialog', { name: 'Confirm Archive' });
+    await archiveOrderDialog.getByRole('button', { name: 'Confirm' }).click();
+    await expect(archiveOrderDialog).toBeHidden();
+    expect(writes.at(-1)?.url).toContain('branch=balayan');
+    expect(writes.at(-1)?.url).not.toContain('branch=all');
+
+    await page.goto('/orders?branch=all');
+    await page.getByRole('checkbox', { name: `Select order ${order.id}` }).check();
+    await page.getByRole('button', { name: 'Delete 1 selected order' }).click();
+    const deleteOrderDialog = page.getByRole('dialog', { name: 'Confirm Deletion' });
+    await deleteOrderDialog.getByRole('button', { name: 'Confirm' }).click();
+    await expect(deleteOrderDialog).toBeHidden();
+    expect(writes.at(-1)?.method).toBe('DELETE');
+    expect(writes.at(-1)?.url).toContain('branch=balayan');
+    expect(writes.at(-1)?.url).not.toContain('branch=all');
+
+    await page.goto('/orders?view=retail&branch=all');
+    const saleRef = `#${transaction.id.replace('TRX-', '').slice(-8)}`;
+    const saleCheckbox = page.getByRole('checkbox', { name: `Select ${saleRef}` });
+    await expect(saleCheckbox).toBeEnabled();
+    await saleCheckbox.check();
+    await page.getByRole('button', { name: 'Void 1 selected sale' }).click();
+    const voidDialog = page.getByRole('dialog', { name: 'Confirm Void' });
+    await voidDialog.getByRole('button', { name: 'Confirm' }).click();
+    await expect(voidDialog).toBeHidden();
+    expect(writes.at(-1)?.method).toBe('POST');
+    expect(writes.at(-1)?.url).toContain('/void?branch=balayan');
+    expect(writes.at(-1)?.url).not.toContain('branch=all');
   });
 
   test('admins can edit, select, create, and delete customers in the all-branches view', async ({ page }) => {

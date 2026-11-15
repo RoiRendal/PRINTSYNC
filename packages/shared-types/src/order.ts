@@ -64,6 +64,8 @@ export interface OrderLineItem {
 
 export interface Order {
   id: string;
+  /** Branch that owns this record; present on API reads, omitted from create input. */
+  branchId?: string;
   customer: string;
   customerId?: string;
   dueDate?: string;
@@ -154,7 +156,7 @@ export interface Order {
  */
 export type CreateOrder = Omit<
   Order,
-  'id' | 'date' | 'updatedAt' | 'totalPaid' | 'balanceDue' | 'payments' | 'item' | 'quantity' | 'dueDate'
+  'id' | 'branchId' | 'date' | 'updatedAt' | 'totalPaid' | 'balanceDue' | 'payments' | 'item' | 'quantity' | 'dueDate'
 > & {
   lineItems: OrderLineItem[];
   /** Contact details used when POS resolves a typed name to a customer record. */
@@ -453,6 +455,8 @@ export type OrderCalendarAnchor = 'due' | 'created';
  */
 export interface OrderCalendarEvent {
   id: string;
+  /** Branch that owns this record; present on API reads. */
+  branchId?: string;
   customer: string;
   status: OrderStatus;
   /** The promise date, `YYYY-MM-DD` — absent on a job written before the field. */

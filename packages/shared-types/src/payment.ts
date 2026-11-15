@@ -23,6 +23,8 @@ export interface TransactionItem {
 
 export interface Transaction {
   id: string;
+  /** Branch that owns this record; present on API reads, omitted from create input. */
+  branchId?: string;
   status: TransactionStatus;
   items: TransactionItem[];
   subtotal: number;
@@ -51,7 +53,7 @@ export interface Transaction {
  * the contract does not offer the field at all. This matches the API, whose
  * `TransactionInput` has never carried a `status`.
  */
-export type CreateTransaction = Omit<Transaction, 'id' | 'date' | 'status' | 'customer'> & {
+export type CreateTransaction = Omit<Transaction, 'id' | 'date' | 'status' | 'customer' | 'branchId'> & {
   /**
    * Optional, unlike on the read shape. A retail sale is legitimately anonymous
    * — the API accepts a blank customer and stores `''` — so requiring the field

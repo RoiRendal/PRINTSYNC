@@ -286,7 +286,7 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
     setIsVoiding(true);
     try {
       for (const sale of targets) {
-        await voidTransaction(sale.id);
+        await voidTransaction(sale.id, branchScope === 'all' ? sale.branchId : undefined);
       }
     } finally {
       // A throw before the close below would otherwise leave Confirm spinning on
@@ -343,7 +343,7 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
     try {
       for (const sale of targets) {
         try {
-          await archiveTransaction(sale.id);
+          await archiveTransaction(sale.id, branchScope === 'all' ? sale.branchId : undefined);
         } catch {
           // Named the way the dialog named it, so the user can find the row that
           // is still there.
@@ -398,7 +398,7 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
     try {
       for (const sale of targets) {
         try {
-          await deleteTransaction(sale.id);
+          await deleteTransaction(sale.id, branchScope === 'all' ? sale.branchId : undefined);
         } catch {
           // Named the way the dialog named it, so the user can find the row
           // that is still there.
