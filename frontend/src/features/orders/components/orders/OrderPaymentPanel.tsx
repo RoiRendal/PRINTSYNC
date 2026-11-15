@@ -243,11 +243,14 @@ export function OrderPaymentPanel({ order, onRefreshOrder, readOnly = false, wri
               onChange={(raw) => setPaymentAmount(raw)}
             />
           </div>
-          <Select className="text-xs" value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value as 'Cash' | 'Card' | 'Other')}>
-            <option value="Cash">Cash</option>
-            <option value="Card">Card</option>
-            <option value="Other">Other</option>
-          </Select>
+          <div className="space-y-1.5">
+            <Label as="span" className="text-2xs">Payment method</Label>
+            <Select className="text-xs" value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value as 'Cash' | 'Card' | 'Other')}>
+              <option value="Cash">Cash</option>
+              <option value="Card">Card</option>
+              <option value="Other">Other</option>
+            </Select>
+          </div>
         </div>
         {/*
           Not an error: a customer handing over a ₱1,000 note for a ₱900
@@ -264,7 +267,10 @@ export function OrderPaymentPanel({ order, onRefreshOrder, readOnly = false, wri
             message={`This order only owes ${currencySymbol}${balanceDue.toFixed(2)}. ${currencySymbol}${balanceDue.toFixed(2)} will be recorded as paid and ${currencySymbol}${tenderedChange.toFixed(2)} change goes back to the customer.`}
           />
         )}
-        <Input className="text-xs" placeholder="Notes (optional)" value={paymentNotes} onChange={(e) => setPaymentNotes(e.target.value)} />
+        <div className="space-y-1.5">
+          <Label as="span" className="text-2xs">Notes</Label>
+          <Input className="text-xs" placeholder="Notes" value={paymentNotes} onChange={(e) => setPaymentNotes(e.target.value)} />
+        </div>
         <Button type="submit" fullWidth disabled={balanceDue <= 0}>Record Payment</Button>
         {balanceDue <= 0 && (
           <p className="text-2xs text-ink-gray-6">This order is paid in full.</p>
