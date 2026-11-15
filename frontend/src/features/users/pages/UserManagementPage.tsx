@@ -1,6 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 
-import { ADMIN_PAGE_ACCESS, NAV_ITEMS, PageAccessKey, STAFF_PAGE_ACCESS } from '../../../shared/constants/navigation';
+import { PageAccessKey, STAFF_PAGE_ACCESS } from '../../../shared/constants/navigation';
 import { ErrorState } from '../../../shared/components/feedback/ErrorState';
 import { ImageGridSkeleton } from '../../../shared/components/feedback/ImageGridSkeleton';
 import { TableSkeleton } from '../../../shared/components/feedback/TableSkeleton';
@@ -8,7 +8,6 @@ import { InlineAlert } from '../../../shared/components/feedback/InlineAlert';
 import {
   Avatar,
   Button,
-  Checkbox,
   DeleteConfirmModal,
   SurfaceCard,
   Input,
@@ -16,7 +15,6 @@ import {
   Modal,
   Pagination,
   Select,
-  DateField,
 } from '../../../shared/components/ui';
 import type { ViewShape } from '../../../shared/components/ui';
 import { describeApiError } from '../../../shared/api/errors';
@@ -26,9 +24,9 @@ import { usePersistentView } from '../../../shared/hooks/usePersistentView';
 import { useRefocusOnChange } from '../../../shared/hooks/useRefocusOnChange';
 import { useUserContext } from '../../../app/stores/useUserStore';
 import { useRowSelection } from '../../../shared/hooks/useRowSelection';
-import type { RbacRole, UserSummary } from '../types';
+import type { ProfilePhotoPayload, RbacRole, UserSummary } from '../types';
 import { useBranches } from '../../../shared/hooks/useBranches';
-import { isAdminTier, normalizeAccess } from '../utils/access';
+import { normalizeAccess } from '../utils/access';
 import { PROFILE_PHOTO_CONTENT_TYPES, profilePhotoFileProblem } from '../utils/profilePhoto';
 import {
   PASSWORD_HINT_CREATE,
@@ -67,7 +65,6 @@ interface FormState {
    * unset value has to block the save rather than resolve itself.
    */
   branchId: string;
-  createdAt: string;
   password: string;
   access: PageAccessKey[];
 }
@@ -79,7 +76,6 @@ const EMPTY_FORM: FormState = {
   role: 'staff',
   position: '',
   branchId: '',
-  createdAt: '',
   password: '',
   access: STAFF_PAGE_ACCESS,
 };
@@ -103,16 +99,10 @@ export default function UserManagement() {
    * closes — a reason left over from an earlier attempt would be worse than none.
    */
   const [actionError, setActionError] = useState<string | null>(null);
-  /**
-   * The photo the dialog is working with, held separately from `form`.
-   *
-   * It cannot live in `form`: a photo is not part of `CreateUserInput` or
-   * `UpdateUserInput`, because it needs a profile row to attach to and so is
-   * written through its own endpoints rather than the user PATCH. Keeping it out
-   * here is also what makes the upload immediate — the picture changes the
-   * moment it is chosen, not when Save is pressed.
-   */
+  /** Current photo URL, or a local data URL while a new user's photo waits for creation. */
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+  /** Cropped photo waiting to upload once its user profile exists or an upload can be retried. */
+  const [preparedPhoto, setPreparedPhoto] = useState<ProfilePhotoPayload | null>(null);
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const photoFileInputRef = useRef<HTMLInputElement>(null);
@@ -169,8 +159,9 @@ export default function UserManagement() {
     setEditingUserId(null);
     setForm(EMPTY_FORM);
     setActionError(null);
-    /* No account yet, so there is no photo to show and none to set. */
+    /* Clear any photo candidate left from the last modal session. */
     setPhotoUrl(null);
+    setPreparedPhoto(null);
     setPhotoError(null);
     setPendingPhoto(null);
     setIsModalOpen(true);
@@ -185,7 +176,6 @@ export default function UserManagement() {
       role: user.role,
       position: user.position,
       branchId: user.branchId ?? '',
-      createdAt: user.createdAt,
       password: '',
       // The shared contract types `access` as `string[]` (the API may emit codes
       // this client does not know); the form works in `PageAccessKey`, so clamp
@@ -193,6 +183,7 @@ export default function UserManagement() {
       access: normalizeAccess(user.role, user.access),
     });
     setPhotoUrl(user.imageUrl);
+    setPreparedPhoto(null);
     setPhotoError(null);
     setPendingPhoto(null);
     setActionError(null);
@@ -204,6 +195,7 @@ export default function UserManagement() {
     setEditingUserId(null);
     setForm(EMPTY_FORM);
     setPhotoUrl(null);
+    setPreparedPhoto(null);
     setPhotoError(null);
     setPendingPhoto(null);
     setActionError(null);
@@ -222,7 +214,7 @@ export default function UserManagement() {
     const file = event.target.files?.[0];
     /* Cleared so picking the same file twice still fires `change`. */
     event.target.value = '';
-    if (!file || !editingUserId) return;
+    if (!file) return;
 
     const problem = profilePhotoFileProblem(file);
     if (problem) {
@@ -237,38 +229,59 @@ export default function UserManagement() {
     }
   };
 
-  /**
-   * Uploads the confirmed square.
-   *
-   * `sizeBytes` is measured from the cropped payload, not the original file —
-   * the crop is what is uploaded, and it is what the bucket's ceiling applies to.
-   * The re-encode also means a 4 MB phone photo arrives here as a small square.
-   */
-  const handleCropConfirm = async ({ dataUrl, sizeBytes }: { dataUrl: string; sizeBytes: number }) => {
-    if (!editingUserId || !pendingPhoto) return;
-    setPendingPhoto(null);
+  /** Uploads one cropped photo through the same endpoint used by the edit flow. */
+  const uploadProfilePhoto = async (userId: string, payload: ProfilePhotoPayload) => {
     setPhotoError(null);
     setIsUploadingPhoto(true);
     try {
-      const imageUrl = await setUserPhoto(editingUserId, {
-        dataUrl,
-        fileName: pendingPhoto.fileName,
-        /* The cropper emits JPEG or WebP; the name is kept for the audit entry. */
-        contentType: dataUrl.startsWith('data:image/jpeg') ? 'image/jpeg' : 'image/webp',
-        sizeBytes,
-      });
-      showSuccessToast('Profile photo updated');
+      const imageUrl = await setUserPhoto(userId, payload);
       setPhotoUrl(imageUrl);
+      setPreparedPhoto(null);
+      showSuccessToast('Profile photo updated');
+      return true;
     } catch (error) {
       setPhotoError(describeApiError(error, 'The photo could not be uploaded.'));
+      return false;
     } finally {
       setIsUploadingPhoto(false);
     }
   };
 
+  /**
+   * Keeps a new user's cropped photo locally until the account exists. For an
+   * existing user, the same confirmation uploads it immediately.
+   */
+  const handleCropConfirm = async ({ dataUrl, sizeBytes }: { dataUrl: string; sizeBytes: number }) => {
+    if (!pendingPhoto) return;
+    setPendingPhoto(null);
+    setPhotoError(null);
+    const payload: ProfilePhotoPayload = {
+      dataUrl,
+      fileName: pendingPhoto.fileName,
+      /* The cropper emits JPEG or WebP; the name is kept for the audit entry. */
+      contentType: dataUrl.startsWith('data:image/jpeg') ? 'image/jpeg' : 'image/webp',
+      sizeBytes,
+    };
+    setPreparedPhoto(payload);
+
+    if (!editingUserId) {
+      setPhotoUrl(dataUrl);
+      return;
+    }
+
+    await uploadProfilePhoto(editingUserId, payload);
+  };
+
   const handleRemovePhoto = async () => {
+    if (preparedPhoto && (!photoUrl || photoUrl === preparedPhoto.dataUrl)) {
+      setPreparedPhoto(null);
+      setPhotoUrl(null);
+      setPhotoError(null);
+      return;
+    }
     if (!editingUserId) return;
     setPhotoError(null);
+    setPreparedPhoto(null);
     setIsUploadingPhoto(true);
     try {
       await removeUserPhoto(editingUserId);
@@ -338,18 +351,28 @@ export default function UserManagement() {
 
   const submitForm = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (pendingPhoto || isUploadingPhoto) return;
     setActionError(null);
     setIsSaving(true);
     try {
       if (editingUserId) {
-        await updateUser(editingUserId, {
-          ...form,
-          createdAt: form.createdAt || new Date().toISOString().slice(0, 10),
-        });
+        await updateUser(editingUserId, form);
         showSuccessToast('User updated');
+        if (preparedPhoto && !(await uploadProfilePhoto(editingUserId, preparedPhoto))) return;
       } else {
-        await createUser(form);
+        const createdUser = await createUser(form);
         showSuccessToast('User created');
+        if (preparedPhoto) {
+          /*
+           * The profile-photo endpoint needs the new profile ID. If upload fails,
+           * keep the dialog in edit mode with the cropped photo ready to retry;
+           * the account creation itself has already succeeded.
+           */
+          if (!(await uploadProfilePhoto(createdUser.id, preparedPhoto))) {
+            setEditingUserId(createdUser.id);
+            return;
+          }
+        }
       }
       closeModal();
     } catch (saveError) {
@@ -364,8 +387,6 @@ export default function UserManagement() {
       setIsSaving(false);
     }
   };
-
-  const roleAccessOptions = isAdminTier(form.role) ? ADMIN_PAGE_ACCESS : STAFF_PAGE_ACCESS;
 
   /*
    * The password, judged by the same rule the API applies.
@@ -455,11 +476,11 @@ export default function UserManagement() {
         <UserTable users={filteredUsers} {...sharedViewProps} />
       )}
 
-      <Modal isOpen={isModalOpen} onClose={closeModal} dismissible={!isSaving} title={editingUserId ? 'Edit User' : 'Create User'} maxWidth="max-w-2xl">
+      <Modal isOpen={isModalOpen} onClose={closeModal} dismissible={!isSaving && !isUploadingPhoto} title={editingUserId ? 'Edit User' : 'Create User'} maxWidth="max-w-2xl">
         <form onSubmit={submitForm} className="space-y-4">
           {actionError && <InlineAlert message={actionError} onDismiss={() => setActionError(null)} />}
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <label className="block space-y-1.5"><Label as="span" required>Staff identity</Label><Input data-autofocus required value={form.name} onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))} placeholder="Staff identity" /></label>
+            <label className="block space-y-1.5"><Label as="span" required>{editingUserId ? 'Full Name' : 'Staff identity'}</Label><Input data-autofocus required value={form.name} onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))} placeholder={editingUserId ? 'Full Name' : 'Staff identity'} /></label>
             <label className="block space-y-1.5"><Label as="span" required>Email</Label><Input required type="email" value={form.email} onChange={(e) => setForm((prev) => ({ ...prev, email: e.target.value }))} placeholder="Email" /></label>
             <label className="block space-y-1.5"><Label as="span" required>Phone number</Label><Input required type="tel" inputMode="numeric" maxLength={11} pattern="[0-9]{1,11}" value={form.phone} onChange={(e) => setForm((prev) => ({ ...prev, phone: e.target.value.replace(/\D/g, '').slice(0, 11) }))} placeholder="11-digit phone number" /></label>
             <label className="block space-y-1.5">
@@ -489,15 +510,6 @@ export default function UserManagement() {
               </Select>
             </label>
             <label className="block space-y-1.5"><Label as="span" required>Position</Label><Input required value={form.position} onChange={(e) => setForm((prev) => ({ ...prev, position: e.target.value }))} placeholder="Position" /></label>
-            <label className="block space-y-1.5">
-              <Label as="span">Date created</Label>
-              <DateField
-                value={form.createdAt}
-                onChange={(value) => setForm((prev) => ({ ...prev, createdAt: value }))}
-                ariaLabel="Date created"
-                placeholder="YYYY-MM-DD"
-              />
-            </label>
             {/*
               The one field on this form that says what it wants, before the
               manager submits.
@@ -540,106 +552,61 @@ export default function UserManagement() {
 
           <SurfaceCard className="space-y-3 p-3">
             <Label as="span">Profile Photo</Label>
-            {/*
-              Only for an account that already exists. A photo attaches to a
-              profile row, and on *create* there is not one yet — the row is made
-              by the same submit that would be carrying the file. So the control
-              states the order rather than offering a picker that cannot work,
-              and a manager who wants a new hire's face in the directory does it
-              in the same dialog one save later, without hunting for the feature.
-            */}
-            {!editingUserId ? (
-              <p className="text-xs text-ink-gray-6">
-                Save this user first — a photo can be added once the account exists.
-              </p>
-            ) : (
-              <div className="flex items-start gap-3">
-                {/*
-                  The same renderer the header and the list use, one size up
-                  again: the dialog can afford a larger face than a table row,
-                  and reusing `Avatar` here is what keeps the preview showing
-                  exactly what will appear elsewhere.
-                */}
-                <Avatar name={form.name} imageUrl={photoUrl} className="h-12 w-12 text-sm" />
-                <div className="min-w-0 flex-1 space-y-2">
-                  <p className="text-xs text-ink-gray-6">
-                    Optional. Shown in the account menu, and on this person's card in the Image View.
-                    You will choose the square to keep after picking a file.
-                  </p>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {/*
-                      The picker is an `sr-only` input driven by a real Button —
-                      the same arrangement the business logo uses, so the control
-                      is styled by the design system rather than by the browser.
-                    */}
-                    <input
-                      ref={photoFileInputRef}
-                      type="file"
-                      accept={PROFILE_PHOTO_CONTENT_TYPES.join(',')}
-                      onChange={handlePhotoFile}
-                      className="sr-only"
-                      aria-label="Choose a profile photo"
-                    />
+            <div className="flex items-start gap-3">
+              <Avatar name={form.name} imageUrl={preparedPhoto?.dataUrl ?? photoUrl} className="h-12 w-12 text-sm" />
+              <div className="min-w-0 flex-1 space-y-2">
+                <p className="text-xs text-ink-gray-6">
+                  {editingUserId
+                    ? 'Optional. Shown in the account menu and on this person’s card in Image View. Choose the square to keep after picking a file.'
+                    : 'Optional. This photo will upload after you create the user. Choose the square to keep after picking a file.'}
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    ref={photoFileInputRef}
+                    type="file"
+                    accept={PROFILE_PHOTO_CONTENT_TYPES.join(',')}
+                    onChange={handlePhotoFile}
+                    className="sr-only"
+                    aria-label="Choose a profile photo"
+                  />
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={isUploadingPhoto}
+                    onClick={() => photoFileInputRef.current?.click()}
+                  >
+                    {isUploadingPhoto ? 'Uploading…' : photoUrl ? 'Replace photo' : 'Choose photo'}
+                  </Button>
+                  {editingUserId && preparedPhoto && (
                     <Button
                       type="button"
                       variant="secondary"
                       disabled={isUploadingPhoto}
-                      onClick={() => photoFileInputRef.current?.click()}
+                      onClick={() => void uploadProfilePhoto(editingUserId, preparedPhoto)}
                     >
-                      {isUploadingPhoto ? 'Uploading…' : photoUrl ? 'Replace photo' : 'Choose photo'}
+                      Retry upload
                     </Button>
-                    {/*
-                      Remove is offered only when there is something to remove.
-                      A disabled control would raise the question of what it would
-                      do, and the answer — nothing — is not worth a button.
-                    */}
-                    {photoUrl && (
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        disabled={isUploadingPhoto}
-                        onClick={handleRemovePhoto}
-                        aria-label={`Remove the photo for ${form.name}`}
-                      >
-                        Remove
-                      </Button>
-                    )}
-                  </div>
-                  {photoError && <InlineAlert variant="inline" message={photoError} onDismiss={() => setPhotoError(null)} />}
+                  )}
+                  {(photoUrl || preparedPhoto) && (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={isUploadingPhoto}
+                      onClick={handleRemovePhoto}
+                      aria-label={`Remove the photo for ${form.name}`}
+                    >
+                      Remove
+                    </Button>
+                  )}
                 </div>
+                {photoError && <InlineAlert variant="inline" message={photoError} onDismiss={() => setPhotoError(null)} />}
               </div>
-            )}
-          </SurfaceCard>
-
-          <SurfaceCard className="space-y-3 p-3">
-            <Label as="span">
-              {isAdminTier(form.role) ? 'Admin Page Access' : 'Staff Page Access'}
-            </Label>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {roleAccessOptions.map((key) => {
-                const item = NAV_ITEMS.find((nav) => nav.key === key);
-                if (!item) return null;
-                return (
-                  <label key={key} className="inline-flex items-center gap-2 rounded-[var(--radius-button)] border px-3 py-2 text-md font-medium text-ink-gray-8">
-                    {/*
-                      The shared Checkbox, not a bare input. This was the last
-                      hand-rolled box in the app — it had drifted to `rounded
-                      border accent-surface-gray-10`, a mix of Tailwind's default
-                      radius and a native accent, so it was already a different
-                      shape from every other box on screen. Read-only: the page
-                      access grid is derived from the role, not ticked by hand.
-                    */}
-                    <Checkbox checked={form.access.includes(key)} disabled readOnly />
-                    {item.label}
-                  </label>
-                );
-              })}
             </div>
           </SurfaceCard>
 
           <div className="flex justify-end gap-2 border-t pt-4">
-            <Button type="button" variant="secondary" onClick={closeModal} disabled={isSaving}>Cancel</Button>
-            <Button type="submit" variant="primary" isLoading={isSaving} disabled={passwordProblem !== null}>
+            <Button type="button" variant="secondary" onClick={closeModal} disabled={isSaving || isUploadingPhoto}>Cancel</Button>
+            <Button type="submit" variant="primary" isLoading={isSaving} disabled={passwordProblem !== null || isUploadingPhoto || pendingPhoto !== null}>
               {editingUserId ? 'Save Changes' : 'Create User'}
             </Button>
           </div>

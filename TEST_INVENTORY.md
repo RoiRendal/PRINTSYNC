@@ -1,5 +1,17 @@
 # PRINTSYNC verification inventory
 
+## November 16, 2026 — profile photos during user creation
+
+- Create User can select and crop a profile photo before saving. The account is
+  created first, then its photo uploads through the existing profile-photo API.
+  If the photo upload cannot be confirmed, the modal switches to Edit User and
+  offers retry without creating a duplicate account. No migration was needed.
+- Two new responsive browser checks cover successful create-and-upload ordering
+  and retry after a failed upload. All 99 responsive Chromium checks passed;
+  `npm run check:full` passed; backend tests passed 2/2. Browser API responses
+  used synthetic fixtures and a local upload interception; no database writes
+  were made.
+
 ## November 15, 2026 — configurable POS discount offers
 
 - Branch settings now persist editable quantity-discount ranges and percentages,

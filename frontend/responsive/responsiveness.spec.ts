@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { welcomeOrigin } from '../playwright.responsive.config';
+import { appOrigin, welcomeOrigin } from '../playwright.responsive.config';
 import { auditRecord, customer, design, directoryUser, fixtureApi, insightHistoryRecord, item, order, transaction } from './fixtures';
 import { buy12Get1FreeQuantity } from '../src/features/orders/utils/quantityDiscount';
 
@@ -21,6 +21,92 @@ async function expectBulkErrorToast(page: Page, subject: string) {
   const toast = page.locator('[role="alert"][aria-live="assertive"]').filter({ hasText: subject });
   await expect(toast).toBeVisible();
   await expect(page.locator('main [role="alert"]').first()).toBeVisible();
+}
+
+async function fillCreateUserForm(dialog: Locator, email: string) {
+  await dialog.getByRole('textbox', { name: /Staff identity/ }).fill('Avery Print Staff');
+  await dialog.getByRole('textbox', { name: /Email/ }).fill(email);
+  await dialog.getByRole('textbox', { name: /Phone/ }).fill('09171234567');
+  await dialog.getByLabel(/Branch/).selectOption({ label: 'Balayan' });
+  await dialog.getByRole('textbox', { name: 'Position' }).fill('Print Staff');
+  await dialog.locator('input[type="password"]').fill('AverySecure!2026');
+}
+
+async function chooseAndCropCreateUserPhoto(page: Page, dialog: Locator) {
+  await dialog.getByRole('button', { name: 'Choose photo' }).click();
+  await dialog.getByLabel('Choose a profile photo').setInputFiles({
+    name: 'profile.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAADUlEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC', 'base64'),
+  });
+
+  const cropDialog = page.getByRole('dialog', { name: 'Crop photo' });
+  await expect(cropDialog.getByText('profile.png')).toBeVisible();
+  await cropDialog.getByRole('button', { name: 'Apply' }).click();
+  await expect(cropDialog).toBeHidden();
+  await expect(dialog.getByRole('button', { name: 'Replace photo' })).toBeVisible();
+}
+
+async function mockCreateUserPhotoApi(page: Page, failFirstComplete = false) {
+  const events: string[] = [];
+  let createCalls = 0;
+  let prepareCalls = 0;
+  let completeCalls = 0;
+  let photoMetadata: Record<string, unknown> | null = null;
+
+  await page.route('**/api/v1/users', async route => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    createCalls += 1;
+    events.push('create');
+    const payload = route.request().postDataJSON() as Record<string, unknown>;
+    return route.fulfill({ status: 201, json: { data: {
+      ...directoryUser,
+      id: 'created-profile-user',
+      name: payload.name,
+      email: payload.email,
+      phone: payload.phone,
+      role: payload.role,
+      position: payload.position,
+      branchId: payload.branchId,
+      access: payload.access,
+      imageUrl: null,
+    } } });
+  });
+
+  await page.route('**/api/v1/users/created-profile-user/photo', async route => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    prepareCalls += 1;
+    events.push('photo-intent');
+    photoMetadata = route.request().postDataJSON() as Record<string, unknown>;
+    return route.fulfill({ status: 201, json: { data: {
+      uploadUrl: `${appOrigin}/profile-photo-upload`,
+      uploadTicket: `fixture-upload-${prepareCalls}`,
+    } } });
+  });
+
+  await page.route(`${appOrigin}/profile-photo-upload`, async route => {
+    if (route.request().method() !== 'PUT') return route.fallback();
+    events.push('photo-bytes');
+    return route.fulfill({ status: 200, body: '' });
+  });
+
+  await page.route('**/api/v1/users/created-profile-user/photo/complete', async route => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    completeCalls += 1;
+    events.push('photo-complete');
+    if (failFirstComplete && completeCalls === 1) {
+      return route.fulfill({ status: 503, json: { error: { message: 'Photo storage is temporarily unavailable.' } } });
+    }
+    return route.fulfill({ json: { data: {
+      id: 'created-profile-user',
+      imageUrl: `${appOrigin}/profile-photo.png`,
+    } } });
+  });
+
+  return {
+    events,
+    getStats: () => ({ createCalls, prepareCalls, completeCalls, photoMetadata }),
+  };
 }
 
 for (const width of [320, 390, 768, 1023, 1024, 1440]) {
@@ -1770,7 +1856,7 @@ test('user form focuses staff identity and keeps its actions reachable across wi
     const dialog = page.getByRole('dialog', { name: 'Create User' });
     const identity = dialog.getByRole('textbox', { name: /Staff identity/ });
     await expect(identity).toBeFocused();
-    await expect(dialog.getByText('Staff Page Access', { exact: true })).toBeVisible();
+    await expect(dialog.getByText(/(?:Staff|Admin) Page Access/)).toHaveCount(0);
     const panel = dialog.locator('.surface-modal');
     const panelBounds = await panel.boundingBox();
     expect(panelBounds).not.toBeNull();
@@ -1832,6 +1918,58 @@ test('user save blocks dismissal while pending and retains fields after refusal'
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect(addUser).toBeFocused();
+});
+
+test('Create User uploads the selected profile photo after the account is created', async ({ page }) => {
+  await fixtureApi(page, 'admin');
+  const photoApi = await mockCreateUserPhotoApi(page);
+  await page.goto('/users');
+  await page.getByRole('button', { name: 'Add User' }).click();
+
+  const dialog = page.getByRole('dialog', { name: 'Create User' });
+  await fillCreateUserForm(dialog, 'avery.photo@example.test');
+  await chooseAndCropCreateUserPhoto(page, dialog);
+  await dialog.getByRole('button', { name: 'Create User', exact: true }).click();
+  await expect(dialog).toBeHidden();
+
+  expect(photoApi.events).toEqual(['create', 'photo-intent', 'photo-bytes', 'photo-complete']);
+  const stats = photoApi.getStats();
+  expect(stats.createCalls).toBe(1);
+  expect(stats.prepareCalls).toBe(1);
+  expect(stats.completeCalls).toBe(1);
+  expect(stats.photoMetadata?.fileName).toBe('profile.png');
+  expect(['image/jpeg', 'image/webp']).toContain(stats.photoMetadata?.contentType);
+  expect(stats.photoMetadata?.sizeBytes).toEqual(expect.any(Number));
+  expect(stats.photoMetadata?.sizeBytes as number).toBeGreaterThan(0);
+});
+
+test('Create User keeps the new account and offers photo retry when upload fails', async ({ page }) => {
+  await fixtureApi(page, 'admin');
+  const photoApi = await mockCreateUserPhotoApi(page, true);
+  await page.goto('/users');
+  await page.getByRole('button', { name: 'Add User' }).click();
+
+  const createDialog = page.getByRole('dialog', { name: 'Create User' });
+  await fillCreateUserForm(createDialog, 'avery.photo.retry@example.test');
+  await chooseAndCropCreateUserPhoto(page, createDialog);
+  await createDialog.getByRole('button', { name: 'Create User', exact: true }).click();
+
+  const editDialog = page.getByRole('dialog', { name: 'Edit User' });
+  await expect(editDialog.getByRole('alert')).toContainText('The server could not confirm the change');
+  await expect(editDialog.getByRole('button', { name: 'Retry upload' })).toBeVisible();
+  expect(photoApi.getStats().createCalls).toBe(1);
+
+  await editDialog.getByRole('button', { name: 'Retry upload' }).click();
+  await expect(editDialog.getByRole('button', { name: 'Retry upload' })).toHaveCount(0);
+  await expect(editDialog.getByRole('alert')).toHaveCount(0);
+  await expect(editDialog.getByRole('button', { name: 'Save Changes' })).toBeVisible();
+  expect(photoApi.events).toEqual([
+    'create', 'photo-intent', 'photo-bytes', 'photo-complete',
+    'photo-intent', 'photo-bytes', 'photo-complete',
+  ]);
+  expect(photoApi.getStats().createCalls).toBe(1);
+  await editDialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(editDialog).toBeHidden();
 });
 
 test('profile photo crop focuses Cancel, supports keyboard zoom, and returns to photo selection', async ({ page }) => {
@@ -2142,7 +2280,7 @@ test('Users image cards open for keyboard users and restore focus after Escape',
 
   const dialog = page.getByRole('dialog', { name: 'Edit User' });
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole('textbox', { name: 'Staff identity' })).toBeFocused();
+  await expect(dialog.getByRole('textbox', { name: 'Full Name' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect(editButton).toBeFocused();
