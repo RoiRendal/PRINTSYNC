@@ -18,6 +18,7 @@ import { useAuth } from '../../../app/stores/useAuthStore';
 import { useBranches } from '../../../shared/hooks/useBranches';
 import { useUrlFilter } from '../../../shared/hooks/useUrlFilter';
 import { BranchScopeBar } from '../../../shared/components/BranchScopeBar';
+import type { QuantityDiscountTier } from '@printsync/shared-types';
 
 const SETTINGS_TABS = [
   { id: 'business', label: 'Business' },
@@ -113,6 +114,9 @@ export default function Settings() {
     setVatRate,
     currencySymbol,
     setCurrencySymbol,
+    quantityDiscountTiers,
+    buyXGetOneThreshold,
+    setDiscountSettings,
     maxBusinessLogoBytes,
     brandingError,
     loadBranchSettings,
@@ -122,6 +126,8 @@ export default function Settings() {
   const [addressDraft, setAddressDraft] = useState(businessAddress);
   const [vatDraft, setVatDraft] = useState(String(vatRate));
   const [currencyDraft, setCurrencyDraft] = useState(currencySymbol);
+  const [discountTiersDraft, setDiscountTiersDraft] = useState<QuantityDiscountTier[]>(quantityDiscountTiers);
+  const [buyXThresholdDraft, setBuyXThresholdDraft] = useState(String(buyXGetOneThreshold));
   const [logoUploadError, setLogoUploadError] = useState('');
   const [isUploadingLogo, setIsUploadingLogo] = useState(false);
   const [identityError, setIdentityError] = useState('');
@@ -149,6 +155,8 @@ export default function Settings() {
       setAddressDraft(branchSettings.address);
       setVatDraft(String(branchSettings.vatRate));
       setCurrencyDraft(branchSettings.currencySymbol);
+      setDiscountTiersDraft(branchSettings.quantityDiscountTiers);
+      setBuyXThresholdDraft(String(branchSettings.buyXGetOneThreshold));
     }).catch(() => {
       // `brandingError` carries the provider's user-facing load failure.
     });
@@ -231,6 +239,31 @@ export default function Settings() {
       showSuccessToast('Business defaults saved');
     } catch (error) {
       setDefaultsError(error instanceof Error ? error.message : 'Defaults could not be saved.');
+    }
+  };
+
+  const handleSaveDiscounts = async () => {
+    setDefaultsError('');
+    const threshold = Number(buyXThresholdDraft);
+    if (!Number.isInteger(threshold) || threshold < 1 || threshold > 100000) {
+      setDefaultsError('The Buy X, Get 1 threshold must be a whole number from 1 to 100,000.');
+      return;
+    }
+    if (discountTiersDraft.some((tier) => !Number.isInteger(tier.minQuantity) || !Number.isInteger(tier.maxQuantity) || tier.minQuantity < 1 || tier.maxQuantity < tier.minQuantity || tier.maxQuantity > 100000 || !Number.isFinite(tier.percent) || tier.percent < 0 || tier.percent > 100)) {
+      setDefaultsError('Each quantity tier needs a valid whole-number range and a percentage from 0 to 100.');
+      return;
+    }
+    const sorted = [...discountTiersDraft].sort((a, b) => a.minQuantity - b.minQuantity);
+    if (sorted.some((tier, index) => index > 0 && sorted[index - 1].maxQuantity >= tier.minQuantity)) {
+      setDefaultsError('Quantity discount ranges cannot overlap.');
+      return;
+    }
+    try {
+      await setDiscountSettings(sorted, threshold);
+      setDiscountTiersDraft(sorted);
+      showSuccessToast('Discount offers saved');
+    } catch (error) {
+      setDefaultsError(error instanceof Error ? error.message : 'Discount offers could not be saved.');
     }
   };
 
@@ -475,6 +508,28 @@ export default function Settings() {
             <Button type="button" onClick={handleSaveDefaults}>Save defaults</Button>
           </div>
           {defaultsError && <InlineAlert variant="inline" message={defaultsError} />}
+        </SettingsSection>
+        <SettingsSection title="POS discount offers" description="Changes apply to new POS calculations for this branch. Cashiers can still turn each offer off per item.">
+          <div className="space-y-4">
+            <div className="space-y-3">
+              <h3 className="text-sm font-semibold text-ink-gray-8">Quantity discounts</h3>
+              {discountTiersDraft.map((tier, index) => (
+                <div key={index} className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1fr_1fr]">
+                  <div className="space-y-1.5"><Label as="label" htmlFor={`discount-tier-${index}-min`}>Minimum quantity</Label><NumberField id={`discount-tier-${index}-min`} aria-label={`Discount tier ${index + 1} minimum quantity`} min={1} max={100000} value={String(tier.minQuantity)} onChange={(raw) => setDiscountTiersDraft((current) => current.map((row, rowIndex) => rowIndex === index ? { ...row, minQuantity: raw === '' ? 0 : Number(raw) } : row))} /></div>
+                  <div className="space-y-1.5"><Label as="label" htmlFor={`discount-tier-${index}-max`}>Maximum quantity</Label><NumberField id={`discount-tier-${index}-max`} aria-label={`Discount tier ${index + 1} maximum quantity`} min={1} max={100000} value={String(tier.maxQuantity)} onChange={(raw) => setDiscountTiersDraft((current) => current.map((row, rowIndex) => rowIndex === index ? { ...row, maxQuantity: raw === '' ? 0 : Number(raw) } : row))} /></div>
+                  <div className="space-y-1.5"><Label as="label" htmlFor={`discount-tier-${index}-percent`}>Discount (%)</Label><NumberField id={`discount-tier-${index}-percent`} aria-label={`Discount tier ${index + 1} percentage`} min={0} max={100} value={String(tier.percent)} onChange={(raw) => setDiscountTiersDraft((current) => current.map((row, rowIndex) => rowIndex === index ? { ...row, percent: raw === '' ? 0 : Number(raw) } : row))} /></div>
+                </div>
+              ))}
+              {discountTiersDraft.length === 0 && <p className="text-xs text-ink-gray-6">No automatic quantity discounts. Cashiers can still enter a custom discount.</p>}
+            </div>
+            <div className="max-w-xs space-y-1.5">
+              <Label as="label" htmlFor="buy-x-threshold">Buy X, get 1 free — qualifying quantity</Label>
+              <NumberField id="buy-x-threshold" aria-label="Buy X, get 1 free qualifying quantity" min={1} max={100000} value={buyXThresholdDraft} onChange={setBuyXThresholdDraft} />
+              <p className="text-xs text-ink-gray-6">One free item is added for each complete set of X paid items.</p>
+            </div>
+            <div className="flex flex-wrap gap-2"><Button type="button" onClick={handleSaveDiscounts}>Save discount offers</Button></div>
+            {defaultsError && <InlineAlert variant="inline" message={defaultsError} />}
+          </div>
         </SettingsSection>
       </div>
 

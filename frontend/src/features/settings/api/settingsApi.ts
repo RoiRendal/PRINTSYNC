@@ -1,5 +1,5 @@
 import { apiClient, type ApiClient } from '../../../shared/api/client';
-import type { BranchBranding, BusinessSettings, PublicBranding } from '@printsync/shared-types';
+import type { BranchBranding, BusinessSettings, PublicBranding, QuantityDiscountTier } from '@printsync/shared-types';
 
 export type { BranchBranding, BusinessSettings, PublicBranding };
 
@@ -30,7 +30,7 @@ export function createSettingsApi(client: ApiClient = apiClient) {
     getBranchBranding: () => client.get<BranchBranding>('/branding/current'),
     getBusiness: () => client.get<BusinessSettings>('/settings'),
     /** Business name, address and defaults only — the logo has its own endpoints. */
-    updateBusiness: (payload: { businessName: string; address?: string; vatRate?: number; currencySymbol?: string }) =>
+    updateBusiness: (payload: { businessName: string; address?: string; vatRate?: number; currencySymbol?: string; quantityDiscountTiers?: QuantityDiscountTier[]; buyXGetOneThreshold?: number }) =>
       client.patch<BusinessSettings, typeof payload>('/settings', payload),
     /**
      * Upload a logo to the `business-assets` bucket and persist its public URL.

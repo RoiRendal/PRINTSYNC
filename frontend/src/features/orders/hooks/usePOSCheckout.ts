@@ -18,6 +18,7 @@ import type {
 } from '../components/pos/POSCheckout';
 import type { Transaction } from '@printsync/shared-types';
 import { buy12Get1FreeQuantity } from '../utils/quantityDiscount';
+import { useBusinessBranding } from '../../../app/providers/BusinessBrandingProvider';
 
 /**
  * What the cashier is told when a checkout's fate had to be investigated.
@@ -228,6 +229,7 @@ export interface POSCheckoutController {
  *     failure: keeping the key is what makes a retry safe.
  */
 export function usePOSCheckout(options: UsePOSCheckoutOptions): POSCheckoutController {
+  const { buyXGetOneThreshold } = useBusinessBranding();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [checkoutError, setCheckoutError] = useState<CheckoutError | null>(null);
   const [checkoutSuccess, setCheckoutSuccess] = useState(false);
@@ -315,7 +317,7 @@ export function usePOSCheckout(options: UsePOSCheckoutOptions): POSCheckoutContr
           items: saleCart.map((item) => ({
             itemId: item.id,
             name: item.name,
-            quantity: item.qty + ((item.buy12Get1Enabled ?? true) ? buy12Get1FreeQuantity(item.qty) : 0),
+            quantity: item.qty + ((item.buy12Get1Enabled ?? true) ? buy12Get1FreeQuantity(item.qty, buyXGetOneThreshold) : 0),
             unitPrice: item.price,
             lineDiscount: item.lineDiscount ?? 0,
           })),
@@ -375,7 +377,7 @@ export function usePOSCheckout(options: UsePOSCheckoutOptions): POSCheckoutContr
           lineItems: saleCart.map((i) => ({
             itemId: i.id,
             name: i.name,
-            quantity: i.qty + ((i.buy12Get1Enabled ?? true) ? buy12Get1FreeQuantity(i.qty) : 0),
+            quantity: i.qty + ((i.buy12Get1Enabled ?? true) ? buy12Get1FreeQuantity(i.qty, buyXGetOneThreshold) : 0),
             designId: i.designId,
             unitPrice: i.price,
             lineDiscount: i.lineDiscount ?? 0,

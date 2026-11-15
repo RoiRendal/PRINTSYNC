@@ -48,6 +48,13 @@ const settingsSchema = z.object({
   address: z.string().trim().max(400).optional(),
   vatRate: z.number().min(0).max(100).optional(),
   currencySymbol: z.string().trim().min(1).max(10).optional(),
+  quantityDiscountTiers: z.array(z.object({
+    minQuantity: z.number().int().min(1).max(100000),
+    maxQuantity: z.number().int().min(1).max(100000),
+    percent: z.number().min(0).max(100),
+  })).max(20).refine((tiers) => tiers.every((tier) => tier.maxQuantity >= tier.minQuantity), 'Invalid quantity range.')
+    .refine((tiers) => tiers.every((tier, index) => tiers.slice(index + 1).every((other) => tier.maxQuantity < other.minQuantity || other.maxQuantity < tier.minQuantity)), 'Quantity ranges cannot overlap.').optional(),
+  buyXGetOneThreshold: z.number().int().min(1).max(100000).optional(),
 });
 
 const logoUploadSchema = z.object({

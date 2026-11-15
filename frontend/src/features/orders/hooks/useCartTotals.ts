@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import type { CartItem } from '../types';
 import { buy12Get1Gross } from '../utils/quantityDiscount';
+import { useBusinessBranding } from '../../../app/providers/BusinessBrandingProvider';
 
 export interface CartTotals {
   /** Gross value of all supplied units, including promotional free units. */
@@ -77,8 +78,9 @@ export interface CartTotals {
  * quoted, and the printing charge is inside it.
  */
 export function useCartTotals(cart: CartItem[], cartDiscount: number, vatRatePercent: number): CartTotals {
+  const { buyXGetOneThreshold } = useBusinessBranding();
   return useMemo(() => {
-    const subtotal = cart.reduce((acc, item) => acc + buy12Get1Gross(item.price, item.qty, item.buy12Get1Enabled ?? true), 0);
+    const subtotal = cart.reduce((acc, item) => acc + buy12Get1Gross(item.price, item.qty, item.buy12Get1Enabled ?? true, buyXGetOneThreshold), 0);
     const lineDiscounts = cart.reduce((acc, item) => acc + (item.lineDiscount ?? 0), 0);
     const printingCost = cart.reduce((acc, item) => acc + (item.printingCost ?? 0), 0);
     const typed = Math.max(0, cartDiscount);
@@ -99,5 +101,5 @@ export function useCartTotals(cart: CartItem[], cartDiscount: number, vatRatePer
       total,
       vatRatePercent: rate,
     };
-  }, [cart, cartDiscount, vatRatePercent]);
+  }, [cart, cartDiscount, vatRatePercent, buyXGetOneThreshold]);
 }
