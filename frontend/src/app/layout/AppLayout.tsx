@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Sidebar } from './AppSidebar';
 import { useLocation } from 'react-router-dom';
 import { Bell, Check, ChevronLeft, Monitor, Moon, PanelLeft, Sun } from '../../shared/components/ui/icons';
@@ -59,7 +59,10 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState<string | null>(null);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
-  const [toast, setToast] = useState<ToastMessage | null>(null);
+  const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const dismissToast = useCallback((id: number) => {
+    setToasts((current) => current.filter((toast) => toast.id !== id));
+  }, []);
 
   const confirmLogout = async () => {
     setIsLoggingOut(true);
@@ -75,7 +78,10 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
   };
 
   useEffect(() => {
-    const showToast = (event: Event) => setToast((event as CustomEvent<ToastMessage>).detail);
+    const showToast = (event: Event) => {
+      const toast = (event as CustomEvent<ToastMessage>).detail;
+      setToasts((current) => [...current, toast]);
+    };
     window.addEventListener('printsync:toast', showToast);
     return () => window.removeEventListener('printsync:toast', showToast);
   }, []);
@@ -243,7 +249,7 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
      * card floating on it; the only visible edge is the sidebar's own tint
      * starting where it now starts. */
     <div className="app-shell relative flex w-full justify-center overflow-hidden bg-[var(--color-surface-base)] text-[var(--color-ink-gray-8)] font-sans">
-      <Toast toast={toast} onDismiss={(id) => setToast((current) => current?.id === id ? null : current)} />
+      <Toast toasts={toasts} onDismiss={dismissToast} />
       <Modal
         isOpen={isLogoutConfirmOpen}
         onClose={() => {
