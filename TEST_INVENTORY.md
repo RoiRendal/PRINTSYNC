@@ -1,5 +1,16 @@
 # PRINTSYNC verification inventory
 
+## November 15, 2026 — inventory restock success and failure toasts
+
+- Restock success and failure now use the shared toast host; failures are
+  assertive and also remain beside the restock form for recovery. The new
+  responsive check verifies the refused adjustment appears in both places.
+- `npm run check:full` passed. Strict migration replay passed with zero errors
+  across 88 migrations. The full responsive suite passed 88 of 89 checks; the
+  existing minimized-navigation tooltip check timed out once and passed on an
+  isolated rerun. All browser API responses were synthetic; no database writes
+  were made.
+
 ## November 15, 2026 — admin cross-branch orders and retail sales
 
 - Admins can select and manage custom orders and retail receipts in the combined
@@ -235,7 +246,7 @@ Run the suite from the repository root with `npm --prefix frontend run test:resp
 For a local WebKit run, install `webkit` the same way and append `-- --browser=webkit`.
 CI runs the Chromium suite in the frontend job.
 
-The 85 checks use two loopback servers for the production build and the static
+The 89 checks use two loopback servers for the production build and the static
 welcome page. The browser supplies synthetic admin, staff, and signed-out
 sessions, intercepts API requests, and blocks traffic outside the test origins.
 No backend credentials or database are required.
@@ -262,6 +273,7 @@ No backend credentials or database are required.
 | 4 | Branch context on dashboard order links, supported sidebar destinations, Analytics picker changes, API requests, report return links, and consistent labeled scope control across Dashboard, Orders, Inventory, and Analytics; verifies the POS sidebar destination drops shared branch scope. |
 | 1 | Customers, Users (table and image views), and Audit Log empty states with and without a search query. |
 | 1 | Inventory branch scope request, read-only controls for combined/other-branch stock, row ownership detail, and own-branch management action. |
+| 1 | Refused restock adjustment displays an assertive error toast and retains the inline recovery message in the open modal. API response is synthetic. |
 | 1 | Minimized sidebar tooltip appears on hover and keyboard focus; Enter activates the focused link. |
 | 2 | Inventory toolbar keyboard focus matches `:focus-visible` and has a computed focus ring in explicit light and dark themes. |
 | 1 | Branch scope remains visible during Dashboard loading and Inventory load-error states. |

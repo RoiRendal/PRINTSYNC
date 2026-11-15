@@ -143,6 +143,7 @@ export default function Inventory() {
 
   const handleRestock = async (item: InventoryItem, quantity: number, reason: string) => {
     await restockItem(item.id, quantity, reason, item.branchId);
+    showSuccessToast(`${item.name} restocked (+${quantity} ${item.uom})`);
     setRestockingItem(null);
   };
 

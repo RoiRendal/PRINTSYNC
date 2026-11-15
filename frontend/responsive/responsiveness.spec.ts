@@ -1368,6 +1368,27 @@ test.describe('branch context routing', () => {
     await expect(page.getByRole('button', { name: 'Add Stock' })).toBeVisible();
   });
 
+  test('restock failures show an assertive toast and keep the inline recovery message', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 850 });
+    await fixtureApi(page, 'admin', 'with-rows');
+    const failureMessage = 'The stock adjustment was refused. Try again.';
+    await page.route(`**/api/v1/inventory/${item.id}/movements*`, route => route.fulfill({
+      status: 409,
+      json: { error: { code: 'CONFLICT', message: failureMessage } },
+    }));
+
+    await page.goto('/inventory');
+    await page.getByRole('row').filter({ hasText: item.sku }).click();
+    const restockDialog = page.getByRole('dialog', { name: `Restock ${item.name}` });
+    await restockDialog.getByRole('button', { name: 'Restock', exact: true }).click();
+
+    const toast = page.getByRole('alert').filter({ hasText: failureMessage }).first();
+    await expect(toast).toBeVisible();
+    await expect(toast).toHaveAttribute('aria-live', 'assertive');
+    await expect(restockDialog.getByText(failureMessage)).toBeVisible();
+    await expect(restockDialog).toBeVisible();
+  });
+
   test('admins can select and manage custom orders and retail sales across branches', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 850 });
     await fixtureApi(page, 'admin', 'with-rows');
