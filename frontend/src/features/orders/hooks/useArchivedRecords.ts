@@ -28,6 +28,7 @@ const ARCHIVE_LIMIT = 100;
 export interface RestorableRecord {
   kind: 'receipt' | 'order';
   id: string;
+  branchId?: string;
 }
 
 export interface ArchivedRecordsController {
@@ -46,7 +47,7 @@ export interface ArchivedRecordsController {
    * the table restores a batch in a loop and has to name the rows that did not
    * come back.
    */
-  restoreRecord: (record: RestorableRecord) => Promise<void>;
+  restoreRecord: (record: RestorableRecord, branch?: string) => Promise<void>;
   /**
    * Erases a voided receipt from the archive for good, and rejects if the
    * server refuses.
@@ -58,7 +59,7 @@ export interface ArchivedRecordsController {
    * Nothing is announced, unlike a restore: a restore puts a record back on a
    * live list somebody else owns, while an erased receipt lands on no list.
    */
-  deleteReceipt: (id: string) => Promise<void>;
+  deleteReceipt: (id: string, branch?: string) => Promise<void>;
 }
 
 /**
@@ -121,9 +122,9 @@ export function useArchivedRecords(): ArchivedRecordsController {
   }, [load]);
 
   const restoreRecord = useCallback(
-    async (record: RestorableRecord) => {
-      if (record.kind === 'receipt') await paymentsApi.restore(record.id);
-      else await ordersApi.restore(record.id);
+    async (record: RestorableRecord, branch?: string) => {
+      if (record.kind === 'receipt') await paymentsApi.restore(record.id, branch);
+      else await ordersApi.restore(record.id, branch);
       /*
        * Both halves of the archive are re-read, not just the restored row's: a
        * restore moves a record out of the archive, and the list it lands in is
@@ -147,8 +148,8 @@ export function useArchivedRecords(): ArchivedRecordsController {
    * for nothing.
    */
   const deleteReceipt = useCallback(
-    async (id: string) => {
-      await paymentsApi.remove(id);
+    async (id: string, branch?: string) => {
+      await paymentsApi.remove(id, branch);
       await load();
     },
     [load],

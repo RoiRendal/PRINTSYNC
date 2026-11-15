@@ -22,7 +22,7 @@ import type { Order } from '../types';
  */
 export interface OrderPhaseAdvance {
   /** Moves the order one phase along; resolves to the fresh order, or `null` when the move was refused. */
-  advance: (order: Order, direction: -1 | 1) => Promise<Order | null>;
+  advance: (order: Order, direction: -1 | 1, branch?: string) => Promise<Order | null>;
   /** Orders whose move has been sent but not yet answered. */
   pendingOrderIds: ReadonlySet<string>;
   /** The sentence describing the last refused move, or `null`. */
@@ -46,7 +46,7 @@ export function useOrderPhaseAdvance(): OrderPhaseAdvance {
   const inFlight = useRef<Set<string>>(new Set());
 
   const advance = useCallback(
-    async (order: Order, direction: -1 | 1): Promise<Order | null> => {
+    async (order: Order, direction: -1 | 1, branch?: string): Promise<Order | null> => {
       const currentIndex = workPhases.indexOf(order.status);
       if (currentIndex < 0) return null;
       const nextIndex = Math.max(0, Math.min(workPhases.length - 1, currentIndex + direction));
@@ -71,7 +71,7 @@ export function useOrderPhaseAdvance(): OrderPhaseAdvance {
       setPendingOrderIds((previous) => new Set(previous).add(order.id));
 
       try {
-        await updateOrder(order.id, { status: nextStatus }, order.updatedAt);
+        await updateOrder(order.id, { status: nextStatus }, order.updatedAt, branch);
         setError(null);
         return await refreshOrder(order.id);
       } catch (updateError) {

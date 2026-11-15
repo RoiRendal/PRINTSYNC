@@ -6,7 +6,7 @@ import { emitDataChange } from '../../shared/store/dataEvents';
 interface PaymentActions {
   /** Reverses a sale. Voiding restores the stock the sale consumed, so the
    *  inventory domain is announced alongside the payment one. */
-  voidTransaction: (id: string) => Promise<void>;
+  voidTransaction: (id: string, branch?: string) => Promise<void>;
   /**
    * Erases a voided sale from the history.
    *
@@ -14,7 +14,7 @@ interface PaymentActions {
    * the record, while this removes the receipt entirely — which is why the server
    * refuses anything not already voided.
    */
-  deleteTransaction: (id: string) => Promise<void>;
+  deleteTransaction: (id: string, branch?: string) => Promise<void>;
   /**
    * Hides a receipt from the history without touching stock or revenue.
    *
@@ -22,7 +22,7 @@ interface PaymentActions {
    * its stock, which is right for a mistake and wrong for a real sale the shop is
    * tidying away.
    */
-  archiveTransaction: (id: string) => Promise<void>;
+  archiveTransaction: (id: string, branch?: string) => Promise<void>;
   /** Shows a just-recorded sale immediately, before the next refetch lands. */
   prependTransaction: (transaction: PaymentTransaction) => void;
 }
@@ -44,9 +44,9 @@ export const usePaymentStore = createListStore<PaymentTransaction, PaymentAction
   fallbackErrorMessage: 'Transactions could not be loaded.',
 
   actions: ({ mutateItems, setError }) => ({
-    voidTransaction: async (id) => {
+    voidTransaction: async (id, branch) => {
       try {
-        const voided = await paymentsApi.void(id);
+        const voided = await paymentsApi.void(id, branch);
         // `replaceItem` is a store action, not part of the action context; the
         // context exposes `mutateItems`, which is the supported way to rewrite a
         // row in place.
@@ -76,8 +76,8 @@ export const usePaymentStore = createListStore<PaymentTransaction, PaymentAction
      * Only `payments` is announced. Voiding already returned the stock, so
      * deleting a voided receipt moves no inventory.
      */
-    deleteTransaction: async (id) => {
-      await paymentsApi.remove(id);
+    deleteTransaction: async (id, branch) => {
+      await paymentsApi.remove(id, branch);
       mutateItems((items) => items.filter((item) => item.id !== id));
       setError(null);
       emitDataChange('payments');
@@ -90,8 +90,8 @@ export const usePaymentStore = createListStore<PaymentTransaction, PaymentAction
      * refetch) and the sale still counts in reporting. Rejects per row, like
      * `deleteTransaction`, so a bulk run can name what survived.
      */
-    archiveTransaction: async (id) => {
-      await paymentsApi.archive(id);
+    archiveTransaction: async (id, branch) => {
+      await paymentsApi.archive(id, branch);
       mutateItems((items) => items.filter((item) => item.id !== id));
       setError(null);
       emitDataChange('payments');

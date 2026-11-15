@@ -1,5 +1,20 @@
 # PRINTSYNC verification inventory
 
+## November 15, 2026 — admin cross-branch orders and retail sales
+
+- Admins can select and manage custom orders and retail receipts in the combined
+  branch view. Record branch IDs now travel through the order and payment read
+  models, so archive, delete, restore, cancel, phase, due-date, payment, and sale
+  mutations can target the owning branch. New orders opened from the combined
+  view use the admin's assigned branch. No migration was needed.
+- `npm run check:full` passed. The focused browser check passed, confirming
+  combined-view selection, custom-order archive/delete, retail-sale void, and
+  branch-specific request targets using synthetic API responses.
+- The full responsive run reported 86 passed and 2 timeouts in existing audit
+  filter checks; both pages showed only the loading shell. Rerunning all six
+  audit-filter viewport checks in isolation passed. No database records were
+  written.
+
 ## November 15, 2026 — POS Buy 12, Get 1 free
 
 - POS cart lines now earn one free unit per twelve paid units by default, with a

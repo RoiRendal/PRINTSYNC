@@ -66,9 +66,9 @@ export default function Orders() {
    */
   const [branchParam, setBranchParam] = useUrlFilter('branch', '');
   const branchScope = branchParam || undefined;
-  const readOnlyScope = branchScope === 'all';
   const { currentUser } = useAuth();
   const isHeadOffice = currentUser?.canViewAllBranches === true;
+  const readOnlyScope = branchScope === 'all' && !isHeadOffice;
   const { branches } = useBranches();
   const scheduleFilter: ScheduleFilter =
     dueParam === 'today' ? 'due' : overdueParam === 'true' ? 'overdue' : openParam === 'true' ? 'open' : 'all';
@@ -159,7 +159,7 @@ export default function Orders() {
     try {
       for (const order of targets) {
         try {
-          await deleteOrder(order.id);
+          await deleteOrder(order.id, branchScope === 'all' ? order.branchId : undefined);
           if (selectedOrder?.id === order.id) setSelectedOrder(null);
         } catch {
           // Named by customer rather than by id: the id means nothing to the
@@ -218,7 +218,7 @@ export default function Orders() {
     try {
       for (const order of targets) {
         try {
-          await archiveOrder(order.id);
+          await archiveOrder(order.id, branchScope === 'all' ? order.branchId : undefined);
           if (selectedOrder?.id === order.id) setSelectedOrder(null);
         } catch {
           // Named by customer rather than by id, the way the dialog named
@@ -399,7 +399,7 @@ export default function Orders() {
         <RetailSalesTable
           listView={activeView}
           onListViewChange={setListView}
-          onNewOrder={() => navigate(withBranchScope('/pos', branchScope))}
+          onNewOrder={() => navigate(withBranchScope('/pos', branchScope === 'all' ? currentUser?.branchId ?? undefined : branchScope))}
           onRefresh={refresh}
           isRefreshing={isLoading}
           layout={layout === 'month' || layout === 'week' ? layout : 'list'}
@@ -508,7 +508,7 @@ export default function Orders() {
                 onSelectOrder={setSelectedOrder}
                 // The custom-orders "+" opens the till already switched to Custom,
                 // so a job ticket does not begin with a mode change.
-                onNewOrder={() => navigate(withBranchScope('/pos', branchScope), { state: { posMode: 'custom' } })}
+                onNewOrder={() => navigate(withBranchScope('/pos', branchScope === 'all' ? currentUser?.branchId ?? undefined : branchScope), { state: { posMode: 'custom' } })}
                 onRefresh={refresh}
                 isRefreshing={isLoading}
                 onDeleteSelected={openDeleteConfirm}

@@ -43,7 +43,9 @@ import type { Order } from '../types';
 export default function OrderDetailPage() {
   const { orderId } = useParams<{ orderId: string }>();
   const location = useLocation();
-  const readOnlyScope = new URLSearchParams(location.search).get('branch') === 'all';
+  const branchScope = new URLSearchParams(location.search).get('branch') || undefined;
+  const canViewAllBranches = useAuthStore((state) => state.currentUser?.canViewAllBranches === true);
+  const readOnlyScope = branchScope === 'all' && !canViewAllBranches;
   const navigate = useNavigate();
   const { orders, refreshOrder } = useOrders();
   const { advance, pendingOrderIds, error: phaseError, dismissError } = useOrderPhaseAdvance();
@@ -119,7 +121,7 @@ export default function OrderDetailPage() {
     // Delivered is terminal and read-only. Keep the guard even though its
     // visible phase arrows are disabled, so a stale callback cannot reopen it.
     if (target.status === 'Delivered' || target.status === 'Cancelled') return;
-    const fresh = await advance(target, direction);
+    const fresh = await advance(target, direction, branchScope === 'all' ? target.branchId : undefined);
     // The move is optimistic on the list's rows, and this page is one of them:
     // without the write-back the phase on screen would stay the old one.
     if (fresh) {
@@ -142,7 +144,7 @@ export default function OrderDetailPage() {
     setIsCancelling(true);
     setCancelError(null);
     try {
-      setOrder(await ordersApi.cancel(order.id));
+      setOrder(await ordersApi.cancel(order.id, branchScope === 'all' ? order.branchId : undefined));
       setIsCancelOpen(false);
       showSuccessToast('Order cancelled');
     } catch (error: unknown) {
@@ -159,6 +161,7 @@ export default function OrderDetailPage() {
     setMoveDueDateError(null);
     const refusal = await reschedule({
       id: order.id,
+      branchId: order.branchId,
       customer: order.customer,
       status: order.status,
       date: order.date,
@@ -166,7 +169,7 @@ export default function OrderDetailPage() {
       amount: order.amount,
       isCustom: order.isCustom,
       updatedAt: order.updatedAt,
-    }, dueDate);
+    }, dueDate, branchScope === 'all' ? order.branchId : undefined);
     if (refusal) {
       setMoveDueDateError(refusal);
       // The compare-and-swap refused a stale date. Refresh so the page shows
@@ -191,7 +194,7 @@ export default function OrderDetailPage() {
     // `returnTo` is this page's own address, so Cancel in the till comes back
     // here — the same hand-off the list used to make, minus the router-state
     // dance that put a dialog back on screen afterwards.
-    navigate(withBranchScope('/pos', new URLSearchParams(location.search).get('branch') ?? undefined), { state: { editOrderId: order.id, returnTo: `${location.pathname}${location.search}` } });
+    navigate(withBranchScope('/pos', branchScope === 'all' ? order.branchId : branchScope), { state: { editOrderId: order.id, returnTo: `${location.pathname}${location.search}` } });
   };
 
   if (isLoading && !order) {
@@ -354,7 +357,7 @@ export default function OrderDetailPage() {
               message={`Balance due of ${currencySymbol}${balanceDue.toFixed(2)} remains unpaid. Confirm payment before delivery.`}
             />
           )}
-          <OrderPaymentPanel order={order} onRefreshOrder={handleRefreshOrder} readOnly={readOnlyScope || isDelivered || order.status === 'Cancelled'} />
+          <OrderPaymentPanel order={order} onRefreshOrder={handleRefreshOrder} writeBranch={branchScope === 'all' ? order.branchId : undefined} readOnly={readOnlyScope || isDelivered || order.status === 'Cancelled'} />
         </>
       )}
 
@@ -368,6 +371,7 @@ export default function OrderDetailPage() {
         }}
         event={order ? {
           id: order.id,
+          branchId: order.branchId,
           customer: order.customer,
           status: order.status,
           date: order.date,

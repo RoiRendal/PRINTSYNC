@@ -22,6 +22,7 @@ export function mapPaymentTransaction(
 ): Transaction {
   return {
     id: transaction.id,
+    branchId: transaction.branchId,
     date: transaction.date,
     items: transaction.items.map((item) => {
       const inventoryItem = inventory.find((candidate) => candidate.id === item.itemId);
@@ -79,7 +80,7 @@ export interface POSTransactionsController {
   transactions: Transaction[];
   error: string | null;
   /** Reverses a recorded sale. Voiding restores the stock it consumed. */
-  voidTransaction: (id: string) => Promise<void>;
+  voidTransaction: (id: string, branch?: string) => Promise<void>;
   /**
    * Erases a voided sale from the history.
    *
@@ -87,14 +88,14 @@ export interface POSTransactionsController {
    * the store: the retail table deletes in a loop and has to name the rows that
    * failed. See `deleteTransaction` in `usePaymentStore`.
    */
-  deleteTransaction: (id: string) => Promise<void>;
+  deleteTransaction: (id: string, branch?: string) => Promise<void>;
   /**
    * Hides a receipt from the history without touching stock or revenue.
    *
    * Distinct from `deleteTransaction`, which reverses the sale first and returns
    * its stock — right for a mistake, wrong for a real sale being tidied away.
    */
-  archiveTransaction: (id: string) => Promise<void>;
+  archiveTransaction: (id: string, branch?: string) => Promise<void>;
   /** Shows a just-recorded sale immediately, before the next refetch. */
   recordCommitted: (transaction: PaymentTransaction) => void;
   /** Shows a reconciled sale immediately, before the next refetch. */

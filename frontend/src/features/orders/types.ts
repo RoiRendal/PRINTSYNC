@@ -88,6 +88,8 @@ export interface CartItem extends InventoryItem {
 
 export interface Transaction {
   id: string;
+  /** Branch that owns this record; present on API reads. */
+  branchId?: string;
   date: string;
   items: CartItem[];
   subtotal: number;

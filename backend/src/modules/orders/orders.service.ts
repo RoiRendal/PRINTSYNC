@@ -78,6 +78,7 @@ export interface OrderLineItem {
 
 export interface OrderRecord {
   id: string;
+  branchId: string;
   customer: string;
   customerId?: string | undefined;
   dueDate?: string | undefined;
@@ -158,7 +159,7 @@ export interface OrderUpdateInput {
   cartDiscount?: number | undefined;
 }
 
-const orderSelect = 'id, customer, customer_id, due_date, status, amount, printing_cost, vat_rate, cart_discount, notes, is_custom, created_at, updated_at';
+const orderSelect = 'id, branch_id, customer, customer_id, due_date, status, amount, printing_cost, vat_rate, cart_discount, notes, is_custom, created_at, updated_at';
 
 function toRecord(
   row: Record<string, unknown>,
@@ -168,6 +169,7 @@ function toRecord(
 ): OrderRecord {
   return {
     id: String(row.id),
+    branchId: String(row.branch_id),
     customer: String(row.customer),
     customerId: row.customer_id ? String(row.customer_id) : undefined,
     dueDate: row.due_date ? String(row.due_date) : undefined,
@@ -737,7 +739,7 @@ export function assertCalendarWindow(from: string, to: string): void {
  * `totalPaid` and `balanceDue`, and the grid draws none of them. Paging a month
  * would pay for three reads it never shows.
  */
-const calendarSelect = 'id, customer, status, due_date, amount, is_custom, created_at, updated_at';
+const calendarSelect = 'id, branch_id, customer, status, due_date, amount, is_custom, created_at, updated_at';
 
 export interface OrderCalendarQuery {
   /** First day of the visible grid, `YYYY-MM-DD`, inclusive. */
@@ -977,6 +979,7 @@ async function dropSettled(
 function toCalendarEvent(row: Record<string, unknown>, timeZone: string): OrderCalendarEvent {
   return {
     id: String(row.id),
+    branchId: String(row.branch_id),
     customer: String(row.customer),
     status: String(row.status) as OrderStatus,
     // Absent, never `''`: the column is nullable, and `undefined` is what the

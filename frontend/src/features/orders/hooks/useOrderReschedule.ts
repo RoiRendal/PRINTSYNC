@@ -9,7 +9,7 @@ export interface OrderReschedule {
    * for the dialog to show — never throws, because the caller is a dialog that
    * has to stay open and say what happened.
    */
-  reschedule: (event: OrderCalendarEvent, dueDate: string) => Promise<string | null>;
+  reschedule: (event: OrderCalendarEvent, dueDate: string, branch?: string) => Promise<string | null>;
   isSaving: boolean;
 }
 
@@ -42,10 +42,10 @@ export function useOrderReschedule(): OrderReschedule {
   const [isSaving, setIsSaving] = useState(false);
 
   const reschedule = useCallback(
-    async (event: OrderCalendarEvent, dueDate: string): Promise<string | null> => {
+    async (event: OrderCalendarEvent, dueDate: string, branch?: string): Promise<string | null> => {
       setIsSaving(true);
       try {
-        await updateOrder(event.id, { dueDate }, event.updatedAt);
+        await updateOrder(event.id, { dueDate }, event.updatedAt, branch);
         return null;
       } catch (thrown: unknown) {
         /*

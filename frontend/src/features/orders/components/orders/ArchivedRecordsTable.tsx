@@ -44,6 +44,7 @@ interface ArchivedRecord {
   kind: 'receipt' | 'order';
   id: string;
   label: string;
+  branchId?: string;
 }
 
 interface ArchivedRecordsTableProps {
@@ -135,8 +136,8 @@ export function ArchivedRecordsTable({ listView, onListViewChange, onRefresh, is
     .filter((row) => selection.selectedIds.has(row.source === 'trx' ? row.trx!.id : row.order!.id))
     .map((row) =>
       row.source === 'trx'
-        ? { kind: 'receipt' as const, id: row.trx!.id, label: saleRef(row.trx!) }
-        : { kind: 'order' as const, id: row.order!.id, label: orderLabel(row.order!) },
+        ? { kind: 'receipt' as const, id: row.trx!.id, label: saleRef(row.trx!), branchId: row.trx!.branchId }
+        : { kind: 'order' as const, id: row.order!.id, label: orderLabel(row.order!), branchId: row.order!.branchId },
     );
 
   /**
@@ -177,7 +178,7 @@ export function ArchivedRecordsTable({ listView, onListViewChange, onRefresh, is
     try {
       for (const record of targets) {
         try {
-          await archive.restoreRecord(record);
+          await archive.restoreRecord(record, branchScope === 'all' ? record.branchId : undefined);
         } catch {
           failed.push(record.label);
         }
@@ -236,7 +237,7 @@ export function ArchivedRecordsTable({ listView, onListViewChange, onRefresh, is
     try {
       for (const sale of targets) {
         try {
-          await archive.deleteReceipt(sale.id);
+          await archive.deleteReceipt(sale.id, branchScope === 'all' ? sale.branchId : undefined);
         } catch {
           // Named the way the dialog named it, so the user can find the row
           // that is still there.

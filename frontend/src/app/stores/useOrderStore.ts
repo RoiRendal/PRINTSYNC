@@ -13,8 +13,8 @@ interface OrderActions {
    *   save is refused if the order has moved on since, so two staff editing the
    *   same order cannot silently overwrite each other.
    */
-  updateOrder: (id: string, order: UpdateOrder, expectedUpdatedAt: string) => Promise<Order>;
-  deleteOrder: (id: string) => Promise<void>;
+  updateOrder: (id: string, order: UpdateOrder, expectedUpdatedAt: string, branch?: string) => Promise<Order>;
+  deleteOrder: (id: string, branch?: string) => Promise<void>;
   /**
    * Hides a finished job from the board without returning its stock.
    *
@@ -22,7 +22,7 @@ interface OrderActions {
    * releases the job's stock back to inventory. Right for a job that was a
    * mistake, wrong for one that simply finished.
    */
-  archiveOrder: (id: string) => Promise<void>;
+  archiveOrder: (id: string, branch?: string) => Promise<void>;
   recordPayment: (payment: CreateOrderPayment) => Promise<OrderPayment>;
   refreshOrder: (id: string) => Promise<Order>;
   reset: () => void;
@@ -75,10 +75,10 @@ export const useOrderStore = createListStore<Order, OrderActions, OrderListFilte
      * server gave it. `UpdateOrder` omits the field, so the types enforce this as
      * well as the comment does.
      */
-    updateOrder: async (id, order, expectedUpdatedAt) => {
+    updateOrder: async (id, order, expectedUpdatedAt, branch) => {
       optimisticUpdate(id, order);
       try {
-        const updated = await ordersApi.update(id, order, expectedUpdatedAt);
+        const updated = await ordersApi.update(id, order, expectedUpdatedAt, branch);
         commitOptimistic(id, updated);
         setError(null);
         emitDataChange('orders');
@@ -95,8 +95,8 @@ export const useOrderStore = createListStore<Order, OrderActions, OrderListFilte
       }
     },
 
-    deleteOrder: async (id) => {
-      await ordersApi.remove(id);
+    deleteOrder: async (id, branch) => {
+      await ordersApi.remove(id, branch);
       mutateItems((items) => items.filter((current) => current.id !== id));
       setError(null);
       emitDataChange('orders');
@@ -108,8 +108,8 @@ export const useOrderStore = createListStore<Order, OrderActions, OrderListFilte
      * Only `orders` is announced, unlike `deleteOrder`, which releases reserved
      * stock and therefore wakes inventory too.
      */
-    archiveOrder: async (id) => {
-      await ordersApi.archive(id);
+    archiveOrder: async (id, branch) => {
+      await ordersApi.archive(id, branch);
       mutateItems((items) => items.filter((current) => current.id !== id));
       setError(null);
       emitDataChange('orders');

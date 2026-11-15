@@ -76,7 +76,7 @@ export function createPaymentsApi(client: ApiClient = apiClient) {
       );
     },
     create: (payload: CreatePaymentTransaction) => client.post<PaymentTransaction, CreatePaymentTransaction>('/payments/transactions', payload),
-    void: (id: string) => client.post<PaymentTransaction, Record<string, never>>(`/payments/transactions/${id}/void`, {}),
+    void: (id: string, branch?: string) => client.post<PaymentTransaction, Record<string, never>>(`/payments/transactions/${id}/void${branch ? `?branch=${encodeURIComponent(branch)}` : ''}`, {}),
     /**
      * Erases a voided sale outright.
      *
@@ -89,7 +89,7 @@ export function createPaymentsApi(client: ApiClient = apiClient) {
      * Answers `204`, so there is no body to map — the row's absence from the next
      * read is the confirmation.
      */
-    remove: (id: string) => client.delete<void>(`/payments/transactions/${id}`),
+    remove: (id: string, branch?: string) => client.delete<void>(`/payments/transactions/${id}${branch ? `?branch=${encodeURIComponent(branch)}` : ''}`),
     /**
      * Hides a receipt from the till history without touching the books.
      *
@@ -99,8 +99,8 @@ export function createPaymentsApi(client: ApiClient = apiClient) {
      * goods went out months ago, and putting them back would overstate the shelf.
      * A delete also drops the sale out of revenue; this keeps it counting.
      */
-    archive: (id: string) =>
-      client.post<void, Record<string, never>>(`/payments/transactions/${id}/archive`, {}),
+    archive: (id: string, branch?: string) =>
+      client.post<void, Record<string, never>>(`/payments/transactions/${id}/archive${branch ? `?branch=${encodeURIComponent(branch)}` : ''}`, {}),
     /**
      * Puts an archived receipt back in the history.
      *
@@ -108,8 +108,8 @@ export function createPaymentsApi(client: ApiClient = apiClient) {
      * destroyed, so only the flag is cleared. No stock is returned — archiving never
      * took any.
      */
-    restore: (id: string) =>
-      client.post<void, Record<string, never>>(`/payments/transactions/${id}/restore`, {}),
+    restore: (id: string, branch?: string) =>
+      client.post<void, Record<string, never>>(`/payments/transactions/${id}/restore${branch ? `?branch=${encodeURIComponent(branch)}` : ''}`, {}),
     /**
      * Finds the sale a checkout attempt committed under `key`, if it committed.
      *

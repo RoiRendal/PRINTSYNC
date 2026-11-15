@@ -181,19 +181,19 @@ export function createOrdersApi(client: ApiClient = apiClient) {
       );
     },
     create: (payload: CreateOrder) => client.post<Order, CreateOrder>('/orders', payload),
-    cancel: (id: string) => client.post<Order, Record<string, never>>(`/orders/${id}/cancel`, {}),
+    cancel: (id: string, branch?: string) => client.post<Order, Record<string, never>>(`/orders/${id}/cancel${branch ? `?branch=${encodeURIComponent(branch)}` : ''}`, {}),
     /**
      * @param expectedUpdatedAt the version this edit was based on, taken from the
      *   order as it was loaded. The server refuses the save if the order has moved
      *   on since, so two staff editing the same order cannot silently overwrite
      *   each other.
      */
-    update: (id: string, payload: UpdateOrder, expectedUpdatedAt: string) =>
-      client.patch<Order, UpdateOrder & { expectedUpdatedAt: string }>(`/orders/${id}`, {
+    update: (id: string, payload: UpdateOrder, expectedUpdatedAt: string, branch?: string) =>
+      client.patch<Order, UpdateOrder & { expectedUpdatedAt: string }>(`/orders/${id}${branch ? `?branch=${encodeURIComponent(branch)}` : ''}`, {
         ...payload,
         expectedUpdatedAt,
       }),
-    remove: (id: string) => client.delete<void>(`/orders/${id}`),
+    remove: (id: string, branch?: string) => client.delete<void>(`/orders/${id}${branch ? `?branch=${encodeURIComponent(branch)}` : ''}`),
     /**
      * Hides a finished job from the board without destroying it.
      *
@@ -204,7 +204,7 @@ export function createOrdersApi(client: ApiClient = apiClient) {
      * back would overstate what is on the shelf. A delete also drops the job out
      * of reporting; this does not.
      */
-    archive: (id: string) => client.post<void, Record<string, never>>(`/orders/${id}/archive`, {}),
+    archive: (id: string, branch?: string) => client.post<void, Record<string, never>>(`/orders/${id}/archive${branch ? `?branch=${encodeURIComponent(branch)}` : ''}`, {}),
     /**
      * Puts an archived job back on the board.
      *
@@ -212,7 +212,7 @@ export function createOrdersApi(client: ApiClient = apiClient) {
      * destroyed, so only the flag is cleared. No stock moves — archiving never
      * released any.
      */
-    restore: (id: string) => client.post<void, Record<string, never>>(`/orders/${id}/restore`, {}),
+    restore: (id: string, branch?: string) => client.post<void, Record<string, never>>(`/orders/${id}/restore${branch ? `?branch=${encodeURIComponent(branch)}` : ''}`, {}),
   };
 }
 
