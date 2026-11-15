@@ -9,9 +9,8 @@ export default defineConfig({
       alias: {
         '@': path.resolve(__dirname, '.'),
         // `@printsync/shared-types` is deliberately NOT aliased here. The frontend
-        // consumes it as a type-only dependency, and the missing alias is what
-        // makes an accidental *value* import fail the build instead of silently
-        // bundling the package. Keep it that way.
+        // consumes it as a type-only dependency; browser runtime defaults belong
+        // in frontend source, so `npm run dev` never depends on built package output.
       },
     },
     server: {
