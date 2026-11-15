@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ApiError } from '../../../shared/api/errors';
 import { InlineAlert } from '../../../shared/components/feedback/InlineAlert';
 import { Button, Label, Modal, NumberField } from '../../../shared/components/ui';
+import { showErrorToast } from '../../../shared/lib/toast';
 import type { InventoryItem } from '../types';
 
 interface InventoryRestockModalProps {
@@ -32,7 +33,9 @@ export function InventoryRestockModal({ item, readOnly = false, branchName, isBu
     try {
       await onRestock(item, quantity, 'Stock replenishment');
     } catch (cause) {
-      setSubmitError(cause instanceof ApiError ? cause.message : 'Stock could not be restocked.');
+      const message = cause instanceof ApiError ? cause.message : 'Stock could not be restocked.';
+      setSubmitError(message);
+      showErrorToast(message);
     }
   };
 
