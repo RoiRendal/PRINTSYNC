@@ -5,8 +5,7 @@ import {
 } from '../../shared/constants/branding';
 import { settingsApi } from '../../features/settings/api/settingsApi';
 import type { BusinessSettings } from '../../features/settings/api/settingsApi';
-import type { QuantityDiscountTier } from '@printsync/shared-types';
-import { DEFAULT_BUY_X_GET_ONE_THRESHOLD, DEFAULT_QUANTITY_DISCOUNT_TIERS } from '../../shared/constants/posDiscounts';
+import { DEFAULT_BUY_X_GET_ONE_THRESHOLD, DEFAULT_QUANTITY_DISCOUNT_TIERS, type QuantityDiscountTier } from '@printsync/shared-types';
 import { ApiError } from '../../shared/api/errors';
 import { useAuth } from '../../app/stores/useAuthStore';
 

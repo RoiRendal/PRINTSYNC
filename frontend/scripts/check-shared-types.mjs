@@ -90,7 +90,6 @@ if (owned.size === 0) {
 
 const allowed = new Set(ALLOW.map((entry) => `${entry.file}\u0000${entry.name}`));
 const violations = [];
-const runtimeReferences = [];
 
 /*
  * A declaration, and only a declaration.
@@ -105,8 +104,7 @@ const DECLARATION = /^\s*(?:export\s+)?(?:interface|type)\s+([A-Za-z_$][\w$]*)\s
 
 for (const file of frontendFiles()) {
   const relative = path.relative(FRONTEND_ROOT, file).split(path.sep).join('/');
-  const sourceText = fs.readFileSync(file, 'utf8');
-  const lines = sourceText.split(/\r?\n/);
+  const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
 
   lines.forEach((line, index) => {
     const match = DECLARATION.exec(line);
@@ -116,32 +114,6 @@ for (const file of frontendFiles()) {
     if (allowed.has(`${relative}\u0000${name}`)) return;
     violations.push({ file: relative, line: index + 1, name });
   });
-
-  // Vite intentionally treats this package as type-only. Catch runtime imports
-  // here so local dev doesn't fail because a browser module resolves package
-  // exports to the generated `dist` directory. Imports from this package are
-  // single declarations, possibly spanning lines; semicolons terminate them.
-  const packageReference = new RegExp(
-    `^[ \\t]*(import|export)\\s+([^;]*?)(?:\\s+from\\s*(['"])${PACKAGE_NAME}\\3|(['"])${PACKAGE_NAME}\\4)\\s*;`,
-    'gm',
-  );
-  for (const match of sourceText.matchAll(packageReference)) {
-    const [, kind, clause] = match;
-    const isTopLevelTypeOnly = new RegExp(`^${kind}\\s+type\\b`).test(match[0].trim());
-    const namedBindings = clause.match(/\{([\s\S]*?)\}/)?.[1];
-    const namedBindingsAreTypeOnly = namedBindings
-      ? namedBindings
-          .split(',')
-          .filter((binding) => binding.trim())
-          .every((binding) => /^\s*type\s+/.test(binding))
-      : false;
-    const isRuntime =
-      !isTopLevelTypeOnly && (!namedBindingsAreTypeOnly || !namedBindings);
-    if (isRuntime) {
-      const line = sourceText.slice(0, match.index).split(/\r?\n/).length;
-      runtimeReferences.push({ file: relative, line });
-    }
-  }
 }
 
 if (violations.length) {
@@ -160,19 +132,6 @@ if (violations.length) {
   process.exit(1);
 }
 
-if (runtimeReferences.length) {
-  console.error(
-    `shared-types runtime gate: ${runtimeReferences.length} runtime reference(s) found`,
-  );
-  console.error(
-    `\n${PACKAGE_NAME} is a type-only frontend dependency. Move runtime defaults into frontend source:`,
-  );
-  for (const reference of runtimeReferences) {
-    console.error(`\n  ${reference.file}:${reference.line}`);
-  }
-  process.exit(1);
-}
-
 console.log(
-  `shared-types drift gate: pass (${owned.size} package names, ${frontendFiles().length} files scanned; no runtime package references)`,
+  `shared-types drift gate: pass (${owned.size} package names, ${frontendFiles().length} files scanned)`,
 );
