@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { RefreshCw, Trash2 } from '../../../shared/components/ui/icons';
 import { InlineAlert } from '../../../shared/components/feedback/InlineAlert';
+import { showErrorToast } from '../../../shared/lib/toast';
 import { ErrorState } from '../../../shared/components/feedback/ErrorState';
 import { TableSkeleton } from '../../../shared/components/feedback/TableSkeleton';
 import {
@@ -161,6 +162,7 @@ export default function InsightHistoryPage({
     selection.clear();
 
     if (failed.length > 0) {
+      showErrorToast(`${failed.length} of ${targets.length} generated insights could not be deleted. See the page message for affected reports.`);
       setDeleteError(
         `${failed.length} of ${targets.length} generated insights could not be deleted: ${failed.join('; ')}.`,
       );

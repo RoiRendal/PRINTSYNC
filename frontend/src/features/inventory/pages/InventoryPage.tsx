@@ -24,7 +24,7 @@ import { useBranches } from '../../../shared/hooks/useBranches';
 import { BranchScopeBar } from '../../../shared/components/BranchScopeBar';
 import { Modal, Button, Input, Label } from '../../../shared/components/ui';
 import { inventoryApi, type InventoryCategory, type UnitOfMeasure } from '../api/inventoryApi';
-import { showSuccessToast } from '../../../shared/lib/toast';
+import { showErrorToast, showSuccessToast } from '../../../shared/lib/toast';
 
 /**
  * Which shape the stock list is drawn in.
@@ -249,9 +249,8 @@ export default function Inventory() {
     }
 
     if (failed.length > 0) {
-      setMutationError(
-        `${failed.length} of ${targets.length} stock items could not be deleted: ${failed.join(', ')}.`,
-      );
+      showErrorToast(`${failed.length} of ${targets.length} stock items could not be deleted. See the page message for affected SKUs.`);
+      setMutationError(`${failed.length} of ${targets.length} stock items could not be deleted: ${failed.join(', ')}.`);
     }
   };
 
