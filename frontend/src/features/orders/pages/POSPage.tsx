@@ -615,6 +615,7 @@ export default function POS() {
             onSetLinePrice={basket.setLinePrice}
             onSetLineDiscount={basket.setLineDiscount}
             onSetQuantityDiscountEnabled={basket.setQuantityDiscountEnabled}
+            onSetBuy12Get1Enabled={basket.setBuy12Get1Enabled}
             onSetLinePrintingCost={basket.setLinePrintingCost}
             onSetPrintType={basket.setPrintType}
             onRemoveFromCart={basket.removeFromCart}

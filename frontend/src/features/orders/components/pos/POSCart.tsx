@@ -8,6 +8,7 @@ import { EmptyState } from '../../../../shared/components/feedback/EmptyState';
 import { POSItemDetailsModal } from './POSItemDetailsModal';
 import { POSOrderDetailsModal } from './POSOrderDetailsModal';
 import type { Customer } from '../../../customers/types';
+import { buy12Get1FreeQuantity, buy12Get1Gross } from '../../utils/quantityDiscount';
 
 interface POSCartProps {
   cart: CartItem[];
@@ -48,6 +49,7 @@ interface POSCartProps {
   onSetLinePrice: (index: number, price: number) => void;
   onSetLineDiscount: (index: number, amount: number) => void;
   onSetQuantityDiscountEnabled: (index: number, enabled: boolean) => void;
+  onSetBuy12Get1Enabled: (index: number, enabled: boolean) => void;
   /** Sets one line's apparel printing charge, in currency. */
   onSetLinePrintingCost: (index: number, amount: number) => void;
   /** Sets one line's printing process, or clears it (`null` = no printing). */
@@ -108,6 +110,7 @@ export function POSCart({
   onSetLinePrice,
   onSetLineDiscount,
   onSetQuantityDiscountEnabled,
+  onSetBuy12Get1Enabled,
   onSetLinePrintingCost,
   onSetPrintType,
   onRemoveFromCart,
@@ -399,6 +402,9 @@ export function POSCart({
                       onIncrement={() => onUpdateQty(idx, 1)}
                       onSetValue={(qty) => onSetQty(idx, qty)}
                     />
+                    {item.buy12Get1Enabled !== false && buy12Get1FreeQuantity(item.qty) > 0 && (
+                      <span className="shrink-0 text-xs text-ink-green-7" aria-label={`${buy12Get1FreeQuantity(item.qty)} free`}>+{buy12Get1FreeQuantity(item.qty)} free</span>
+                    )}
                     {/*
                       No leading glyph: the label IS the state, so an Edit /
                       CheckCircle2 pair would only restate it — R20 dropped that
@@ -416,7 +422,7 @@ export function POSCart({
                       </Button>
                     )}
                     <span className="shrink-0 tabular-nums text-sm font-medium text-ink-gray-8">
-                      {currencySymbol}{(item.price * item.qty - Math.min(item.lineDiscount ?? 0, item.price * item.qty)).toFixed(2)}
+                      {currencySymbol}{(buy12Get1Gross(item.price, item.qty, item.buy12Get1Enabled ?? true) - Math.min(item.lineDiscount ?? 0, buy12Get1Gross(item.price, item.qty, item.buy12Get1Enabled ?? true))).toFixed(2)}
                     </span>
                   </div>
                 </div>
@@ -624,6 +630,7 @@ export function POSCart({
         onSetLinePrice={onSetLinePrice}
         onSetLineDiscount={onSetLineDiscount}
         onSetQuantityDiscountEnabled={onSetQuantityDiscountEnabled}
+        onSetBuy12Get1Enabled={onSetBuy12Get1Enabled}
         onSetLinePrintingCost={onSetLinePrintingCost}
         onSetPrintType={onSetPrintType}
         onOpenDesignSelector={onOpenDesignSelector}

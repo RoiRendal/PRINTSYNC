@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { welcomeOrigin } from '../playwright.responsive.config';
 import { auditRecord, customer, design, directoryUser, fixtureApi, insightHistoryRecord, item, order } from './fixtures';
+import { buy12Get1FreeQuantity } from '../src/features/orders/utils/quantityDiscount';
 
 async function fitsWidth(page: Page) {
   await expect.poll(() => page.evaluate(() =>
@@ -659,6 +660,46 @@ test.describe('touch workflows', () => {
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await expect(trigger).toBeFocused();
+  });
+
+  test('POS Buy 12, Get 1 free is enabled by default, optional, and included in checkout stock quantity', async ({ page }) => {
+    expect(buy12Get1FreeQuantity(12)).toBe(1);
+    expect(buy12Get1FreeQuantity(24)).toBe(2);
+    await page.setViewportSize({ width: 1280, height: 850 });
+    await fixtureApi(page, 'staff');
+    let checkoutPayload: Record<string, any> | undefined;
+    await page.route('**/api/v1/payments/transactions', async route => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      const payload = route.request().postDataJSON();
+      checkoutPayload = payload;
+      return route.fulfill({ json: { data: {
+        id: 'fixture-bogo-sale', status: 'completed', items: payload.items,
+        subtotal: payload.subtotal, discount: payload.discount,
+        tax: payload.tax, total: payload.total,
+        paymentMethod: payload.paymentMethod, paymentAmount: payload.paymentAmount,
+        customer: '', date: '2026-11-07T04:00:00.000Z',
+      } } });
+    });
+    await page.goto('/pos');
+    await page.getByRole('button', { name: new RegExp(item.name) }).click();
+    const basket = page.locator('#pos-basket');
+    for (let quantity = 1; quantity < 18; quantity += 1) {
+      await basket.getByRole('button', { name: `Increase ${item.name}` }).click();
+    }
+    await basket.getByRole('button', { name: item.name, exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: item.name });
+    const promotion = dialog.getByRole('checkbox', { name: `Apply Buy 12, Get 1 free to ${item.name}` });
+    await expect(promotion).toBeChecked();
+    await promotion.uncheck();
+    await expect(promotion).not.toBeChecked();
+    await promotion.check();
+    await expect(dialog.getByText('1 free · 19 units supplied')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await basket.getByRole('button', { name: 'Quick Pay' }).click();
+    await page.locator('#pos-basket').getByRole('button', { name: 'Confirm & Pay' }).click();
+    await expect(page.locator('#pos-basket').getByRole('heading', { level: 2, name: 'Transaction Successful' })).toBeVisible();
+    expect(checkoutPayload?.items).toEqual([expect.objectContaining({ quantity: 19, lineDiscount: 610 })]);
+    expect(checkoutPayload?.subtotal).toBe(4750);
   });
 
   test('POS date picker keeps its controls touch-sized and within phone viewports', async ({ page }) => {

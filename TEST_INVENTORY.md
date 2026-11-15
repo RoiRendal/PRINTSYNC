@@ -1,5 +1,19 @@
 # PRINTSYNC verification inventory
 
+## November 15, 2026 — POS Buy 12, Get 1 free
+
+- POS cart lines now earn one free unit per twelve paid units by default, with a
+  per-line toggle. The free units are included in sale/order quantities, stock
+  deductions, gross totals and line discounts. No migration was needed; the
+  existing quantity and monetary line-discount fields carry the sale. Existing
+  custom orders reopen with this offer off because their stored quantity already
+  includes supplied units and does not identify which were free.
+- `npm run check:full` passed. The pre-feature full responsive run passed all 86
+  checks; the new focused Chromium checkout check also passed and verified the
+  default-on toggle, disabling/re-enabling it, and a 19-unit sale for 18 paid
+  items with the expected line discount. API responses were synthetic; no
+  database records were written.
+
 ## November 15, 2026 — admin all-branches customer management
 
 - Verified the existing backend grants admins `customers.manage` and resolves

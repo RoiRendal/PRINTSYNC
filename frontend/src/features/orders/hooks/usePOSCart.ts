@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { InventoryItem } from '../../inventory/types';
 import type { CartItem, Order, OrderLineItem, PrintType } from '../types';
-import { currentDiscountPercent, discountAmount, quantityDiscountPercent } from '../utils/quantityDiscount';
+import { buy12Get1FreeQuantity, buy12Get1LineDiscount, currentDiscountPercent, maxPaidQuantityForStock, quantityDiscountPercent } from '../utils/quantityDiscount';
 import { calculatePrintingCost } from '../utils/printingPricing';
 
 /** What the till is being used for: a counter sale, or a job going into production. */
@@ -95,6 +95,7 @@ export interface POSCartController {
    */
   setLineDiscount: (cartIndex: number, percent: number) => void;
   setQuantityDiscountEnabled: (cartIndex: number, enabled: boolean) => void;
+  setBuy12Get1Enabled: (cartIndex: number, enabled: boolean) => void;
   /**
    * Sets one line's apparel printing charge, in currency.
    *
@@ -225,13 +226,16 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
       const existing = previous.find((item) => item.id === product.id && !item.isCustom);
       if (existing && mode === 'retail') {
         if (existing.qty >= product.stock) return previous;
+        const promoEnabled = existing.buy12Get1Enabled ?? true;
+        const qty = existing.qty + 1;
+        if (qty + (promoEnabled ? buy12Get1FreeQuantity(qty) : 0) > product.stock) return previous;
         return previous.map((item) => {
           if (item.id !== product.id || item.isCustom) return item;
-          const qty = item.qty + 1;
           const tierPercent = quantityDiscountPercent(qty);
           const enabled = item.quantityDiscountEnabled ?? true;
-          const percent = tierPercent ?? item.customDiscountPercent ?? currentDiscountPercent(item.price * item.qty, item.lineDiscount ?? 0);
-          return { ...item, qty, lineDiscount: enabled ? discountAmount(item.price * qty, percent) : 0 };
+          const oldFreeDiscount = promoEnabled ? buy12Get1FreeQuantity(item.qty) * item.price : 0;
+          const percent = tierPercent ?? item.customDiscountPercent ?? currentDiscountPercent(item.price * item.qty, Math.max(0, (item.lineDiscount ?? 0) - oldFreeDiscount));
+          return { ...item, qty, lineDiscount: buy12Get1LineDiscount(item.price, qty, enabled, promoEnabled, percent) };
         });
       }
       return [...previous, { ...product, qty: 1, isCustom: mode === 'custom', cataloguePrice: product.price }];
@@ -258,22 +262,23 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
           if (idx !== cartIndex) return current;
           const product = inventory.find((inv) => inv.id === current.id);
           if (!product) return current;
-          const qty = Math.max(1, Math.min(current.qty + delta, product.stock));
+          const promoEnabled = current.buy12Get1Enabled ?? true;
+          const qty = Math.max(1, Math.min(current.qty + delta, maxPaidQuantityForStock(product.stock, promoEnabled)));
           // The line's gross moves with its quantity, so a discount that was
           // legal at three units may not be at one. Clamping here keeps the
           // invariant that a line is never discounted below zero — the sale RPC
           // refuses such a cart, and it would refuse it at the last step.
-          const lineGross = current.price * qty;
           const tierPercent = quantityDiscountPercent(qty);
           const enabled = current.quantityDiscountEnabled ?? true;
-          const percent = tierPercent ?? current.customDiscountPercent ?? currentDiscountPercent(current.price * current.qty, current.lineDiscount ?? 0);
+          const oldFreeDiscount = promoEnabled ? buy12Get1FreeQuantity(current.qty) * current.price : 0;
+          const percent = tierPercent ?? current.customDiscountPercent ?? currentDiscountPercent(current.price * current.qty, Math.max(0, (current.lineDiscount ?? 0) - oldFreeDiscount));
           return {
             ...current,
             qty,
             ...(current.printType === 'sublimation' || (current.printType === 'dtf' && current.dtfFrontPrintSize && current.printSides)
               ? { printingCost: calculatePrintingCost({ printType: current.printType, quantity: qty, frontSize: current.dtfFrontPrintSize, backSize: current.dtfBackPrintSize, printSides: current.printSides }) }
               : {}),
-            lineDiscount: enabled ? discountAmount(lineGross, percent) : 0,
+            lineDiscount: buy12Get1LineDiscount(current.price, qty, enabled, promoEnabled, percent),
           };
         });
       });
@@ -302,16 +307,17 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
         // it, which `Math.min`/`Math.max` would otherwise propagate.
         if (!Number.isFinite(qty)) return previous;
 
-        const next = Math.max(1, Math.min(Math.trunc(qty), product.stock));
+        const promoEnabled = item.buy12Get1Enabled ?? true;
+        const next = Math.max(1, Math.min(Math.trunc(qty), maxPaidQuantityForStock(product.stock, promoEnabled)));
         // Identity is preserved when nothing moved, matching `setLinePrice` and
         // `setLineDiscount` — the delta path rebuilds unconditionally, but there
         // is no reason for the exact path to re-render the panel for a no-op.
         if (next === item.qty) return previous;
 
-        const lineGross = item.price * next;
         const tierPercent = quantityDiscountPercent(next);
         const enabled = item.quantityDiscountEnabled ?? true;
-        const percent = tierPercent ?? item.customDiscountPercent ?? currentDiscountPercent(item.price * item.qty, item.lineDiscount ?? 0);
+        const currentBogo = (item.buy12Get1Enabled ?? true) ? buy12Get1FreeQuantity(item.qty) * item.price : 0;
+        const percent = tierPercent ?? item.customDiscountPercent ?? currentDiscountPercent(item.price * item.qty, Math.max(0, (item.lineDiscount ?? 0) - currentBogo));
         return previous.map((current, idx) =>
           idx === cartIndex
             ? {
@@ -320,7 +326,7 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
                 ...(current.printType === 'sublimation' || (current.printType === 'dtf' && current.dtfFrontPrintSize && current.printSides)
                   ? { printingCost: calculatePrintingCost({ printType: current.printType, quantity: next, frontSize: current.dtfFrontPrintSize, backSize: current.dtfBackPrintSize, printSides: current.printSides }) }
                   : {}),
-                lineDiscount: enabled ? discountAmount(lineGross, percent) : 0,
+                lineDiscount: buy12Get1LineDiscount(item.price, next, enabled, promoEnabled, percent),
               }
             : current,
         );
@@ -347,11 +353,12 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
          * refuses outright, so the till would look broken at the very last step
          * of a sale. The discount is a property of the line, so it moves with it.
          */
-        const lineGross = next * item.qty;
         const tierPercent = quantityDiscountPercent(item.qty);
         const enabled = item.quantityDiscountEnabled ?? true;
-        const percent = tierPercent ?? item.customDiscountPercent ?? currentDiscountPercent(item.price * item.qty, item.lineDiscount ?? 0);
-        const clampedDiscount = enabled ? discountAmount(lineGross, percent) : 0;
+        const promoEnabled = item.buy12Get1Enabled ?? true;
+        const oldFreeDiscount = promoEnabled ? buy12Get1FreeQuantity(item.qty) * item.price : 0;
+        const percent = tierPercent ?? item.customDiscountPercent ?? currentDiscountPercent(item.price * item.qty, Math.max(0, (item.lineDiscount ?? 0) - oldFreeDiscount));
+        const clampedDiscount = buy12Get1LineDiscount(next, item.qty, enabled, promoEnabled, percent);
         if (item.price === next && item.lineDiscount === clampedDiscount) return item;
         return { ...item, price: next, lineDiscount: clampedDiscount };
       }),
@@ -362,10 +369,9 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
     setCart((previous) =>
       previous.map((item, idx) => {
         if (idx !== cartIndex) return item;
-        const lineGross = item.price * item.qty;
         const tierPercent = quantityDiscountPercent(item.qty);
         const customPercent = tierPercent ?? Math.min(100, Math.max(0, Number.isFinite(percent) ? percent : 0));
-        const next = item.quantityDiscountEnabled === false ? 0 : discountAmount(lineGross, customPercent);
+        const next = buy12Get1LineDiscount(item.price, item.qty, item.quantityDiscountEnabled ?? true, item.buy12Get1Enabled ?? true, customPercent);
         return (item.lineDiscount ?? 0) === next && (tierPercent !== null || item.customDiscountPercent === customPercent)
           ? item
           : { ...item, lineDiscount: next, ...(tierPercent === null ? { customDiscountPercent: customPercent } : {}) };
@@ -377,14 +383,34 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
     setCart((previous) => previous.map((item, idx) => {
       if (idx !== cartIndex) return item;
       const tierPercent = quantityDiscountPercent(item.qty);
-      const percent = tierPercent ?? item.customDiscountPercent ?? currentDiscountPercent(item.price * item.qty, item.lineDiscount ?? 0);
+      const bogoDiscount = (item.buy12Get1Enabled ?? true) ? buy12Get1FreeQuantity(item.qty) * item.price : 0;
+      const percent = tierPercent ?? item.customDiscountPercent ?? currentDiscountPercent(item.price * item.qty, Math.max(0, (item.lineDiscount ?? 0) - bogoDiscount));
       return {
         ...item,
         quantityDiscountEnabled: enabled,
-        lineDiscount: enabled ? discountAmount(item.price * item.qty, percent) : 0,
+        lineDiscount: buy12Get1LineDiscount(item.price, item.qty, enabled, item.buy12Get1Enabled ?? true, percent),
       };
     }));
   }, []);
+
+  const setBuy12Get1Enabled = useCallback((cartIndex: number, enabled: boolean) => {
+    setCart((previous) => previous.map((item, idx) => {
+      if (idx !== cartIndex) return item;
+      const product = inventory.find((inv) => inv.id === item.id);
+      const qty = enabled && product
+        ? Math.max(1, Math.min(item.qty, maxPaidQuantityForStock(product.stock, true)))
+        : item.qty;
+      const tierPercent = quantityDiscountPercent(qty);
+      const currentBogo = (item.buy12Get1Enabled ?? true) ? buy12Get1FreeQuantity(item.qty) * item.price : 0;
+      const customPercent = tierPercent ?? item.customDiscountPercent ?? currentDiscountPercent(item.price * item.qty, Math.max(0, (item.lineDiscount ?? 0) - currentBogo));
+      return {
+        ...item,
+        qty,
+        buy12Get1Enabled: enabled,
+        lineDiscount: buy12Get1LineDiscount(item.price, qty, item.quantityDiscountEnabled ?? true, enabled, customPercent),
+      };
+    }));
+  }, [inventory]);
 
   /**
    * Setting a line's printing process.
@@ -506,6 +532,10 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
           // A legacy order has no per-line discount to recover; 0 is the same
           // "no discount" the column defaults to.
           lineDiscount: lineItem.lineDiscount ?? 0,
+          // Existing custom-order rows store the total reserved quantity, which
+          // cannot reveal whether some pieces were promotional freebies.
+          // Preserve their saved line amount without awarding a second promotion.
+          buy12Get1Enabled: false,
           quantityDiscountEnabled: quantityDiscountPercent(lineItem.quantity) === 0
             ? true
             : quantityDiscountPercent(lineItem.quantity) === null
@@ -625,6 +655,7 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
     setLinePrice,
     setLineDiscount,
     setQuantityDiscountEnabled,
+    setBuy12Get1Enabled,
     setLinePrintingCost,
     setPrintType,
     openDesignSelector,

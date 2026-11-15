@@ -4,7 +4,7 @@ import type { CartItem, PrintType } from '../../types';
 import { Button, Label, NumberField, Select, Stepper } from '../../../../shared/components/ui';
 import { PRINT_TYPE_OPTIONS } from '../../utils/printType';
 import { DTF_BACK_SIZE_OPTIONS, DTF_FRONT_SIZE_OPTIONS, DTF_FRONT_RATES, DTF_BACK_RATES, SUBLIMATION_RATE_PER_PIECE } from '../../utils/printingPricing';
-import { currentDiscountPercent, quantityDiscountPercent } from '../../utils/quantityDiscount';
+import { buy12Get1FreeQuantity, buy12Get1Gross, currentDiscountPercent, quantityDiscountPercent } from '../../utils/quantityDiscount';
 
 export interface POSItemDetailsProps {
   /** The line being inspected. Owned by `POSCart`. */
@@ -20,6 +20,7 @@ export interface POSItemDetailsProps {
   onSetLinePrice: (index: number, price: number) => void;
   onSetLineDiscount: (index: number, amount: number) => void;
   onSetQuantityDiscountEnabled: (index: number, enabled: boolean) => void;
+  onSetBuy12Get1Enabled: (index: number, enabled: boolean) => void;
   /** Sets this line's apparel printing charge, in currency. */
   onSetLinePrintingCost: (index: number, amount: number) => void;
   /** Sets this line's printing process, or clears it (`null` = no printing). */
@@ -52,6 +53,7 @@ export function POSItemDetails({
   onSetLinePrice,
   onSetLineDiscount,
   onSetQuantityDiscountEnabled,
+  onSetBuy12Get1Enabled,
   onSetLinePrintingCost,
   onSetPrintType,
   onRemove,
@@ -59,11 +61,13 @@ export function POSItemDetails({
 }: POSItemDetailsProps) {
   const design = item.designId ? designs.find((d) => d.id === item.designId) : undefined;
   const image = design?.imageUrl ?? item.imageUrl;
-  const lineGross = item.price * item.qty;
+  const buy12Enabled = item.buy12Get1Enabled ?? true;
+  const freeQuantity = buy12Enabled ? buy12Get1FreeQuantity(item.qty) : 0;
+  const lineGross = buy12Get1Gross(item.price, item.qty, buy12Enabled);
   const lineDiscount = Math.min(item.lineDiscount ?? 0, lineGross);
   const lineTotal = lineGross - lineDiscount;
   const tierPercent = quantityDiscountPercent(item.qty);
-  const customPercent = currentDiscountPercent(lineGross, lineDiscount);
+  const customPercent = currentDiscountPercent(item.price * item.qty, Math.max(0, lineDiscount - freeQuantity * item.price));
   const discountEnabled = item.quantityDiscountEnabled ?? true;
   const cataloguePrice = item.cataloguePrice ?? item.price;
   const isOverridden = cataloguePrice !== item.price;
@@ -98,6 +102,23 @@ export function POSItemDetails({
             <p className="mt-0.5 truncate text-sm text-ink-gray-6">Design · {design.name}</p>
           )}
         </div>
+      </div>
+
+      <div className="space-y-1.5 rounded-[var(--radius-card)] border p-3">
+        <label className="flex items-start gap-2 text-xs text-ink-gray-7">
+          <input
+            type="checkbox"
+            aria-label={`Apply Buy 12, Get 1 free to ${item.name}`}
+            checked={buy12Enabled}
+            onChange={(event) => onSetBuy12Get1Enabled(index, event.target.checked)}
+          />
+          <span>
+            <span className="block font-medium">Buy 12, Get 1 free</span>
+            <span className="block text-ink-gray-6">
+              {freeQuantity > 0 ? `${freeQuantity} free · ${item.qty + freeQuantity} units supplied` : 'One free for every 12 ordered'}
+            </span>
+          </span>
+        </label>
       </div>
 
       {/*

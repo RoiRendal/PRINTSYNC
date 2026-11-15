@@ -58,6 +58,8 @@ export interface CartItem extends InventoryItem {
   lineDiscount?: number;
   /** Whether the quantity based discount is applied to this cart line. */
   quantityDiscountEnabled?: boolean;
+  /** Whether this line earns one free unit for each twelve ordered. Defaults on. */
+  buy12Get1Enabled?: boolean;
   /** Keeps the 101+ custom rate available while the discount is toggled off. */
   customDiscountPercent?: number;
   /**

@@ -1,8 +1,9 @@
 import { useMemo } from 'react';
 import type { CartItem } from '../types';
+import { buy12Get1Gross } from '../utils/quantityDiscount';
 
 export interface CartTotals {
-  /** Gross: Σ(unit price × quantity), before any discount. */
+  /** Gross value of all supplied units, including promotional free units. */
   subtotal: number;
   /** Sum of the per-line discounts. Informational — already inside `discount`. */
   lineDiscounts: number;
@@ -38,7 +39,7 @@ export interface CartTotals {
  *
  * `create_transaction_with_payment` enforces
  *
- *     subtotal = Σ(unit_price × quantity)
+ *     subtotal = Σ(unit_price × supplied quantity)
  *     discount ≥ Σ(line_discount)
  *     discount ≤ subtotal
  *     total    = subtotal − discount + tax
@@ -77,7 +78,7 @@ export interface CartTotals {
  */
 export function useCartTotals(cart: CartItem[], cartDiscount: number, vatRatePercent: number): CartTotals {
   return useMemo(() => {
-    const subtotal = cart.reduce((acc, item) => acc + item.price * item.qty, 0);
+    const subtotal = cart.reduce((acc, item) => acc + buy12Get1Gross(item.price, item.qty, item.buy12Get1Enabled ?? true), 0);
     const lineDiscounts = cart.reduce((acc, item) => acc + (item.lineDiscount ?? 0), 0);
     const printingCost = cart.reduce((acc, item) => acc + (item.printingCost ?? 0), 0);
     const typed = Math.max(0, cartDiscount);
