@@ -13,8 +13,25 @@ export interface BusinessSettings {
   logoUrl: string | null;
   vatRate: number;
   currencySymbol: string;
+  quantityDiscountTiers: QuantityDiscountTier[];
+  buyXGetOneThreshold: number;
   updatedAt: string;
 }
+
+export interface QuantityDiscountTier {
+  minQuantity: number;
+  maxQuantity: number;
+  percent: number;
+}
+
+export const DEFAULT_QUANTITY_DISCOUNT_TIERS: QuantityDiscountTier[] = [
+  { minQuantity: 6, maxQuantity: 10, percent: 5 },
+  { minQuantity: 11, maxQuantity: 20, percent: 8 },
+  { minQuantity: 21, maxQuantity: 50, percent: 10 },
+  { minQuantity: 51, maxQuantity: 100, percent: 15 },
+];
+
+export const DEFAULT_BUY_X_GET_ONE_THRESHOLD = 12;
 
 export type BusinessSettingsInput = Partial<Omit<BusinessSettings, 'updatedAt'>>;
 
@@ -54,4 +71,6 @@ export interface BranchBranding {
   logoUrl: string | null;
   vatRate: number;
   currencySymbol: string;
+  quantityDiscountTiers: QuantityDiscountTier[];
+  buyXGetOneThreshold: number;
 }

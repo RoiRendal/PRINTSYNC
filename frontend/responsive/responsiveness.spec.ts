@@ -668,11 +668,17 @@ test.describe('touch workflows', () => {
     await expect(trigger).toBeFocused();
   });
 
-  test('POS Buy 12, Get 1 free is enabled by default, optional, and included in checkout stock quantity', async ({ page }) => {
+  test('POS uses the saved quantity discount and Buy X, Get 1 threshold in checkout stock quantity', async ({ page }) => {
     expect(buy12Get1FreeQuantity(12)).toBe(1);
     expect(buy12Get1FreeQuantity(24)).toBe(2);
     await page.setViewportSize({ width: 1280, height: 850 });
     await fixtureApi(page, 'staff');
+    await page.route('**/api/v1/branding/current', route => route.fulfill({ json: { data: {
+      businessName: 'IC Printing Services - Balayan', address: 'Balayan', logoUrl: null,
+      vatRate: 0, currencySymbol: '₱',
+      quantityDiscountTiers: [{ minQuantity: 6, maxQuantity: 10, percent: 5 }],
+      buyXGetOneThreshold: 6,
+    } } }));
     let checkoutPayload: Record<string, any> | undefined;
     await page.route('**/api/v1/payments/transactions', async route => {
       if (route.request().method() !== 'POST') return route.fallback();
@@ -689,7 +695,7 @@ test.describe('touch workflows', () => {
     await page.goto('/pos');
     await page.getByRole('button', { name: new RegExp(item.name) }).click();
     const basket = page.locator('#pos-basket');
-    for (let quantity = 1; quantity < 18; quantity += 1) {
+    for (let quantity = 1; quantity < 6; quantity += 1) {
       await basket.getByRole('button', { name: `Increase ${item.name}` }).click();
     }
     await basket.getByRole('button', { name: item.name, exact: true }).click();
@@ -699,13 +705,13 @@ test.describe('touch workflows', () => {
     await promotion.uncheck();
     await expect(promotion).not.toBeChecked();
     await promotion.check();
-    await expect(dialog.getByText('1 free · 19 units supplied')).toBeVisible();
+    await expect(dialog.getByText('1 free · 7 units supplied')).toBeVisible();
     await page.keyboard.press('Escape');
     await basket.getByRole('button', { name: 'Quick Pay' }).click();
     await page.locator('#pos-basket').getByRole('button', { name: 'Confirm & Pay' }).click();
     await expect(page.locator('#pos-basket').getByRole('heading', { level: 2, name: 'Transaction Successful' })).toBeVisible();
-    expect(checkoutPayload?.items).toEqual([expect.objectContaining({ quantity: 19, lineDiscount: 610 })]);
-    expect(checkoutPayload?.subtotal).toBe(4750);
+    expect(checkoutPayload?.items).toEqual([expect.objectContaining({ quantity: 7, lineDiscount: 325 })]);
+    expect(checkoutPayload?.subtotal).toBe(1750);
   });
 
   test('POS date picker keeps its controls touch-sized and within phone viewports', async ({ page }) => {
@@ -1695,6 +1701,36 @@ test.describe('settings context', () => {
       await expect(page.getByText('Shown beside prices and totals across the app; it does not convert amounts.')).toBeVisible();
       await fitsWidth(page);
     }
+  });
+
+  test('saves editable quantity discount ranges and the Buy X threshold', async ({ page }) => {
+    await fixtureApi(page, 'admin');
+    let savedPayload: Record<string, unknown> | undefined;
+    await page.route('**/api/v1/settings', async (route) => {
+      if (route.request().method() !== 'PATCH') return route.fallback();
+      savedPayload = route.request().postDataJSON() as Record<string, unknown>;
+      return route.fulfill({ json: { data: {
+        ...savedPayload,
+        businessName: 'IC Printing Services', address: 'Balayan', logoUrl: null,
+        vatRate: 0, currencySymbol: '₱', updatedAt: '2026-11-15T00:00:00Z',
+      } } });
+    });
+    await page.goto('/settings');
+    await page.getByRole('spinbutton', { name: 'Discount tier 1 minimum quantity' }).fill('4');
+    await page.getByRole('spinbutton', { name: 'Discount tier 1 maximum quantity' }).fill('8');
+    await page.getByRole('spinbutton', { name: 'Discount tier 1 percentage' }).fill('6.5');
+    await page.getByRole('spinbutton', { name: 'Buy X, get 1 free qualifying quantity' }).fill('6');
+    await page.getByRole('button', { name: 'Save discount offers' }).click();
+    await expect.poll(() => savedPayload).toBeDefined();
+    expect(savedPayload).toMatchObject({
+      quantityDiscountTiers: [
+        { minQuantity: 4, maxQuantity: 8, percent: 6.5 },
+        { minQuantity: 11, maxQuantity: 20, percent: 8 },
+        { minQuantity: 21, maxQuantity: 50, percent: 10 },
+        { minQuantity: 51, maxQuantity: 100, percent: 15 },
+      ],
+      buyXGetOneThreshold: 6,
+    });
   });
 
   test('business identity save failures appear beside identity fields', async ({ page }) => {

@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { BranchBranding, BusinessSettings, PublicBranding } from '@printsync/shared-types';
+import { DEFAULT_BUY_X_GET_ONE_THRESHOLD, DEFAULT_QUANTITY_DISCOUNT_TIERS, type BranchBranding, type BusinessSettings, type PublicBranding, type QuantityDiscountTier } from '@printsync/shared-types';
 import { AppError } from '../../shared/errors.js';
 
 export type { BranchBranding, BusinessSettings, PublicBranding };
@@ -22,9 +22,11 @@ export interface BusinessSettingsInput {
   address?: string | undefined;
   vatRate?: number | undefined;
   currencySymbol?: string | undefined;
+  quantityDiscountTiers?: QuantityDiscountTier[] | undefined;
+  buyXGetOneThreshold?: number | undefined;
 }
 
-const SETTINGS_COLUMNS = 'branch_id, business_name, address, logo_url, vat_rate, currency_symbol, updated_at';
+const SETTINGS_COLUMNS = 'branch_id, business_name, address, logo_url, vat_rate, currency_symbol, quantity_discount_tiers, buy_x_get_one_threshold, updated_at';
 
 function toSettings(row: Record<string, unknown>): BusinessSettings {
   return {
@@ -36,6 +38,8 @@ function toSettings(row: Record<string, unknown>): BusinessSettings {
     logoUrl: row.logo_url ? String(row.logo_url) : null,
     vatRate: Number(row.vat_rate ?? 12),
     currencySymbol: String(row.currency_symbol ?? '₱'),
+    quantityDiscountTiers: Array.isArray(row.quantity_discount_tiers) ? row.quantity_discount_tiers as QuantityDiscountTier[] : DEFAULT_QUANTITY_DISCOUNT_TIERS,
+    buyXGetOneThreshold: Number(row.buy_x_get_one_threshold ?? DEFAULT_BUY_X_GET_ONE_THRESHOLD),
     updatedAt: String(row.updated_at),
   };
 }
@@ -136,7 +140,7 @@ export async function getBranchBranding(
 ): Promise<BranchBranding> {
   const { data, error } = await supabase
     .from('business_settings')
-    .select('business_name, address, logo_url, vat_rate, currency_symbol')
+    .select('business_name, address, logo_url, vat_rate, currency_symbol, quantity_discount_tiers, buy_x_get_one_threshold')
     .eq('branch_id', branchId)
     .maybeSingle();
 
@@ -147,6 +151,8 @@ export async function getBranchBranding(
     logoUrl: data.logo_url ? String(data.logo_url) : null,
     vatRate: Number(data.vat_rate ?? 12),
     currencySymbol: String(data.currency_symbol ?? '₱'),
+    quantityDiscountTiers: Array.isArray(data.quantity_discount_tiers) ? data.quantity_discount_tiers as QuantityDiscountTier[] : DEFAULT_QUANTITY_DISCOUNT_TIERS,
+    buyXGetOneThreshold: Number(data.buy_x_get_one_threshold ?? DEFAULT_BUY_X_GET_ONE_THRESHOLD),
   };
 }
 
@@ -168,6 +174,8 @@ export async function updateBusinessSettings(
   if (input.address !== undefined) patch.address = input.address;
   if (input.vatRate !== undefined) patch.vat_rate = input.vatRate;
   if (input.currencySymbol !== undefined) patch.currency_symbol = input.currencySymbol;
+  if (input.quantityDiscountTiers !== undefined) patch.quantity_discount_tiers = input.quantityDiscountTiers;
+  if (input.buyXGetOneThreshold !== undefined) patch.buy_x_get_one_threshold = input.buyXGetOneThreshold;
 
   const { data, error } = await supabase
     .from('business_settings')

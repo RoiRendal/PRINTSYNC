@@ -5,6 +5,7 @@ import { Button, Label, NumberField, Select, Stepper } from '../../../../shared/
 import { PRINT_TYPE_OPTIONS } from '../../utils/printType';
 import { DTF_BACK_SIZE_OPTIONS, DTF_FRONT_SIZE_OPTIONS, DTF_FRONT_RATES, DTF_BACK_RATES, SUBLIMATION_RATE_PER_PIECE } from '../../utils/printingPricing';
 import { buy12Get1FreeQuantity, buy12Get1Gross, currentDiscountPercent, quantityDiscountPercent } from '../../utils/quantityDiscount';
+import { useBusinessBranding } from '../../../../app/providers/BusinessBrandingProvider';
 
 export interface POSItemDetailsProps {
   /** The line being inspected. Owned by `POSCart`. */
@@ -59,14 +60,15 @@ export function POSItemDetails({
   onRemove,
   onOpenDesignSelector,
 }: POSItemDetailsProps) {
+  const { quantityDiscountTiers, buyXGetOneThreshold } = useBusinessBranding();
   const design = item.designId ? designs.find((d) => d.id === item.designId) : undefined;
   const image = design?.imageUrl ?? item.imageUrl;
   const buy12Enabled = item.buy12Get1Enabled ?? true;
-  const freeQuantity = buy12Enabled ? buy12Get1FreeQuantity(item.qty) : 0;
-  const lineGross = buy12Get1Gross(item.price, item.qty, buy12Enabled);
+  const freeQuantity = buy12Enabled ? buy12Get1FreeQuantity(item.qty, buyXGetOneThreshold) : 0;
+  const lineGross = buy12Get1Gross(item.price, item.qty, buy12Enabled, buyXGetOneThreshold);
   const lineDiscount = Math.min(item.lineDiscount ?? 0, lineGross);
   const lineTotal = lineGross - lineDiscount;
-  const tierPercent = quantityDiscountPercent(item.qty);
+  const tierPercent = quantityDiscountPercent(item.qty, quantityDiscountTiers);
   const customPercent = currentDiscountPercent(item.price * item.qty, Math.max(0, lineDiscount - freeQuantity * item.price));
   const discountEnabled = item.quantityDiscountEnabled ?? true;
   const cataloguePrice = item.cataloguePrice ?? item.price;

@@ -1,10 +1,11 @@
-/** Fixed quantity discounts used by the POS. 101+ is set by the cashier. */
-export function quantityDiscountPercent(quantity: number): number | null {
-  if (quantity >= 101) return null;
-  if (quantity >= 51 && quantity <= 100) return 15;
-  if (quantity >= 21) return 10;
-  if (quantity >= 11) return 8;
-  if (quantity >= 6) return 5;
+import { DEFAULT_BUY_X_GET_ONE_THRESHOLD, DEFAULT_QUANTITY_DISCOUNT_TIERS, type QuantityDiscountTier } from '@printsync/shared-types';
+
+/** Resolve the configured quantity tier; quantities above the last tier remain cashier-entered. */
+export function quantityDiscountPercent(quantity: number, tiers: QuantityDiscountTier[] = DEFAULT_QUANTITY_DISCOUNT_TIERS): number | null {
+  if (tiers.length === 0) return null;
+  const tier = tiers.find((candidate) => quantity >= candidate.minQuantity && quantity <= candidate.maxQuantity);
+  if (tier) return tier.percent;
+  if (tiers.length > 0 && quantity > Math.max(...tiers.map((candidate) => candidate.maxQuantity))) return null;
   return 0;
 }
 
@@ -18,27 +19,27 @@ export function currentDiscountPercent(gross: number, amount: number): number {
 }
 
 /** Free units earned on a line's paid quantity under Buy 12, Get 1. */
-export function buy12Get1FreeQuantity(quantity: number): number {
-  return Math.floor(Math.max(0, Math.trunc(quantity)) / 12);
+export function buy12Get1FreeQuantity(quantity: number, threshold = DEFAULT_BUY_X_GET_ONE_THRESHOLD): number {
+  return Math.floor(Math.max(0, Math.trunc(quantity)) / Math.max(1, Math.trunc(threshold)));
 }
 
 /** Maximum paid quantity whose free units also fit in available stock. */
-export function maxPaidQuantityForStock(stock: number, promotionEnabled: boolean): number {
+export function maxPaidQuantityForStock(stock: number, promotionEnabled: boolean, threshold = DEFAULT_BUY_X_GET_ONE_THRESHOLD): number {
   const available = Math.max(0, Math.trunc(stock));
   if (!promotionEnabled) return available;
   let low = 0;
   let high = available;
   while (low < high) {
     const middle = Math.ceil((low + high) / 2);
-    if (middle + buy12Get1FreeQuantity(middle) <= available) low = middle;
+    if (middle + buy12Get1FreeQuantity(middle, threshold) <= available) low = middle;
     else high = middle - 1;
   }
   return low;
 }
 
 /** Gross value of all paid and free units in a POS line. */
-export function buy12Get1Gross(price: number, quantity: number, enabled = true): number {
-  const free = enabled ? buy12Get1FreeQuantity(quantity) : 0;
+export function buy12Get1Gross(price: number, quantity: number, enabled = true, threshold = DEFAULT_BUY_X_GET_ONE_THRESHOLD): number {
+  const free = enabled ? buy12Get1FreeQuantity(quantity, threshold) : 0;
   return price * (quantity + free);
 }
 
@@ -49,10 +50,12 @@ export function buy12Get1LineDiscount(
   quantityDiscountEnabled: boolean,
   buy12Get1Enabled: boolean,
   customPercent?: number,
+  tiers: QuantityDiscountTier[] = DEFAULT_QUANTITY_DISCOUNT_TIERS,
+  threshold = DEFAULT_BUY_X_GET_ONE_THRESHOLD,
 ): number {
-  const tierPercent = quantityDiscountPercent(quantity);
+  const tierPercent = quantityDiscountPercent(quantity, tiers);
   const percent = tierPercent ?? customPercent ?? 0;
   const percentageDiscount = quantityDiscountEnabled ? discountAmount(price * quantity, percent) : 0;
-  const freeDiscount = buy12Get1Enabled ? buy12Get1FreeQuantity(quantity) * price : 0;
-  return Math.min(buy12Get1Gross(price, quantity, buy12Get1Enabled), percentageDiscount + freeDiscount);
+  const freeDiscount = buy12Get1Enabled ? buy12Get1FreeQuantity(quantity, threshold) * price : 0;
+  return Math.min(buy12Get1Gross(price, quantity, buy12Get1Enabled, threshold), percentageDiscount + freeDiscount);
 }

@@ -5,6 +5,7 @@ import {
 } from '../../shared/constants/branding';
 import { settingsApi } from '../../features/settings/api/settingsApi';
 import type { BusinessSettings } from '../../features/settings/api/settingsApi';
+import { DEFAULT_BUY_X_GET_ONE_THRESHOLD, DEFAULT_QUANTITY_DISCOUNT_TIERS, type QuantityDiscountTier } from '@printsync/shared-types';
 import { ApiError } from '../../shared/api/errors';
 import { useAuth } from '../../app/stores/useAuthStore';
 
@@ -41,6 +42,9 @@ type BusinessBrandingContextValue = {
   setVatRate: (rate: number) => Promise<void>;
   currencySymbol: string;
   setCurrencySymbol: (symbol: string) => Promise<void>;
+  quantityDiscountTiers: QuantityDiscountTier[];
+  buyXGetOneThreshold: number;
+  setDiscountSettings: (tiers: QuantityDiscountTier[], threshold: number) => Promise<void>;
   /** Client-side pre-check ceiling, mirrored by the backend and the bucket. */
   maxBusinessLogoBytes: number;
   brandingError: string | null;
@@ -69,6 +73,8 @@ export function BusinessBrandingProvider({ children }: { children: React.ReactNo
   const [businessLogoUrl, setBusinessLogoUrlState] = useState<string>('');
   const [vatRate, setVatRate] = useState(12);
   const [currencySymbol, setCurrencySymbol] = useState('₱');
+  const [quantityDiscountTiers, setQuantityDiscountTiers] = useState(DEFAULT_QUANTITY_DISCOUNT_TIERS);
+  const [buyXGetOneThreshold, setBuyXGetOneThreshold] = useState(DEFAULT_BUY_X_GET_ONE_THRESHOLD);
   const [brandingError, setBrandingError] = useState<string | null>(null);
   const { currentUser } = useAuth();
 
@@ -121,6 +127,8 @@ export function BusinessBrandingProvider({ children }: { children: React.ReactNo
         setBusinessLogoUrlState(toHostedLogoUrl(branding.logoUrl));
         setVatRate(branding.vatRate);
         setCurrencySymbol(branding.currencySymbol);
+        setQuantityDiscountTiers(branding.quantityDiscountTiers);
+        setBuyXGetOneThreshold(branding.buyXGetOneThreshold);
         setBrandingError(null);
       })
       .catch((error: unknown) => {
@@ -136,6 +144,8 @@ export function BusinessBrandingProvider({ children }: { children: React.ReactNo
     setBusinessLogoUrlState(toHostedLogoUrl(settings.logoUrl));
     setVatRate(settings.vatRate);
     setCurrencySymbol(settings.currencySymbol);
+    setQuantityDiscountTiers(settings.quantityDiscountTiers);
+    setBuyXGetOneThreshold(settings.buyXGetOneThreshold);
     setBrandingError(null);
     return settings;
   }, []);
@@ -185,6 +195,13 @@ export function BusinessBrandingProvider({ children }: { children: React.ReactNo
     setBrandingError(null);
   }, [businessDisplayName]);
 
+  const setDiscountSettings = useCallback(async (tiers: QuantityDiscountTier[], threshold: number) => {
+    const settings = await settingsApi.updateBusiness({ businessName: businessDisplayName, quantityDiscountTiers: tiers, buyXGetOneThreshold: threshold });
+    setQuantityDiscountTiers(settings.quantityDiscountTiers);
+    setBuyXGetOneThreshold(settings.buyXGetOneThreshold);
+    setBrandingError(null);
+  }, [businessDisplayName]);
+
   const value = useMemo(
     () => ({
       businessDisplayName,
@@ -197,11 +214,14 @@ export function BusinessBrandingProvider({ children }: { children: React.ReactNo
       setVatRate: setVatRateCallback,
       currencySymbol,
       setCurrencySymbol: setCurrencySymbolCallback,
+      quantityDiscountTiers,
+      buyXGetOneThreshold,
+      setDiscountSettings,
       maxBusinessLogoBytes: MAX_BUSINESS_LOGO_BYTES,
       brandingError,
       loadBranchSettings,
     }),
-    [businessDisplayName, setBusinessDisplayName, businessAddress, setBusinessAddressCallback, businessLogoUrl, uploadBusinessLogo, vatRate, setVatRateCallback, currencySymbol, setCurrencySymbolCallback, brandingError, loadBranchSettings],
+    [businessDisplayName, setBusinessDisplayName, businessAddress, setBusinessAddressCallback, businessLogoUrl, uploadBusinessLogo, vatRate, setVatRateCallback, currencySymbol, setCurrencySymbolCallback, quantityDiscountTiers, buyXGetOneThreshold, setDiscountSettings, brandingError, loadBranchSettings],
   );
 
   return (

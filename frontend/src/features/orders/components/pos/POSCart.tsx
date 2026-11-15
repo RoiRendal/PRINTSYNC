@@ -9,6 +9,7 @@ import { POSItemDetailsModal } from './POSItemDetailsModal';
 import { POSOrderDetailsModal } from './POSOrderDetailsModal';
 import type { Customer } from '../../../customers/types';
 import { buy12Get1FreeQuantity, buy12Get1Gross } from '../../utils/quantityDiscount';
+import { useBusinessBranding } from '../../../../app/providers/BusinessBrandingProvider';
 
 interface POSCartProps {
   cart: CartItem[];
@@ -119,6 +120,7 @@ export function POSCart({
   onCheckout,
   onCancelEdit,
 }: POSCartProps) {
+  const { buyXGetOneThreshold } = useBusinessBranding();
   const { subtotal, discount: appliedDiscount, tax, total } = totals;
   /**
    * Which line is open in Item Details, if any.
@@ -402,8 +404,8 @@ export function POSCart({
                       onIncrement={() => onUpdateQty(idx, 1)}
                       onSetValue={(qty) => onSetQty(idx, qty)}
                     />
-                    {item.buy12Get1Enabled !== false && buy12Get1FreeQuantity(item.qty) > 0 && (
-                      <span className="shrink-0 text-xs text-ink-green-7" aria-label={`${buy12Get1FreeQuantity(item.qty)} free`}>+{buy12Get1FreeQuantity(item.qty)} free</span>
+                    {item.buy12Get1Enabled !== false && buy12Get1FreeQuantity(item.qty, buyXGetOneThreshold) > 0 && (
+                      <span className="shrink-0 text-xs text-ink-green-7" aria-label={`${buy12Get1FreeQuantity(item.qty, buyXGetOneThreshold)} free`}>+{buy12Get1FreeQuantity(item.qty, buyXGetOneThreshold)} free</span>
                     )}
                     {/*
                       No leading glyph: the label IS the state, so an Edit /
@@ -422,7 +424,7 @@ export function POSCart({
                       </Button>
                     )}
                     <span className="shrink-0 tabular-nums text-sm font-medium text-ink-gray-8">
-                      {currencySymbol}{(buy12Get1Gross(item.price, item.qty, item.buy12Get1Enabled ?? true) - Math.min(item.lineDiscount ?? 0, buy12Get1Gross(item.price, item.qty, item.buy12Get1Enabled ?? true))).toFixed(2)}
+                      {currencySymbol}{(buy12Get1Gross(item.price, item.qty, item.buy12Get1Enabled ?? true, buyXGetOneThreshold) - Math.min(item.lineDiscount ?? 0, buy12Get1Gross(item.price, item.qty, item.buy12Get1Enabled ?? true, buyXGetOneThreshold))).toFixed(2)}
                     </span>
                   </div>
                 </div>

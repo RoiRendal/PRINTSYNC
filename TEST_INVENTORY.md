@@ -1,5 +1,22 @@
 # PRINTSYNC verification inventory
 
+## November 15, 2026 — configurable POS discount offers
+
+- Branch settings now persist editable quantity-discount ranges and percentages,
+  plus the qualifying quantity for Buy X, Get 1 Free. The POS checkout uses the
+  configured values for line totals, free-unit counts, stock quantities and
+  discounts. Migration `20261115052726` was applied to live Supabase project
+  PRINTSYNC; read-only verification confirmed both branch settings rows retained
+  the default offers and both constraints are present.
+- The rollback-only local SQL acceptance check passed for defaults, custom offer
+  persistence and rejection of an out-of-range free-item threshold. The existing
+  POS transaction acceptance script also passed locally and rolled back.
+- `npm run check:full`, backend tests (2/2), strict migration replay (zero errors),
+  and all 97 responsive Chromium checks passed. One full responsive run had a
+  timeout in an unrelated POS printing test; it passed in isolation and in the
+  following complete run. Browser API responses are synthetic; no transactional
+  test data was written to live Supabase.
+
 ## November 15, 2026 — Order Production Detail phase conflict toast
 
 - Stale work-phase conflicts now show an assertive error toast in addition to
