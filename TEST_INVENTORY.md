@@ -1,5 +1,19 @@
 # PRINTSYNC verification inventory
 
+## November 15, 2026 — admin all-branches customer management
+
+- Verified the existing backend grants admins `customers.manage` and resolves
+  customer writes through `writeBranchFromRequest`: admins may target one
+  branch, while the combined `all` scope is refused as a write target. The
+  customer page now enables editing and selection for admins in the combined
+  view. Edit and delete requests use each record's branch; creates there use the
+  admin's assigned branch. Staff remain unable to manage customers. No migration
+  was needed.
+- `npm run check:full` passed. All 86 Chromium responsive checks passed,
+  including new coverage for all-branches customer editing, selection, create,
+  and delete branch targets. Browser API responses were synthetic; no database
+  records were written.
+
 ## November 14, 2026 — admin cross-branch inventory management
 
 - Admins with `inventory.manage` can manage stock while viewing all branches or

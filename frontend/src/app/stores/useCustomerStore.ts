@@ -5,9 +5,9 @@ import { createListStore } from '../../shared/store/createListStore';
 import { emitDataChange } from '../../shared/store/dataEvents';
 
 interface CustomerActions {
-  addCustomer: (customer: CreateCustomer) => Promise<Customer>;
-  updateCustomer: (id: string, customer: UpdateCustomer) => Promise<Customer>;
-  deleteCustomer: (id: string) => Promise<void>;
+  addCustomer: (customer: CreateCustomer, branch?: string) => Promise<Customer>;
+  updateCustomer: (id: string, customer: UpdateCustomer, branch?: string) => Promise<Customer>;
+  deleteCustomer: (id: string, branch?: string) => Promise<void>;
   /** How many orders point at a customer. Used by the delete confirmation. */
   countOrders: (id: string) => Promise<number>;
   reset: () => void;
@@ -18,24 +18,24 @@ export const useCustomerStore = createListStore<Customer, CustomerActions>({
   fallbackErrorMessage: 'Customers could not be loaded.',
 
   actions: ({ snapshot, mutateItems, setError }) => ({
-    addCustomer: async (customer) => {
-      const created = await customersApi.create(customer);
+    addCustomer: async (customer, branch) => {
+      const created = await customersApi.create(customer, branch);
       mutateItems((items) => [created, ...items]);
       setError(null);
       emitDataChange('customers');
       return created;
     },
 
-    updateCustomer: async (id, customer) => {
-      const updated = await customersApi.update(id, customer);
+    updateCustomer: async (id, customer, branch) => {
+      const updated = await customersApi.update(id, customer, branch);
       mutateItems((items) => items.map((current) => (current.id === id ? updated : current)));
       setError(null);
       emitDataChange('customers');
       return updated;
     },
 
-    deleteCustomer: async (id) => {
-      await customersApi.remove(id);
+    deleteCustomer: async (id, branch) => {
+      await customersApi.remove(id, branch);
       mutateItems((items) => items.filter((current) => current.id !== id));
       setError(null);
       emitDataChange('customers');
