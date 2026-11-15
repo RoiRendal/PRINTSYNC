@@ -1,4 +1,5 @@
-import { DEFAULT_BUY_X_GET_ONE_THRESHOLD, DEFAULT_QUANTITY_DISCOUNT_TIERS, type QuantityDiscountTier } from '@printsync/shared-types';
+import type { QuantityDiscountTier } from '@printsync/shared-types';
+import { DEFAULT_BUY_X_GET_ONE_THRESHOLD, DEFAULT_QUANTITY_DISCOUNT_TIERS } from '../../../shared/constants/posDiscounts';
 
 /** Resolve the configured quantity tier; quantities above the last tier remain cashier-entered. */
 export function quantityDiscountPercent(quantity: number, tiers: QuantityDiscountTier[] = DEFAULT_QUANTITY_DISCOUNT_TIERS): number | null {
