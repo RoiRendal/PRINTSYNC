@@ -35,7 +35,7 @@ import { useRowSelection } from '../../../shared/hooks/useRowSelection';
 import { formatSelectedCount } from '../../../shared/lib/selectionLabels';
 import { TOOLBAR_ROW_CLASS, TOOLBAR_SEARCH_WIDTH_CLASS } from '../../../shared/lib/toolbar';
 import type { Customer } from '../types';
-import { useAuth } from '../../../app/stores/useAuthStore';
+import { useAuth, useAuthStore } from '../../../app/stores/useAuthStore';
 import { useBranches } from '../../../shared/hooks/useBranches';
 import { useUrlFilter } from '../../../shared/hooks/useUrlFilter';
 import { BranchScopeBar } from '../../../shared/components/BranchScopeBar';
@@ -59,6 +59,7 @@ export default function CustomersPage() {
   const [search, setSearch] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingBranchId, setEditingBranchId] = useState<string | null>(null);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [customersToDelete, setCustomersToDelete] = useState<Customer[]>([]);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
@@ -77,10 +78,11 @@ export default function CustomersPage() {
   const { currentUser } = useAuth();
   const { branches } = useBranches();
   const isHeadOffice = currentUser?.canViewAllBranches === true;
+  const canManageCustomers = useAuthStore((state) => state.permissions.includes('customers.manage'));
   const [branchParam, setBranchParam] = useUrlFilter('branch', '');
   const branchScope = branchParam || undefined;
   const showBranchColumn = branchScope === 'all';
-  const readOnly = branchScope === 'all';
+  const readOnly = !canManageCustomers || (!isHeadOffice && branchScope === 'all');
   useEffect(() => { void refresh(); }, [branchScope, refresh]);
   useEffect(() => {
     setIsModalOpen(false);
@@ -111,6 +113,7 @@ export default function CustomersPage() {
   const openCreate = () => {
     if (readOnly) return;
     setEditingId(null);
+    setEditingBranchId(null);
     setForm(EMPTY_FORM);
     setActionError(null);
     setIsModalOpen(true);
@@ -119,6 +122,7 @@ export default function CustomersPage() {
   const openEdit = (customer: Customer) => {
     if (readOnly) return;
     setEditingId(customer.id);
+    setEditingBranchId(customer.branchId ?? null);
     setForm({
       name: customer.name,
       phone: customer.phone,
@@ -132,6 +136,7 @@ export default function CustomersPage() {
   const closeModal = () => {
     setIsModalOpen(false);
     setEditingId(null);
+    setEditingBranchId(null);
     setForm(EMPTY_FORM);
     setActionError(null);
   };
@@ -200,7 +205,7 @@ export default function CustomersPage() {
     const failures: Array<{ customer: Customer; error: unknown }> = [];
     for (const customer of targets) {
       try {
-        await deleteCustomer(customer.id);
+        await deleteCustomer(customer.id, branchScope === 'all' ? customer.branchId : undefined);
       } catch (error) {
         failures.push({ customer, error });
       }
@@ -231,10 +236,11 @@ export default function CustomersPage() {
     setIsSaving(true);
     try {
       if (editingId) {
-        await updateCustomer(editingId, form);
+        await updateCustomer(editingId, form, branchScope === 'all' ? editingBranchId ?? undefined : undefined);
         showSuccessToast('Customer updated');
       } else {
-        await addCustomer(form);
+        const createBranch = branchScope === 'all' ? currentUser?.branchId ?? undefined : undefined;
+        await addCustomer(form, createBranch);
         showSuccessToast('Customer created');
       }
       closeModal();

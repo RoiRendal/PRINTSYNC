@@ -1326,6 +1326,60 @@ test.describe('branch context routing', () => {
     await page.goto('/inventory');
     await expect(page.getByRole('button', { name: 'Add Stock' })).toBeVisible();
   });
+
+  test('admins can edit, select, create, and delete customers in the all-branches view', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 850 });
+    await fixtureApi(page, 'admin', 'with-rows');
+    const writes: Array<{ method: string; url: string }> = [];
+    await page.route('**/api/v1/customers**', async (route) => {
+      const request = route.request();
+      const url = new URL(request.url());
+      const path = url.pathname.slice('/api/v1'.length);
+      if (request.method() === 'GET' && path.endsWith('/order-count')) {
+        return route.fulfill({ json: { data: { orderCount: 0 } } });
+      }
+      if (request.method() === 'PATCH' || request.method() === 'POST' || request.method() === 'DELETE') {
+        writes.push({ method: request.method(), url: request.url() });
+        if (request.method() === 'DELETE') return route.fulfill({ status: 204 });
+        const body = request.postDataJSON() as Record<string, unknown>;
+        return route.fulfill({ status: request.method() === 'POST' ? 201 : 200, json: { data: { ...customer, ...body } } });
+      }
+      return route.fallback();
+    });
+
+    await page.goto('/customers?branch=all');
+    await expect(page.getByRole('button', { name: 'Branch scope' })).toBeVisible();
+    const checkbox = page.getByRole('checkbox', { name: `Select ${customer.name}` });
+    await expect(checkbox).toBeEnabled();
+    await checkbox.check();
+    await expect(page.getByRole('button', { name: 'Delete 1 selected customer' })).toBeEnabled();
+    await checkbox.uncheck();
+
+    await page.getByRole('button', { name: customer.name, exact: true }).click();
+    const editDialog = page.getByRole('dialog', { name: 'Edit Customer' });
+    await editDialog.getByRole('textbox', { name: 'Email address' }).fill('updated@example.test');
+    await editDialog.getByRole('button', { name: 'Save Changes' }).click();
+    await expect(editDialog).toBeHidden();
+
+    await page.getByRole('checkbox', { name: `Select ${customer.name}` }).check();
+    await page.getByRole('button', { name: 'Delete 1 selected customer' }).click();
+    const deleteDialog = page.getByRole('dialog', { name: 'Confirm Deletion' });
+    await deleteDialog.getByRole('button', { name: 'Confirm' }).click();
+    await expect(deleteDialog).toBeHidden();
+
+    await page.getByRole('button', { name: 'Add Customer' }).click();
+    const createDialog = page.getByRole('dialog', { name: 'Add Customer' });
+    await createDialog.getByRole('textbox', { name: 'Full name' }).fill('All Branches Customer');
+    await createDialog.getByRole('textbox', { name: 'Phone number' }).fill('09123456780');
+    await createDialog.getByRole('button', { name: 'Add Customer' }).click();
+    await expect(createDialog).toBeHidden();
+
+    expect(writes.map(({ method }) => method)).toEqual(['PATCH', 'DELETE', 'POST']);
+    for (const write of writes) {
+      expect(write.url).toContain('branch=balayan');
+      expect(write.url).not.toContain('branch=all');
+    }
+  });
 });
 
 for (const width of [320, 390, 768, 1023, 1024, 1280]) {

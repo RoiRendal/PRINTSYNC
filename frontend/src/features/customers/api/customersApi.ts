@@ -23,9 +23,9 @@ export function createCustomersApi(client: ApiClient = apiClient) {
      * `customers.read` server-side, which staff hold.
      */
     get: (id: string) => client.get<Customer>(`/customers/${id}`),
-    create: (payload: CreateCustomer) => client.post<Customer, CreateCustomer>('/customers', payload),
-    update: (id: string, payload: UpdateCustomer) => client.patch<Customer, UpdateCustomer>(`/customers/${id}`, payload),
-    remove: (id: string) => client.delete<void>(`/customers/${id}`),
+    create: (payload: CreateCustomer, branch?: string) => client.post<Customer, CreateCustomer>(`/customers${branch ? `?branch=${encodeURIComponent(branch)}` : ''}`, payload),
+    update: (id: string, payload: UpdateCustomer, branch?: string) => client.patch<Customer, UpdateCustomer>(`/customers/${id}${branch ? `?branch=${encodeURIComponent(branch)}` : ''}`, payload),
+    remove: (id: string, branch?: string) => client.delete<void>(`/customers/${id}${branch ? `?branch=${encodeURIComponent(branch)}` : ''}`),
     /**
      * How many orders point at this customer.
      *
