@@ -4,7 +4,7 @@ import { SurfaceCard } from './Card';
 import { ChevronRight } from './icons';
 
 /**
- * A stat tile: a caps label over one figure, and nothing else.
+ * A stat tile: a caps label over one figure, or a centered label-only doorway.
  *
  * This is the app's single number card, and it exists because there were seven.
  * Before this component, `DashboardPage` grew its own tile at 30px with a unit
@@ -65,7 +65,9 @@ export interface StatTileProps {
    * they are computed, and `tabular-nums` keeps the digits from jittering as the
    * number changes.
    */
-  value: string | number;
+  value?: string | number;
+  /** Show only the label, centered and prominent. */
+  labelOnly?: boolean;
   /**
    * When given, the whole tile becomes a link to this route.
    *
@@ -77,11 +79,11 @@ export interface StatTileProps {
   to?: string;
 }
 
-export function StatTile({ label, value, to }: StatTileProps) {
+export function StatTile({ label, value, labelOnly = false, to }: StatTileProps) {
   const card = (
     <SurfaceCard className={to
-      ? 'relative h-full p-4 pr-10 transition-[border-color,box-shadow] duration-fast group-hover:border-surface-gray-10 group-hover:shadow-elevation-sm'
-      : 'h-full p-4'}>
+      ? `relative h-full p-4 transition-[border-color,box-shadow] duration-fast group-hover:border-surface-gray-10 group-hover:shadow-elevation-sm${labelOnly ? ' flex min-h-28 items-center pr-10' : ' pr-10'}`
+      : `h-full p-4${labelOnly ? ' flex min-h-28 items-center' : ''}`}>
       {/*
         `text-ink-gray-6` is theme-aware on its own — `--color-app-text-muted`
         is redefined under `.dark` — so it takes no `dark:` partner. All six
@@ -90,10 +92,14 @@ export function StatTile({ label, value, to }: StatTileProps) {
         light and 6.64:1 dark, which is where ERPNext's own label sits too.
       */}
       {to && <ChevronRight className="absolute right-4 top-4 h-4 w-4 text-ink-gray-6 transition-colors duration-fast group-hover:text-surface-gray-10" aria-hidden="true" />}
-      <p className="label-caps text-ink-gray-6">{label}</p>
-      <p className="mt-2 tabular-nums text-xl font-bold text-ink-gray-8">
-        {value}
-      </p>
+      <p className={labelOnly
+        ? 'text-xl font-semibold text-ink-gray-8'
+        : 'label-caps text-ink-gray-6'}>{label}</p>
+      {!labelOnly && value !== undefined && (
+        <p className="mt-2 tabular-nums text-xl font-bold text-ink-gray-8">
+          {value}
+        </p>
+      )}
     </SurfaceCard>
   );
 

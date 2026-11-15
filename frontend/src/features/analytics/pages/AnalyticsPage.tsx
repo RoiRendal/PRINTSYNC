@@ -4,7 +4,6 @@ import { useAuth } from '../../../app/stores/useAuthStore';
 import { AnalyticsSummary } from '../components/AnalyticsSummary';
 import { BranchComparisonSection } from '../components/BranchComparisonSection';
 import { SectionCard } from '../components/SectionCard';
-import { money } from '../components/analytics-types';
 import { useAnalyticsOverview } from '../hooks/useAnalyticsData';
 import { useAnalyticsScope } from '../hooks/useAnalyticsScope';
 import { withBranchScope } from '../../../shared/lib/branchScope';
@@ -67,17 +66,17 @@ export default function AnalyticsPage() {
           <StatTileRow columns={3}>
             <StatTile
               label="Sales performance"
-              value={liveSummary ? money.format(liveSummary.revenue) : '—'}
+              labelOnly
               to={withBranchScope('/analytics/sales', branchScope)}
             />
             <StatTile
               label="Product trends"
-              value={liveSummary?.topItems[0]?.name ?? '—'}
+              labelOnly
               to={withBranchScope('/analytics/products', branchScope)}
             />
             <StatTile
               label="Inventory forecast"
-              value={liveSummary ? liveSummary.inventoryAlerts.toLocaleString() : '—'}
+              labelOnly
               to={withBranchScope('/analytics/forecast', branchScope)}
             />
           </StatTileRow>
