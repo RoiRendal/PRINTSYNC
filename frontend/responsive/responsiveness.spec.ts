@@ -960,6 +960,28 @@ test('Order Production Detail shows the order printing cost in Job Specification
   await expect(vatRow.getByText('₱40.00', { exact: true })).toBeVisible();
 });
 
+test('Order Production Detail refresh button reloads the order and shows only its icon', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 850 });
+  await fixtureApi(page, 'admin');
+  let reads = 0;
+  await page.route('**/api/v1/orders/fixture-order', route => {
+    reads += 1;
+    const freshOrder = reads > 1 ? { ...order, customer: 'Refreshed Fixture Customer' } : order;
+    return route.fulfill({ json: { data: freshOrder } });
+  });
+  await page.goto('/orders/fixture-order');
+
+  const refreshButton = page.getByRole('button', { name: 'Refresh order' });
+  await expect(refreshButton).toBeVisible();
+  await expect(refreshButton).toHaveText('');
+  await expect(refreshButton.locator('svg')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: order.customer, exact: true })).toBeVisible();
+  await refreshButton.click();
+
+  await expect.poll(() => reads).toBe(2);
+  await expect(page.getByRole('heading', { level: 2, name: 'Refreshed Fixture Customer', exact: true })).toBeVisible();
+});
+
 test('admin cancels a Pending custom order only after confirmation and sees it locked', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 850 });
   await fixtureApi(page, 'admin');
