@@ -6,6 +6,7 @@ import type { CartTotals } from '../../hooks/useCartTotals';
 import { Badge, Button, Label, NumberField, SegmentedControl, SurfaceCard } from '../../../../shared/components/ui';
 import { InlineAlert, type InlineAlertTone } from '../../../../shared/components/feedback/InlineAlert';
 import { cn } from '../../../../shared/lib/cn';
+import { buy12Get1FreeQuantity, buy12Get1Gross } from '../../utils/quantityDiscount';
 
 /**
  * What the server said about a checkout whose fate was uncertain.
@@ -304,12 +305,13 @@ export function POSCheckout({
             <div className="max-h-40 space-y-2 overflow-y-auto border-t border-[var(--color-outline-gray-1)] pt-4 pr-2">
               {cart.map((item, idx) => {
                 const shortfall = shortfallFor(item.id);
-                const lineNet = item.price * item.qty - Math.min(item.lineDiscount ?? 0, item.price * item.qty);
+                const lineGross = buy12Get1Gross(item.price, item.qty, item.buy12Get1Enabled ?? true);
+                const lineNet = lineGross - Math.min(item.lineDiscount ?? 0, lineGross);
                 return (
                   <div key={`${item.id}-${idx}`} className="space-y-0.5">
                     <div className="flex justify-between text-sm">
                       <span className={cn('font-medium', shortfall ? 'text-ink-red-8' : 'text-ink-gray-6')}>
-                        {item.qty}x {item.name}
+                        {item.qty}{item.buy12Get1Enabled !== false && buy12Get1FreeQuantity(item.qty) > 0 ? ` + ${buy12Get1FreeQuantity(item.qty)} free` : 'x'} {item.name}
                       </span>
                       <span className={cn('tabular-nums', shortfall ? 'text-ink-red-8' : 'text-ink-gray-8')}>
                         {currencySymbol}{lineNet.toFixed(2)}

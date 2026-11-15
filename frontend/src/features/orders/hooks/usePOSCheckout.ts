@@ -17,6 +17,7 @@ import type {
   ReconciliationOutcome,
 } from '../components/pos/POSCheckout';
 import type { Transaction } from '@printsync/shared-types';
+import { buy12Get1FreeQuantity } from '../utils/quantityDiscount';
 
 /**
  * What the cashier is told when a checkout's fate had to be investigated.
@@ -314,7 +315,7 @@ export function usePOSCheckout(options: UsePOSCheckoutOptions): POSCheckoutContr
           items: saleCart.map((item) => ({
             itemId: item.id,
             name: item.name,
-            quantity: item.qty,
+            quantity: item.qty + ((item.buy12Get1Enabled ?? true) ? buy12Get1FreeQuantity(item.qty) : 0),
             unitPrice: item.price,
             lineDiscount: item.lineDiscount ?? 0,
           })),
@@ -374,7 +375,7 @@ export function usePOSCheckout(options: UsePOSCheckoutOptions): POSCheckoutContr
           lineItems: saleCart.map((i) => ({
             itemId: i.id,
             name: i.name,
-            quantity: i.qty,
+            quantity: i.qty + ((i.buy12Get1Enabled ?? true) ? buy12Get1FreeQuantity(i.qty) : 0),
             designId: i.designId,
             unitPrice: i.price,
             lineDiscount: i.lineDiscount ?? 0,
