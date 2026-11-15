@@ -26,6 +26,7 @@ import { OrderDueDateConfirmDialog } from '../components/calendar/OrderDueDateCo
 import { ordersApi } from '../api/ordersApi';
 import { ApiError } from '../../../shared/api/errors';
 import { showSuccessToast } from '../../../shared/lib/toast';
+import { RefreshCw } from '../../../shared/components/ui/icons';
 import type { Order } from '../types';
 
 /**
@@ -66,6 +67,8 @@ export default function OrderDetailPage() {
   const [isCancelOpen, setIsCancelOpen] = useState(false);
   const [isCancelling, setIsCancelling] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
 
   /*
    * Read the record the address names.
@@ -137,6 +140,19 @@ export default function OrderDetailPage() {
     const fresh = await refreshOrder(id);
     setOrder(fresh);
     return fresh;
+  };
+
+  const handleManualRefresh = async () => {
+    if (!order || isRefreshing) return;
+    setIsRefreshing(true);
+    setRefreshError(null);
+    try {
+      setOrder(await refreshOrder(order.id));
+    } catch (error: unknown) {
+      setRefreshError(error instanceof ApiError ? error.message : 'The order could not be refreshed. Try again.');
+    } finally {
+      setIsRefreshing(false);
+    }
   };
 
   const handleCancelOrder = async () => {
@@ -282,7 +298,17 @@ export default function OrderDetailPage() {
           its ticket, and fix a job that is still Pending — should not be at the
           bottom of it.
         */}
-        <div className="flex shrink-0 gap-2">
+        <div className="flex shrink-0 flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => void handleManualRefresh()}
+            disabled={isRefreshing}
+            aria-label="Refresh order"
+            title="Refresh order"
+          >
+            <RefreshCw className={cn('h-3.5 w-3.5', isRefreshing && 'animate-spin')} aria-hidden="true" />
+          </Button>
           <Button type="button" variant="secondary" onClick={() => setTicketOrder(order)}>
             Print Job Ticket
           </Button>
@@ -311,6 +337,7 @@ export default function OrderDetailPage() {
       </div>
 
       {phaseError && <InlineAlert message={phaseError} onDismiss={dismissError} className="text-2xs" />}
+      {refreshError && <InlineAlert message={refreshError} onDismiss={() => setRefreshError(null)} className="text-2xs" />}
       {isOverdue && (
         <InlineAlert
           className="text-2xs"

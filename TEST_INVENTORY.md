@@ -1,5 +1,15 @@
 # PRINTSYNC verification inventory
 
+## November 15, 2026 — Order Production Detail refresh and payment labels
+
+- Added a labeled Payment method selector and Notes field to payment history,
+  plus an icon-only Refresh button that reloads the current order and reports
+  read failures inline. No migration was needed.
+- The refresh browser check confirms a second order read updates the displayed
+  customer and the button has no visible text. `npm run check:full`, strict
+  migration replay across 88 migrations, and all 90 responsive browser checks
+  passed. Browser API responses were synthetic; no database writes were made.
+
 ## November 15, 2026 — inventory restock success and failure toasts
 
 - Restock success and failure now use the shared toast host; failures are
