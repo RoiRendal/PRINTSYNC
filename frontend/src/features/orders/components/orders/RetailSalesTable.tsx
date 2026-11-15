@@ -8,6 +8,7 @@ import {
 } from '../../../../shared/components/ui';
 import { EmptyState } from '../../../../shared/components/feedback/EmptyState';
 import { InlineAlert } from '../../../../shared/components/feedback/InlineAlert';
+import { showErrorToast } from '../../../../shared/lib/toast';
 import { formatSelectedCount } from '../../../../shared/lib/selectionLabels';
 import { TOOLBAR_ROW_CLASS, TOOLBAR_SEARCH_WIDTH_CLASS } from '../../../../shared/lib/toolbar';
 import { useRowSelection } from '../../../../shared/hooks/useRowSelection';
@@ -302,6 +303,7 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
     const failed = targets.filter((sale) => stillCompleted.has(sale.id));
     if (failed.length > 0) {
       const names = failed.map(saleRef).join(', ');
+      showErrorToast(`${failed.length} of ${targets.length} sales could not be voided. See the page message for affected sales.`);
       setVoidError(
         `${failed.length} of ${targets.length} sales could not be voided: ${names}. ${failed.length === 1 ? 'It is' : 'They are'} still completed — try again.`,
       );
@@ -360,6 +362,7 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
 
     if (failed.length > 0) {
       const verb = failed.length === 1 ? 'is' : 'are';
+      showErrorToast(`${failed.length} of ${targets.length} sales could not be archived. See the page message for affected sales.`);
       setArchiveError(
         `We couldn't archive ${failed.length} of ${targets.length} records: ${failed.join(', ')}. ${failed.length === 1 ? 'It' : 'They'} ${verb} still in the list — please try again. If it keeps happening, contact your administrator.`,
       );
@@ -415,6 +418,7 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
 
     if (failed.length > 0) {
       const verb = failed.length === 1 ? 'is' : 'are';
+      showErrorToast(`${failed.length} of ${targets.length} receipts could not be deleted. See the page message for affected receipts.`);
       setDeleteError(
         `We couldn't delete ${failed.length} of ${targets.length} receipts: ${failed.join(', ')}. ${failed.length === 1 ? 'It' : 'They'} ${verb} still in the list — please try again. If it keeps happening, contact your administrator.`,
       );

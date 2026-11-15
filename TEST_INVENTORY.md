@@ -1,5 +1,24 @@
 # PRINTSYNC verification inventory
 
+## November 15, 2026 — Order Production Detail phase conflict toast
+
+- Stale work-phase conflicts now show an assertive error toast in addition to
+  the existing inline explanation. No migration was needed.
+- The focused scrolled-page conflict check passed. `npm run check:full` and all
+  91 responsive browser checks passed. Browser API responses were synthetic;
+  no database writes were made.
+
+## November 15, 2026 — Bulk-operation error toasts
+
+- Added assertive error toasts for failures in bulk order deletion and archive,
+  retail sale void/archive/delete, archived-record restore/delete, inventory
+  deletion, and insight-history deletion. Existing inline alerts still identify
+  the affected records for retry.
+- Five focused Chromium checks cover order deletion, sale void, archive restore,
+  inventory deletion, and insight-history deletion. All use synthetic API
+  responses and make no database writes. All 96 responsive Chromium checks and
+  `npm run check:full` passed.
+
 ## November 15, 2026 — Order Production Detail refresh and payment labels
 
 - Added a labeled Payment method selector and Notes field to payment history,
@@ -256,7 +275,7 @@ Run the suite from the repository root with `npm --prefix frontend run test:resp
 For a local WebKit run, install `webkit` the same way and append `-- --browser=webkit`.
 CI runs the Chromium suite in the frontend job.
 
-The 89 checks use two loopback servers for the production build and the static
+The 96 checks use two loopback servers for the production build and the static
 welcome page. The browser supplies synthetic admin, staff, and signed-out
 sessions, intercepts API requests, and blocks traffic outside the test origins.
 No backend credentials or database are required.
@@ -284,6 +303,8 @@ No backend credentials or database are required.
 | 1 | Customers, Users (table and image views), and Audit Log empty states with and without a search query. |
 | 1 | Inventory branch scope request, read-only controls for combined/other-branch stock, row ownership detail, and own-branch management action. |
 | 1 | Refused restock adjustment displays an assertive error toast and retains the inline recovery message in the open modal. API response is synthetic. |
+| 5 | Bulk order, retail sale, archived record, inventory, and insight-history failures display assertive toasts while retaining page-level inline recovery messages. API responses are synthetic. |
+| 1 | A stale work-phase conflict on Order Production Detail appears in an assertive toast while its inline explanation is outside the scrolled viewport. API response is synthetic. |
 | 1 | Minimized sidebar tooltip appears on hover and keyboard focus; Enter activates the focused link. |
 | 2 | Inventory toolbar keyboard focus matches `:focus-visible` and has a computed focus ring in explicit light and dark themes. |
 | 1 | Branch scope remains visible during Dashboard loading and Inventory load-error states. |

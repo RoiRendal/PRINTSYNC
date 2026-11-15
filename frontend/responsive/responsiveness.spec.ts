@@ -17,6 +17,12 @@ async function fitsViewport(page: Page, target: Locator) {
   expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(page.viewportSize()!.width + 1);
 }
 
+async function expectBulkErrorToast(page: Page, subject: string) {
+  const toast = page.locator('[role="alert"][aria-live="assertive"]').filter({ hasText: subject });
+  await expect(toast).toBeVisible();
+  await expect(page.locator('main [role="alert"]').first()).toBeVisible();
+}
+
 for (const width of [320, 390, 768, 1023, 1024, 1440]) {
   test('shell and stock list at ' + width + 'px', async ({ page }) => {
     await page.setViewportSize({ width, height: 860 });
@@ -960,6 +966,46 @@ test('Order Production Detail shows the order printing cost in Job Specification
   await expect(vatRow.getByText('₱40.00', { exact: true })).toBeVisible();
 });
 
+test('stale work-phase conflict shows an error toast while the Order Production Detail page is scrolled', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 480 });
+  await fixtureApi(page, 'admin');
+  await page.route('**/api/v1/orders/fixture-order', route => {
+    if (route.request().method() === 'PATCH') {
+      return route.fulfill({
+        status: 409,
+        json: {
+          error: {
+            code: 'ORDER_CONFLICT',
+            message: 'This order was changed by another user.',
+            details: {
+              orderId: order.id,
+              expectedUpdatedAt: order.updatedAt,
+              currentUpdatedAt: '2026-11-05T05:00:00Z',
+            },
+          },
+        },
+      });
+    }
+    return route.fulfill({ json: { data: { ...order, customer: 'Bernard Ignacio' } } });
+  });
+  await page.goto('/orders/fixture-order');
+
+  const pageScroller = page.locator('main .scrollbar-thin');
+  await pageScroller.evaluate(element => { element.scrollTop = 300; });
+  await expect.poll(() => pageScroller.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Move to the next phase' }).click();
+  await page.getByRole('dialog', { name: 'Update Work Phase' }).getByRole('button', { name: 'Confirm' }).click();
+
+  const message = "Someone else changed Bernard Ignacio's order first, so this move was not applied. The board has been refreshed — check the current phase and try again.";
+  const toast = page.getByRole('alert').filter({ hasText: message }).first();
+  await expect(toast).toBeVisible();
+  await expect(toast).toHaveAttribute('aria-live', 'assertive');
+  const contextualMessage = page.getByRole('main').getByText(message);
+  await expect(contextualMessage).toBeVisible();
+  await expect(contextualMessage).not.toBeInViewport();
+  expect(await pageScroller.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+});
+
 test('Order Production Detail refresh button reloads the order and shows only its icon', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 850 });
   await fixtureApi(page, 'admin');
@@ -1409,6 +1455,98 @@ test.describe('branch context routing', () => {
     await expect(toast).toHaveAttribute('aria-live', 'assertive');
     await expect(restockDialog.getByText(failureMessage)).toBeVisible();
     await expect(restockDialog).toBeVisible();
+  });
+
+  test('order bulk-delete failures show a toast and retain the affected customer inline', async ({ page }) => {
+    await fixtureApi(page, 'admin', 'with-rows');
+    await page.route('**/api/v1/orders/**', async route => {
+      const request = route.request();
+      if (request.method() === 'DELETE' && new URL(request.url()).pathname === `/api/v1/orders/${order.id}`) {
+        return route.fulfill({ status: 500, json: { error: { message: 'Synthetic delete failure' } } });
+      }
+      return route.fallback();
+    });
+    await page.goto('/orders');
+    await page.getByRole('checkbox', { name: `Select order ${order.id}` }).check();
+    await page.getByRole('button', { name: 'Delete 1 selected order' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Confirm Deletion' });
+    await dialog.getByRole('button', { name: 'Confirm' }).click();
+    await expect(dialog).toBeHidden();
+    await expectBulkErrorToast(page, 'orders could not be deleted');
+  });
+
+  test('retail sale void failures show a toast and retain the sale inline', async ({ page }) => {
+    await fixtureApi(page, 'admin', 'with-rows');
+    await page.route('**/api/v1/payments/transactions/**', async route => {
+      const request = route.request();
+      if (request.method() === 'POST' && new URL(request.url()).pathname.endsWith(`/${transaction.id}/void`)) {
+        return route.fulfill({ status: 500, json: { error: { message: 'Synthetic void failure' } } });
+      }
+      return route.fallback();
+    });
+    await page.goto('/orders?view=retail');
+    const saleRef = `#${transaction.id.replace('TRX-', '').slice(-8)}`;
+    await page.getByRole('checkbox', { name: `Select ${saleRef}` }).check();
+    await page.getByRole('button', { name: 'Void 1 selected sale' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Confirm Void' });
+    await dialog.getByRole('button', { name: 'Confirm' }).click();
+    await expect(dialog).toBeHidden();
+    await expectBulkErrorToast(page, 'sales could not be voided');
+  });
+
+  test('archived-record restore failures show a toast and retain the record inline', async ({ page }) => {
+    await fixtureApi(page, 'admin', 'with-rows');
+    await page.route('**/api/v1/orders/**', async route => {
+      const request = route.request();
+      if (request.method() === 'POST' && new URL(request.url()).pathname === `/api/v1/orders/${order.id}/restore`) {
+        return route.fulfill({ status: 500, json: { error: { message: 'Synthetic restore failure' } } });
+      }
+      return route.fallback();
+    });
+    await page.goto('/orders?view=archived');
+    await page.getByRole('checkbox', { name: `Select ${order.id}` }).check();
+    await page.getByRole('button', { name: 'Restore 1 selected record' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Confirm Restore' });
+    await dialog.getByRole('button', { name: 'Confirm' }).click();
+    await expect(dialog).toBeHidden();
+    await expectBulkErrorToast(page, 'records could not be restored');
+  });
+
+  test('inventory bulk-delete failures show a toast and retain the SKU inline', async ({ page }) => {
+    await fixtureApi(page, 'admin', 'with-rows');
+    await page.route('**/api/v1/inventory/**', async route => {
+      const request = route.request();
+      if (request.method() === 'DELETE' && new URL(request.url()).pathname === `/api/v1/inventory/${item.id}`) {
+        return route.fulfill({ status: 500, json: { error: { message: 'Synthetic delete failure' } } });
+      }
+      return route.fallback();
+    });
+    await page.goto('/inventory');
+    await page.getByRole('checkbox', { name: `Select ${item.sku}` }).check();
+    await page.getByRole('button', { name: 'Delete 1 selected stock item' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Confirm Deletion' });
+    await dialog.getByRole('button', { name: 'Confirm' }).click();
+    await expect(dialog).toBeHidden();
+    await expectBulkErrorToast(page, 'stock items could not be deleted');
+  });
+
+  test('insight-history bulk-delete failures show a toast and retain the report inline', async ({ page }) => {
+    await fixtureApi(page, 'admin', 'with-rows');
+    await page.route('**/api/v1/analytics/insights/**', async route => {
+      const request = route.request();
+      if (request.method() === 'DELETE' && new URL(request.url()).pathname === `/api/v1/analytics/insights/${insightHistoryRecord.id}`) {
+        return route.fulfill({ status: 500, json: { error: { message: 'Synthetic delete failure' } } });
+      }
+      return route.fallback();
+    });
+    await page.goto('/analytics/sales/history');
+    const checkbox = page.getByRole('checkbox', { name: /Select the insight generated/ });
+    await checkbox.check();
+    await page.getByRole('button', { name: 'Delete 1 selected generated insight' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Confirm Deletion' });
+    await dialog.getByRole('button', { name: 'Confirm' }).click();
+    await expect(dialog).toBeHidden();
+    await expectBulkErrorToast(page, 'generated insights could not be deleted');
   });
 
   test('admins can select and manage custom orders and retail sales across branches', async ({ page }) => {

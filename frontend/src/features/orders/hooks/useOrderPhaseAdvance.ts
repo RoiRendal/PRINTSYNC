@@ -4,6 +4,7 @@ import { readOrderConflict } from '../api/ordersApi';
 import { ApiError } from '../../../shared/api/errors';
 import { workPhases } from '../components/orders/PhaseProgress';
 import { orderBalanceDue } from '../utils/orderBalance';
+import { showErrorToast } from '../../../shared/lib/toast';
 import type { Order } from '../types';
 
 /**
@@ -79,13 +80,14 @@ export function useOrderPhaseAdvance(): OrderPhaseAdvance {
         // clicked was out of date, so their change was not applied — and now
         // that the phases move the moment they are clicked, the row visibly
         // springs back, which needs the reason attached to it.
-        setError(
-          readOrderConflict(updateError)
-            ? `Someone else changed ${order.customer}'s order first, so this move was not applied. The board has been refreshed — check the current phase and try again.`
-            : updateError instanceof ApiError
-              ? updateError.message
-              : 'The order status could not be updated.',
-        );
+        const conflict = readOrderConflict(updateError);
+        const message = conflict
+          ? `Someone else changed ${order.customer}'s order first, so this move was not applied. The board has been refreshed — check the current phase and try again.`
+          : updateError instanceof ApiError
+            ? updateError.message
+            : 'The order status could not be updated.';
+        setError(message);
+        if (conflict) showErrorToast(message);
         // Show the other person's version rather than leaving stale phases on screen.
         await refresh();
         return null;

@@ -8,6 +8,7 @@ import {
 } from '../../../../shared/components/ui';
 import { EmptyState } from '../../../../shared/components/feedback/EmptyState';
 import { InlineAlert } from '../../../../shared/components/feedback/InlineAlert';
+import { showErrorToast } from '../../../../shared/lib/toast';
 import { formatSelectedCount } from '../../../../shared/lib/selectionLabels';
 import { TOOLBAR_ROW_CLASS, TOOLBAR_SEARCH_WIDTH_CLASS } from '../../../../shared/lib/toolbar';
 import { useRowSelection } from '../../../../shared/hooks/useRowSelection';
@@ -198,6 +199,7 @@ export function ArchivedRecordsTable({ listView, onListViewChange, onRefresh, is
 
     if (failed.length > 0) {
       const verb = failed.length === 1 ? 'is' : 'are';
+      showErrorToast(`${failed.length} of ${targets.length} records could not be restored. See the page message for affected records.`);
       setRestoreError(
         `We couldn't restore ${failed.length} of ${targets.length} records: ${failed.join(', ')}. ${failed.length === 1 ? 'It' : 'They'} ${verb} still in the archive — please try again. If it keeps happening, contact your administrator.`,
       );
@@ -257,6 +259,7 @@ export function ArchivedRecordsTable({ listView, onListViewChange, onRefresh, is
 
     if (failed.length > 0) {
       const verb = failed.length === 1 ? 'is' : 'are';
+      showErrorToast(`${failed.length} of ${targets.length} receipts could not be deleted. See the page message for affected receipts.`);
       setDeleteError(
         `We couldn't delete ${failed.length} of ${targets.length} receipts: ${failed.join(', ')}. ${failed.length === 1 ? 'It' : 'They'} ${verb} still in the archive — please try again. If it keeps happening, contact your administrator.`,
       );
