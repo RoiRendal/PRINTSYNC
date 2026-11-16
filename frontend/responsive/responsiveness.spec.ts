@@ -28,7 +28,7 @@ async function fillCreateUserForm(dialog: Locator, email: string) {
   await dialog.getByRole('textbox', { name: /Email/ }).fill(email);
   await dialog.getByRole('textbox', { name: /Phone/ }).fill('09171234567');
   await dialog.getByLabel(/Branch/).selectOption({ label: 'Balayan' });
-  await dialog.getByRole('textbox', { name: 'Position' }).fill('Print Staff');
+  await expect(dialog.getByRole('textbox', { name: 'Position' })).toHaveCount(0);
   await dialog.locator('input[type="password"]').fill('AverySecure!2026');
 }
 
@@ -66,7 +66,6 @@ async function mockCreateUserPhotoApi(page: Page, failFirstComplete = false) {
       email: payload.email,
       phone: payload.phone,
       role: payload.role,
-      position: payload.position,
       branchId: payload.branchId,
       access: payload.access,
       imageUrl: null,
@@ -1897,7 +1896,7 @@ test('user save blocks dismissal while pending and retains fields after refusal'
   await dialog.getByRole('textbox', { name: /Email/ }).fill('avery@example.test');
   await dialog.getByRole('textbox', { name: /Phone/ }).fill('09171234567');
   await dialog.getByLabel(/Branch/).selectOption({ label: 'Balayan' });
-  await dialog.getByRole('textbox', { name: 'Position' }).fill('Print Staff');
+  await expect(dialog.getByRole('textbox', { name: 'Position' })).toHaveCount(0);
   await dialog.locator('input[type="password"]').fill('AverySecure!2026');
 
   const create = dialog.getByRole('button', { name: 'Create User', exact: true });
@@ -2280,6 +2279,7 @@ test('Users image cards open for keyboard users and restore focus after Escape',
 
   const dialog = page.getByRole('dialog', { name: 'Edit User' });
   await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('textbox', { name: 'Position' })).toHaveCount(0);
   await expect(dialog.getByRole('textbox', { name: 'Full Name' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();

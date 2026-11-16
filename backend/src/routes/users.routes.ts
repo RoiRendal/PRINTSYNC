@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { USER_DELETION_POLICY } from '@printsync/shared-types';
 import { getSupabaseAdminClient } from '../integrations/supabase/adminClient.js';
 import { authenticate } from '../middleware/authenticate.js';
 import { requirePermission } from '../middleware/authorize.js';
@@ -54,7 +55,6 @@ const userSchema = z.object({
   // which is the schema's vocabulary rather than the form's — and the header
   // above promises a sentence for every field that can be rejected.
   role: z.enum(['admin', 'staff'], { message: 'Choose a role for this account.' }),
-  position: z.string().trim().default(''),
   // Required: every account belongs to exactly one branch (the owner's rule).
   // There is no sensible default — silently filing a new hire under Balayan is how
   // a Nasugbu staff member ends up seeing the wrong stock.
@@ -188,7 +188,13 @@ usersRouter.patch('/:id', authenticate, requirePermission('users.manage'), async
 
 usersRouter.delete('/:id', authenticate, requirePermission('users.manage'), async (request, response) => {
   const userId = getUserId(request);
-  if (request.auth?.profile.id === userId) {
+  if (USER_DELETION_POLICY.protectedUserIds.some((id) => id === userId)) {
+    throw new AppError(403, 'USER_DELETE_PROTECTED', 'This user account is protected from deletion.');
+  }
+  if (
+    request.auth?.profile.id === userId &&
+    !USER_DELETION_POLICY.allowSelfDeleteUserIds.some((id) => id === userId)
+  ) {
     throw new AppError(400, 'SELF_DELETE_NOT_ALLOWED', 'You cannot delete your own user account.');
   }
   /*
@@ -200,7 +206,9 @@ usersRouter.delete('/:id', authenticate, requirePermission('users.manage'), asyn
   const targetBranchId = await getUserBranch(getSupabase(), userId);
   await deleteUser(getSupabase(), userId);
   await writeAuditLog(getSupabase(), {
-    actorId: request.auth?.user.id,
+    // The permitted Roi self-delete removes the actor before the audit insert;
+    // leave actor_id null in that case while retaining the deleted entity id.
+    actorId: request.auth?.user.id === userId ? undefined : request.auth?.user.id,
     action: 'user.deleted',
     entityType: 'user',
     entityId: userId,

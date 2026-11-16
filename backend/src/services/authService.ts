@@ -31,7 +31,7 @@ export async function loadAuthContext(
      * named here — `image_url` included, or the header avatar would never show a
      * photo no matter what the database holds.
      */
-    .select('id, name, phone, position, role_id, branch_id, can_view_all_branches, image_url, roles(name)')
+    .select('id, name, phone, role_id, branch_id, can_view_all_branches, image_url, roles(name)')
     .eq('id', user.id)
     .maybeSingle();
 
@@ -99,7 +99,6 @@ export async function loadAuthContext(
       id: profile.id,
       name: profile.name,
       phone: profile.phone,
-      position: profile.position,
       roleId: profile.role_id,
       role: roleName,
       branchId: profile.branch_id ? String(profile.branch_id) : null,

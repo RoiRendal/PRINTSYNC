@@ -1,5 +1,19 @@
 # PRINTSYNC verification inventory
 
+## November 16, 2026 — user directory and deletion policy
+
+- Removed Position from user create/edit, table and image views, search, auth
+  payloads, and provisioning. Migration `20261116031622_remove_user_position`
+  removes `profiles.position`. Cherie Mae Castillo and Irene Mae Saquian are
+  protected from deletion; Roi Rendal is the one allowed self-delete exception,
+  with logout after a successful self-delete. Backend dev now builds shared
+  types before starting so runtime exports cannot be stale.
+- `npm run check:full` passed, including schema snapshot, both workspaces' type
+  and static checks, and production builds. Backend tests passed 2/2. Strict
+  migration replay passed across 90 migrations with zero errors. All 100
+  responsive Chromium checks passed. API responses were synthetic; no test
+  database writes were made.
+
 ## November 16, 2026 — business branding and landing-page gallery
 
 - Enlarged the sidebar mark, replaced the cold-load initials with the logo,

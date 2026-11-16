@@ -22,7 +22,6 @@ const normalizeCreatePayload = (payload: CreateUserInput): CreateUserInput => ({
   name: payload.name.trim(),
   email: payload.email.trim().toLowerCase(),
   phone: payload.phone.trim(),
-  position: payload.position.trim(),
   createdAt: payload.createdAt?.trim() || undefined,
 });
 
@@ -54,7 +53,6 @@ export const useUserStore = createListStore<UserSummary, UserActions>({
         name: payload.name?.trim(),
         email: payload.email?.trim().toLowerCase(),
         phone: payload.phone?.trim(),
-        position: payload.position?.trim(),
         password: payload.password?.trim() || undefined,
       });
       const normalized = { ...updated, access: normalizeAccess(updated.role, updated.access) };

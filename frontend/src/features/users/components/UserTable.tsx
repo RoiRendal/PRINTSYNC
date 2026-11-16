@@ -38,8 +38,8 @@ export interface UserTableProps {
   onEditUser: (user: UserSummary) => void;
   onDeleteSelected: () => void;
   selection: RowSelection;
-  /** The signed-in admin's own row, which is never offered for deletion. */
-  protectedUserId: string;
+  /** Accounts that cannot be selected for deletion. */
+  protectedUserIds: ReadonlySet<string>;
   /** A branch id as its display name. */
   branchName: (branchId: string | null) => string;
   /** Which shape this list is currently drawn in. */
@@ -72,7 +72,7 @@ export function UserTable({
   onEditUser,
   onDeleteSelected,
   selection,
-  protectedUserId,
+  protectedUserIds,
   branchName,
   view,
   onViewChange,
@@ -165,10 +165,10 @@ export function UserTable({
                 the cell rendered, but its label and its `<col>` did not. An
                 unlabelled column is worse than a narrow one — a manager sees
                 "Nasugbu" under an empty header and cannot tell whether it is
-                a shop, a position or a role.
+                a shop, a role or another detail.
 
-                The five survivors were re-proportioned to pay for it, so the
-                sum stays at 1144px and this table's footprint is unchanged.
+                The five data columns total 900px; including the select cell,
+                the table minimum is 944px.
                 That sum is a FLOOR, not a preference: `table-fixed` will not
                 shrink below it, so bolting on a 150px column without taking
                 150px back would have made this the widest table in the app
@@ -177,10 +177,8 @@ export function UserTable({
 
                 A profile photo briefly took 20px out of Email to sit beside the
                 name. The face moved to the Image View, so those 20px went back
-                exactly where they came from: Staff Identity is 200 again and
-                Email 260, and the sum is still 1144. If a column is ever added,
-                take the width back from another one here — the number is what
-                keeps the scrollbar away.
+                exactly where they came from: Name is 200 and Email 260. If a
+                column is ever added, account for its width here.
               */}
               <colgroup>
                 <col style={{ width: '44px' }} />
@@ -188,7 +186,6 @@ export function UserTable({
                 <col style={{ width: '260px' }} />
                 <col style={{ width: '150px' }} />
                 <col style={{ width: '140px' }} />
-                <col style={{ width: 'min(200px, 17.14%)' }} />
                 <col style={{ width: 'min(150px, 12.85%)' }} />
               </colgroup>
               <TableHeader>
@@ -216,15 +213,14 @@ export function UserTable({
                   */}
                   {selection.count === 0 ? (
                     <>
-                      <TableHead>Staff Identity</TableHead>
+                      <TableHead>Name</TableHead>
                       <TableHead>Email</TableHead>
                       <TableHead>Phone</TableHead>
                       <TableHead>RBAC Role</TableHead>
-                      <TableHead>Position</TableHead>
                       <TableHead>Branch</TableHead>
                     </>
                   ) : (
-                    <TableHead colSpan={6} className="!font-medium">
+                    <TableHead colSpan={5} className="!font-medium">
                       {formatSelectedCount(selection.count)}
                     </TableHead>
                   )}
@@ -235,32 +231,30 @@ export function UserTable({
                   <TableRow key={user.id} className="cursor-pointer" onClick={() => onEditUser(user)}>
                     <TableSelectCell onClick={(event) => event.stopPropagation()}>
                       {/*
-                        The signed-in admin cannot be deleted, so the row is not
-                        offered for selection at all. A tick that the server
-                        would refuse is worse than no tick: it would let the
-                        count beside the button promise something it cannot do.
+                        Protected accounts cannot be selected. A tick that the
+                        server would refuse would let the count beside the
+                        button promise something it cannot do.
                       */}
                       <Checkbox
                         checked={selection.has(user.id)}
-                        disabled={user.id === protectedUserId}
+                        disabled={protectedUserIds.has(user.id)}
                         onChange={() => selection.toggle(user.id)}
                         aria-label={`Select ${user.name}`}
-                        title={user.id === protectedUserId ? 'The first admin account cannot be deleted.' : undefined}
+                        title={protectedUserIds.has(user.id) ? 'This user account is protected from deletion.' : undefined}
                       />
                     </TableSelectCell>
-                    <TableCell recordLabel="Staff Identity" recordPrimary title={cellTitle('Staff Identity', user.name)}>
+                    <TableCell recordLabel="Name" recordPrimary title={cellTitle('Name', user.name)}>
                       <TableRecordButton className="text-ink-gray-8" onClick={() => onEditUser(user)}>{user.name}</TableRecordButton>
                     </TableCell>
                     <TableCell recordLabel="Email" title={cellTitle('Email', user.email)}>{user.email}</TableCell>
                     <TableCell recordLabel="Phone" title={cellTitle('Phone', user.phone)}>{user.phone}</TableCell>
                     <TableCell recordLabel="RBAC Role" title={cellTitle('RBAC Role', user.role)}><StatusLabel tone={user.role === 'admin' ? 'purple' : 'blue'}>{user.role}</StatusLabel></TableCell>
-                    <TableCell className="text-ink-gray-8" recordLabel="Position" title={cellTitle('Position', user.position)}>{user.position}</TableCell>
                     <TableCell className="text-ink-gray-8" recordLabel="Branch" title={cellTitle('Branch', branchName(user.branchId))}>{branchName(user.branchId)}</TableCell>
                   </TableRow>
                 ))}
                 {users.length === 0 && (
                   <TableRow className="hover:bg-transparent">
-                    <TableCell colSpan={7} className="whitespace-normal py-10 text-center text-sm text-ink-gray-6">
+                    <TableCell colSpan={6} className="whitespace-normal py-10 text-center text-sm text-ink-gray-6">
                       {searchTerm.trim() ? 'No users match your search.' : 'No users to display.'}
                     </TableCell>
                   </TableRow>

@@ -49,7 +49,6 @@ export function sessionUserPayload(auth: AuthenticatedRequestContext) {
     email: auth.user.email,
     name: auth.profile.name,
     phone: auth.profile.phone,
-    position: auth.profile.position,
     roleId: auth.profile.roleId,
     role: auth.profile.role,
     branchId: auth.profile.branchId,

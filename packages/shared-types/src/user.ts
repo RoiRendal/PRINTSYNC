@@ -21,6 +21,19 @@
 export type UserRole = 'admin' | 'staff';
 
 /**
+ * Accounts explicitly protected from deletion, plus the one account allowed to
+ * delete itself. These IDs refer to Cherie Mae Castillo, Irene Mae Saquian, and
+ * Roi Rendal respectively.
+ */
+export const USER_DELETION_POLICY = {
+  protectedUserIds: [
+    '42dd9739-5df0-4382-8116-9308cbd682a4',
+    '553c525c-c115-4a98-8662-70a3444710e3',
+  ],
+  allowSelfDeleteUserIds: ['f0c55a3f-52dd-495c-9006-d067e00ee17d'],
+} as const;
+
+/**
  * The password length bounds, published as *types* rather than values.
  *
  * ### Why a type carries a number
@@ -161,7 +174,6 @@ export interface UserSummary {
   email: string;
   phone: string;
   role: UserRole;
-  position: string;
   /**
    * The branch this account belongs to, or `null` in the brief window between the
    * auth row existing and its profile row being written. Every provisioned user
@@ -194,7 +206,6 @@ export interface CreateUserInput {
   email: string;
   phone: string;
   role: UserRole;
-  position: string;
   branchId: string;
   createdAt?: string;
   password: string;
