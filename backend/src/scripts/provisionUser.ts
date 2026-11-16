@@ -11,7 +11,6 @@
  *   PROVISION_PASSWORD         required, min 8 characters
  *   PROVISION_NAME             required
  *   PROVISION_PHONE            optional
- *   PROVISION_POSITION         optional
  *   PROVISION_ROLE             admin | staff   (default staff)
  *   PROVISION_BRANCH           required — a branch code (BAL, NAS) or a branch uuid
  *   PROVISION_RESET_PASSWORD   'true' to replace an existing user's password
@@ -68,7 +67,6 @@ const inputSchema = z.object({
   password: z.string().min(8),
   name: z.string().trim().min(1),
   phone: z.string().trim().default(''),
-  position: z.string().trim().default(''),
   // `admin` carries the cross-branch read the retired `owner` role used to hold.
   // Spelled here rather than left to the users API so a fresh install can create
   // its first administrator without a signed-in admin — which is a chicken-and-egg
@@ -148,7 +146,6 @@ async function main() {
     password: process.env.PROVISION_PASSWORD,
     name: process.env.PROVISION_NAME,
     phone: process.env.PROVISION_PHONE ?? '',
-    position: process.env.PROVISION_POSITION ?? '',
     role: process.env.PROVISION_ROLE ?? 'staff',
     branch: process.env.PROVISION_BRANCH,
     resetPassword: process.env.PROVISION_RESET_PASSWORD === 'true',
@@ -209,7 +206,6 @@ async function main() {
     id: userId,
     name: input.name,
     phone: input.phone,
-    position: input.position,
     role_id: role.id,
     branch_id: branch.id,
     // Derived from the role, never accepted as its own input — the same rule the

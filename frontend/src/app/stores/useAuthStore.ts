@@ -52,7 +52,6 @@ const toAuthUser = (user: Awaited<ReturnType<typeof usersApi.session>>): AuthUse
     email: user.email,
     phone: user.phone,
     role,
-    position: user.position,
     // Carried through from the session so the UI can name the signed-in user's own
     // branch without a second request, and so a head-office account knows it may
     // reach across branches (Phase 4 surfaces that as a selector).

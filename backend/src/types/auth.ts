@@ -28,7 +28,6 @@ export interface AuthenticatedRequestContext {
     id: string;
     name: string;
     phone: string;
-    position: string;
     roleId: string;
     /**
      * The role NAME, mirroring `public.roles.name`.

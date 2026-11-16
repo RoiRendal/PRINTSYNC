@@ -22,7 +22,6 @@ export interface UserSummary {
   email: string;
   phone: string;
   role: UserRole;
-  position: string;
   branchId: string | null;
   canViewAllBranches: boolean;
   /** Public URL of the optional profile photo, or `null` for "none set". */
@@ -36,7 +35,6 @@ interface UserInput {
   email: string;
   phone: string;
   role: UserRole;
-  position: string;
   branchId: string;
   createdAt?: string | undefined;
   password?: string | undefined;
@@ -169,7 +167,6 @@ async function toSummary(
     id: string;
     name: string;
     phone: string;
-    position: string;
     role_id: string;
     created_at: string;
     branch_id?: string | null;
@@ -189,7 +186,6 @@ async function toSummary(
     email,
     phone: profile.phone,
     role,
-    position: profile.position,
     branchId: profile.branch_id ? String(profile.branch_id) : null,
     canViewAllBranches: profile.can_view_all_branches === true,
     imageUrl: typeof profile.image_url === 'string' ? profile.image_url : null,
@@ -205,7 +201,7 @@ export async function listUsers(
   const { start, end } = calculateRange(params.page, params.limit);
   const { data: profiles, error, count } = await supabase
     .from('profiles')
-    .select('id, name, phone, position, role_id, branch_id, can_view_all_branches, image_url, created_at, roles(name)', { count: 'exact' })
+    .select('id, name, phone, role_id, branch_id, can_view_all_branches, image_url, created_at, roles(name)', { count: 'exact' })
     .order('created_at', { ascending: true })
     .range(start, end);
 
@@ -293,7 +289,6 @@ export async function createUser(supabase: SupabaseClient, input: UserInput): Pr
       id: createdAuth.user.id,
       name: input.name.trim(),
       phone: input.phone.trim(),
-      position: input.position.trim(),
       role_id: role.id,
       branch_id: input.branchId,
       // Derived from the role rather than accepted from the client. Letting a
@@ -304,7 +299,7 @@ export async function createUser(supabase: SupabaseClient, input: UserInput): Pr
       can_view_all_branches: isAdminTier(input.role),
       ...(input.createdAt ? { created_at: input.createdAt } : {}),
     })
-    .select('id, name, phone, position, role_id, branch_id, can_view_all_branches, image_url, created_at')
+    .select('id, name, phone, role_id, branch_id, can_view_all_branches, image_url, created_at')
     .single();
 
   if (profileError || !profile) {
@@ -328,7 +323,6 @@ export async function updateUser(supabase: SupabaseClient, id: string, input: Us
     .update({
       name: input.name.trim(),
       phone: input.phone.trim(),
-      position: input.position.trim(),
       role_id: role.id,
       branch_id: input.branchId,
       // Re-derived on every edit, not only on create: demoting an admin to staff
@@ -338,7 +332,7 @@ export async function updateUser(supabase: SupabaseClient, id: string, input: Us
       ...(input.createdAt ? { created_at: input.createdAt } : {}),
     })
     .eq('id', id)
-    .select('id, name, phone, position, role_id, branch_id, can_view_all_branches, image_url, created_at')
+    .select('id, name, phone, role_id, branch_id, can_view_all_branches, image_url, created_at')
     .single();
 
   if (profileError || !profile) throw new AppError(404, 'USER_NOT_FOUND', 'The user profile was not found.');

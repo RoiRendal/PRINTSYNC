@@ -82,7 +82,6 @@ export const directoryUser: UserSummary = {
   email: 'staff@example.test',
   phone: '09987654321',
   role: 'staff',
-  position: 'Print operator',
   branchId: 'balayan',
   canViewAllBranches: false,
   imageUrl: null,

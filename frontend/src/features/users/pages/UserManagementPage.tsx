@@ -39,6 +39,7 @@ import { PasswordStrengthMeter } from '../components/PasswordStrengthMeter';
 import { PhotoCropModal } from '../components/PhotoCropModal';
 import { UserImageGrid } from '../components/UserImageGrid';
 import { UserTable } from '../components/UserTable';
+import { PROTECTED_USER_IDS, SELF_DELETE_ALLOWED_USER_IDS } from '../userDeletionPolicy';
 import { useAuth } from '../../../app/stores/useAuthStore';
 
 /**
@@ -55,7 +56,6 @@ interface FormState {
   email: string;
   phone: string;
   role: RbacRole;
-  position: string;
   /**
    * Required, with no default.
    *
@@ -74,7 +74,6 @@ const EMPTY_FORM: FormState = {
   email: '',
   phone: '',
   role: 'staff',
-  position: '',
   branchId: '',
   password: '',
   access: STAFF_PAGE_ACCESS,
@@ -82,9 +81,15 @@ const EMPTY_FORM: FormState = {
 
 export default function UserManagement() {
   const { users, total, page, limit, isUsersLoading, userError, refreshUsers, goToPage, createUser, updateUser, deleteUser, setUserPhoto, removeUserPhoto } = useUserContext();
-  const { currentUser, getDefaultAccess } = useAuth();
+  const { currentUser, getDefaultAccess, logout } = useAuth();
   const { branches } = useBranches();
-  const firstAdminId = currentUser?.id ?? '';
+  const protectedUserIds = useMemo(() => {
+    const ids = new Set<string>(PROTECTED_USER_IDS);
+    if (currentUser?.id && !SELF_DELETE_ALLOWED_USER_IDS.some((id) => id === currentUser.id)) {
+      ids.add(currentUser.id);
+    }
+    return ids;
+  }, [currentUser?.id]);
   const [search, setSearch] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingUserId, setEditingUserId] = useState<string | null>(null);
@@ -137,21 +142,19 @@ export default function UserManagement() {
       return (
         user.name.toLowerCase().includes(query) ||
         user.email.toLowerCase().includes(query) ||
-        user.position.toLowerCase().includes(query) ||
         user.phone.toLowerCase().includes(query)
       );
     });
   }, [users, search]);
 
   /*
-   * Tick state lives on the page, and the rows on offer exclude the signed-in
-   * admin's own account. Withholding it here — rather than letting the table tick
-   * a row the server will refuse — is what keeps "select all" and the count beside
-   * the button honest: neither can ever claim a row that cannot be deleted.
+   * Tick state lives on the page, and the rows on offer exclude protected accounts.
+   * Withholding them here — rather than letting the table tick a row the server
+   * will refuse — keeps "select all" and its count honest.
    */
   const selectableUserIds = useMemo(
-    () => filteredUsers.filter((user) => user.id !== firstAdminId).map((user) => user.id),
-    [filteredUsers, firstAdminId],
+    () => filteredUsers.filter((user) => !protectedUserIds.has(user.id)).map((user) => user.id),
+    [filteredUsers, protectedUserIds],
   );
   const selection = useRowSelection(selectableUserIds);
 
@@ -174,7 +177,6 @@ export default function UserManagement() {
       email: user.email,
       phone: user.phone,
       role: user.role,
-      position: user.position,
       branchId: user.branchId ?? '',
       password: '',
       // The shared contract types `access` as `string[]` (the API may emit codes
@@ -331,6 +333,19 @@ export default function UserManagement() {
     }
     setIsDeleting(false);
 
+    const deletedCurrentUser =
+      currentUser !== null &&
+      targets.some((user) => user.id === currentUser.id) &&
+      !failures.some((failure) => failure.user.id === currentUser.id);
+    if (deletedCurrentUser) {
+      const deletedCount = targets.length - failures.length;
+      if (deletedCount > 1) showSuccessToast(`${deletedCount} users deleted`);
+      selection.clear();
+      closeDeleteModal();
+      await logout();
+      return;
+    }
+
     if (failures.length === 0) {
       selection.clear();
       closeDeleteModal();
@@ -429,7 +444,7 @@ export default function UserManagement() {
   if (isUsersLoading && users.length === 0) {
     return usersView === 'image'
       ? <ImageGridSkeleton label="users" className="min-h-64" />
-      : <TableSkeleton columns={6} className="min-h-64" />;
+      : <TableSkeleton columns={5} className="min-h-64" />;
   }
   if (userError && users.length === 0) return <ErrorState message={userError} onRetry={refreshUsers} className="min-h-64" />;
 
@@ -458,7 +473,7 @@ export default function UserManagement() {
     onEditUser: openEdit,
     onDeleteSelected: openDeleteSelected,
     selection,
-    protectedUserId: firstAdminId,
+    protectedUserIds,
     branchName,
     view: usersView,
     onViewChange: setUsersViewParam,
@@ -509,7 +524,6 @@ export default function UserManagement() {
                 ))}
               </Select>
             </label>
-            <label className="block space-y-1.5"><Label as="span" required>Position</Label><Input required value={form.position} onChange={(e) => setForm((prev) => ({ ...prev, position: e.target.value }))} placeholder="Position" /></label>
             {/*
               The one field on this form that says what it wants, before the
               manager submits.
@@ -619,6 +633,9 @@ export default function UserManagement() {
         isBusy={isDeleting}
         onClose={closeDeleteModal}
         onConfirm={confirmDelete}
+        note={usersToDelete.some((user) => user.id === currentUser?.id)
+          ? 'This will delete your own account and sign you out.'
+          : undefined}
       >
         {actionError && <InlineAlert message={actionError} onDismiss={() => setActionError(null)} />}
       </DeleteConfirmModal>

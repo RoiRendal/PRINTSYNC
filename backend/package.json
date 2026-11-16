@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "predev": "npm --prefix .. run build:contracts",
     "dev": "tsx watch src/server.ts",
     "provision:user": "tsx src/scripts/provisionUser.ts",
     "branding:sync": "tsx src/scripts/syncBranchBranding.ts",

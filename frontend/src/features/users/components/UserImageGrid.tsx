@@ -31,7 +31,7 @@ export interface UserImageGridProps {
   onEditUser: (user: UserSummary) => void;
   onDeleteSelected: () => void;
   selection: RowSelection;
-  protectedUserId: string;
+  protectedUserIds: ReadonlySet<string>;
   branchName: (branchId: string | null) => string;
   view: ViewShape;
   onViewChange: (view: ViewShape) => void;
@@ -84,7 +84,7 @@ export function UserImageGrid({
   onEditUser,
   onDeleteSelected,
   selection,
-  protectedUserId,
+  protectedUserIds,
   branchName,
   view,
   onViewChange,
@@ -168,10 +168,10 @@ export function UserImageGrid({
                     <span onClick={(event) => event.stopPropagation()}>
                       <Checkbox
                         checked={selection.has(user.id)}
-                        disabled={user.id === protectedUserId}
+                        disabled={protectedUserIds.has(user.id)}
                         onChange={() => selection.toggle(user.id)}
                         aria-label={`Select ${user.name}`}
-                        title={user.id === protectedUserId ? 'The first admin account cannot be deleted.' : undefined}
+                        title={protectedUserIds.has(user.id) ? 'This user account is protected from deletion.' : undefined}
                       />
                     </span>
                   }
@@ -182,7 +182,7 @@ export function UserImageGrid({
                     title={`${user.name} — click to edit`}
                   >
                     {/*
-                      Name, position and role on one line, mirroring the stock
+                      Name and role on one line, mirroring the stock
                       card's name / SKU / category row. The name leads the
                       identity button; the role badge sits at the trailing edge
                       where the stock card puts its category, so the two cards
@@ -191,7 +191,6 @@ export function UserImageGrid({
                     <span className="flex items-start justify-between gap-2">
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-semibold text-ink-gray-8">{user.name}</span>
-                        <span className="mt-1 block truncate text-2xs text-ink-gray-6">{user.position || '—'}</span>
                       </span>
                       <StatusLabel tone={user.role === 'admin' ? 'purple' : 'blue'} className="shrink-0 text-2xs">
                         {user.role}
@@ -222,7 +221,7 @@ export function UserImageGrid({
               <EmptyState
                 title={searchTerm.trim() ? 'No users match your search.' : 'No users to display.'}
                 message={searchTerm.trim()
-                  ? 'Try a different name, email, phone number, or position.'
+                  ? 'Try a different name, email, or phone number.'
                   : 'Create a user account to add staff access.'}
                 className="gap-3"
               />
