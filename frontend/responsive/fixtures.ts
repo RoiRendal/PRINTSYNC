@@ -152,12 +152,20 @@ export async function fixtureApi(page: Page, role: 'admin' | 'staff' | 'signed-o
     { id: 'category-paper', name: 'Paper' },
     { id: 'category-packaging', name: 'Packaging' },
   ];
+  let fixtureDesigns = scenario === 'with-rows' ? [design] : [];
+  let designUploadMetadata: { fileName: string; contentType: string; sizeBytes: number } | null = null;
+  let uploadedDesignBytes = 0;
+  let createdDesign: Design | null = null;
 
   // Every request stays inside the browser or the two dedicated loopback servers.
   await page.route('**/*', async route => {
     const request = route.request();
     const url = new URL(request.url());
     if (url.origin !== appOrigin && url.origin !== welcomeOrigin) return route.abort();
+    if (url.pathname === '/mock-design-upload' && request.method() === 'PUT') {
+      uploadedDesignBytes = request.postDataBuffer()?.byteLength ?? 0;
+      return route.fulfill({ status: 200, body: '' });
+    }
     if (!url.pathname.startsWith('/api/v1/')) {
       return request.method() === 'GET' ? route.continue() : route.abort();
     }
@@ -196,6 +204,27 @@ export async function fixtureApi(page: Page, role: 'admin' | 'staff' | 'signed-o
       const created = { id: `category-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`, name };
       fixtureCategories.push(created);
       return route.fulfill({ status: 201, json: { data: created } });
+    }
+    if (request.method() === 'POST' && path === '/designs/assets') {
+      designUploadMetadata = request.postDataJSON() as typeof designUploadMetadata;
+      return route.fulfill({ json: { data: { uploadUrl: `${appOrigin}/mock-design-upload`, uploadTicket: 'fixture-design-ticket' } } });
+    }
+    if (request.method() === 'POST' && path === '/designs/assets/complete') {
+      return route.fulfill({ json: { data: {
+        imageUrl: 'https://fixtures.invalid/uploaded-design.png',
+        assetType: designUploadMetadata?.contentType ?? 'image/png',
+        assetSizeBytes: designUploadMetadata?.sizeBytes ?? uploadedDesignBytes,
+      } } });
+    }
+    if (request.method() === 'POST' && path === '/designs') {
+      createdDesign = {
+        id: 'fixture-created-design',
+        createdAt: '2026-11-16',
+        updatedAt: '2026-11-16T04:00:00Z',
+        ...request.postDataJSON(),
+      } as Design;
+      fixtureDesigns = [createdDesign, ...fixtureDesigns];
+      return route.fulfill({ status: 201, json: { data: createdDesign } });
     }
     if (request.method() === 'POST' && path === '/public/order-tracking') {
       const body = request.postDataJSON() as { orderIdPrefix?: string; phoneLastFour?: string };
@@ -262,7 +291,7 @@ export async function fixtureApi(page: Page, role: 'admin' | 'staff' | 'signed-o
       case '/inventory/categories':
         return respond(fixtureCategories);
       case '/designs':
-        return respond(paginated(scenario === 'with-rows' ? [design] : []));
+        return respond(paginated(fixtureDesigns));
       case '/customers':
         return respond(paginated(scenario === 'with-rows' ? [customer] : []));
       case '/users':
@@ -360,4 +389,8 @@ export async function fixtureApi(page: Page, role: 'admin' | 'staff' | 'signed-o
         return respond(paginated([]));
     }
   });
+
+  return {
+    getDesignUploadState: () => ({ metadata: designUploadMetadata, uploadedBytes: uploadedDesignBytes, createdDesign }),
+  };
 }
