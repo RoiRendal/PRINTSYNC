@@ -5,10 +5,9 @@ import type { Transaction } from '../types';
 /**
  * Prints one document and restores the tab title afterwards.
  *
- * Two jobs in one place. `@media print` in `index.css` decides *what* is on the
- * paper; this decides what the PDF is *called*. Without the rename, a cashier
- * printing three receipts in a row saves three files called "PrintSync" and has
- * to open each to find the right one.
+ * The print stylesheet in `index.css` decides what is on the paper. This
+ * measures that layout at the roll's 80mm width, asks the browser for a page
+ * exactly long enough to hold it, and gives the PDF its useful filename.
  *
  * `titleLabel` overrides the file's prefix for the one document that goes by two
  * names: a custom order's paper is a *job ticket* to the shop floor and an
@@ -16,19 +15,65 @@ import type { Transaction } from '../types';
  * the one that has always been saved. Everything that prints through the till
  * takes the default.
  */
+const RECEIPT_ROLL_WIDTH_MM = 80;
+const RECEIPT_ROLL_MIN_LENGTH_MM = 80;
+const RECEIPT_ROLL_TAIL_MM = 2;
+
+/**
+ * Measure the printed layout instead of splitting it across square sheets.
+ * The visible preview is narrower than 80mm on screen, so measuring the live
+ * node would wrap some lines differently. A hidden copy gets the same printed
+ * width and padding before its natural height is read.
+ */
+function receiptRollLengthMm(): number {
+  const source = window.document.getElementById('receipt-content');
+  if (!source) return RECEIPT_ROLL_MIN_LENGTH_MM;
+
+  const measurement = source.cloneNode(true) as HTMLElement;
+  measurement.removeAttribute('id');
+  Object.assign(measurement.style, {
+    position: 'fixed',
+    top: '0',
+    left: '-10000px',
+    display: 'block',
+    width: `${RECEIPT_ROLL_WIDTH_MM}mm`,
+    maxWidth: 'none',
+    minHeight: '0',
+    height: 'auto',
+    margin: '0',
+    padding: '4mm',
+    border: '0',
+    boxSizing: 'border-box',
+    visibility: 'hidden',
+  });
+  window.document.body.appendChild(measurement);
+  try {
+    const naturalHeightMm = measurement.getBoundingClientRect().height * 25.4 / 96;
+    // Round up to tenths and leave a small tail so printer/PDF rounding cannot
+    // push the final line onto an otherwise empty second page.
+    return Math.max(
+      RECEIPT_ROLL_MIN_LENGTH_MM,
+      Math.ceil((naturalHeightMm + RECEIPT_ROLL_TAIL_MM) * 10) / 10,
+    );
+  } finally {
+    measurement.remove();
+  }
+}
+
 export function printDocument(
   document: PrintableDocument,
   titleLabel = document.kind === 'receipt' ? 'Receipt' : 'Order',
 ) {
   const previousTitle = window.document.title;
   const safeRef = document.reference.replace(/[^a-zA-Z0-9-]/g, '');
+  const pageStyle = window.document.createElement('style');
+  pageStyle.textContent = `@page { size: ${RECEIPT_ROLL_WIDTH_MM}mm ${receiptRollLengthMm()}mm; margin: 0; }`;
   window.document.title = `${titleLabel}-${safeRef}`;
   try {
+    window.document.head.appendChild(pageStyle);
     window.print();
   } finally {
-    // Restored synchronously: `window.print()` blocks until the dialog closes in
-    // every browser we support, so the title is correct for the print job and
-    // back to normal before the user sees the tab again.
+    pageStyle.remove();
     window.document.title = previousTitle;
   }
 }
