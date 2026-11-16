@@ -1,12 +1,14 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
+import { createPortal } from 'react-dom';
 import { useAuth } from '../../../app/stores/useAuthStore';
 import { useTheme } from '../../../app/providers/ThemeProvider';
 import { useBusinessBranding } from '../../../app/providers/BusinessBrandingProvider';
-import { businessInitials } from '../../../shared/constants/branding';
+import bundledBusinessLogo from '../../../assets/brand-logo.png';
 import { NAV_ITEMS } from '../../../shared/constants/navigation';
 import { ChevronDown, Monitor, Moon, Sun } from '../../../shared/components/ui/icons';
 import shopProductDisplay from '../assets/shop-product-display.jpg';
+import shirtPoloFeature from '../assets/shirt-polo-feature.jpg';
 import teamJerseys from '../assets/team-jerseys.jpg';
 import customShirts from '../assets/custom-shirts.jpg';
 import { OrderTrackingPanel } from '../components/OrderTrackingPanel';
@@ -31,7 +33,7 @@ const products = [
     title: 'Shirts & polos',
     detail: 'Wearable prints for teams, schools and businesses.',
     image: customShirts,
-    alt: 'Custom green shirts displayed front and back',
+    alt: 'Yellow and navy custom shirts displayed front and back',
     className: 'landing-work-item--shirt',
   },
   {
@@ -75,13 +77,12 @@ function ArrowDown() {
 export default function PublicLandingPage() {
   const { currentUser, isSessionLoading } = useAuth();
   const { theme, setTheme } = useTheme();
-  const { businessDisplayName } = useBusinessBranding();
+  const { businessDisplayName, businessLogoUrl } = useBusinessBranding();
+  const [logoSource, setLogoSource] = useState(bundledBusinessLogo);
+  const [selectedImage, setSelectedImage] = useState<{ src: string; alt: string } | null>(null);
   const landingBusinessName = businessDisplayName
     .replace(/\s*[-–—]\s*(?:Balayan|Nasugbu)\s*$/i, '')
     .trim() || businessDisplayName;
-  const landingInitials = /^IC\s+Printing\s+Services/i.test(landingBusinessName)
-    ? 'IC'
-    : businessInitials(landingBusinessName);
   const activeThemeOption = themeOptions.find((option) => option.value === theme) ?? themeOptions[2];
   const ActiveThemeIcon = activeThemeOption.Icon;
   const firstAllowedPage = currentUser && NAV_ITEMS.find((item) => currentUser.access.includes(item.key));
@@ -95,6 +96,26 @@ export default function PublicLandingPage() {
     );
   }, [landingBusinessName]);
 
+  useEffect(() => {
+    setLogoSource(businessLogoUrl || bundledBusinessLogo);
+  }, [businessLogoUrl]);
+
+  useEffect(() => {
+    if (!selectedImage) return;
+
+    const previousOverflow = document.body.style.overflow;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSelectedImage(null);
+    };
+
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [selectedImage]);
+
   if (!isSessionLoading && currentUser) {
     return <Navigate to={firstAllowedPage?.path ?? '/login'} replace />;
   }
@@ -103,7 +124,15 @@ export default function PublicLandingPage() {
     <main className="public-landing">
       <header className="landing-header">
         <a className="landing-brand" href="#top" aria-label={`${landingBusinessName}, home`}>
-          <span className="landing-brand-mark" aria-hidden="true">{landingInitials}</span>
+          <span className="landing-brand-mark" aria-hidden="true">
+            <img
+              src={logoSource}
+              alt=""
+              onError={() => {
+                if (logoSource !== bundledBusinessLogo) setLogoSource(bundledBusinessLogo);
+              }}
+            />
+          </span>
           <span className="landing-brand-copy">
             <span className="landing-brand-name">{landingBusinessName}</span>
             <span className="landing-brand-locations">Balayan <i /> Nasugbu</span>
@@ -176,10 +205,24 @@ export default function PublicLandingPage() {
 
         <div className="landing-hero-art" aria-label="A look at custom printed apparel">
           <figure className="landing-hero-main-photo">
-            <img src={customShirts} alt="Custom green shirts shown front and back" fetchPriority="high" />
+            <button
+              type="button"
+              className="landing-image-open"
+              aria-label="View full image: Blue and white custom sleeveless team jersey on display"
+              onClick={() => setSelectedImage({ src: shirtPoloFeature, alt: 'Blue and white custom sleeveless team jersey on display' })}
+            >
+              <img src={shirtPoloFeature} alt="Blue and white custom sleeveless team jersey on display" fetchPriority="high" />
+            </button>
           </figure>
           <figure className="landing-hero-secondary-photo">
-            <img src={shopProductDisplay} alt="A selection of printed apparel and products at the shop" />
+            <button
+              type="button"
+              className="landing-image-open"
+              aria-label="View full image: A selection of printed apparel and products at the shop"
+              onClick={() => setSelectedImage({ src: shopProductDisplay, alt: 'A selection of printed apparel and products at the shop' })}
+            >
+              <img src={shopProductDisplay} alt="A selection of printed apparel and products at the shop" />
+            </button>
           </figure>
           <div className="landing-hero-stamp" aria-hidden="true">
             <span>Made for</span>
@@ -198,7 +241,14 @@ export default function PublicLandingPage() {
           {products.map((product) => (
             <article className={`landing-work-item ${product.className}`} key={product.title}>
               <div className="landing-work-image">
-                <img src={product.image} alt={product.alt} loading="lazy" />
+                <button
+                  type="button"
+                  className="landing-image-open"
+                  aria-label={`View full image: ${product.alt}`}
+                  onClick={() => setSelectedImage({ src: product.image, alt: product.alt })}
+                >
+                  <img src={product.image} alt={product.alt} loading="lazy" />
+                </button>
               </div>
               <div className="landing-work-copy">
                 <h3>{product.title}</h3>
@@ -220,6 +270,14 @@ export default function PublicLandingPage() {
           </a>
           <a className="landing-contact-link" href="tel:+639672813602">
             +63 967 281 3602 <ArrowUpRight />
+          </a>
+          <a
+            className="landing-contact-link"
+            href="https://www.facebook.com/people/IC-Printing-Services/100063736183280/"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            IC Printing Services on Facebook <ArrowUpRight />
           </a>
         </div>
         <div className="landing-branch-list">
@@ -246,6 +304,41 @@ export default function PublicLandingPage() {
           <p className="landing-closed-note">Closed Sundays</p>
         </div>
       </section>
+
+      {selectedImage && createPortal(
+        <div
+          className="landing-image-viewer"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Full-size image"
+          onKeyDown={(event) => {
+            if (event.key === 'Tab') {
+              event.preventDefault();
+              event.currentTarget.querySelector('button')?.focus();
+            }
+          }}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setSelectedImage(null);
+          }}
+        >
+          <button
+            type="button"
+            className="landing-image-viewer-close"
+            aria-label="Close full-size image"
+            autoFocus
+            onClick={() => setSelectedImage(null)}
+          >
+            ×
+          </button>
+          <img
+            className="landing-image-viewer-image"
+            src={selectedImage.src}
+            alt={selectedImage.alt}
+            onClick={(event) => event.stopPropagation()}
+          />
+        </div>,
+        document.body,
+      )}
 
       <footer className="landing-footer">
         <a className="landing-footer-brand" href="#top">{landingBusinessName}</a>

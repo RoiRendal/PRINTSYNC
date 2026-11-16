@@ -23,7 +23,7 @@ export const DEFAULT_BUSINESS_DISPLAY_NAME = 'IC Printing Services';
  *
  * Derived from the business name so the mark stays recognisable as the shop's —
  * "IC Printing Services" gives "IC". Two initials keep the mark legible at the
- * 20px the sidebar renders it at.
+ * 40px the sidebar renders it at.
  */
 export function businessInitials(businessName: string): string {
   const initials = businessName

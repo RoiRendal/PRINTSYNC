@@ -7,10 +7,10 @@
  * logos existed in two places and the database one won, so the owner's real
  * artwork never appeared in the app.
  *
- * This JPEG is the canonical business mark. The demo seed uploads it to Storage,
- * while the login page bundles this same file for an immediate cold-load logo
- * before the public branding request resolves. The bundled copy is not a second
- * source of truth; a configured Storage URL replaces it when available.
+ * This PNG is the canonical business mark. The demo seed uploads it to Storage,
+ * while the login page bundles it for an immediate cold-load logo before the
+ * public branding request resolves. The bundled copy is not a second source of
+ * truth; a configured Storage URL replaces it when available.
  *
  * It lives under `backend/assets/` as the canonical source. Vite imports this
  * file directly for the login's cold-load fallback, so no second checked-in
@@ -31,26 +31,18 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..'
 /**
  * The shipped logo file.
  *
- * It is a **JPEG** despite having arrived in the repository as
- * `frontend/public/brand-logo.png` — the bytes start `FF D8 FF E0` (JFIF) and
- * always did. The extension was simply wrong, which nothing noticed because
- * every consumer from the bundler to the browser identifies an image by its
- * extension and then happily sniffs the real format.
- *
- * That is only harmless while nothing validates the type. The logo upload path
- * *does*: Storage serves the object back under whatever content type it was
- * stored with, so seeding these bytes as `image/png` would have published a JPEG
- * mislabelled as a PNG. The file was renamed rather than reconverted so the
- * owner's artwork is byte-for-byte what they supplied.
+ * The file extension and bytes both identify this as PNG. Keeping the extension
+ * and upload content type aligned ensures Storage serves the seeded logo as an
+ * image/png object.
  */
-export const BRAND_LOGO_ASSET_PATH = join(REPO_ROOT, 'backend', 'assets', 'brand-logo.jpg');
+export const BRAND_LOGO_ASSET_PATH = join(REPO_ROOT, 'backend', 'assets', 'brand-logo.png');
 
 /**
  * Content type of the shipped logo.
  *
- * `image/jpeg`, matching the real bytes — not the `.png` the file used to claim.
+ * `image/png`, matching the real bytes.
  * Both this and `image/png` are on the frontend picker's allowlist and the
  * `business-assets` bucket's `allowed_mime_types`, so nothing had to be widened.
  */
-export const BRAND_LOGO_CONTENT_TYPE = 'image/jpeg';
-export const BRAND_LOGO_OBJECT_PATH = 'seed/brand-logo.jpg';
+export const BRAND_LOGO_CONTENT_TYPE = 'image/png';
+export const BRAND_LOGO_OBJECT_PATH = 'seed/brand-logo.png';
