@@ -10,8 +10,8 @@ import { useBusinessBranding } from '../../app/providers/BusinessBrandingProvide
 import { withBranchScope } from '../../shared/lib/branchScope';
 import { Tooltip } from '../../shared/components/ui';
 
-/** Width of the minimized rail: the logo tile and the nav icon boxes are both
- *  28px, so 56 leaves 14px of clearance on either side of them and still reads
+/** Width of the minimized rail: the logo tile is 40px and the nav icon boxes are
+ *  28px, so 56 leaves 8px of clearance on either side of the logo and still reads
  *  as a deliberate column rather than a strip. */
 const MINIMIZED_WIDTH = 56;
 /** Trimmed from 196. The column only has to be as wide as its widest row plus
@@ -118,23 +118,23 @@ export const Sidebar = ({
         {/* Center the mark, business name, and signed-in branch as one identity. */}
         <div
           className={cn(
-            'app-sidebar-brand flex shrink-0 flex-col items-center justify-center px-2.5 text-center',
-            isMinimized ? 'h-12' : 'min-h-12 gap-0.5 py-3',
+            'app-sidebar-brand flex shrink-0 flex-col items-center justify-center text-center',
+            isMinimized ? 'h-12 px-2' : 'min-h-12 gap-0.5 px-2.5 py-3',
           )}
           title={isMinimized ? businessDisplayName : undefined}
         >
           {showInitials ? (
-            <div className="flex h-7 w-7 shrink-0 items-center justify-center text-sm font-bold text-surface-gray-10 dark:text-app-accent-soft">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center text-lg font-bold text-surface-gray-10 dark:text-app-accent-soft">
               {businessInitials(businessName)}
             </div>
           ) : (
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center">
               <img
                 src={businessLogoUrl}
                 alt=""
-                width={20}
-                height={20}
-                className="h-5 w-auto max-w-[7rem] object-contain object-left"
+                width={40}
+                height={40}
+                className="h-10 w-auto max-w-[7rem] object-contain object-left"
                 onError={handleLogoError}
               />
             </span>

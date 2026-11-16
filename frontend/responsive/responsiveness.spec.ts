@@ -2557,3 +2557,28 @@ test('job ticket waits for payment details and marks a failed read before printi
   await expect(dialog).not.toContainText('Payment method details unavailable.');
   await expect(dialog.getByRole('button', { name: 'Print Job Ticket' })).toBeVisible();
 });
+
+test('public landing photos do not zoom on hover and open full-size in a dismissible viewer', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 850 });
+  await fixtureApi(page, 'signed-out');
+  await page.goto('/');
+
+  const imageButtons = page.locator('.landing-image-open');
+  await expect(imageButtons).toHaveCount(6);
+
+  const shirtCardImage = page.getByRole('button', { name: 'View full image: Yellow and navy custom shirts displayed front and back' });
+  await shirtCardImage.hover();
+  await expect.poll(() => shirtCardImage.locator('img').evaluate((image: HTMLImageElement) => getComputedStyle(image).transform)).toBe('none');
+
+  const thumbnailSource = await shirtCardImage.locator('img').getAttribute('src');
+  await shirtCardImage.click();
+  const viewer = page.getByRole('dialog', { name: 'Full-size image' });
+  const fullImage = viewer.getByRole('img', { name: 'Yellow and navy custom shirts displayed front and back' });
+  await expect(fullImage).toHaveAttribute('src', thumbnailSource!);
+  await expect.poll(() => fullImage.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+  await expect(fullImage).toHaveCSS('object-fit', 'contain');
+  await expect(viewer.getByRole('button', { name: 'Close full-size image' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(viewer).toHaveCount(0);
+  expect(await page.locator('body').evaluate((element) => (element as HTMLElement).style.overflow)).toBe('');
+});

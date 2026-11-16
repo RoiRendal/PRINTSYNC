@@ -1,5 +1,19 @@
 # PRINTSYNC verification inventory
 
+## November 16, 2026 — business branding and landing-page gallery
+
+- Enlarged the sidebar mark, replaced the cold-load initials with the logo,
+  updated the landing header to use the logo, and added the business Facebook
+  link. Replaced the landing shirt images with the supplied product photos and
+  made the hero and product images open in a full-size viewer without a hover
+  zoom effect. The logo bytes are PNG, so the canonical asset, frontend imports,
+  splash image, and demo seed content type now use the `.png` / `image/png`
+  format consistently. No migration was needed.
+- `npm run check:full` passed, including schema snapshot, both workspaces' type
+  and static checks, and production builds. Backend tests passed 2/2. All 100
+  responsive Chromium checks passed, including the new image viewer and no-zoom
+  check. Browser API responses were synthetic; no database writes were made.
+
 ## November 16, 2026 — profile photos during user creation
 
 - Create User can select and crop a profile photo before saving. The account is
