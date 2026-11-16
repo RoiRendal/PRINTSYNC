@@ -63,13 +63,14 @@ export default function POS() {
     refresh: refreshCatalog,
     ensureLoaded: ensureCatalogLoaded,
   } = useCatalog();
-  const { designs, refresh: refreshDesigns } = useDesigns();
+  const { designs, addDesign, refresh: refreshDesigns } = useDesigns();
   const { addOrder, orders, updateOrder } = useOrders();
   const { customers, loading: customersLoading, error: customersError, refresh: refreshCustomers } = usePOSCustomers();
   const location = useLocation();
   const branchScope = new URLSearchParams(location.search).get('branch') || undefined;
   // The cashier, for the receipt's `Sold by` line.
   const currentUser = useAuthStore((state) => state.currentUser);
+  const canManageDesigns = useAuthStore((state) => state.permissions.includes('designs.manage'));
   const { vatRate, currencySymbol } = useBusinessBranding();
   const [selectedBranchSettings, setSelectedBranchSettings] = useState<{ vatRate: number; currencySymbol: string } | null>(null);
   useEffect(() => {
@@ -635,6 +636,8 @@ export default function POS() {
       <POSDesignSelectorModal
         isOpen={basket.isDesignModalOpen}
         designs={designs}
+        canManageDesigns={canManageDesigns}
+        addDesign={addDesign}
         onSelect={basket.selectDesignForItem}
         onClose={basket.closeDesignSelector}
       />

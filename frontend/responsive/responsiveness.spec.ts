@@ -680,6 +680,46 @@ test.describe('touch workflows', () => {
     }
   });
 
+  test('POS manager uploads a design from the selector, previews it, and selects it', async ({ page }) => {
+    const fixture = await fixtureApi(page, 'admin');
+    await page.setViewportSize({ width: 320, height: 850 });
+    await page.goto('/pos');
+    await page.getByRole('radio', { name: 'Custom' }).click();
+    await page.getByRole('button', { name: new RegExp(item.name) }).click();
+    await page.getByRole('button', { name: /Review basket/ }).click();
+
+    await page.getByRole('button', { name: 'Select design', exact: true }).click();
+    const selector = page.getByRole('dialog', { name: 'Select Design Template' });
+    await selector.getByRole('button', { name: 'Add Design' }).click();
+    const addDialog = page.getByRole('dialog', { name: 'Add Design' });
+    await addDialog.getByRole('textbox', { name: 'Design Name' }).fill('Blue Snowflake');
+    await addDialog.getByRole('combobox', { name: 'Category' }).selectOption('Graphic');
+    await addDialog.getByRole('combobox', { name: 'Month' }).selectOption('12');
+
+    const imageBytes = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j2ZkAAAAASUVORK5CYII=', 'base64');
+    await addDialog.getByLabel('Design Image').setInputFiles({ name: 'blue-snowflake.png', mimeType: 'image/png', buffer: imageBytes });
+    const preview = addDialog.getByRole('img', { name: 'Blue Snowflake' });
+    await expect(preview).toBeVisible();
+    await expect.poll(() => preview.evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBe(1);
+    await expect(preview).toHaveAttribute('src', /^blob:/);
+
+    await addDialog.getByRole('button', { name: 'Upload and Select' }).click();
+    await expect(addDialog).toBeHidden();
+    await expect(page.locator('#pos-basket').getByRole('button', { name: 'Blue Snowflake', exact: true })).toBeVisible();
+
+    const uploadState = fixture.getDesignUploadState();
+    expect(uploadState.metadata).toEqual({ fileName: 'blue-snowflake.png', contentType: 'image/png', sizeBytes: imageBytes.byteLength });
+    expect(uploadState.uploadedBytes).toBe(imageBytes.byteLength);
+    expect(uploadState.createdDesign).toMatchObject({
+      name: 'Blue Snowflake',
+      category: 'Graphic',
+      month: 12,
+      imageUrl: 'https://fixtures.invalid/uploaded-design.png',
+      assetType: 'image/png',
+      assetSizeBytes: imageBytes.byteLength,
+    });
+  });
+
   test('POS DTF and sublimation printing charges calculate from size and quantity', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 850 });
     await fixtureApi(page, 'staff');

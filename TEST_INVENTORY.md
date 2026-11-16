@@ -1,5 +1,17 @@
 # PRINTSYNC verification inventory
 
+## November 16, 2026 — add designs from the POS selector
+
+- Users with `designs.manage` can upload a design inside the POS template
+  selector. The form previews the selected image, validates the accepted file
+  types and size, creates the design through the existing API, and selects it
+  for the active cart line. No migration was needed.
+- Added one responsive browser regression for the preview, upload bytes,
+  persisted design response, and cart selection. `npm run check:full`, backend
+  tests (2/2), strict migration replay (91 migrations, zero errors), and all
+  101 responsive Chromium checks passed. The browser used synthetic API/upload
+  fixtures; no database records were written.
+
 ## November 16, 2026 — user directory and deletion policy
 
 - Removed Position from user create/edit, table and image views, search, auth
