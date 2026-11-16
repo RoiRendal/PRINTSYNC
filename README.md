@@ -240,15 +240,18 @@ Run from the repo root, or inside a workspace:
 | `npm run check:full` | Everything `check` covers, plus both production builds |
 | `npm --prefix frontend run test:responsive` | Browser layout and interaction checks using loopback fixtures |
 | `npm run build` | Build shared types, frontend, then backend, in dependency order |
-| `npm run dev` (per workspace) | `tsx watch` API / Vite dev server |
+| `npm run dev` (backend / frontend) | Backend builds shared types before API watch; frontend starts Vite |
 | `npm run build` (per workspace) | Production build |
 | `npm run provision:user` (backend) | Create or repair an application user |
 
 Shared types build first on purpose: `packages/shared-types/dist` isn't
-committed, and the backend type-checks against it through a `paths` mapping, so
-a fresh clone fails backend checks until it exists. The root `build:contracts`
-script calls the backend's own `tsc` binary, because the contracts workspace
-does not install one locally.
+committed, and the backend resolves runtime values and types from it. The
+backend's `predev` lifecycle builds contracts before `tsx watch` starts, so its
+`npm run dev` works from a fresh clone and picks up current exports. The frontend
+uses shared-types as a type-only dependency and keeps runtime values in frontend
+source. Root checks and builds compile contracts first. The root
+`build:contracts` script calls the backend's own `tsc` binary, because the
+contracts workspace does not install one locally.
 
 ## API reference
 
