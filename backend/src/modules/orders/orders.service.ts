@@ -1393,9 +1393,6 @@ export async function deleteOrder(supabase: SupabaseClient, id: string, actorId:
     ...auditRpcArguments(branchId),
   });
   if (error) {
-    if (String(error.message ?? '').toLowerCase().includes('cancelled order')) {
-      throw new AppError(409, 'ORDER_CANCELLED', 'A cancelled order cannot be deleted because its inventory has already been returned.');
-    }
     /*
      * Still a 404: the RPC's own refusal for an unknown or another branch's id is
      * `Order not found`, and that is the ordinary case this path handles. An
