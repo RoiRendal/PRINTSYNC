@@ -300,9 +300,11 @@ async function mapOrders(
  * The current in-browser aggregation is not kept as a fallback. It is deleted in
  * the phase that rebuilds the page — that is part of the work, not a cleanup.
  *
- * `get_orders_summary` takes `p_branch_id` as of migration 20261002000500, so the
- * count is the caller's branch. The parameter was accepted-and-ignored while the
- * RPC had no parameters at all; now it is the one the RPC reads.
+ * `get_orders_summary` takes `p_branch_id` as of migration 20261002000500. A
+ * concrete id scopes the result to that branch; `null` means the combined view
+ * and reaches this service only after `scopeFromRequest` has authorized the
+ * caller's `canViewAllBranches` permission. The parameter was accepted-and-ignored
+ * while the RPC had no parameters at all; now it is the one the RPC reads.
  *
  * `totalStock` and `totalValue` joined the payload in migration 20261003000100,
  * when the Inventory page's two totals moved to the Workspace. They are summed in

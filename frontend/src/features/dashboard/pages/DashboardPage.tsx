@@ -65,9 +65,9 @@ import type { OrderStatus, OrdersSummary } from '../../orders/types';
  * ### Every figure is still the server's
  *
  * One `GET /orders/summary`, computed in the database over the whole table and
- * scoped to the caller's branch. There is no client-side tally here by design, and
- * no fallback: a count derived from page 1 of a 20-row list is the defect this
- * page used to carry.
+ * scoped to the selected branch or, for authorized head office users, every
+ * branch. There is no client-side tally here by design, and no fallback: a count
+ * derived from page 1 of a 20-row list is the defect this page used to carry.
  *
  * The *day* is the server's too — `shopDayOf` reads it out of the payload. A tablet
  * with a wrong clock cannot change what the page thinks today is.

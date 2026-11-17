@@ -6,7 +6,7 @@
 --
 -- `npm run check:schema-snapshot` fails when this file is stale.
 --
--- Source: 94 migrations in supabase/migrations/.
+-- Source: 95 migrations in supabase/migrations/.
 -- Rules: the LAST definition of each signature wins, and a `drop function`
 -- removes one. Signatures are keyed by name and argument types, so an
 -- accidental overload shows up as a separate entry rather than replacing
@@ -32,8 +32,8 @@
 -- ---------------------------------------------------------------------------
 --   12x  create_order_with_items
 --   11x  replace_order_with_items
+--    9x  get_orders_summary
 --    8x  create_transaction_with_payment
---    8x  get_orders_summary
 --    7x  delete_order_with_items
 --    5x  get_analytics_summary
 --    5x  void_transaction
@@ -830,7 +830,7 @@ $$;
 
 -- ---------------------------------------------------------------------------
 -- get_orders_summary(uuid)
--- Last defined in: 20261108124842_order_lifecycle_four_phases.sql
+-- Last defined in: 20261117120539_dashboard_orders_summary_all_branches.sql
 -- ---------------------------------------------------------------------------
 create or replace function public.get_orders_summary(p_branch_id uuid)
 returns jsonb
@@ -843,13 +843,9 @@ declare
   v_time_zone text;
   v_today date;
 begin
-  if p_branch_id is null then
-    raise exception 'A branch is required to summarise orders';
-  end if;
-
   select bs.time_zone into v_time_zone
   from business_settings bs
-  where bs.branch_id = p_branch_id
+  where (p_branch_id is null or bs.branch_id = p_branch_id)
   order by bs.created_at asc
   limit 1;
 

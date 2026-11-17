@@ -1489,6 +1489,22 @@ test.describe('branch context routing', () => {
     await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible();
   });
 
+  test('Dashboard loads its summary after choosing All branches', async ({ page }) => {
+    await fixtureApi(page, 'admin');
+    await page.goto('/dashboard');
+    await expect(page.getByText('Due today', { exact: true })).toBeVisible();
+
+    const allBranchesSummary = page.waitForRequest(request =>
+      request.url().includes('/api/v1/orders/summary') && request.url().includes('branch=all'),
+    );
+    await page.getByRole('button', { name: 'Branch scope' }).click();
+    await page.getByRole('menuitemradio', { name: 'All branches' }).click();
+    await expect(page).toHaveURL(/\/dashboard\?branch=all$/);
+    await allBranchesSummary;
+    await expect(page.getByText('Due today', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Workspace unavailable' })).toHaveCount(0);
+  });
+
   test('shows the same labeled branch scope control across operational reports', async ({ page }) => {
     await fixtureApi(page, 'admin');
 

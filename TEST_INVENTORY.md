@@ -1,5 +1,23 @@
 # PRINTSYNC verification inventory
 
+## November 17, 2026 — Dashboard All branches summary
+
+- The route correctly resolved an authorized `branch=all` request to a null
+  branch id, but the latest lifecycle migration had reintroduced a SQL guard that
+  rejected null and returned “Order counts could not be generated.” The same
+  function also looked up a timezone only for a concrete branch. Migration
+  `20261117120539_dashboard_orders_summary_all_branches` restores the combined
+  timezone lookup and lets the existing null-aware count, worklist and inventory
+  queries aggregate all branches. It was applied to live Supabase and verified
+  with a read-only RPC call; no live test records were written.
+- Added rollback-only SQL coverage comparing combined totals with the database
+  and confirming single-branch totals remain scoped, plus a browser regression
+  that selects All branches from the Dashboard picker and checks the summary
+  request and rendered workspace. All five SQL acceptance scripts passed on
+  local Docker Supabase.
+- `npm run check:full`, backend tests (2/2), strict migration replay (95
+  migrations, zero errors), and all 102 responsive Chromium checks passed.
+
 ## November 17, 2026 — cancelled-order deletion
 
 - The live `delete_order_with_items` RPC still rejected cancelled orders even
