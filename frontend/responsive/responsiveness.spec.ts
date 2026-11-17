@@ -372,6 +372,7 @@ test.describe('touch workflows', () => {
   test('staff can read stock and open an order without hover', async ({ page }) => {
     await fixtureApi(page, 'staff');
     await page.goto('/inventory');
+    await expect(page.getByRole('columnheader', { name: 'Item Name' })).toBeVisible();
     const stock = page.getByRole('button', { name: item.name, exact: true });
     const sku = page.getByText(item.sku, { exact: true });
     await expect(sku).toBeVisible();
@@ -2108,6 +2109,7 @@ test('design create and edit forms focus their required name fields and restore 
   for (const width of [320, 768, 1280]) {
     await page.setViewportSize({ width, height: 850 });
     await page.goto('/inventory?surface=designs&designView=list');
+    await expect(page.getByRole('columnheader', { name: 'Added' })).toHaveCount(0);
     const upload = page.getByRole('button', { name: 'Upload Design' });
     await upload.click();
 
@@ -2129,6 +2131,7 @@ test('design create and edit forms focus their required name fields and restore 
     await designRow.click();
     const editDialog = page.getByRole('dialog', { name: `Edit ${design.name}` });
     await expect(editDialog.getByRole('textbox', { name: /Design Name/ })).toBeFocused();
+    await expect(editDialog.getByText('Created Date', { exact: true })).toHaveCount(0);
     const save = editDialog.getByRole('button', { name: 'Save Changes' });
     await save.scrollIntoViewIfNeeded();
     await fitsViewport(page, save);
@@ -2224,6 +2227,15 @@ for (const width of [320, 390]) {
     await page.getByRole('button', { name: 'Stock view' }).click();
     await page.getByRole('menuitemradio', { name: 'Image View' }).click();
     await expect(page.getByRole('button', { name: 'Stock view' })).toBeVisible();
+    const imageSku = page.getByText(item.sku, { exact: true });
+    const imageCategory = page.getByText(item.category, { exact: true });
+    await expect(imageSku).toBeVisible();
+    await expect(imageCategory).toBeVisible();
+    const skuBounds = await imageSku.boundingBox();
+    const categoryBounds = await imageCategory.boundingBox();
+    expect(skuBounds).not.toBeNull();
+    expect(categoryBounds).not.toBeNull();
+    expect(categoryBounds!.y).toBeGreaterThanOrEqual(skuBounds!.y + skuBounds!.height);
     for (const target of [
       page.getByRole('button', { name: 'Stock view' }),
       page.getByRole('combobox', { name: 'Filter by stock level' }),

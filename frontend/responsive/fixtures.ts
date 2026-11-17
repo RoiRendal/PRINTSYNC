@@ -25,7 +25,6 @@ export const design: Design = {
   category: 'Holiday',
   month: 12,
   imageUrl: 'https://fixtures.invalid/holiday-print.png',
-  createdAt: '2026-11-05',
   updatedAt: '2026-11-05T04:00:00Z',
   assetType: 'image/png',
   assetSizeBytes: 1200,
@@ -219,7 +218,6 @@ export async function fixtureApi(page: Page, role: 'admin' | 'staff' | 'signed-o
     if (request.method() === 'POST' && path === '/designs') {
       createdDesign = {
         id: 'fixture-created-design',
-        createdAt: '2026-11-16',
         updatedAt: '2026-11-16T04:00:00Z',
         ...request.postDataJSON(),
       } as Design;

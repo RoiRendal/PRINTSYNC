@@ -2,7 +2,6 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { PaginationParams, PaginatedResponse } from '@printsync/shared-types';
 import { AppError } from '../../shared/errors.js';
 import { calculateRange, createPaginatedResponse } from '../../shared/pagination.js';
-import { getShopTimeZone, toShopDateKey } from '../../shared/shopClock.js';
 
 export interface DesignRecord {
   id: string;
@@ -11,7 +10,6 @@ export interface DesignRecord {
   /** The owner's month bucket, `1`–`12`, or `null` when the design has none. */
   month: number | null;
   imageUrl: string;
-  createdAt: string;
   updatedAt: string;
   assetType: string | null;
   assetSizeBytes: number | null;
@@ -52,16 +50,15 @@ export interface DesignUpdateInput {
 }
 
 const designSelect =
-  'id, name, category, month, image_url, created_at, updated_at, asset_type, asset_size_bytes, branch_id, branches(name)';
+  'id, name, category, month, image_url, updated_at, asset_type, asset_size_bytes, branch_id, branches(name)';
 
-function toRecord(row: Record<string, unknown>, timeZone: string): DesignRecord {
+function toRecord(row: Record<string, unknown>): DesignRecord {
   return {
     id: String(row.id),
     name: String(row.name),
     category: String(row.category),
     month: row.month == null ? null : Number(row.month),
     imageUrl: String(row.image_url),
-    createdAt: toShopDateKey(String(row.created_at), timeZone),
     updatedAt: String(row.updated_at),
     assetType: row.asset_type ? String(row.asset_type) : null,
     assetSizeBytes: row.asset_size_bytes == null ? null : Number(row.asset_size_bytes),
@@ -79,12 +76,12 @@ export async function listDesigns(
   let query = supabase
     .from('designs')
     .select(designSelect, { count: 'exact' })
-    .order('created_at', { ascending: false });
+    .order('name', { ascending: true })
+    .order('id', { ascending: true });
   if (branchId) query = query.eq('branch_id', branchId);
   const { data, error, count } = await query.range(start, end);
   if (error) throw new AppError(503, 'DESIGNS_LOOKUP_FAILED', 'Designs could not be loaded.');
-  const timeZone = await getShopTimeZone(supabase, branchId ?? undefined);
-  return createPaginatedResponse(data.map((row) => toRecord(row, timeZone)), count ?? 0, params.page, params.limit);
+  return createPaginatedResponse(data.map(toRecord), count ?? 0, params.page, params.limit);
 }
 
 export async function createDesign(
@@ -108,7 +105,7 @@ export async function createDesign(
     .select(designSelect)
     .single();
   if (error || !data) throw new AppError(400, 'DESIGN_CREATE_FAILED', 'The design could not be created.');
-  return toRecord(data, await getShopTimeZone(supabase, branchId));
+  return toRecord(data);
 }
 
 export async function updateDesign(
@@ -139,7 +136,7 @@ export async function updateDesign(
     .select(designSelect)
     .single();
   if (error || !data) throw new AppError(404, 'DESIGN_NOT_FOUND', 'The design was not found.');
-  return toRecord(data, await getShopTimeZone(supabase, branchId));
+  return toRecord(data);
 }
 
 export async function deleteDesign(supabase: SupabaseClient, id: string, branchId: string): Promise<void> {
