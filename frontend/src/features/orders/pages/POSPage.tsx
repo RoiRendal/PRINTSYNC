@@ -28,6 +28,7 @@ import { ErrorState } from '../../../shared/components/feedback/ErrorState';
 import { Button, Modal } from '../../../shared/components/ui';
 import type { ViewShape } from '../../../shared/components/ui';
 import { usePersistentView } from '../../../shared/hooks/usePersistentView';
+import { DEFAULT_CURRENCY_SYMBOL } from '../../../shared/constants/branding';
 
 /**
  * Which shape the till's catalogue is drawn in.
@@ -71,18 +72,18 @@ export default function POS() {
   // The cashier, for the receipt's `Sold by` line.
   const currentUser = useAuthStore((state) => state.currentUser);
   const canManageDesigns = useAuthStore((state) => state.permissions.includes('designs.manage'));
-  const { vatRate, currencySymbol } = useBusinessBranding();
-  const [selectedBranchSettings, setSelectedBranchSettings] = useState<{ vatRate: number; currencySymbol: string } | null>(null);
+  const { vatRate } = useBusinessBranding();
+  const [selectedBranchSettings, setSelectedBranchSettings] = useState<{ vatRate: number } | null>(null);
   useEffect(() => {
     if (!branchScope || branchScope === 'all') { setSelectedBranchSettings(null); return; }
     let active = true;
     void settingsApi.getBusiness().then((settings) => {
-      if (active) setSelectedBranchSettings({ vatRate: settings.vatRate, currencySymbol: settings.currencySymbol });
+      if (active) setSelectedBranchSettings({ vatRate: settings.vatRate });
     }).catch(() => { if (active) setSelectedBranchSettings(null); });
     return () => { active = false; };
   }, [branchScope]);
   const activeVatRate = selectedBranchSettings?.vatRate ?? vatRate;
-  const activeCurrencySymbol = selectedBranchSettings?.currencySymbol ?? currencySymbol;
+  const activeCurrencySymbol = DEFAULT_CURRENCY_SYMBOL;
   const navigate = useNavigate();
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 

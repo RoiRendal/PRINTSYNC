@@ -1,8 +1,12 @@
 import type { OrderPayment } from '../modules/orderPayments/orderPayments.service.js';
 import type { OrderRecord } from '../modules/orders/orders.service.js';
-import type { BranchBranding } from '../modules/settings/settings.service.js';
+import { DEFAULT_BUSINESS_DISPLAY_NAME, DEFAULT_CURRENCY_SYMBOL } from '@printsync/shared-types';
 
-export type PublicReceiptBranding = Pick<BranchBranding, 'businessName' | 'address' | 'currencySymbol'>;
+export interface PublicReceiptBranding {
+  businessName: string;
+  address: string;
+  currencySymbol: string;
+}
 
 /** Build the same order document data used by staff receipts without exposing internal notes or actors. */
 export function publicOrderReceipt(order: OrderRecord, payments: OrderPayment[], branding: PublicReceiptBranding) {
@@ -47,9 +51,9 @@ export function publicOrderReceipt(order: OrderRecord, payments: OrderPayment[],
       })),
     },
     branding: {
-      businessName: branding.businessName,
+      businessName: DEFAULT_BUSINESS_DISPLAY_NAME,
       address: branding.address,
-      currencySymbol: branding.currencySymbol,
+      currencySymbol: DEFAULT_CURRENCY_SYMBOL,
     },
   };
 }

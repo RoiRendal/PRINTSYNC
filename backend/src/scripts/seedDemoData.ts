@@ -35,11 +35,11 @@
  *     confined to Nasugbu's rows.
  *
  *   * **`business_settings` is never wiped.** It is per-branch *configuration*
- *     (a shop's name, address, logo), not seeded business data. Deleting it
+ *     (address, VAT, and POS discounts), not seeded business data. Deleting it
  *     would leave a branch with no settings row at all, and `getBranchBranding`
  *     deliberately 503s rather than substituting another shop's identity — so
  *     wiping it would turn a working branch into a broken one. The seed updates
- *     the branch's row in place.
+ *     only the address and VAT; company identity and currency are fixed in code.
  *
  *   * **Nasugbu's designs are NOT re-created here.** `20261002000300` already
  *     copied Balayan's catalogue into Nasugbu, guarded so it only ever ran once.
@@ -49,17 +49,13 @@
  */
 
 import 'dotenv/config';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { DEFAULT_BUSINESS_DISPLAY_NAME } from '@printsync/shared-types';
 
 import { designArtwork, productArtwork } from './seed/artwork.js';
-import {
-  BRAND_LOGO_ASSET_PATH,
-  BRAND_LOGO_CONTENT_TYPE,
-  BRAND_LOGO_OBJECT_PATH,
-} from './seed/brandLogo.js';
 import {
   BUSINESS,
   CUSTOMERS,
@@ -77,7 +73,6 @@ const RANDOM_SEED = 20260917;
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const DUMP_ROOT = join(REPO_ROOT, '0_never-push-this-dump-folder');
 const DESIGN_BUCKET = 'design-assets';
-const BUSINESS_BUCKET = 'business-assets';
 
 const ALL_TABLES = [
   'roles', 'permissions', 'role_permissions', 'profiles', 'audit_logs',
@@ -326,7 +321,7 @@ async function snapshot(supabase: SupabaseClient, directory: string): Promise<vo
  * lines and no payments.
  *
  * `business_settings` is absent on purpose — it is per-branch configuration and
- * is updated (never deleted) by `seedSettings`.
+ * only the editable address and defaults are updated by `seedSettings`.
  */
 async function wipe(supabase: SupabaseClient, branch: SeededBranch): Promise<void> {
   const branchId = branch.id;
@@ -585,64 +580,15 @@ async function uploadArtwork(supabase: SupabaseClient, bucket: string, path: str
 }
 
 /**
- * Uploads an existing binary asset from the repository.
- *
- * `uploadArtwork` generates an SVG string on the fly; the brand logo is a real
- * PNG the owner supplied, so its bytes are read from disk instead. Kept separate
- * rather than folded into `uploadArtwork` because the two differ in every
- * argument that matters — buffer versus string, a declared type the generator
- * did not choose, and a path fixed at upload time.
- *
- * `upsert: true` is deliberate: re-seeding must overwrite the same object rather
- * than accumulate `brand-logo-1.png`, `brand-logo-2.png`, … as orphans. Because
- * the path is fixed, a re-seed also repairs a `logo_url` that had drifted.
- */
-async function uploadBinaryAsset(supabase: SupabaseClient, bucket: string, path: string, filePath: string): Promise<string> {
-  const bytes = readFileSync(filePath);
-  const { error } = await supabase.storage.from(bucket).upload(path, bytes, {
-    contentType: BRAND_LOGO_CONTENT_TYPE,
-    upsert: true,
-  });
-  if (error) throw new Error(`Could not upload ${path}: ${error.message}`);
-  const { data } = supabase.storage.from(bucket).getPublicUrl(path);
-  return data.publicUrl;
-}
-
-/**
- * Points one branch's settings row at the shop's identity.
- *
- * Scoped by `branch_id`, not `id = 1`. The old `.eq('id', 1)` was correct while
- * there was exactly one shop; with two rows it would have written Balayan's name
- * onto whichever row happened to be first, and Nasugbu's row would keep whatever
- * it had — which is how a receipt ends up headed by the wrong shop.
- *
- * ### Both fields are derived from the branch, and neither repeats the name
- *
- * The receipt renders `business_name` as a bold heading and `address` beneath it.
- * The address therefore must NOT restate the shop name — doing so printed the name
- * twice on every slip. It carries the town and province only.
- *
- * The name is `"${BUSINESS.baseName} - ${branch.name}"` for **every** branch, so
- * Balayan and Nasugbu are built by the same rule. The earlier version special-cased
- * Balayan to a bare `BUSINESS.name`; once that constant gained its own "- Balayan"
- * suffix, deriving Nasugbu from it produced "… - Balayan - Nasugbu". One rule with
- * no exception is what keeps the two shops consistent.
+ * Updates settings that remain configurable for one branch. Company name, logo,
+ * and currency come from the app, so seeding no longer writes those legacy columns.
  */
 async function seedSettings(supabase: SupabaseClient, adminId: string, branch: SeededBranch): Promise<void> {
   const patch: Record<string, unknown> = {
-    business_name: `${BUSINESS.baseName} - ${branch.name}`,
     vat_rate: BUSINESS.vatRate,
-    currency_symbol: BUSINESS.currencySymbol,
     address: `${branch.name}, Batangas`,
     updated_by: adminId,
   };
-
-  if (!skipUploads) {
-    // The database is the one place the logo lives. Each branch gets its own
-    // copy of the same object rather than sharing a URL by convention, so a
-    // branch that later uploads its own mark does not change the other's.
-    patch.logo_url = await uploadBinaryAsset(supabase, BUSINESS_BUCKET, BRAND_LOGO_OBJECT_PATH, BRAND_LOGO_ASSET_PATH);
-  }
 
   const { data, error } = await supabase
     .from('business_settings')
@@ -656,7 +602,7 @@ async function seedSettings(supabase: SupabaseClient, adminId: string, branch: S
         'run them before seeding.',
     );
   }
-  console.log(`  settings for ${branch.code} set to "${patch.business_name as string}" at ${BUSINESS.vatRate}% VAT`);
+  console.log(`  address and VAT for ${branch.code} updated (${BUSINESS.vatRate}% VAT)`);
 }
 
 async function seedCustomers(supabase: SupabaseClient, branchId: string): Promise<Map<string, string>> {
@@ -1024,7 +970,7 @@ async function seedAuditLog(
       'business_settings',
       settingsRow ? String((settingsRow as { id: number }).id) : null,
       manilaInstant(manilaDate(HISTORY_DAYS), 8, 5),
-      { businessName: BUSINESS.name, vatRate: BUSINESS.vatRate, branchCode: branch.code },
+      { businessName: DEFAULT_BUSINESS_DISPLAY_NAME, vatRate: BUSINESS.vatRate, branchCode: branch.code },
     );
   }
 

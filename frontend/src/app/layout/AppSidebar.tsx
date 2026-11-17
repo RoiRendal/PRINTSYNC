@@ -1,7 +1,6 @@
-import { Fragment, useCallback, useEffect, useState } from 'react';
+import { Fragment } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { NAV_ITEMS } from '../../shared/constants/navigation';
-import { businessInitials } from '../../shared/constants/branding';
 import { ChevronLeft, ChevronRight } from '../../shared/components/ui/icons';
 import { Button, Skeleton } from '../../shared/components/ui';
 import { cn } from '../../shared/lib/cn';
@@ -9,6 +8,7 @@ import { useAuth } from '../../app/stores/useAuthStore';
 import { useBusinessBranding } from '../../app/providers/BusinessBrandingProvider';
 import { withBranchScope } from '../../shared/lib/branchScope';
 import { Tooltip } from '../../shared/components/ui';
+import { useBranches } from '../../shared/hooks/useBranches';
 
 /** Width of the minimized rail: the logo tile is 40px and the nav icon boxes are
  *  28px, so 56 leaves 8px of clearance on either side of the logo and still reads
@@ -23,15 +23,6 @@ const BRANCH_AWARE_PATHS = ['/dashboard', '/orders', '/inventory', '/analytics']
 
 function isBranchAwarePath(pathname: string): boolean {
   return BRANCH_AWARE_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
-}
-
-function splitBranchSuffix(displayName: string): { businessName: string; branchName: string } {
-  const separator = displayName.lastIndexOf(' - ');
-  if (separator < 1) return { businessName: displayName, branchName: '' };
-
-  const businessName = displayName.slice(0, separator).trim();
-  const branchName = displayName.slice(separator + 3).trim();
-  return branchName ? { businessName, branchName } : { businessName: displayName, branchName: '' };
 }
 
 export const Sidebar = ({
@@ -57,28 +48,9 @@ export const Sidebar = ({
 }) => {
   const { currentUser } = useAuth();
   const { businessLogoUrl, businessDisplayName } = useBusinessBranding();
-  const { businessName, branchName } = splitBranchSuffix(businessDisplayName);
+  const { branches } = useBranches();
+  const branchName = branches.find((branch) => branch.id === currentUser?.branchId)?.name ?? '';
   const location = useLocation();
-  const [logoFailed, setLogoFailed] = useState(false);
-
-  const handleLogoError = useCallback(() => {
-    setLogoFailed(true);
-  }, []);
-
-  // A new logo URL is a fresh chance to render it, so clear any past failure.
-  useEffect(() => {
-    setLogoFailed(false);
-  }, [businessLogoUrl]);
-
-  /**
-   * The initials fallback and the image are driven by the same condition.
-   *
-   * There is no bundled logo file any more, so "no logo stored" and "the stored
-   * logo would not load" are the same state as far as the user is concerned —
-   * both leave the initials mark. One guard therefore covers both, instead of a
-   * separate `businessLogoUrl` test that could drift from the error state.
-   */
-  const showInitials = businessLogoUrl === '' || logoFailed;
 
   const visibleItems = currentUser
     ? NAV_ITEMS.filter((item) => currentUser.access.includes(item.key))
@@ -121,26 +93,19 @@ export const Sidebar = ({
             'app-sidebar-brand flex shrink-0 flex-col items-center justify-center text-center',
             isMinimized ? 'h-12 px-2' : 'min-h-12 gap-0.5 px-2.5 py-3',
           )}
-          title={isMinimized ? businessDisplayName : undefined}
+          title={isMinimized ? `${businessDisplayName}${branchName ? ` (${branchName})` : ''}` : undefined}
         >
-          {showInitials ? (
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center text-lg font-bold text-surface-gray-10 dark:text-app-accent-soft">
-              {businessInitials(businessName)}
-            </div>
-          ) : (
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center">
-              <img
-                src={businessLogoUrl}
-                alt=""
-                width={40}
-                height={40}
-                className="h-10 w-auto max-w-[7rem] object-contain object-left"
-                onError={handleLogoError}
-              />
-            </span>
-          )}
-          <span className={cn('max-w-full truncate text-xs font-semibold leading-tight text-ink-gray-8', isMinimized && 'sr-only')} title={businessName}>
-            {businessName}
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center">
+            <img
+              src={businessLogoUrl}
+              alt=""
+              width={40}
+              height={40}
+              className="h-10 w-auto max-w-[7rem] object-contain object-left"
+            />
+          </span>
+          <span className={cn('max-w-full truncate text-xs font-semibold leading-tight text-ink-gray-8', isMinimized && 'sr-only')} title={businessDisplayName}>
+            {businessDisplayName}
           </span>
           {branchName && (
             <span className={cn('max-w-full truncate text-2xs leading-tight text-ink-gray-6', isMinimized && 'sr-only')}>

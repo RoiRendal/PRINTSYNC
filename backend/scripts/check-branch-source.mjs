@@ -152,7 +152,7 @@ const ALLOWED = [
   },
   {
     file: 'src/routes/settings.routes.ts',
-    line: 19,
+    line: 15,
     reason:
       'Head-office settings target. Reads and writes use one selected branch; `all` is ' +
       'rejected for settings because no combined settings record is meaningful.',

@@ -7,7 +7,6 @@
     "predev": "npm --prefix .. run build:contracts",
     "dev": "tsx watch src/server.ts",
     "provision:user": "tsx src/scripts/provisionUser.ts",
-    "branding:sync": "tsx src/scripts/syncBranchBranding.ts",
     "seed:demo": "tsx src/scripts/seedDemoData.ts",
     "check": "npm run lint && npm run check:image-formats && npm run check:branch-source",
     "check:full": "npm run check && npm run build",

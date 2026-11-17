@@ -804,7 +804,7 @@ test.describe('touch workflows', () => {
     await fixtureApi(page, 'staff');
     await page.route('**/api/v1/branding/current', route => route.fulfill({ json: { data: {
       businessName: 'IC Printing Services - Balayan', address: 'Balayan', logoUrl: null,
-      vatRate: 0, currencySymbol: '₱',
+      vatRate: 0, currencySymbol: '$',
       quantityDiscountTiers: [{ minQuantity: 6, maxQuantity: 10, percent: 5 }],
       buyXGetOneThreshold: 6,
     } } }));
@@ -837,6 +837,8 @@ test.describe('touch workflows', () => {
     await expect(dialog.getByText('1 free · 7 units supplied')).toBeVisible();
     await page.keyboard.press('Escape');
     await basket.getByRole('button', { name: 'Quick Pay' }).click();
+    await expect(basket).toContainText('₱');
+    await expect(basket).not.toContainText('$');
     await page.locator('#pos-basket').getByRole('button', { name: 'Confirm & Pay' }).click();
     await expect(page.locator('#pos-basket').getByRole('heading', { level: 2, name: 'Transaction Successful' })).toBeVisible();
     expect(checkoutPayload?.items).toEqual([expect.objectContaining({ quantity: 7, lineDiscount: 325 })]);
@@ -1029,7 +1031,8 @@ test('public order tracking opens the staff-formatted receipt and clears the sta
   const receiptDialog = page.getByRole('dialog', { name: 'Order Receipt' });
   await expect(receiptDialog).toBeVisible();
   const receipt = receiptDialog.locator('#receipt-content');
-  await expect(receipt).toContainText('IC Printing Services - Balayan');
+  await expect(receipt).toContainText('IC Printing Services');
+  await expect(receipt).not.toContainText('IC Printing Services - Balayan');
   await expect(receipt).toContainText('Balayan, Batangas');
   await expect(receipt).toContainText('CUSTOM ORDER SUMMARY');
   await expect(receipt).toContainText('Team shirt');
@@ -1316,7 +1319,7 @@ test('page and card headings follow the shell heading hierarchy', async ({ page 
     { path: '/analytics/sales', title: 'Sales Performance', sections: ['Sales Performance', 'Sales Comparison Chart'] },
     { path: '/analytics/products', title: 'Product Trends', sections: ['Product Trends'] },
     { path: '/analytics/forecast', title: 'Inventory Forecast', sections: ['Inventory Forecast'] },
-    { path: '/settings', title: 'Settings', sections: ['Business identity', 'Business logo', 'Business Defaults'] },
+    { path: '/settings', title: 'Settings', sections: ['Business identity', 'Business Defaults'] },
   ];
 
   for (const width of [320, 1280]) {
@@ -1838,14 +1841,18 @@ for (const width of [320, 390, 768, 1023, 1024, 1280]) {
 }
 
 test.describe('settings context', () => {
-  test('explains VAT and currency defaults on phone and desktop', async ({ page }) => {
+  test('keeps company branding fixed and explains branch VAT defaults on phone and desktop', async ({ page }) => {
     await fixtureApi(page, 'admin');
 
     for (const width of [320, 390, 1280]) {
       await page.setViewportSize({ width, height: 850 });
       await page.goto('/settings');
+      await expect(page.getByText('IC Printing Services', { exact: true })).toBeVisible();
+      await expect(page.getByRole('textbox', { name: 'Company name' })).toHaveCount(0);
+      await expect(page.getByRole('heading', { name: 'Business logo', exact: true })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Upload image' })).toHaveCount(0);
+      await expect(page.getByLabel('Currency Symbol')).toHaveCount(0);
       await expect(page.getByText('New POS carts start with this rate. Staff can adjust the rate for an individual cart.')).toBeVisible();
-      await expect(page.getByText('Shown beside prices and totals across the app; it does not convert amounts.')).toBeVisible();
       await fitsWidth(page);
     }
   });
@@ -1880,28 +1887,26 @@ test.describe('settings context', () => {
     });
   });
 
-  test('business identity save failures appear beside identity fields', async ({ page }) => {
+  test('branch address save failures appear beside address fields', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await fixtureApi(page, 'admin');
     await page.route('**/api/v1/settings', async route => {
       if (route.request().method() === 'PATCH') {
-        return route.fulfill({ status: 409, json: { error: { message: 'Business identity could not be saved right now.' } } });
+        return route.fulfill({ status: 409, json: { error: { message: 'Address could not be saved right now.' } } });
       }
       return route.fallback();
     });
     await page.goto('/settings');
-    const identitySave = page.getByRole('button', { name: 'Save identity' });
-    const identityFields = identitySave.locator('xpath=../..');
-    const logoArea = page.getByRole('button', { name: 'Upload image' }).locator('xpath=../..');
-    await page.getByRole('textbox', { name: 'Company name' }).fill('Updated IC Printing Services');
-    await page.getByRole('textbox', { name: /Address/ }).fill('Balayan, Batangas');
+    const address = page.getByRole('textbox', { name: /Address/ });
+    const addressSave = page.getByRole('button', { name: 'Save address' });
+    const addressFields = addressSave.locator('xpath=../..');
+    await address.fill('Balayan, Batangas');
     await page.getByRole('tab', { name: 'Notifications' }).click();
     await page.getByRole('tab', { name: 'Business', exact: true }).click();
-    await identitySave.click();
-    await expect(identityFields.getByRole('alert')).toContainText('Business identity could not be saved right now.');
-    await expect(logoArea.getByRole('alert')).toHaveCount(0);
-    await expect(page.getByRole('textbox', { name: 'Company name' })).toHaveValue('Updated IC Printing Services');
-    await expect(page.getByRole('textbox', { name: /Address/ })).toHaveValue('Balayan, Batangas');
+    await addressSave.click();
+    await expect(addressFields.getByRole('alert')).toContainText('Address could not be saved right now.');
+    await expect(address).toHaveValue('Balayan, Batangas');
+    await expect(page.getByText('IC Printing Services', { exact: true })).toBeVisible();
   });
 });
 

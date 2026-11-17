@@ -3,17 +3,13 @@ import { z } from 'zod';
 import { getSupabaseAdminClient } from '../integrations/supabase/adminClient.js';
 import { authenticate } from '../middleware/authenticate.js';
 import { requirePermission } from '../middleware/authorize.js';
-import { getBusinessSettings, setBusinessLogo, updateBusinessSettings } from '../modules/settings/settings.service.js';
+import { getBusinessSettings, updateBusinessSettings } from '../modules/settings/settings.service.js';
 import { AppError } from '../shared/errors.js';
 import { scopeFromRequest, writeBranchFromRequest } from '../shared/branchScope.js';
 import { sendSuccess } from '../shared/apiResponse.js';
 import { writeAuditLog } from '../services/auditLogService.js';
 import { publishDataChange } from '../services/domainEventBus.js';
-import {
-  completeBusinessLogoUpload,
-  prepareBusinessLogoUpload,
-  sweepOrphanedBusinessLogosSafely,
-} from '../services/businessAssetService.js';
+import { DEFAULT_BUSINESS_DISPLAY_NAME } from '@printsync/shared-types';
 
 export const settingsRouter = Router();
 const branchQuerySchema = z.object({ branch: z.string().optional() });
@@ -27,15 +23,10 @@ function selectedBranch(request: Parameters<typeof writeBranchFromRequest>[0], w
 }
 
 /**
- * Business name and defaults only.
- *
- * `logoUrl` was removed when the logo moved to Supabase Storage: a base64 data
- * URL is no longer accepted, and the logo now has its own endpoints so a generic
- * settings save cannot clobber it. Zod strips unknown keys, so a stale client
- * still sending `logoUrl` is ignored rather than rejected.
+ * Only branch settings that remain editable are accepted. Zod strips unknown
+ * legacy keys, so old clients cannot change the fixed company name or currency.
  */
 const settingsSchema = z.object({
-  businessName: z.string().trim().min(1).max(160),
   /**
    * The shop's printed address, shown on receipts.
    *
@@ -47,7 +38,6 @@ const settingsSchema = z.object({
    */
   address: z.string().trim().max(400).optional(),
   vatRate: z.number().min(0).max(100).optional(),
-  currencySymbol: z.string().trim().min(1).max(10).optional(),
   quantityDiscountTiers: z.array(z.object({
     minQuantity: z.number().int().min(1).max(100000),
     maxQuantity: z.number().int().min(1).max(100000),
@@ -56,13 +46,6 @@ const settingsSchema = z.object({
     .refine((tiers) => tiers.every((tier, index) => tiers.slice(index + 1).every((other) => tier.maxQuantity < other.minQuantity || other.maxQuantity < tier.minQuantity)), 'Quantity ranges cannot overlap.').optional(),
   buyXGetOneThreshold: z.number().int().min(1).max(100000).optional(),
 });
-
-const logoUploadSchema = z.object({
-  fileName: z.string().trim().min(1).max(255),
-  contentType: z.enum(['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml']),
-  sizeBytes: z.number().int().positive(),
-});
-const logoTicketSchema = z.object({ uploadTicket: z.string().min(1).max(4096) });
 
 function getSupabase() {
   const supabase = getSupabaseAdminClient();
@@ -76,7 +59,7 @@ function getSupabase() {
  * Always the signed-in user's own branch — read from the auth context, never from
  * the query string or body. Phase 1 has one settings row per branch, so a
  * caller-supplied branch id would let any staff member read or rewrite another
- * branch's name, VAT rate and logo.
+ * branch's address and POS defaults.
  *
  * Moved to `shared/branchContext.ts` when Phase 2 gave the same requirement to
  * every operational route; it is imported at the top of this file. The shared
@@ -102,51 +85,9 @@ settingsRouter.patch('/', authenticate, requirePermission('settings.manage'), as
     // value is no longer meaningful, and the branch is what a person reading the
     // log is actually looking for.
     entityId: branchId,
-    metadata: { businessName: settings.businessName, branchId },
+    metadata: { businessName: DEFAULT_BUSINESS_DISPLAY_NAME, branchId },
   });
-  // The business name and currency symbol appear in page headers and every
-  // receipt, so the whole app needs to pick the new values up.
+  // Address, VAT, and discount settings affect receipts and POS behavior.
   await publishDataChange(branchId, 'settings');
-  sendSuccess(response, settings);
-});
-
-/**
- * Upload a logo to the `business-assets` bucket and persist the public URL in one
- * call.
- *
- * Unlike `POST /designs/assets` — which only stores an object and hands back its
- * URL for the caller to reference later — the logo *is* the settings value, so
- * splitting this into upload-then-patch would leave an orphaned object whenever
- * the follow-up write failed.
- *
- * This is the only logo route. A `DELETE /logo` used to clear the stored URL so
- * the app fell back to a bundled `/brand-logo.png`; that file is gone, so the
- * route would have meant "delete the logo" while still being labelled as a
- * reset. Both the route and the button that called it were removed — the
- * database is the single source, and a shop with no logo shows its initials.
- */
-settingsRouter.post('/logo', authenticate, requirePermission('settings.manage'), async (request, response) => {
-  const parsed = logoUploadSchema.safeParse(request.body);
-  if (!parsed.success || !request.auth) throw new AppError(400, 'INVALID_BUSINESS_LOGO', 'The business logo is invalid.');
-  sendSuccess(response, await prepareBusinessLogoUpload(getSupabase(), parsed.data, request.auth.user.id), 201);
-});
-
-settingsRouter.post('/logo/complete', authenticate, requirePermission('settings.manage'), async (request, response) => {
-  const parsed = logoTicketSchema.safeParse(request.body);
-  if (!parsed.success || !request.auth) throw new AppError(400, 'INVALID_BUSINESS_LOGO', 'The business logo is invalid.');
-  const branchId = selectedBranch(request, true);
-  const asset = await completeBusinessLogoUpload(getSupabase(), parsed.data.uploadTicket, request.auth.user.id);
-  const settings = await setBusinessLogo(getSupabase(), branchId, asset.imageUrl, request.auth.user.id);
-  await writeAuditLog(getSupabase(), {
-    actorId: request.auth.user.id,
-    action: 'settings.logo_uploaded',
-    entityType: 'business_settings',
-    entityId: branchId,
-    metadata: { fileName: asset.fileName, assetType: asset.assetType, assetSizeBytes: asset.assetSizeBytes, branchId },
-  });
-  await publishDataChange(branchId, 'settings');
-  // Housekeeping runs after the response is ready and never throws: the logo is
-  // already persisted, so a Storage hiccup here must not fail the request.
-  await sweepOrphanedBusinessLogosSafely(getSupabase(), settings.logoUrl);
   sendSuccess(response, settings);
 });

@@ -29,9 +29,9 @@ test('builds staff-formatted receipt data while withholding internal notes and p
   }] satisfies OrderPayment[];
 
   const receipt = publicOrderReceipt(order, payments, {
-    businessName: 'IC Printing Services - Balayan',
+    businessName: 'Legacy Company Name - Balayan',
     address: 'Balayan, Batangas',
-    currencySymbol: '₱',
+    currencySymbol: '$',
   });
 
   const receiptPayment = receipt.order.payments[0];
@@ -43,6 +43,7 @@ test('builds staff-formatted receipt data while withholding internal notes and p
   assert.equal('createdBy' in receiptPayment, false);
   assert.equal(receiptPayment.notes, '');
   assert.equal(receiptLine.dtfFrontPrintSize, 'a4');
-  assert.equal(receipt.branding.businessName, 'IC Printing Services - Balayan');
+  assert.equal(receipt.branding.businessName, 'IC Printing Services');
+  assert.equal(receipt.branding.currencySymbol, '₱');
   assert.equal(receipt.branding.address, 'Balayan, Batangas');
 });
