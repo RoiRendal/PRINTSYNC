@@ -14,18 +14,7 @@ import {
 import type { ProductTrends } from '../api/analyticsApi';
 import { ErrorState } from '../../../shared/components/feedback/ErrorState';
 import { AnalyticsSectionSkeleton } from './AnalyticsSectionSkeleton';
-import {
-  MultiSelectMenu,
-  Pagination,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableHeader,
-  TableRow,
-  cellTitle,
-} from '../../../shared/components/ui';
+import { MultiSelectMenu } from '../../../shared/components/ui';
 import { StatTile, StatTileRow } from '../../../shared/components/ui';
 import {
   chartTooltipItemStyle,
@@ -43,13 +32,11 @@ import { SectionCard } from './SectionCard';
 import { withBranchScope } from '../../../shared/lib/branchScope';
 import {
   TREND_MAX_SERIES,
-  TREND_PAGE_SIZE,
   chartData,
   defaultSelection,
   productOptions,
   trendSummary,
-  windowRanking,
-  type ChangeFigures,
+  leadingProduct,
 } from './trendModel';
 
 interface ProductTrendSectionProps {
@@ -77,14 +64,6 @@ function seriesColor(colors: ChartColors, index: number): string {
   return colors[SERIES_COLOR_KEYS[index % SERIES_COLOR_KEYS.length]];
 }
 
-/** `+16 (+40.0%)`, `-10`, or a dash when there is nothing to measure. */
-function changeText(change: ChangeFigures | null): string {
-  if (!change) return '—';
-  const units = `${change.difference > 0 ? '+' : ''}${change.difference.toLocaleString()}`;
-  if (change.growth === null) return units;
-  return `${units} (${change.growth > 0 ? '+' : ''}${change.growth.toFixed(1)}%)`;
-}
-
 /**
  * Objective 3's second clause: "identify product demand trends".
  *
@@ -98,7 +77,7 @@ function changeText(change: ChangeFigures | null): string {
  * the yearly view cram ~55 products into the x-axis, duplicate a line over
  * the bars, and render 55 unpaged table rows. All three symptoms are gone
  * with the design: the axis is time (≤ 12 labels, ever), the series are the
- * products themselves, and the table pages.
+ * products themselves, and summary tiles call out the largest movers.
  *
  * ### Selection
  *
@@ -116,7 +95,6 @@ export function ProductTrendSection({
   branchScope,
 }: ProductTrendSectionProps) {
   const [picked, setPicked] = useState<string[] | null>(null);
-  const [page, setPage] = useState(1);
   const trendInsight = useInsightState('trend', branchScope);
   const navigate = useNavigate();
   const colors = getChartColors();
@@ -129,7 +107,7 @@ export function ProductTrendSection({
   const options = useMemo(() => productOptions(buckets), [buckets]);
   const derivedDefault = useMemo(() => defaultSelection(buckets), [buckets]);
   const summary = useMemo(() => trendSummary(buckets, trendPeriod, now), [buckets, trendPeriod, now]);
-  const ranked = useMemo(() => windowRanking(buckets), [buckets]);
+  const leader = useMemo(() => leadingProduct(buckets), [buckets]);
 
   /** The user's picks, pruned to what this window sold; the leaders when untouched or fully pruned. */
   const selection = useMemo(() => {
@@ -141,22 +119,15 @@ export function ProductTrendSection({
 
   const rows = useMemo(() => chartData(buckets, selection), [buckets, selection]);
 
-  // A period switch that shrinks the ranking must not leave the reader on a
-  // page past the end; clamping beats an effect that races the fetch.
-  const totalPages = Math.max(1, Math.ceil(ranked.length / TREND_PAGE_SIZE));
-  const safePage = Math.min(page, totalPages);
-  const pageRows = ranked.slice((safePage - 1) * TREND_PAGE_SIZE, safePage * TREND_PAGE_SIZE);
-
   const runningLabel = currentPeriodLabel(trendPeriod, now);
   const inProgressSegment = summary.baseLabel !== null && summary.baseLabel === runningLabel;
 
   const generateTrendInsight = useCallback(async () => {
     // The trend figures the panel itself reads — the same numbers the tiles
-    // and the ranking show, sent as derived aggregates per the B3 rule (no
+    // show, sent as derived aggregates per the B3 rule (no
     // ids, no customer data, no free text beyond catalogue names). The
     // nullable fields carry null when the figure does not exist: no previous
     // segment, or fewer than two complete segments for a fair riser/faller.
-    const leader = ranked[0];
     await trendInsight.generate({
       feature: 'trend',
       period: trendPeriod,
@@ -171,7 +142,7 @@ export function ProductTrendSection({
       biggestFaller: summary.faller?.name ?? null,
       biggestFallerPercent: summary.faller?.growth ?? null,
     });
-  }, [trendInsight.generate, ranked, summary, trendPeriod]);
+  }, [trendInsight.generate, leader, summary, trendPeriod]);
 
   const latestTileLabel = summary.previousLabel
     ? `Units — ${summary.baseLabel} vs ${summary.previousLabel}`
@@ -208,7 +179,7 @@ export function ProductTrendSection({
         <AnalyticsSectionSkeleton chartHeight={380} />
       ) : error ? (
         <ErrorState message={error} />
-      ) : ranked.length === 0 ? (
+      ) : leader === null ? (
         <p className="text-xs text-ink-gray-6">No product sales data available for this range.</p>
       ) : (
         <>
@@ -253,48 +224,6 @@ export function ProductTrendSection({
             columns={['Period', ...selection]}
             rows={rows.map(row => [String(row.label), ...selection.map(name => Number(row[name]).toLocaleString())])}
           />
-          <TableContainer className="mt-4">
-            <Table compact>
-              <colgroup>
-                <col style={{ width: '70px' }} />
-                <col style={{ width: '220px' }} />
-                <col style={{ width: '100px' }} />
-                <col style={{ width: '170px' }} />
-              </colgroup>
-              <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                  <TableHead>Rank</TableHead>
-                  <TableHead>Product</TableHead>
-                  <TableHead className="text-right">Units</TableHead>
-                  <TableHead className="text-right">Change</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {pageRows.map((row, index) => {
-                  // Ranks are GLOBAL: page two starts at 21, not at 1.
-                  const rank = (safePage - 1) * TREND_PAGE_SIZE + index + 1;
-                  return (
-                    <TableRow key={row.name}>
-                      <TableCell recordLabel="Rank" title={cellTitle('Rank', rank)}>{rank}</TableCell>
-                      <TableCell className="text-ink-gray-8" recordLabel="Product" recordPrimary title={cellTitle('Product', row.name)}>{row.name}</TableCell>
-                      <TableCell className="text-right tabular-nums text-ink-gray-8" recordLabel="Units" title={cellTitle('Units', row.total.toLocaleString())}>{row.total.toLocaleString()}</TableCell>
-                      <TableCell className="text-right tabular-nums text-ink-gray-8" recordLabel="Change" title={cellTitle('Change', changeText(row.change))}>{changeText(row.change)}</TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </TableContainer>
-          {ranked.length > TREND_PAGE_SIZE && (
-            <Pagination page={safePage} limit={TREND_PAGE_SIZE} total={ranked.length} onPageChange={setPage} className="mt-3" />
-          )}
-          {/*
-            Beneath the table (and its pagination), per the Boss's follow-up
-            (2026-10-17): the reading order for the two sections that carry a
-            chart AND a table is the switchers, the chart, the table, then the
-            AI-generated insights. (Sales Comparison has no table; its panel
-            stays beneath the chart.)
-          */}
           <InsightPanel
             state={trendInsight.state}
             onGenerate={generateTrendInsight}

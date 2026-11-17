@@ -8,10 +8,7 @@ import { useAnalyticsScope } from '../hooks/useAnalyticsScope';
 /**
  * Objective 3's second clause: "identify product demand trends".
  *
- * Full width, which is the other half of what the split buys: on the shared page
- * this panel shared a two-column grid with the sales comparison, so its ranking
- * table was half a screen wide. Here the table and the chart have the room they
- * were always asking for.
+ * Dedicated full-width page for the trend chart, selector and summary tiles.
  */
 export default function ProductTrendPage() {
   const [period, setPeriod] = useState<Period>('monthly');
