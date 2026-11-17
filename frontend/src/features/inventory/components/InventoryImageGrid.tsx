@@ -235,13 +235,13 @@ export function InventoryImageGrid({
                       onClick={() => onOpenItem(item)}
                       title={item.name}
                     >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <h3 className="wrap-anywhere text-sm font-semibold text-ink-gray-8"><TableRecordButton onClick={() => onOpenItem(item)}>{item.name}</TableRecordButton></h3>
-                          <p className="mt-1 truncate text-2xs text-ink-gray-6">{item.sku}</p>
+                      <div className="min-w-0">
+                        <h3 className="wrap-anywhere text-sm font-semibold text-ink-gray-8"><TableRecordButton onClick={() => onOpenItem(item)}>{item.name}</TableRecordButton></h3>
+                        <p className="mt-1 truncate text-2xs text-ink-gray-6">{item.sku}</p>
+                        <div className="mt-1">
+                          <StatusLabel tone="gray" className="text-2xs">{item.category}</StatusLabel>
+                        </div>
                       </div>
-                      <StatusLabel tone="gray" className="shrink-0 text-2xs">{item.category}</StatusLabel>
-                    </div>
                     {/*
                       Stock and price on one line, the stock figure carrying the
                       same alert colour the table's own cell uses — both read it

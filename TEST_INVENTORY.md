@@ -1,5 +1,19 @@
 # PRINTSYNC verification inventory
 
+## November 17, 2026 — design dates and inventory labels
+
+- Removed the designs `created_at` column and its two indexes through migration
+  `20261117092520_remove_design_created_date`, applied to live Supabase project
+  PRINTSYNC. Read-only verification confirmed `created_at` and both indexes are
+  absent. The design list, cards and edit modal no longer expose the added date;
+  inventory now labels the item column “Item Name” and places the image-card
+  category pill below the SKU.
+- Responsive assertions cover the Item Name header, category pill position, and
+  absence of design date labels. `npm run check:full` passed, backend tests
+  passed 2/2, strict migration replay passed across 93 migrations with zero
+  errors, and all 101 responsive Chromium checks passed. Browser API responses
+  were synthetic; no browser test wrote to the database.
+
 ## November 17, 2026 — remove customer identities from retail sales
 
 - Retail checkout no longer offers customer details or sends customer identity.

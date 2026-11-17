@@ -109,7 +109,7 @@ const DEFAULT_DESIGN_VIEW: ViewShape = 'image';
  *
  * It lives here, next to the markup it mirrors, rather than in
  * `shared/components/feedback` with the other skeletons: the shape — a square
- * thumbnail over a name bar, a date bar and a tag row — is `DesignRepository`'s
+ * thumbnail over a name bar and a tag row — is `DesignRepository`'s
  * private layout, not a primitive anything else draws. `SectionCard` is kept
  * analytics-only for the same reason. The track is the shared `ImageGrid`, not a
  * copy of its breakpoints, so the placeholder cards cannot drift to a different
@@ -122,9 +122,9 @@ function DesignGridSkeleton() {
         <SurfaceCard key={index} className="overflow-hidden p-0">
           {/* `aspect-square` matches the thumbnail box, so the cards are the
               height they will be rather than a guessed one. Below it, the bars
-              follow the real card's own grouping — a name line and a date line
-              inside one block, then the tag row — because that is what sets the
-              card's height. Measured: 313px real, 313px placeholder. */}
+              follow the real card's own grouping — a name line, then the tag
+              row — because that is what sets the card's height. Measured:
+              313px real, 313px placeholder. */}
           <Skeleton className="aspect-square w-full rounded-none" />
           <div className="space-y-3 p-3">
             <div className="min-w-0">
@@ -601,7 +601,6 @@ export function DesignRepository({
                     title={`${design.name} — click to edit`}
                   >
                     <span className="block min-w-0 truncate text-sm font-semibold text-ink-gray-8">{design.name}</span>
-                    <span className="mt-1 block text-2xs text-ink-gray-6">Added {design.createdAt}</span>
                     {/*
                       Category first, then the owner's month — the same order the
                       table's columns use, and the order the two were asked for.
@@ -697,18 +696,6 @@ export function DesignRepository({
                 <label className="block space-y-1.5"><Label as="span" required>Design Name</Label><Input data-autofocus required type="text" value={editDesignData.name} onChange={(e) => setEditDesignData({ ...editDesignData, name: e.target.value })} /></label>
                 <label className="block space-y-1.5"><Label as="span" required>Category</Label><Select required value={editDesignData.category} onChange={(e) => setEditDesignData({ ...editDesignData, category: e.target.value })}><option value="">Select Category</option>{editCategories(editDesignData.category).map((category) => <option key={category} value={category}>{category}</option>)}</Select></label>
                 <MonthField id="design-month-edit" value={editDesignData.month} onChange={(month) => setEditDesignData({ ...editDesignData, month })} />
-                {/*
-                  When the design was added — the one fact the removed View modal
-                  held that this form did not. A plain field label and value, the
-                  same shape as the two controls above it rather than a bordered
-                  tile around a single date: it is read-only information about
-                  this record, not a third input, and a box around it would claim
-                  it was something you could change.
-                */}
-                <div className="space-y-1.5">
-                  <Label as="span">Created Date</Label>
-                  <p className="tabular-nums text-sm text-ink-gray-8">{editDesignData.createdAt}</p>
-                </div>
               </div>
             </div>
             {mutationError && <InlineAlert message={mutationError} />}

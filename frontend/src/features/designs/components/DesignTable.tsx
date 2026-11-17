@@ -42,7 +42,7 @@ interface DesignTableProps {
  * A staff member who has used the stock list should already know this screen.
  */
 export function DesignTable({ designs, onEdit, selection, showBranch = false, footer }: DesignTableProps) {
-  const dataColumns = 4 + (showBranch ? 1 : 0);
+  const dataColumns = 3 + (showBranch ? 1 : 0);
   return (
     <>
       {/* The list pages nest the table inside a card and cancel the container's
@@ -55,7 +55,6 @@ export function DesignTable({ designs, onEdit, selection, showBranch = false, fo
             {showBranch && <col style={{ width: 'min(130px, 14%)' }} />}
             <col style={{ width: showBranch ? 'min(160px, 18%)' : 'min(160px, 19%)' }} />
             <col style={{ width: showBranch ? 'min(140px, 16%)' : 'min(140px, 17%)' }} />
-            <col style={{ width: showBranch ? 'min(180px, 20%)' : 'min(180px, 21%)' }} />
           </colgroup>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
@@ -71,7 +70,8 @@ export function DesignTable({ designs, onEdit, selection, showBranch = false, fo
               {/*
                 When rows are ticked the whole header collapses to just the
                 "# items selected" message (ERPNext item-list behaviour); every
-                column label disappears. colSpan 4 = all four data columns.
+                column label disappears. The span covers Name, Category and
+                Month, plus Branch in the combined view.
               */}
               {selection.count === 0 ? (
                 <>
@@ -79,7 +79,6 @@ export function DesignTable({ designs, onEdit, selection, showBranch = false, fo
                   {showBranch && <TableHead>Branch</TableHead>}
                   <TableHead>Category</TableHead>
                   <TableHead>Month</TableHead>
-                  <TableHead>Added</TableHead>
                 </>
               ) : (
                 <TableHead colSpan={dataColumns} className="!font-medium">
@@ -128,9 +127,6 @@ export function DesignTable({ designs, onEdit, selection, showBranch = false, fo
                   title={cellTitle('Month', design.month === null ? null : monthLabel(design.month))}
                 >
                   {monthLabel(design.month)}
-                </TableCell>
-                <TableCell className="tabular-nums text-ink-gray-6" recordLabel="Added" title={cellTitle('Added', design.createdAt)}>
-                  {design.createdAt}
                 </TableCell>
               </TableRow>
             ))}
