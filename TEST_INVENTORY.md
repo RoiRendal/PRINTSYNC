@@ -1,5 +1,24 @@
 # PRINTSYNC verification inventory
 
+## November 17, 2026 — cancelled-order deletion
+
+- The live `delete_order_with_items` RPC still rejected cancelled orders even
+  though the repository already contained the no-restock deletion fix. Applied
+  and verified live migration `20261117113608_delete_cancelled_order_without_restock`.
+  Cancelled orders now delete with payment/refund cascades and an audit record,
+  without releasing their already-restored stock again. The existing
+  `20261116130643` definition remains in the migration history; the new file
+  matches the version recorded by the live project.
+- Updated the rollback-only custom-order cancellation acceptance script to
+  assert that direct payment deletion remains blocked, cancelled-order deletion
+  cascades payments and refunds, restored stock and movements remain unchanged,
+  and the deletion audit survives. All four SQL acceptance scripts passed on
+  local Docker Supabase; none wrote test data to the live database.
+- `npm run check:full`, backend tests (2/2), strict migration replay (94
+  migrations, zero errors), and all 101 responsive Chromium checks passed. The
+  local Docker stack applied its three pending migrations, including the
+  cancelled-order deletion migration.
+
 ## November 17, 2026 — design dates and inventory labels
 
 - Removed the designs `created_at` column and its two indexes through migration

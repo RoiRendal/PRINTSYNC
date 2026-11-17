@@ -16,6 +16,10 @@ declare
   movement_total integer;
   current_status text;
   rejected boolean;
+  deleted_order_count integer;
+  deleted_payment_count integer;
+  deleted_refund_count integer;
+  deletion_audit_count integer;
 begin
   if branch_id is null then raise exception 'BAL branch missing'; end if;
   if not has_function_privilege('service_role', 'public.cancel_custom_order(uuid,uuid,uuid,text,inet,text)', 'EXECUTE') then
@@ -67,12 +71,30 @@ begin
 
   rejected := false;
   begin
-    perform public.delete_order_with_items(pending_order_id, null, branch_id, null, null, null);
+    delete from public.order_payments where order_id = pending_order_id;
   exception when others then
-    if sqlerrm not like '%A cancelled order cannot be deleted%' then raise; end if;
+    if sqlerrm not like '%Payments on a cancelled order cannot be changed%' then raise; end if;
     rejected := true;
   end;
-  if not rejected then raise exception 'cancelled order deletion was not blocked'; end if;
+  if not rejected then raise exception 'cancelled order payments were independently deletable'; end if;
+
+  -- Permanent deletion is allowed, but cancellation already restored stock and
+  -- recorded refunds. The RPC must cascade the linked rows without repeating
+  -- those side effects, while retaining its audit record.
+  perform public.delete_order_with_items(pending_order_id, null, branch_id, null, null, null);
+  select count(*) into deleted_order_count from public.orders where id = pending_order_id;
+  select count(*) into deleted_payment_count from public.order_payments where order_id = pending_order_id;
+  select count(*) into deleted_refund_count from public.order_payment_refunds where order_id = pending_order_id;
+  select count(*) into deletion_audit_count from public.audit_logs
+    where entity_type = 'order' and entity_id = pending_order_id::text and action = 'order.deleted';
+  select stock into restored_stock from public.inventory_items where id = stock_item_id;
+  select coalesce(sum(quantity), 0) into movement_total
+    from public.inventory_movements where inventory_item_id = stock_item_id;
+  if deleted_order_count <> 0 or deleted_payment_count <> 0 or deleted_refund_count <> 0
+    or deletion_audit_count <> 1 or restored_stock <> 5 or movement_total <> 0 then
+    raise exception 'cancelled deletion mismatch: orders %, payments %, refunds %, deletion audits %, stock %, movement sum %',
+      deleted_order_count, deleted_payment_count, deleted_refund_count, deletion_audit_count, restored_stock, movement_total;
+  end if;
 
   insert into public.orders (customer, status, amount, is_custom, branch_id)
   values ('Non-Pending Acceptance', 'In Production', 0, true, branch_id) returning id into active_order_id;
@@ -96,7 +118,7 @@ begin
   end;
   if not rejected then raise exception 'retail order was cancelled'; end if;
 
-  raise notice 'PASS: stock restored once; both original payments retained and fully refunded; inventory movement balanced; payment mutation and cancelled deletion blocked; non-Pending and retail cancellation refused; admin/service-role access present';
+  raise notice 'PASS: stock restored once; both original payments fully refunded; direct payment mutation blocked; cancelled order, payments, and refunds deleted without another stock change; deletion audited; non-Pending and retail cancellation refused; admin/service-role access present';
 end $$;
 
 rollback;
