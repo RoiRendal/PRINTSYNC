@@ -71,7 +71,7 @@ function documentFromAttempt(payload: CreatePaymentTransaction, transactionId: s
     cart,
     totals,
     paymentMethod: payload.paymentMethod === 'Card' ? 'Card' : 'Cash',
-    customerName: payload.customer,
+    customerName: '',
     transactionId,
     soldBy,
   });
@@ -256,11 +256,11 @@ export function usePOSCheckout(options: UsePOSCheckoutOptions): POSCheckoutContr
     // open. The idempotency key would make it harmless, but there is no reason to
     // send it at all.
     if (isSubmitting || checkoutSuccess) return;
-    if (!options.customerId && !options.customerName.trim() && (options.customerPhone.trim() || options.customerEmail.trim())) {
+    if (options.posMode === 'custom' && !options.customerId && !options.customerName.trim() && (options.customerPhone.trim() || options.customerEmail.trim())) {
       setCheckoutError({ message: 'Enter a customer name to save contact details.', stock: null });
       return;
     }
-    if (!options.customerId && options.customerEmail.trim()) {
+    if (options.posMode === 'custom' && !options.customerId && options.customerEmail.trim()) {
       const emailField = document.createElement('input');
       emailField.type = 'email';
       emailField.value = options.customerEmail.trim();
@@ -273,7 +273,7 @@ export function usePOSCheckout(options: UsePOSCheckoutOptions): POSCheckoutContr
       setCheckoutError({ message: 'Please enter customer name for custom orders.', stock: null });
       return;
     }
-    if ((options.posMode === 'custom' || (!options.customerId && options.customerName.trim())) && !/^\d{11}$/.test(options.customerPhone.trim())) {
+    if (options.posMode === 'custom' && !/^\d{11}$/.test(options.customerPhone.trim())) {
       setCheckoutError({
         message: options.customerId
           ? 'This customer needs an 11-digit phone number. Update their record in Customers, then try again.'
@@ -330,17 +330,6 @@ export function usePOSCheckout(options: UsePOSCheckoutOptions): POSCheckoutContr
           total: trxTotal,
           paymentMethod: paymentMethod,
           paymentAmount: trxTotal,
-          /*
-           * Optional, and empty means empty. A walk-in sale is legitimately
-           * anonymous — the sale RPC stores `''` — so an unnamed customer is
-           * sent as `undefined` rather than as a blank string that would look
-           * like a name the cashier typed and then erased.
-           */
-          customer: options.customerName.trim() || undefined,
-          customerId: options.customerId ?? undefined,
-          customerPhone: !options.customerId ? options.customerPhone.trim() || undefined : undefined,
-          customerEmail: !options.customerId ? options.customerEmail.trim() || undefined : undefined,
-          allowDuplicateCustomer: options.allowDuplicateCustomer,
         } satisfies Omit<CreatePaymentTransaction, 'idempotencyKey'>;
         const idempotencyKey = options.beginAttempt(currentPayload);
         // After a reload, a pending attempt always reuses the exact immutable

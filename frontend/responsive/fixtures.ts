@@ -60,7 +60,7 @@ export const transaction: Transaction = {
   total: 500,
   paymentMethod: 'Cash',
   paymentAmount: 500,
-  customer: 'Fixture Retail Customer',
+  customer: '',
   date: '2026-11-05',
 };
 
@@ -300,7 +300,7 @@ export async function fixtureApi(page: Page, role: 'admin' | 'staff' | 'signed-o
         return respond(paginated([currentOrder]));
       case '/payments/transactions':
         return respond(paginated(scenario === 'with-rows'
-          ? Array.from({ length: 11 }, (_, index) => ({ ...transaction, id: `TRX-20261105-${String(index + 1).padStart(4, '0')}`, customer: index === 0 ? transaction.customer : `Fixture Retail Customer ${index + 1}` }))
+          ? Array.from({ length: 11 }, (_, index) => ({ ...transaction, id: `TRX-20261105-${String(index + 1).padStart(4, '0')}`, customer: '' }))
           : []));
       case '/orders/summary':
         return respond({

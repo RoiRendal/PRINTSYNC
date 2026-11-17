@@ -42,7 +42,6 @@ export interface TransactionRecord {
   paymentAmount: number;
   /** Empty string for an anonymous walk-in sale. */
   customer: string;
-  customerId?: string | undefined;
   date: string;
 }
 
@@ -60,16 +59,10 @@ export interface TransactionInput {
    * double-click or a retry after a dropped response from charging twice.
    */
   idempotencyKey: string;
-  /** Optional: a retail sale is legitimately anonymous. */
-  customer?: string | undefined;
-  customerId?: string | undefined;
-  customerPhone?: string | undefined;
-  customerEmail?: string | undefined;
-  allowDuplicateCustomer?: boolean | undefined;
 }
 
 const transactionSelect =
-  'id, branch_id, status, subtotal, discount, tax, total, payment_method, customer, customer_id, created_at';
+  'id, branch_id, status, subtotal, discount, tax, total, payment_method, created_at';
 
 async function loadItems(supabase: SupabaseClient, transactionIds: string[]): Promise<Map<string, TransactionItem[]>> {
   const result = new Map<string, TransactionItem[]>();
@@ -150,10 +143,8 @@ async function mapTransactions(
     total: Number(row.total),
     paymentMethod: String(row.payment_method) as PaymentMethod,
     paymentAmount: payments.get(String(row.id)) ?? 0,
-    // Empty string, never null: the column is `not null default ''` so an
-    // anonymous sale reads as "no customer" rather than as a missing field.
-    customer: String(row.customer ?? ''),
-    customerId: row.customer_id ? String(row.customer_id) : undefined,
+    // Retail sales are anonymous by design; never read customer identity here.
+    customer: '',
     // The shop's calendar day. A sale rung up at 07:00 local is stored as the
     // previous day in UTC and used to read back as one.
     date: toShopDateKey(String(row.created_at), timeZone),
@@ -302,10 +293,6 @@ export async function createTransaction(
     p_created_by: actorId,
     p_items: input.items,
     p_idempotency_key: input.idempotencyKey,
-    // Optional on the way in — a walk-in sale has no customer, and the RPC
-    // defaults both parameters to null.
-    p_customer: input.customer ?? null,
-    p_customer_id: input.customerId ?? null,
     // The RPC writes the `transaction.created` audit row inside the same
     // transaction, so a sale can no longer commit with its audit row lost. A
     // replayed key writes none: nothing moved, and the original attempt has one.
@@ -313,7 +300,7 @@ export async function createTransaction(
     // the sale, the branch whose stock is deducted, and the branch on the audit row.
     // Required by the RPC as of 20261002000400.
     ...auditRpcArguments(branchId),
-  }, p_phone: input.customerPhone ?? null, p_email: input.customerEmail ?? null, p_allow_duplicate: input.allowDuplicateCustomer ?? false });
+  }, p_phone: null, p_email: null, p_allow_duplicate: false });
   if (error || !data) throw mapCreateFailure(error);
   try {
     return await getTransaction(supabase, String((data as Record<string, unknown>).id), branchId);

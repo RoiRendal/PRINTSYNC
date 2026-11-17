@@ -606,8 +606,9 @@ test.describe('touch workflows', () => {
       await route.fulfill({ json: { data: { data: customers, page: pageNumber, limit: 100, total: 101 } } });
     });
     await page.goto('/pos');
-    await page.getByRole('button', { name: 'Add customer (Optional)', exact: true }).click();
-    const dialog = page.getByRole('dialog', { name: 'Customer' });
+    await page.getByRole('radio', { name: 'Custom' }).click();
+    await page.getByRole('button', { name: 'Add customer, notes and due date', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Order Details' });
     const name = dialog.getByRole('textbox', { name: 'Customer name' });
     await expect(name).toBeEnabled();
     await name.fill('Pat Santos');
@@ -629,18 +630,20 @@ test.describe('touch workflows', () => {
     await expect(email).toHaveValue('new@example.test');
   });
 
-  test('POS customer details focuses customer search and restores the counter trigger', async ({ page }) => {
+  test('retail checkout omits customer details and custom order details restore focus', async ({ page }) => {
     await fixtureApi(page, 'staff');
     await page.setViewportSize({ width: 320, height: 850 });
     await page.goto('/pos');
+    await expect(page.getByRole('button', { name: 'Add customer (Optional)', exact: true })).toHaveCount(0);
+    await page.getByRole('radio', { name: 'Custom' }).click();
     await page.getByRole('button', { name: new RegExp(item.name) }).click();
     await page.getByRole('button', { name: /Review basket/ }).click();
 
     for (const width of [320, 390, 768, 1280]) {
       await page.setViewportSize({ width, height: 850 });
-      const trigger = page.getByRole('button', { name: 'Add customer (Optional)', exact: true });
+      const trigger = page.getByRole('button', { name: 'Add customer, notes and due date', exact: true });
       await trigger.click();
-      const dialog = page.getByRole('dialog', { name: 'Customer' });
+      const dialog = page.getByRole('dialog', { name: 'Order Details' });
       const customerField = dialog.getByRole('textbox', { name: 'Customer name' });
       await expect(customerField).toBeFocused();
       const bounds = await dialog.locator('.surface-modal').boundingBox();
@@ -1256,23 +1259,23 @@ for (const width of [320, 390, 768, 1280]) {
 
     await expect(page.getByRole('button', { name: 'Retail sales view' })).toBeVisible();
     await expect(page.getByText('November 2026')).toBeVisible();
-    let sale = page.getByRole('button', { name: /Fixture Retail Customer/ }).first();
+    let sale = page.getByRole('button', { name: /#105-/ }).first();
     if (width < 768) {
       const mobileGrid = page.getByRole('group', { name: 'Retail sales by month' }).first();
       await expect.poll(() => mobileGrid.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(' ').length)).toBe(4);
       await page.locator('button[data-date="2026-11-05"]').first().click();
       const dayDialog = page.getByRole('dialog', { name: 'Thursday, 5 November 2026' });
       await expect(dayDialog).toBeVisible();
-      sale = dayDialog.getByRole('button', { name: /Fixture Retail Customer/ }).first();
+      sale = dayDialog.getByRole('button', { name: /#105-/ }).first();
     } else {
       const dayCell = page.locator('div[data-date="2026-11-05"]');
-      await expect(dayCell.getByRole('button', { name: /Fixture Retail Customer/ })).toHaveCount(9);
+      await expect(dayCell.getByRole('button', { name: /#105-/ })).toHaveCount(9);
       const more = dayCell.getByRole('button', { name: 'Show all 11 sales on 2026-11-05' });
       await expect(more).toHaveText('+2 more');
       await more.click();
       const dayDialog = page.getByRole('dialog', { name: 'Thursday, 5 November 2026' });
-      await expect(dayDialog.getByRole('button', { name: /Fixture Retail Customer/ })).toHaveCount(11);
-      sale = dayDialog.getByRole('button', { name: /Fixture Retail Customer/ }).first();
+      await expect(dayDialog.getByRole('button', { name: /#105-/ })).toHaveCount(11);
+      sale = dayDialog.getByRole('button', { name: /#105-/ }).first();
     }
     await expect(sale).toBeVisible();
     await fitsWidth(page);

@@ -4,7 +4,7 @@ import type { Transaction } from '../../types';
 import {
   Badge, Button, Card, CardContent, CardHeader, Checkbox, DeleteConfirmModal, Modal,
   Pagination, SearchInput, StatusLabel, Table, TableBody, TableCell, TableContainer, ViewSelect,
-  TableHead, TableHeader, TableRecordButton, TableRow, TableSelectCell, TableSelectHead, cellTitle,
+  TableHead, TableHeader, TableRow, TableSelectCell, TableSelectHead, cellTitle,
 } from '../../../../shared/components/ui';
 import { EmptyState } from '../../../../shared/components/feedback/EmptyState';
 import { InlineAlert } from '../../../../shared/components/feedback/InlineAlert';
@@ -185,7 +185,7 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
     for (const row of history.rows) {
       if (row.source !== 'trx') continue;
       const sale = row.trx!;
-      if (query && !sale.id.toLowerCase().includes(query) && !sale.customer.toLowerCase().includes(query) && !sale.items.some((item) => item.name.toLowerCase().includes(query))) continue;
+      if (query && !sale.id.toLowerCase().includes(query) && !sale.items.some((item) => item.name.toLowerCase().includes(query))) continue;
       const bucket = byDate.get(sale.date) ?? [];
       bucket.push(sale);
       byDate.set(sale.date, bucket);
@@ -587,10 +587,6 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
                   {/* Wide enough for the reference and the "Voided" marker
                       together, which is the widest this cell ever gets. */}
                   <col style={{ width: '190px' }} />
-                  {/* A customer name clips rather than wraps, like every other
-                      cell; the column is sized to a comfortable name and the
-                      tooltip carries anything longer. */}
-                  <col style={{ width: '160px' }} />
                   <col style={{ width: '140px' }} />
                   <col style={{ width: '150px' }} />
                   <col style={{ width: 'min(140px, 14.5%)' }} />
@@ -617,14 +613,13 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
                     {selection.count === 0 ? (
                       <>
                         <TableHead>Ref ID</TableHead>
-                        <TableHead>Customer</TableHead>
                         <TableHead>Date</TableHead>
                         <TableHead>Items</TableHead>
                         <TableHead>Method</TableHead>
                         <TableHead className="text-right">Total</TableHead>
                       </>
                     ) : (
-                      <TableHead colSpan={6} className="!font-medium">
+                      <TableHead colSpan={5} className="!font-medium">
                         {formatSelectedCount(selection.count)}
                       </TableHead>
                     )}
@@ -651,15 +646,6 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
                     const itemsText = `${units} Units`;
                     const methodText = row.trx!.paymentMethod;
                     const totalText = `₱${trx.total.toFixed(2)}`;
-                    /*
-                      A blank customer is a walk-in, not a missing value: the
-                      column is `not null default ''`, and the receipt prints the
-                      same word for it (see `PrintableDocumentView`), so the list
-                      and the paper agree about an anonymous sale. Split so the
-                      cell can ink a real name and mute the placeholder.
-                    */
-                    const customerName = trx.customer.trim();
-                    const customerText = customerName || 'Walk-in';
                     return (
                       <TableRow key={key} className="cursor-pointer" onClick={() => history.selectTransaction(trx)}>
                         {/*
@@ -695,18 +681,6 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
                             )}
                           </span>
                         </TableCell>
-                        {/*
-                          Muted for a walk-in, ink for a named customer: a name is
-                          information, the placeholder is the absence of it — the
-                          same distinction the orders table draws for its own
-                          customer column.
-                        */}
-                        <TableCell
-                          className={customerName ? 'text-ink-gray-8' : 'text-ink-gray-6'}
-                          recordLabel="Customer" recordPrimary title={cellTitle('Customer', customerText)}
-                        >
-                          <TableRecordButton onClick={() => history.selectTransaction(trx)}>{customerText}</TableRecordButton>
-                        </TableCell>
                         <TableCell className="text-ink-gray-6" recordLabel="Date" title={cellTitle('Date', trx.date)}>{trx.date}</TableCell>
                         <TableCell recordLabel="Items" title={cellTitle('Items', itemsText)}>
                           <span className="tabular-nums text-ink-gray-8">{itemsText}</span>
@@ -718,7 +692,7 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
                   })}
                   {history.filteredRows.length === 0 && (
                     <TableRow className="hover:bg-transparent">
-                      <TableCell colSpan={7} className="whitespace-normal py-12">
+                      <TableCell colSpan={6} className="whitespace-normal py-12">
                         <EmptyState title={history.historySearchTerm ? 'No entries match filters' : 'No retail sales yet'} />
                       </TableCell>
                     </TableRow>
@@ -753,7 +727,7 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
                   <span className="ml-auto text-2xs">{sales.length || ''}</span>
                 </div>
                 <div className={`space-y-1 ${layout === 'week' ? 'md:max-h-64 md:overflow-y-auto' : ''}`}>
-                  {sales.slice(0, layout === 'month' ? 9 : undefined).map((sale) => <button key={sale.id} type="button" onClick={() => history.selectTransaction(sale)} aria-label={`${saleRef(sale)}, ${sale.customer.trim() || 'Walk-in'}, ${sale.total.toFixed(2)}`} className="block min-h-8 w-full truncate rounded px-1.5 py-1 text-left text-2xs text-ink-gray-8 hover:bg-app-state-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink-gray-7 md:min-h-0 md:bg-app-surface-raised">{saleRef(sale)} · ₱{sale.total.toFixed(2)}</button>)}
+                  {sales.slice(0, layout === 'month' ? 9 : undefined).map((sale) => <button key={sale.id} type="button" onClick={() => history.selectTransaction(sale)} aria-label={`${saleRef(sale)}, ${sale.total.toFixed(2)}`} className="block min-h-8 w-full truncate rounded px-1.5 py-1 text-left text-2xs text-ink-gray-8 hover:bg-app-state-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink-gray-7 md:min-h-0 md:bg-app-surface-raised">{saleRef(sale)} · ₱{sale.total.toFixed(2)}</button>)}
                   {layout === 'month' && sales.length > 9 && <button type="button" onClick={() => setDaySalesDialog({ date: day, sales })} aria-label={`Show all ${sales.length} sales on ${key}`} className="min-h-8 rounded px-1.5 text-left text-2xs text-ink-gray-6 hover:bg-app-state-hover hover:text-ink-gray-8 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink-gray-7 md:min-h-0">+{sales.length - 9} more</button>}
                 </div>
               </div>;
@@ -763,7 +737,7 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
           <Modal isOpen={daySalesDialog !== null} onClose={() => setDaySalesDialog(null)} title={daySalesDialog ? formatDayTitle(daySalesDialog.date) : 'Sales for the day'} maxWidth="max-w-sm">
             <div className="max-h-[60vh] space-y-2 overflow-y-auto pr-1 scrollbar-hide">
               {daySalesDialog?.sales.length ? daySalesDialog.sales.map((sale) => <button key={sale.id} type="button" onClick={() => { setDaySalesDialog(null); history.selectTransaction(sale); }} className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg border border-app-line px-3 py-2 text-left hover:bg-app-state-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink-gray-7">
-                <span className="min-w-0"><span className="block truncate text-sm font-medium text-ink-gray-8">{saleRef(sale)}</span><span className="block truncate text-xs text-ink-gray-6">{sale.customer.trim() || 'Walk-in'}</span></span>
+                <span className="min-w-0"><span className="block truncate text-sm font-medium text-ink-gray-8">{saleRef(sale)}</span><span className="block truncate text-xs text-ink-gray-6">{sale.date}</span></span>
                 <span className="shrink-0 text-sm tabular-nums text-ink-gray-8">₱{sale.total.toFixed(2)}</span>
               </button>) : <EmptyState title={history.historySearchTerm ? 'No sales match filters' : 'No retail sales'} />}
             </div>
