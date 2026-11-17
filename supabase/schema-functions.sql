@@ -6,7 +6,7 @@
 --
 -- `npm run check:schema-snapshot` fails when this file is stale.
 --
--- Source: 93 migrations in supabase/migrations/.
+-- Source: 94 migrations in supabase/migrations/.
 -- Rules: the LAST definition of each signature wins, and a `drop function`
 -- removes one. Signatures are keyed by name and argument types, so an
 -- accidental overload shows up as a separate entry rather than replacing
@@ -34,14 +34,14 @@
 --   11x  replace_order_with_items
 --    8x  create_transaction_with_payment
 --    8x  get_orders_summary
---    6x  delete_order_with_items
+--    7x  delete_order_with_items
 --    5x  get_analytics_summary
 --    5x  void_transaction
+--    3x  guard_cancelled_order_payment
 --    3x  list_unpaid_orders
 --    3x  write_audit_log
 --    2x  adjust_inventory_stock
 --    2x  consume_api_rate_limit
---    2x  guard_cancelled_order_payment
 --    2x  pos_create_sale
 --    2x  resolve_pos_customer
 --    2x  validate_inventory_item_uom
@@ -586,7 +586,7 @@ $$;
 
 -- ---------------------------------------------------------------------------
 -- delete_order_with_items(uuid,uuid,uuid,text,inet,text)
--- Last defined in: 20261116130643_delete_cancelled_order_without_restock.sql
+-- Last defined in: 20261117113608_delete_cancelled_order_without_restock.sql
 -- ---------------------------------------------------------------------------
 create or replace function public.delete_order_with_items(
   p_order_id uuid,
@@ -1069,7 +1069,7 @@ $$;
 
 -- ---------------------------------------------------------------------------
 -- guard_cancelled_order_payment()
--- Last defined in: 20261116130643_delete_cancelled_order_without_restock.sql
+-- Last defined in: 20261117113608_delete_cancelled_order_without_restock.sql
 -- ---------------------------------------------------------------------------
 create or replace function public.guard_cancelled_order_payment()
 returns trigger
