@@ -22,12 +22,12 @@ begin
     'p_idempotency_key', 'a9f9838c-f0da-4dd5-9178-2fffb0861400',
     'p_items', jsonb_build_array(jsonb_build_object('itemId', item_id, 'name', 'Test item', 'quantity', 1, 'unitPrice', 10)));
   sale := public.pos_create_sale(args, '09123456789', 'test@example.invalid', false);
-  if not exists (select 1 from public.customers where id = sale.customer_id and phone = '09123456789' and email = 'test@example.invalid') then
-    raise exception 'sale did not save customer contacts';
+  if sale.customer <> '' or sale.customer_id is not null then
+    raise exception 'retail sale retained a customer identity';
   end if;
   replay := public.pos_create_sale(args || jsonb_build_object('p_customer', 'Different Name'), '09999999999', 'other@example.invalid', false);
-  if replay.id <> sale.id or exists (select 1 from public.customers where branch_id = b and name = 'Different Name') then
-    raise exception 'sale replay changed customer data';
+  if replay.id <> sale.id or replay.customer <> '' or replay.customer_id is not null then
+    raise exception 'sale replay retained a customer identity';
   end if;
   begin
     perform public.pos_create_sale(args || jsonb_build_object('p_idempotency_key', 'a9f9838c-f0da-4dd5-9178-2fffb0861401', 'p_customer', 'Failed Sale',
@@ -37,56 +37,9 @@ begin
   exception when raise_exception then
     if sqlerrm not like 'Only % left in stock%' then raise; end if;
   end;
-  if exists (select 1 from public.customers where branch_id = b and name = 'Failed Sale') then
-    raise exception 'failed sale created a customer';
+  if exists (select 1 from public.customers where branch_id = b and name in ('Test Customer', 'Different Name', 'Failed Sale')) then
+    raise exception 'retail sale created a customer record';
   end if;
-  begin
-    perform public.pos_create_sale(args || jsonb_build_object('p_idempotency_key', 'a9f9838c-f0da-4dd5-9178-2fffb0861406', 'p_customer', 'Invalid Phone Customer'), '09ABC123456789', '', false);
-    raise exception 'expected phone validation failure';
-  exception when raise_exception then
-    if sqlerrm <> 'Enter an 11-digit phone number to create a customer record.' then raise; end if;
-  end;
-  if exists (select 1 from public.customers where branch_id = b and name = 'Invalid Phone Customer') then
-    raise exception 'invalid phone created a customer';
-  end if;
-  begin
-    perform public.pos_create_sale(args || jsonb_build_object('p_idempotency_key', 'a9f9838c-f0da-4dd5-9178-2fffb0861407', 'p_customer', 'Missing Phone Customer'), '', '', false);
-    raise exception 'expected missing phone validation failure';
-  exception when raise_exception then
-    if sqlerrm <> 'Enter an 11-digit phone number to create a customer record.' then raise; end if;
-  end;
-  if exists (select 1 from public.customers where branch_id = b and name = 'Missing Phone Customer') then
-    raise exception 'missing phone created a customer';
-  end if;
-  begin
-    perform public.pos_create_sale(args || jsonb_build_object('p_idempotency_key', 'a9f9838c-f0da-4dd5-9178-2fffb0861408', 'p_customer', 'Short Phone Customer'), '0912345678', '', false);
-    raise exception 'expected short phone validation failure';
-  exception when raise_exception then
-    if sqlerrm <> 'Enter an 11-digit phone number to create a customer record.' then raise; end if;
-  end;
-  if exists (select 1 from public.customers where branch_id = b and name = 'Short Phone Customer') then
-    raise exception 'short phone created a customer';
-  end if;
-  begin
-    perform public.pos_create_sale(args || jsonb_build_object('p_idempotency_key', 'a9f9838c-f0da-4dd5-9178-2fffb0861402'), '09123456789', '', false);
-    raise exception 'expected duplicate name refusal';
-  exception when raise_exception then
-    if sqlerrm not like 'A customer with this name already exists.%' then raise; end if;
-  end;
-  select count(*) into n from public.customers where branch_id = b and name = 'Test Customer';
-  if n <> 1 then raise exception 'duplicate refusal changed customers'; end if;
-  replay := public.pos_create_sale(args || jsonb_build_object('p_idempotency_key', 'a9f9838c-f0da-4dd5-9178-2fffb0861403'), '09876543210', '', true);
-  if replay.customer_id = sale.customer_id then raise exception 'confirmed different customer was linked to original'; end if;
-  perform public.pos_create_sale(args || jsonb_build_object('p_idempotency_key', 'a9f9838c-f0da-4dd5-9178-2fffb0861404', 'p_customer_id', sale.customer_id), '09999999999', 'different@example.invalid', false);
-  if not exists (select 1 from public.customers where id = sale.customer_id and phone = '09123456789' and email = 'test@example.invalid') then
-    raise exception 'selecting a customer overwrote saved contacts';
-  end if;
-  begin
-    perform public.pos_create_sale(args || jsonb_build_object('p_idempotency_key', 'a9f9838c-f0da-4dd5-9178-2fffb0861405', 'p_customer', 'Wrong Name', 'p_customer_id', sale.customer_id), '', '', false);
-    raise exception 'expected linked customer name mismatch';
-  exception when raise_exception then
-    if sqlerrm <> 'The selected customer details changed. Select the customer again.' then raise; end if;
-  end;
   order_args := jsonb_build_object('p_branch_id', b, 'p_customer', 'Order Customer', 'p_status', 'Pending',
     'p_amount', 10, 'p_notes', '', 'p_is_custom', true, 'p_due_date', current_date,
     'p_items', jsonb_build_array(jsonb_build_object('itemId', item_id, 'name', 'Test item', 'quantity', 1, 'unitPrice', 10)));

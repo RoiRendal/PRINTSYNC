@@ -212,7 +212,6 @@ export function usePOSHistory({
         const t = row.trx!;
         return (
           t.id.toLowerCase().includes(q) ||
-          t.customer.toLowerCase().includes(q) ||
           t.items.some((i) => i.name.toLowerCase().includes(q))
         );
       }

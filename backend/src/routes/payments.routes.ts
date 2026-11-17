@@ -44,13 +44,6 @@ const transactionSchema = z.object({
   // does not send one is buggy and should fail loudly rather than silently lose
   // its protection.
   idempotencyKey: z.string().uuid(),
-  // Optional on purpose: a walk-in sale is anonymous. Unlike a custom order,
-  // where the order RPC refuses a blank customer, a retail sale may carry none.
-  customer: z.string().trim().max(160).optional(),
-  customerId: z.string().uuid().optional(),
-  customerPhone: z.string().trim().regex(/^\d{0,11}$/).optional(),
-  customerEmail: z.string().trim().email().or(z.literal('')).optional(),
-  allowDuplicateCustomer: z.boolean().optional(),
 });
 
 function getSupabase() {
@@ -111,7 +104,7 @@ paymentsRouter.post('/transactions', authenticate, requirePermission('payments.c
   // Customer resolution, the sale, stock and audit share one transaction.
   const transaction = await createTransaction(supabase, parsed.data, request.auth.user.id, branchId);
   // A retail sale writes a payment *and* decrements stock in one RPC.
-  await publishDataChange(branchId, 'payments', 'inventory', 'customers');
+  await publishDataChange(branchId, 'payments', 'inventory');
   response.status(201).json({ data: transaction });
 });
 

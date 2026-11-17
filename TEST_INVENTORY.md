@@ -1,5 +1,22 @@
 # PRINTSYNC verification inventory
 
+## November 17, 2026 — remove customer identities from retail sales
+
+- Retail checkout no longer offers customer details or sends customer identity.
+  Custom orders keep their customer workflow. Migration
+  `20261117074933_remove_retail_sale_customer_names` was applied to live
+  Supabase project PRINTSYNC. It cleared customer names and links from all
+  1,469 existing retail sale records; read-only verification found 0 named
+  sales and 0 linked sales afterward. The live sale RPC now ignores customer
+  fields from older clients and creates anonymous receipts.
+- The rollback-only `pos_customer_transactions.sql` acceptance script passed
+  against local Docker Supabase, including assertions that retail sale creation
+  and idempotent replay cannot store customer identities. `npm run check:full`,
+  backend tests (2/2), strict migration replay (92 migrations, zero errors), and
+  all 101 responsive Chromium checks passed. Browser responses were synthetic;
+  no browser test wrote to the database. Supabase advisors reported existing
+  project-wide security/performance notices unrelated to this migration.
+
 ## November 16, 2026 — add designs from the POS selector
 
 - Users with `designs.manage` can upload a design inside the POS template

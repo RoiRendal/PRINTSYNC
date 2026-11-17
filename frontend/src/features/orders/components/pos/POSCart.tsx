@@ -161,9 +161,6 @@ export function POSCart({
   const [isBreakdownOpen, setIsBreakdownOpen] = useState(false);
 
   const hasCustomer = customerName.trim().length > 0;
-  const addCustomerLabel = posMode === 'retail'
-    ? 'Add customer (Optional)'
-    : 'Add customer, notes and due date';
   /*
    * Money the breakdown is currently holding: anything taken off, and the
    * printing charge added on. The name says "adjustment" rather than "discount"
@@ -273,13 +270,13 @@ export function POSCart({
             promise date is the exact defect the due date was added to fix, so its
             absence is worth saying out loud rather than hiding behind a click.
           */}
-          <Button
+          {posMode === 'custom' && <Button
             type="button"
             variant="secondary"
             fullWidth
             onClick={() => setIsOrderDetailsOpen(true)}
             className={hasCustomer ? 'mt-1 h-auto min-h-10 justify-center px-3 py-2 text-center' : 'mt-1'}
-            aria-label={hasCustomer ? 'Edit sale details' : addCustomerLabel}
+            aria-label={hasCustomer ? 'Edit sale details' : 'Add customer, notes and due date'}
             aria-haspopup="dialog"
           >
             {hasCustomer ? (
@@ -295,10 +292,10 @@ export function POSCart({
               </>
             ) : (
               <span className="min-w-0 truncate text-center text-sm font-regular text-surface-gray-10 dark:text-app-accent-soft">
-                {addCustomerLabel}
+                Add customer, notes and due date
               </span>
             )}
-          </Button>
+          </Button>}
         </div>
       </div>
 

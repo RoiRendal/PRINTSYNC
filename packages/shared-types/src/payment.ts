@@ -34,12 +34,10 @@ export interface Transaction {
   paymentMethod: PaymentMethod;
   paymentAmount: number;
   /**
-   * Who the sale was for. Empty string — never absent — for an anonymous
-   * walk-in sale, because the column is `not null default ''`. A custom order
-   * requires a customer; a retail sale does not.
+   * Kept as an empty string for API compatibility. Retail sales never carry a
+   * customer name or customer link; custom order identity lives on the order.
    */
   customer: string;
-  customerId?: string;
   date: string;
 }
 
@@ -53,18 +51,7 @@ export interface Transaction {
  * the contract does not offer the field at all. This matches the API, whose
  * `TransactionInput` has never carried a `status`.
  */
-export type CreateTransaction = Omit<Transaction, 'id' | 'date' | 'status' | 'customer' | 'branchId'> & {
-  /**
-   * Optional, unlike on the read shape. A retail sale is legitimately anonymous
-   * — the API accepts a blank customer and stores `''` — so requiring the field
-   * here would force every caller to send an empty string to say "no customer".
-   */
-  customer?: string;
-  /** Contact details used when POS resolves a typed name to a customer record. */
-  customerPhone?: string;
-  customerEmail?: string;
-  allowDuplicateCustomer?: boolean;
-};
+export type CreateTransaction = Omit<Transaction, 'id' | 'date' | 'status' | 'customer' | 'branchId'>;
 
 /**
  * The structured context the API attaches when a sale is rejected because stock
