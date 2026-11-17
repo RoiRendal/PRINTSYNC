@@ -22,8 +22,8 @@ import { comparisonFigures, currentPeriodLabel, type Period } from './analytics-
  *   actually changed" reading, apples to apples.
  *
  * The two pairs are deliberately different, and the difference is the point:
- * the tiles and the table's Change column answer "now", the riser/faller
- * answer "fairly". When the newest segment is not running, the pairs coincide.
+ * the summary tile answers "now", the riser/faller answer "fairly". When the
+ * newest segment is not running, the pairs coincide.
  */
 
 /** How many product lines the chart draws at once. */
@@ -32,20 +32,9 @@ export const TREND_MAX_SERIES = 6;
 /** How many leaders the panel opens on. */
 export const TREND_DEFAULT_SERIES = 5;
 
-/** Rows per page in the ranking table. */
-export const TREND_PAGE_SIZE = 20;
-
 export interface ChangeFigures {
   difference: number;
   growth: number | null;
-}
-
-export interface TrendRankRow {
-  name: string;
-  /** Units across the whole window — the ranking basis. */
-  total: number;
-  /** Base vs previous — null when there is no previous segment. */
-  change: ChangeFigures | null;
 }
 
 export interface TrendMover {
@@ -156,7 +145,7 @@ export function chartData(
 }
 
 /**
- * The figures the tiles and the table's Change column are built from.
+ * The figures the summary tiles and biggest-mover labels are built from.
  *
  * ### Why the two pairs (base/previous and fairBase/fairPrevious)
  *
@@ -164,7 +153,7 @@ export function chartData(
  * manager wants ("is this month up?"), but when the newest segment is the one
  * still running, that comparison measures a partial month against a full one
  * and every product reads as a faller. The fair pair skips the running
- * segment entirely. The tiles and the Change column keep the NOW pair (with
+ * segment entirely. The summary tile keeps the NOW pair (with
  * the panel's "in progress" note carrying the caveat); the riser/faller use
  * the fair pair. That asymmetry is deliberate — see the module header.
  */
@@ -219,21 +208,13 @@ export function trendSummary(buckets: ProductTrendBucket[], period: Period, now:
   };
 }
 
-/**
- * The ranking table's rows: every product in the window, window total
- * descending (name ascending on a tie), carrying its base-vs-previous
- * change. `change` is null when there is no previous segment to measure
- * against — the table shows a dash, never a fabricated zero.
- */
-export function windowRanking(buckets: ProductTrendBucket[]): TrendRankRow[] {
-  const base = buckets.length > 0 ? buckets[buckets.length - 1] : null;
-  const previous = buckets.length >= 2 ? buckets[buckets.length - 2] : null;
-
-  return [...productTotals(buckets).entries()]
-    .map(([name, total]) => ({
-      name,
-      total,
-      change: base && previous ? comparisonFigures(unitsOf(previous.items, name), unitsOf(base.items, name)) : null,
-    }))
-    .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
+/** The highest-volume product, used as context for generated trend insights. */
+export function leadingProduct(buckets: ProductTrendBucket[]): { name: string; total: number } | null {
+  let leader: { name: string; total: number } | null = null;
+  for (const [name, total] of productTotals(buckets)) {
+    if (leader === null || total > leader.total || (total === leader.total && name.localeCompare(leader.name) < 0)) {
+      leader = { name, total };
+    }
+  }
+  return leader;
 }
