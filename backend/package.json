@@ -20,6 +20,7 @@
     "verify:ai": "tsx src/scripts/verifyAiInsights.ts"
   },
   "dependencies": {
+    "@printsync/shared-types": "file:../packages/shared-types",
     "@supabase/supabase-js": "^2.116.0",
     "cors": "^2.8.5",
     "dotenv": "^18.0.9",
