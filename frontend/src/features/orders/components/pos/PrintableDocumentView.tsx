@@ -1,4 +1,5 @@
 import { useBusinessBranding } from '../../../../app/providers/BusinessBrandingProvider';
+import { DEFAULT_BUSINESS_DISPLAY_NAME, DEFAULT_CURRENCY_SYMBOL } from '../../../../shared/constants/branding';
 import type { PrintableDocument } from '../../types/printableDocument';
 import { printTypeLabel } from '../../utils/printType';
 
@@ -51,10 +52,10 @@ function Section({ label, children }: { label: string; children: React.ReactNode
  * itself because three ancestors were clipping it).
  */
 export function PrintableDocumentView({ document, reprintNote, branding }: PrintableDocumentViewProps) {
-  const contextBranding = useBusinessBranding();
-  const businessDisplayName = branding?.businessName ?? contextBranding.businessDisplayName;
-  const businessAddress = branding?.address ?? contextBranding.businessAddress;
-  const currencySymbol = branding?.currencySymbol ?? contextBranding.currencySymbol;
+  const { businessAddress: contextBusinessAddress } = useBusinessBranding();
+  const businessDisplayName = DEFAULT_BUSINESS_DISPLAY_NAME;
+  const businessAddress = branding?.address ?? contextBusinessAddress;
+  const currencySymbol = DEFAULT_CURRENCY_SYMBOL;
   const { kind, lines, totals, payment, customerName, soldBy, notes, balance, voided } = document;
   const isOrder = kind === 'order';
   const money = (value: number) => `${currencySymbol}${value.toFixed(2)}`;

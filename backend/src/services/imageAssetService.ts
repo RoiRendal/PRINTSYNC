@@ -13,9 +13,8 @@ import { AppError } from '../shared/errors.js';
  * only real differences are the bucket, the size ceiling and the error codes, so
  * those arrive as a `StorageImageTarget` and everything else lives here.
  *
- * Callers keep their own thin wrappers (`designAssetService`,
- * `businessAssetService`) so their error codes stay domain-specific and the
- * buckets stay named in one obvious place.
+ * Callers keep their own thin wrappers so error codes stay domain-specific and
+ * the buckets stay named in one obvious place.
  */
 
 /** Content types Storage will accept for an uploaded image. */

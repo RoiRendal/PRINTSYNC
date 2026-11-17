@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { ChevronLeft, ClipboardList, Lock, Mail, Package, Phone, ShoppingCart } from '../../../shared/components/ui/icons';
-import bundledBusinessLogo from '../../../../../backend/assets/brand-logo.png';
+import bundledBusinessLogo from '../../../assets/brand-logo.png';
 import { businessInitials } from '../../../shared/constants/branding';
 import { useBusinessBranding } from '../../../app/providers/BusinessBrandingProvider';
 import { Button, Input, Label } from '../../../shared/components/ui';

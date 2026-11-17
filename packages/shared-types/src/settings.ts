@@ -1,18 +1,18 @@
+export const DEFAULT_BUSINESS_DISPLAY_NAME = 'IC Printing Services';
+export const DEFAULT_CURRENCY_SYMBOL = '₱';
+
 export interface BusinessSettings {
-  businessName: string;
+  /** Fixed company identity shared by every branch. */
+  businessName: typeof DEFAULT_BUSINESS_DISPLAY_NAME;
   /**
    * The shop's own address, printed on every receipt.
    *
-   * It lives here rather than being read from `branches.address` because it is
-   * *this* row's identity: a receipt must show where the sale happened, and the
-   * settings row is already the thing the print path reads and is already
-   * per-branch. Empty string means "not filled in yet" — the receipt simply omits
-   * the line rather than printing a blank gap.
+   * It is per-branch and printed on receipts. Empty means "not filled in yet" —
+   * the receipt simply omits the line rather than printing a blank gap.
    */
   address: string;
-  logoUrl: string | null;
   vatRate: number;
-  currencySymbol: string;
+  currencySymbol: typeof DEFAULT_CURRENCY_SYMBOL;
   quantityDiscountTiers: QuantityDiscountTier[];
   buyXGetOneThreshold: number;
   updatedAt: string;
@@ -32,23 +32,24 @@ export const DEFAULT_QUANTITY_DISCOUNT_TIERS: QuantityDiscountTier[] = [
 ];
 
 export const DEFAULT_BUY_X_GET_ONE_THRESHOLD = 12;
-
-export type BusinessSettingsInput = Partial<Omit<BusinessSettings, 'updatedAt'>>;
+export interface BusinessSettingsInput {
+  address?: string | undefined;
+  vatRate?: number | undefined;
+  quantityDiscountTiers?: QuantityDiscountTier[] | undefined;
+  buyXGetOneThreshold?: number | undefined;
+}
 
 /**
  * The subset of business settings that may be read *before* authentication.
  *
- * The login screen renders the company name and logo, so those two fields have to
- * be reachable without a session. Everything else in `BusinessSettings` is
- * operational configuration (VAT rate, currency symbol) and stays behind
- * `settings.read`.
+ * The login screen needs the fixed company name before anyone has a session.
+ * Operational configuration stays behind `settings.read`.
  *
  * Kept as its own type rather than `Pick<BusinessSettings, ...>` so that adding a
  * field to `BusinessSettings` can never silently widen the public projection.
  */
 export interface PublicBranding {
-  businessName: string;
-  logoUrl: string | null;
+  businessName: typeof DEFAULT_BUSINESS_DISPLAY_NAME;
 }
 
 /**
@@ -56,21 +57,18 @@ export interface PublicBranding {
  *
  * This is what the app header *and every printed receipt* are headed with. It is
  * a wider projection than `PublicBranding` on purpose: a receipt also needs the
- * shop's address, the currency symbol and the VAT rate, and it must be the
- * printing branch's values or the slip is wrong.
+ * shop's address and VAT rate. The company name and currency symbol are fixed
+ * across branches.
  *
- * Kept separate from `BusinessSettings` rather than aliased to it because the two
- * answer different questions — `BusinessSettings` is an editable record (it has
- * `updatedAt`, and a settings screen may save it), this is a read-only projection
- * for display and printing. Naming them the same thing is how a display path ends
- * up accidentally writing.
+ * Kept separate from `BusinessSettings` rather than aliased to it because this is
+ * a read-only projection for display and printing, while the settings record also
+ * carries its update timestamp and editable fields.
  */
 export interface BranchBranding {
-  businessName: string;
+  businessName: typeof DEFAULT_BUSINESS_DISPLAY_NAME;
   address: string;
-  logoUrl: string | null;
   vatRate: number;
-  currencySymbol: string;
+  currencySymbol: typeof DEFAULT_CURRENCY_SYMBOL;
   quantityDiscountTiers: QuantityDiscountTier[];
   buyXGetOneThreshold: number;
 }

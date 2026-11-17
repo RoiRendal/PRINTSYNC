@@ -3,8 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useTheme } from '../../../app/providers/ThemeProvider';
 import { useBusinessBranding } from '../../../app/providers/BusinessBrandingProvider';
 import { useNotifications } from '../../../app/providers/NotificationProvider';
-import { businessInitials, BUSINESS_LOGO_CONTENT_TYPES, DEFAULT_BUSINESS_DISPLAY_NAME } from '../../../shared/constants/branding';
-import { Button, Checkbox, DropdownMenu, Input, Label, NumberField, Select, Textarea } from '../../../shared/components/ui';
+import { Button, Checkbox, DropdownMenu, Label, NumberField, Textarea } from '../../../shared/components/ui';
 import type { DropdownOption } from '../../../shared/components/ui';
 import { InlineAlert } from '../../../shared/components/feedback/InlineAlert';
 import { EmptyState } from '../../../shared/components/feedback/EmptyState';
@@ -105,32 +104,23 @@ export default function Settings() {
   };
   const {
     businessDisplayName,
-    setBusinessDisplayName,
     businessAddress,
     setBusinessAddress,
-    businessLogoUrl,
-    uploadBusinessLogo,
     vatRate,
     setVatRate,
     currencySymbol,
-    setCurrencySymbol,
     quantityDiscountTiers,
     buyXGetOneThreshold,
     setDiscountSettings,
-    maxBusinessLogoBytes,
     brandingError,
     loadBranchSettings,
   } = useBusinessBranding();
   const { settings, toggleStockAlerts, toggleExportAlerts } = useNotifications();
-  const [companyDraft, setCompanyDraft] = useState(businessDisplayName);
   const [addressDraft, setAddressDraft] = useState(businessAddress);
   const [vatDraft, setVatDraft] = useState(String(vatRate));
-  const [currencyDraft, setCurrencyDraft] = useState(currencySymbol);
   const [discountTiersDraft, setDiscountTiersDraft] = useState<QuantityDiscountTier[]>(quantityDiscountTiers);
   const [buyXThresholdDraft, setBuyXThresholdDraft] = useState(String(buyXGetOneThreshold));
-  const [logoUploadError, setLogoUploadError] = useState('');
-  const [isUploadingLogo, setIsUploadingLogo] = useState(false);
-  const [identityError, setIdentityError] = useState('');
+  const [addressError, setAddressError] = useState('');
   const [defaultsError, setDefaultsError] = useState('');
   const [exportError, setExportError] = useState('');
   /**
@@ -151,10 +141,8 @@ export default function Settings() {
     let active = true;
     void loadBranchSettings().then((branchSettings) => {
       if (!active) return;
-      setCompanyDraft(branchSettings.businessName);
       setAddressDraft(branchSettings.address);
       setVatDraft(String(branchSettings.vatRate));
-      setCurrencyDraft(branchSettings.currencySymbol);
       setDiscountTiersDraft(branchSettings.quantityDiscountTiers);
       setBuyXThresholdDraft(String(branchSettings.buyXGetOneThreshold));
     }).catch(() => {
@@ -162,15 +150,6 @@ export default function Settings() {
     });
     return () => { active = false; };
   }, [branchScope, loadBranchSettings]);
-  const logoFileInputRef = useRef<HTMLInputElement>(null);
-  /**
-   * The logo row can fail from either side — the upload, or the branding
-   * provider behind it — and the banner shows whichever spoke. Hoisted out of
-   * the JSX so the guard and the message read the same value; `brandingError` is
-   * `string | null`, which the inline `||` could not narrow for the prop.
-   */
-  const logoError = logoUploadError || brandingError;
-
   const loadInventoryCatalogs = async () => {
     setCatalogLoading(true);
     setCatalogError('');
@@ -193,10 +172,6 @@ export default function Settings() {
   }, [activeTab, canReadInventory]);
 
   useEffect(() => {
-    setCompanyDraft(businessDisplayName);
-  }, [businessDisplayName]);
-
-  useEffect(() => {
     setAddressDraft(businessAddress);
   }, [businessAddress]);
 
@@ -204,21 +179,13 @@ export default function Settings() {
     setVatDraft(String(vatRate));
   }, [vatRate]);
 
-  useEffect(() => {
-    setCurrencyDraft(currencySymbol);
-  }, [currencySymbol]);
-
-  const handleSaveCompanyName = async () => {
-    setIdentityError('');
+  const handleSaveAddress = async () => {
+    setAddressError('');
     try {
-      // Address is saved alongside the name because they are one record on screen
-      // and one heading on a receipt. Two buttons would let a manager update the
-      // shop's name and leave a stale address printed under it.
-      await setBusinessDisplayName(companyDraft);
       await setBusinessAddress(addressDraft);
-      showSuccessToast('Business identity saved');
+      showSuccessToast('Address saved');
     } catch (error) {
-      setIdentityError(error instanceof Error ? error.message : 'Business identity could not be saved.');
+      setAddressError(error instanceof Error ? error.message : 'The address could not be saved.');
     }
   };
 
@@ -230,13 +197,8 @@ export default function Settings() {
         setDefaultsError('VAT rate must be between 0 and 100.');
         return;
       }
-      const symbol = currencyDraft.trim();
-      if (!symbol) {
-        setDefaultsError('Currency symbol is required.');
-        return;
-      }
-      await Promise.all([setVatRate(rate), setCurrencySymbol(symbol)]);
-      showSuccessToast('Business defaults saved');
+      await setVatRate(rate);
+      showSuccessToast('VAT rate saved');
     } catch (error) {
       setDefaultsError(error instanceof Error ? error.message : 'Defaults could not be saved.');
     }
@@ -264,30 +226,6 @@ export default function Settings() {
       showSuccessToast('Discount offers saved');
     } catch (error) {
       setDefaultsError(error instanceof Error ? error.message : 'Discount offers could not be saved.');
-    }
-  };
-
-  const handleBusinessLogoFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    setLogoUploadError('');
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
-    if (!BUSINESS_LOGO_CONTENT_TYPES.includes(file.type as (typeof BUSINESS_LOGO_CONTENT_TYPES)[number])) {
-      setLogoUploadError('Choose a PNG, JPG, WebP, or SVG image.');
-      return;
-    }
-    if (file.size > maxBusinessLogoBytes) {
-      setLogoUploadError(`Keep the logo under ${Math.round(maxBusinessLogoBytes / (1024 * 1024))} MB.`);
-      return;
-    }
-    setIsUploadingLogo(true);
-    try {
-      await uploadBusinessLogo(file);
-      showSuccessToast('Business logo updated');
-    } catch (error) {
-      setLogoUploadError(error instanceof Error ? error.message : 'The business logo could not be uploaded.');
-    } finally {
-      setIsUploadingLogo(false);
     }
   };
 
@@ -393,18 +331,15 @@ export default function Settings() {
         tabIndex={0}
         className="divide-y"
       >
-        <SettingsSection title="Business identity" description="Company details used across PRINTSYNC and on receipts.">
+        {brandingError && <div className="px-4 pt-4 sm:px-6"><InlineAlert variant="inline" message={brandingError} /></div>}
+        <SettingsSection title="Business identity" description="Company name is fixed. This branch address is printed on receipts.">
           <div className="grid gap-4 md:grid-cols-2">
-            <label className="block space-y-1.5" htmlFor="company-display-name">
+            <div className="space-y-1.5">
               <Label as="span">Company name</Label>
-              <Input
-                id="company-display-name"
-                type="text"
-                value={companyDraft}
-                onChange={(e) => setCompanyDraft(e.target.value)}
-                autoComplete="organization"
-              />
-            </label>
+              <p className="min-h-10 rounded-[var(--radius-input)] border bg-surface-gray-1 px-3 py-2 text-sm text-ink-gray-7">
+                {businessDisplayName}
+              </p>
+            </div>
             <label className="block space-y-1.5" htmlFor="company-display-address">
               <Label as="span">
                 Address <span className="font-normal">— printed on receipts</span>
@@ -420,56 +355,12 @@ export default function Settings() {
             </label>
           </div>
           <div className="space-y-3">
-            <div className="flex flex-wrap gap-2">
-              <Button type="button" onClick={handleSaveCompanyName}>Save identity</Button>
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => {
-                  setIdentityError('');
-                  setCompanyDraft(DEFAULT_BUSINESS_DISPLAY_NAME);
-                  setAddressDraft('');
-                  void setBusinessDisplayName(DEFAULT_BUSINESS_DISPLAY_NAME)
-                    .then(() => setBusinessAddress(''))
-                    .catch((error: unknown) => {
-                      setIdentityError(error instanceof Error ? error.message : 'Business identity could not be reset.');
-                    });
-                }}
-              >
-                Reset default
-              </Button>
-            </div>
-            {identityError && <InlineAlert variant="inline" message={identityError} />}
+            <Button type="button" onClick={handleSaveAddress}>Save address</Button>
+            {addressError && <InlineAlert variant="inline" message={addressError} />}
           </div>
         </SettingsSection>
-        <SettingsSection title="Business logo">
-          <div className="flex items-center gap-4">
-            {businessLogoUrl === '' ? (
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center text-2xl font-bold text-surface-gray-10 dark:text-app-accent-soft">
-                {businessInitials(businessDisplayName)}
-              </div>
-            ) : (
-              <img src={businessLogoUrl} alt="" className="h-14 w-14 shrink-0 object-contain" />
-            )}
-            <div className="min-w-0 flex-1 space-y-2">
-              <p className="text-xs leading-relaxed text-ink-gray-6">
-                Maximum file size is{' '}
-                <span className="font-mono text-2xs">{Math.round(maxBusinessLogoBytes / (1024 * 1024))} MB</span>. Upload a new
-                image to replace the current logo.
-              </p>
-              <input ref={logoFileInputRef} type="file" accept={BUSINESS_LOGO_CONTENT_TYPES.join(',')} hidden onChange={handleBusinessLogoFile} />
-              <div className="flex flex-wrap gap-2">
-                <Button type="button" disabled={isUploadingLogo} onClick={() => logoFileInputRef.current?.click()}>
-                  {isUploadingLogo ? 'Uploading…' : 'Upload image'}
-                </Button>
-              </div>
-              {logoError && <InlineAlert variant="inline" message={logoError} />}
-            </div>
-          </div>
-        </SettingsSection>
-        <SettingsSection title="Business Defaults" description="System-wide values applied to POS transactions and reports.">
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="space-y-1.5">
+        <SettingsSection title="Business Defaults" description="Default VAT rate for this branch's POS carts.">
+          <div className="max-w-sm space-y-1.5">
               <Label as="span">Default VAT Rate (%)</Label>
               <NumberField
                 id="vat-rate"
@@ -482,30 +373,9 @@ export default function Settings() {
               <p className="text-xs leading-relaxed text-ink-gray-6">
                 New POS carts start with this rate. Staff can adjust the rate for an individual cart.
               </p>
-            </div>
-            <label className="block space-y-1.5" htmlFor="currency-symbol">
-              <Label as="span">Currency Symbol</Label>
-              <Select
-                id="currency-symbol"
-                value={currencyDraft}
-                onChange={(e) => setCurrencyDraft(e.target.value)}
-              >
-                <option value="₱">₱ (Philippine Peso)</option>
-                <option value="$">$ (US Dollar)</option>
-                <option value="€">€ (Euro)</option>
-                <option value="£">£ (British Pound)</option>
-                <option value="¥">¥ (Japanese Yen)</option>
-                <option value="₹">₹ (Indian Rupee)</option>
-                <option value="A$">A$ (Australian Dollar)</option>
-                <option value="C$">C$ (Canadian Dollar)</option>
-              </Select>
-              <span className="block text-xs leading-relaxed text-ink-gray-6">
-                Shown beside prices and totals across the app; it does not convert amounts.
-              </span>
-            </label>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button type="button" onClick={handleSaveDefaults}>Save defaults</Button>
+            <Button type="button" onClick={handleSaveDefaults}>Save VAT rate</Button>
           </div>
           {defaultsError && <InlineAlert variant="inline" message={defaultsError} />}
         </SettingsSection>

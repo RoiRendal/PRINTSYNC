@@ -1,5 +1,15 @@
 # PRINTSYNC verification inventory
 
+## November 17, 2026 — fixed branch branding and settings
+
+- Updated the responsive checks for the fixed company name, bundled brand,
+  removed logo and currency controls, branch address error state, canonical
+  receipt name, and peso formatting when a legacy settings response contains `$`.
+- `npm run check:full` passed; backend tests passed (2/2); strict migration replay
+  passed across 96 migrations with zero errors; all 102 responsive Chromium
+  checks passed with one worker. Browser requests used synthetic API responses;
+  no database writes or migrations were needed.
+
 ## November 17, 2026 — remove customer creation date
 
 - Removed `customers.created_at` through migration
