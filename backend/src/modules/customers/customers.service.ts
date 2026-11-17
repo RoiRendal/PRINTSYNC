@@ -19,7 +19,6 @@ function toCustomer(row: Record<string, unknown>): Customer {
     phone: String(row.phone ?? ''),
     email: String(row.email ?? ''),
     notes: String(row.notes ?? ''),
-    createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
     branchId: String(row.branch_id),
     branchName: String((row.branches as Record<string, unknown> | null)?.name ?? ''),
