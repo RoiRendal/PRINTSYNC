@@ -245,7 +245,7 @@ export function InventoryTable({
                   {selection.count === 0 ? (
                     <>
                       <TableHead>SKU</TableHead>
-                      <TableHead>Material Description</TableHead>
+                      <TableHead>Item Name</TableHead>
                       {showBranch && <TableHead>Branch</TableHead>}
                       <TableHead className="text-center">Category</TableHead>
                       <TableHead className="text-right">Stock</TableHead>
@@ -278,7 +278,7 @@ export function InventoryTable({
                         />}
                       </TableSelectCell>
                       <TableCell className="text-ink-gray-6" recordLabel="SKU" title={cellTitle('SKU', item.sku)}>{item.sku}</TableCell>
-                      <TableCell className="text-ink-gray-8" recordLabel="Material Description" recordPrimary title={cellTitle('Material Description', item.name)}><TableRecordButton onClick={() => onOpenItem(item)}>{item.name}</TableRecordButton></TableCell>
+                      <TableCell className="text-ink-gray-8" recordLabel="Item Name" recordPrimary title={cellTitle('Item Name', item.name)}><TableRecordButton onClick={() => onOpenItem(item)}>{item.name}</TableRecordButton></TableCell>
                       {showBranch && <TableCell recordLabel="Branch" title={cellTitle('Branch', item.branchName || '—')}>{item.branchName || '—'}</TableCell>}
                       <TableCell className="text-center" recordLabel="Category" title={cellTitle('Category', item.category)}>{item.category}</TableCell>
                       {/*
