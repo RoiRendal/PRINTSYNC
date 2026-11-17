@@ -334,7 +334,8 @@ export default function CustomersPage() {
                 <TableContainer className="rounded-none border-0 bg-transparent">
                   <Table compact>
                     {/*
-                      Five columns: the tick box and four data columns. "Notes" was
+                      Four columns: the tick box and three data columns, plus the
+                      optional Branch column in the combined view. "Notes" was
                       cut. `customers.notes` is a long free-text field, so it was
                       the one column that could never be read from a one-line row —
                       a clipped paragraph tells you nothing. It is still editable on
@@ -347,7 +348,6 @@ export default function CustomersPage() {
                       {showBranchColumn && <col style={{ width: '150px' }} />}
                       <col style={{ width: '200px' }} />
                       <col style={{ width: '340px' }} />
-                      <col style={{ width: '160px' }} />
                     </colgroup>
                     <TableHeader>
                       <TableRow className="hover:bg-transparent">
@@ -371,10 +371,9 @@ export default function CustomersPage() {
                             {showBranchColumn && <TableHead>Branch</TableHead>}
                             <TableHead>Phone</TableHead>
                             <TableHead>Email</TableHead>
-                            <TableHead>Date Created</TableHead>
                           </>
                         ) : (
-                          <TableHead colSpan={4 + (showBranchColumn ? 1 : 0)} className="!font-medium">
+                          <TableHead colSpan={3 + (showBranchColumn ? 1 : 0)} className="!font-medium">
                             {formatSelectedCount(selection.count)}
                           </TableHead>
                         )}
@@ -402,12 +401,11 @@ export default function CustomersPage() {
                           {showBranchColumn && <TableCell recordLabel="Branch" title={cellTitle('Branch', customer.branchName || '—')}>{customer.branchName || '—'}</TableCell>}
                           <TableCell recordLabel="Phone" title={cellTitle('Phone', customer.phone)}>{customer.phone || '—'}</TableCell>
                           <TableCell recordLabel="Email" title={cellTitle('Email', customer.email)}>{customer.email || '—'}</TableCell>
-                          <TableCell className="text-ink-gray-6" recordLabel="Date Created" title={cellTitle('Date Created', customer.createdAt.slice(0, 10))}>{customer.createdAt.slice(0, 10)}</TableCell>
                         </TableRow>
                       ))}
                       {filtered.length === 0 && (
                         <TableRow className="hover:bg-transparent">
-                          <TableCell colSpan={5 + (showBranchColumn ? 1 : 0)} className="whitespace-normal py-10 text-center text-sm text-ink-gray-6">
+                          <TableCell colSpan={4 + (showBranchColumn ? 1 : 0)} className="whitespace-normal py-10 text-center text-sm text-ink-gray-6">
                             {search.trim() ? 'No customers match your search.' : 'No customers yet.'}
                           </TableCell>
                         </TableRow>

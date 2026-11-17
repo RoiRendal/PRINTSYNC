@@ -6,7 +6,7 @@
 --
 -- `npm run check:schema-snapshot` fails when this file is stale.
 --
--- Source: 95 migrations in supabase/migrations/.
+-- Source: 96 migrations in supabase/migrations/.
 -- Rules: the LAST definition of each signature wins, and a `drop function`
 -- removes one. Signatures are keyed by name and argument types, so an
 -- accidental overload shows up as a separate entry rather than replacing

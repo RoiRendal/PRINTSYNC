@@ -1,5 +1,16 @@
 # PRINTSYNC verification inventory
 
+## November 17, 2026 — remove customer creation date
+
+- Removed `customers.created_at` through migration
+  `20261117123359_remove_customer_created_date`, applied to live Supabase
+  project PRINTSYNC. A live schema query confirms the column is absent and
+  `updated_at` remains. The customer API mapper and shared `Customer` type no
+  longer expose `createdAt`; the Customers table no longer displays Date Created.
+- Added rollback-only database acceptance coverage for customer insert and
+  update after the column removal. The checks use only local Supabase test data;
+  browser API fixtures remain synthetic.
+
 ## November 17, 2026 — Dashboard All branches summary
 
 - The route correctly resolved an authorized `branch=all` request to a null

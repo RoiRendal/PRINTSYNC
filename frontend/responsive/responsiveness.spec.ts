@@ -602,8 +602,8 @@ test.describe('touch workflows', () => {
     await page.route('**/api/v1/customers?*', async (route) => {
       const pageNumber = Number(new URL(route.request().url()).searchParams.get('page'));
       const customers = pageNumber === 1
-        ? Array.from({ length: 100 }, (_, index) => ({ id: `customer-${index}`, name: `Customer ${index}`, phone: '', email: '', notes: '', createdAt: '', updatedAt: '' }))
-        : [{ id: 'customer-101', name: 'Pat Santos', phone: '09123456789', email: 'pat@example.test', notes: '', createdAt: '', updatedAt: '' }];
+        ? Array.from({ length: 100 }, (_, index) => ({ id: `customer-${index}`, name: `Customer ${index}`, phone: '', email: '', notes: '', updatedAt: '' }))
+        : [{ id: 'customer-101', name: 'Pat Santos', phone: '09123456789', email: 'pat@example.test', notes: '', updatedAt: '' }];
       await route.fulfill({ json: { data: { data: customers, page: pageNumber, limit: 100, total: 101 } } });
     });
     await page.goto('/pos');
@@ -1784,6 +1784,8 @@ test.describe('branch context routing', () => {
 
     await page.goto('/customers?branch=all');
     await expect(page.getByRole('button', { name: 'Branch scope' })).toBeVisible();
+    await expect(page.getByRole('columnheader', { name: 'Date Created' })).toHaveCount(0);
+    await expect(page.getByRole('columnheader', { name: 'Name' })).toBeVisible();
     const checkbox = page.getByRole('checkbox', { name: `Select ${customer.name}` });
     await expect(checkbox).toBeEnabled();
     await checkbox.check();

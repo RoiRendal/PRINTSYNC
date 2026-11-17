@@ -71,7 +71,6 @@ export const customer: Customer = {
   notes: '',
   branchId: 'balayan',
   branchName: 'Balayan',
-  createdAt: '2026-11-05T04:00:00Z',
   updatedAt: '2026-11-05T04:00:00Z',
 };
 
