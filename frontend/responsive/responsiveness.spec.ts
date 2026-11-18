@@ -1434,7 +1434,7 @@ test('page and card headings follow the shell heading hierarchy', async ({ page 
     { path: '/analytics/sales', title: 'Sales Performance', sections: ['Sales Performance', 'Sales Comparison Chart'] },
     { path: '/analytics/products', title: 'Product Trends', sections: ['Product Trends'] },
     { path: '/analytics/forecast', title: 'Inventory Forecast', sections: ['Inventory Forecast'] },
-    { path: '/settings', title: 'Settings', sections: ['Business identity', 'Business Defaults'] },
+    { path: '/settings', title: 'Settings', sections: ['Receipt details', 'Business Defaults'] },
   ];
 
   for (const width of [320, 1280]) {
@@ -1452,7 +1452,7 @@ test('page and card headings follow the shell heading hierarchy', async ({ page 
         await businessTab.press('ArrowRight');
         await expect(page.getByRole('tab', { name: 'Appearance' })).toBeFocused();
         await expect(page.getByRole('heading', { level: 2, name: 'Appearance' })).toBeVisible();
-        await expect(page.getByRole('heading', { name: 'Business identity' })).toBeHidden();
+        await expect(page.getByRole('heading', { name: 'Receipt details' })).toBeHidden();
         await fitsWidth(page);
 
         const appearancePanel = page.getByRole('tabpanel', { name: 'Appearance' });
@@ -1956,14 +1956,18 @@ for (const width of [320, 390, 768, 1023, 1024, 1280]) {
 }
 
 test.describe('settings context', () => {
-  test('keeps company branding fixed and explains branch VAT defaults on phone and desktop', async ({ page }) => {
+test('shows only receipt address in receipt details and explains branch VAT defaults on phone and desktop', async ({ page }) => {
     await fixtureApi(page, 'admin');
 
     for (const width of [320, 390, 1280]) {
       await page.setViewportSize({ width, height: 850 });
       await page.goto('/settings');
-      await expect(page.getByRole('tabpanel', { name: 'Business' }).getByText('IC Printing Services', { exact: true })).toBeVisible();
-      await expect(page.getByRole('textbox', { name: 'Company name' })).toHaveCount(0);
+      const businessPanel = page.getByRole('tabpanel', { name: 'Business' });
+      await expect(businessPanel.getByRole('heading', { name: 'Receipt details' })).toBeVisible();
+      await expect(businessPanel.getByText('This branch address is printed on receipts.')).toBeVisible();
+      await expect(businessPanel.getByText('Company name is fixed.')).toHaveCount(0);
+      await expect(businessPanel.getByText('Company name', { exact: true })).toHaveCount(0);
+      await expect(businessPanel.getByLabel(/Address/)).toBeVisible();
       await expect(page.getByRole('heading', { name: 'Business logo', exact: true })).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Upload image' })).toHaveCount(0);
       await expect(page.getByLabel('Currency Symbol')).toHaveCount(0);
@@ -2021,7 +2025,7 @@ test.describe('settings context', () => {
     await addressSave.click();
     await expect(addressFields.getByRole('alert')).toContainText('Address could not be saved right now.');
     await expect(address).toHaveValue('Balayan, Batangas');
-    await expect(page.getByText('IC Printing Services', { exact: true })).toBeVisible();
+    await expect(page.getByRole('tabpanel', { name: 'Business' }).getByRole('heading', { name: 'Receipt details' })).toBeVisible();
   });
 });
 

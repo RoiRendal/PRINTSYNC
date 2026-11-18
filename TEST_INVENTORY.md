@@ -1,5 +1,14 @@
 # PRINTSYNC verification inventory
 
+## November 18, 2026 — simplify receipt details in Settings
+
+- The Business tab now labels the address section “Receipt details” and shows
+  only the branch address. Responsive coverage verifies the heading, helper copy,
+  absence of company-name content, and retained address after a failed save.
+- `npm run check:full`, both backend tests, strict migration replay (97 migrations),
+  and all 105 responsive Chromium checks passed. The focused Settings and heading
+  checks also passed. No migration was needed.
+
 ## November 18, 2026 — show design names in Job Specifications
 
 - Added a phone-width browser check for per-item design names, multiple printing

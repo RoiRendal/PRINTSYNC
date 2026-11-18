@@ -103,7 +103,6 @@ export default function Settings() {
     tabRefs.current[nextTab]?.focus();
   };
   const {
-    businessDisplayName,
     businessAddress,
     setBusinessAddress,
     vatRate,
@@ -332,14 +331,8 @@ export default function Settings() {
         className="divide-y"
       >
         {brandingError && <div className="px-4 pt-4 sm:px-6"><InlineAlert variant="inline" message={brandingError} /></div>}
-        <SettingsSection title="Business identity" description="Company name is fixed. This branch address is printed on receipts.">
+        <SettingsSection title="Receipt details" description="This branch address is printed on receipts.">
           <div className="grid gap-4 md:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label as="span">Company name</Label>
-              <p className="min-h-10 rounded-[var(--radius-input)] border bg-surface-gray-1 px-3 py-2 text-sm text-ink-gray-7">
-                {businessDisplayName}
-              </p>
-            </div>
             <label className="block space-y-1.5" htmlFor="company-display-address">
               <Label as="span">
                 Address <span className="font-normal">— printed on receipts</span>
