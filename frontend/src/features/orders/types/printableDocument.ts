@@ -53,6 +53,7 @@ export interface PrintableDocumentLine {
    */
   printType?: PrintType;
   printSpecifications?: string;
+  customerSupplied?: boolean;
 }
 
 export interface PrintableDocumentTotals {
@@ -200,7 +201,7 @@ export function documentFromSale(input: {
       qty: item.qty,
       // Same `> 0` guard as an order line: an unpriced cart entry would
       // otherwise print as free rather than falling back to the basket average.
-      unitPrice: item.price > 0 ? item.price : totals.subtotal / totalUnits,
+      unitPrice: item.customerSupplied ? 0 : (item.price > 0 ? item.price : totals.subtotal / totalUnits),
       designId: item.designId,
       sku: item.sku,
       // The till's own figures, spent here: the receipt is the one place a
@@ -210,6 +211,7 @@ export function documentFromSale(input: {
       // The process the shop floor will run — printed on the line it applies to.
       printType: item.printType,
       printSpecifications: printSpecificationsLabel({ printType: item.printType, frontSize: item.dtfFrontPrintSize, backSize: item.dtfBackPrintSize, printSides: item.printSides }),
+      customerSupplied: item.customerSupplied,
     })),
     totals: {
       subtotal: totals.subtotal,
@@ -442,7 +444,7 @@ export function documentFromOrder(
        * the order's own amount is what the customer was quoted; it keeps the
        * printed lines adding up to that amount.
        */
-      unitPrice: (lineItem.unitPrice ?? 0) > 0 ? lineItem.unitPrice! : averageUnitPrice,
+      unitPrice: lineItem.customerSupplied ? 0 : ((lineItem.unitPrice ?? 0) > 0 ? lineItem.unitPrice! : averageUnitPrice),
       designId: lineItem.designId ?? order.designId,
       // A job ticket shows the line discount too: it is part of what the
       // customer was quoted, and the totals below have already had it taken off.
@@ -451,6 +453,7 @@ export function documentFromOrder(
       // that reaches the press, so this is the field it exists for.
       printType: lineItem.printType,
       printSpecifications: printSpecificationsLabel({ printType: lineItem.printType, frontSize: lineItem.dtfFrontPrintSize, backSize: lineItem.dtfBackPrintSize, printSides: lineItem.printSides }),
+      customerSupplied: lineItem.customerSupplied,
     })),
     totals: {
       // The order's own lines — the printed ITEMS block sums to this figure.

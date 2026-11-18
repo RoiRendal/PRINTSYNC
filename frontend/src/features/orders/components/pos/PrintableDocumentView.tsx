@@ -157,6 +157,7 @@ export function PrintableDocumentView({ document, reprintNote, branding }: Print
                 <div className="flex justify-between gap-2">
                   <span className="min-w-0 flex-1">
                     {line.qty}x {line.name}
+                    {line.customerSupplied && ' · Customer supplied'}
                     {line.designId && <span className="ml-1 text-zinc-500">(Design {line.designId})</span>}
                   </span>
                   <span className="shrink-0 tabular-nums">{money(gross - discount)}</span>

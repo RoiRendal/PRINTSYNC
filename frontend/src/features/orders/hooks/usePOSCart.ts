@@ -60,6 +60,7 @@ export interface POSCartController {
   setDueDate: (date: string) => void;
   setVatRatePercent: (rate: number) => void;
   addToCart: (product: InventoryItem, mode: PosMode) => void;
+  addCustomerSuppliedApparel: (name: string) => void;
   removeFromCart: (cartIndex: number) => void;
   updateQty: (cartIndex: number, delta: number) => void;
   /**
@@ -244,6 +245,21 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
     });
   }, [quantityDiscountTiers, buyXGetOneThreshold]);
 
+  const addCustomerSuppliedApparel = useCallback((name: string) => {
+    const garmentName = name.trim();
+    if (!garmentName) return;
+    const now = new Date().toISOString();
+    spent.current = false;
+    setCart((previous) => [...previous, {
+      id: `customer-supplied-${crypto.randomUUID()}`,
+      sku: '', name: garmentName, description: '', category: 'Customer supplied',
+      stock: Number.MAX_SAFE_INTEGER, reorderLevel: 0, price: 0, costPrice: 0,
+      uom: 'pc', imageUrl: null, createdAt: now, updatedAt: now,
+      qty: 1, isCustom: true, customerSupplied: true, buy12Get1Enabled: false,
+      lineDiscount: 0, printingCost: 0,
+    }]);
+  }, []);
+
   const removeFromCart = useCallback((cartIndex: number) => {
     setCart((previous) => previous.filter((_, idx) => idx !== cartIndex));
   }, []);
@@ -347,6 +363,7 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
     setCart((previous) =>
       previous.map((item, idx) => {
         if (idx !== cartIndex) return item;
+        if (item.customerSupplied) return item;
         const next = Number.isFinite(price) ? Math.max(0, price) : 0;
         /*
          * Re-clamp the line's discount against its NEW value. Dropping a rate
@@ -371,6 +388,7 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
     setCart((previous) =>
       previous.map((item, idx) => {
         if (idx !== cartIndex) return item;
+        if (item.customerSupplied) return item;
         const tierPercent = quantityDiscountPercent(item.qty, quantityDiscountTiers);
         const customPercent = tierPercent ?? Math.min(100, Math.max(0, Number.isFinite(percent) ? percent : 0));
         const next = buy12Get1LineDiscount(item.price, item.qty, item.quantityDiscountEnabled ?? true, item.buy12Get1Enabled ?? true, customPercent, quantityDiscountTiers, buyXGetOneThreshold);
@@ -384,6 +402,7 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
   const setQuantityDiscountEnabled = useCallback((cartIndex: number, enabled: boolean) => {
     setCart((previous) => previous.map((item, idx) => {
       if (idx !== cartIndex) return item;
+      if (item.customerSupplied) return item;
       const tierPercent = quantityDiscountPercent(item.qty, quantityDiscountTiers);
       const bogoDiscount = (item.buy12Get1Enabled ?? true) ? buy12Get1FreeQuantity(item.qty, buyXGetOneThreshold) * item.price : 0;
       const percent = tierPercent ?? item.customDiscountPercent ?? currentDiscountPercent(item.price * item.qty, Math.max(0, (item.lineDiscount ?? 0) - bogoDiscount));
@@ -398,6 +417,7 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
   const setBuy12Get1Enabled = useCallback((cartIndex: number, enabled: boolean) => {
     setCart((previous) => previous.map((item, idx) => {
       if (idx !== cartIndex) return item;
+      if (item.customerSupplied) return item;
       const product = inventory.find((inv) => inv.id === item.id);
       const qty = enabled && product
         ? Math.max(1, Math.min(item.qty, maxPaidQuantityForStock(product.stock, true, buyXGetOneThreshold)))
@@ -513,9 +533,15 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
           (lineItem.itemId ? catalogue.find((item) => item.id === lineItem.itemId) : undefined) ??
           catalogue.find((item) => item.name.toLowerCase() === lineItem.name.toLowerCase());
 
-        if (!inventoryItem) return null;
+        if (!inventoryItem && !lineItem.customerSupplied) return null;
+        const item = inventoryItem ?? {
+          id: `customer-supplied-${crypto.randomUUID()}`, sku: '', name: lineItem.name.replace(/^Customer supplied: /, ''),
+          description: '', category: 'Customer supplied', stock: Number.MAX_SAFE_INTEGER,
+          reorderLevel: 0, price: 0, costPrice: 0, uom: 'pc', imageUrl: null,
+          createdAt: order.date, updatedAt: order.date,
+        };
         return {
-          ...inventoryItem,
+          ...item,
           qty: lineItem.quantity,
           /*
            * Honour the price the order was written with.
@@ -527,10 +553,10 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
            * still falls back to the catalogue: legacy orders carry no per-line
            * price, and that is the case the fallback exists for.
            */
-          price: lineItem.unitPrice > 0 ? lineItem.unitPrice : inventoryItem.price,
+          price: lineItem.customerSupplied ? 0 : (lineItem.unitPrice > 0 ? lineItem.unitPrice : item.price),
           // The catalogue's own figure, so the details surface can still tell an
           // order that was priced by hand from one that was not.
-          cataloguePrice: inventoryItem.price,
+          cataloguePrice: item.price,
           // A legacy order has no per-line discount to recover; 0 is the same
           // "no discount" the column defaults to.
           lineDiscount: lineItem.lineDiscount ?? 0,
@@ -558,6 +584,7 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
           printSides: lineItem.printSides ?? (lineItem.printType === 'dtf' ? 'front-only' : undefined),
           printingCost: lineItem.printingCost ?? 0,
           isCustom: true,
+          customerSupplied: lineItem.customerSupplied,
           designId: lineItem.designId,
           notes: order.notes,
         };
@@ -651,6 +678,7 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
     setDueDate,
     setVatRatePercent,
     addToCart,
+    addCustomerSuppliedApparel,
     removeFromCart,
     updateQty,
     setQty,

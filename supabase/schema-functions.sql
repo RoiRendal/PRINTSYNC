@@ -6,7 +6,7 @@
 --
 -- `npm run check:schema-snapshot` fails when this file is stale.
 --
--- Source: 96 migrations in supabase/migrations/.
+-- Source: 97 migrations in supabase/migrations/.
 -- Rules: the LAST definition of each signature wins, and a `drop function`
 -- removes one. Signatures are keyed by name and argument types, so an
 -- accidental overload shows up as a separate entry rather than replacing
@@ -1154,6 +1154,27 @@ begin
     ), '[]'::jsonb)
   ) into result;
   return result;
+end;
+$$;
+
+-- ---------------------------------------------------------------------------
+-- mark_customer_supplied_apparel()
+-- Last defined in: 20261118013133_pos_customer_supplied_apparel.sql
+-- ---------------------------------------------------------------------------
+create or replace function public.mark_customer_supplied_apparel()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  new.customer_supplied := coalesce(new.name like 'Customer supplied: %', false);
+  if new.customer_supplied and (
+    new.inventory_item_id is not null or new.unit_price <> 0 or new.line_discount <> 0
+    or new.print_type is null or new.printing_cost <= 0
+  ) then
+    raise exception 'Customer-supplied apparel must have zero garment price and discount, no inventory item, and a positive printing charge';
+  end if;
+  return new;
 end;
 $$;
 

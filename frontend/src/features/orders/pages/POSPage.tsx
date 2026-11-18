@@ -620,6 +620,7 @@ export default function POS() {
             onSetBuy12Get1Enabled={basket.setBuy12Get1Enabled}
             onSetLinePrintingCost={basket.setLinePrintingCost}
             onSetPrintType={basket.setPrintType}
+            onAddCustomerSuppliedApparel={basket.addCustomerSuppliedApparel}
             onRemoveFromCart={basket.removeFromCart}
             onOpenDesignSelector={basket.openDesignSelector}
             onReset={() => setPendingConfirmation({ kind: 'reset-basket' })}
