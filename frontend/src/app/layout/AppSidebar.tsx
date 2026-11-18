@@ -140,7 +140,7 @@ export const Sidebar = ({
                 </div>
               ))
             : ['Daily work', 'Oversight', 'Administration'].map((group) => {
-              const keys = group === 'Daily work' ? ['dashboard', 'orders', 'pos', 'customers', 'inventory'] : group === 'Oversight' ? ['analytics', 'audit'] : ['users', 'settings'];
+              const keys = group === 'Daily work' ? ['dashboard', 'inventory', 'pos', 'orders', 'customers'] : group === 'Oversight' ? ['analytics', 'audit'] : ['users', 'settings'];
               const items = keys.flatMap(key => visibleItems.filter(item => item.key === key));
               if (!items.length) return null;
               return <div key={group} role="group" aria-label={group} className="mb-3">

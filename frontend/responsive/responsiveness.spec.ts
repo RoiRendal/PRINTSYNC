@@ -1746,6 +1746,19 @@ test.describe('branch context routing', () => {
     await expect(page.getByRole('button', { name: 'Branch scope' })).toHaveCount(0);
   });
 
+  test('sidebar daily work pages follow the requested order', async ({ page }) => {
+    await fixtureApi(page, 'admin');
+    await page.goto('/dashboard');
+
+    const dailyWork = page.getByRole('group', { name: 'Daily work' });
+    const links = dailyWork.getByRole('link');
+    await expect(links).toHaveCount(5);
+    const paths = await links.evaluateAll(anchors =>
+      anchors.map(anchor => new URL((anchor as HTMLAnchorElement).href).pathname),
+    );
+    expect(paths).toEqual(['/dashboard', '/inventory', '/pos', '/orders', '/customers']);
+  });
+
   test('keeps a selected branch across dashboard links and supported sidebar pages', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await fixtureApi(page, 'admin');

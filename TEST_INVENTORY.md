@@ -1,5 +1,12 @@
 # PRINTSYNC verification inventory
 
+## November 19, 2026 — reorder sidebar daily work pages
+
+- The sidebar now lists Dashboard, Inventory, Point of Sale, Orders and
+  Customers in that order. Added a responsive regression that checks the five
+  rendered page links in sequence.
+- `npm run check:full` passed, and all 110 responsive Chromium checks passed.
+
 ## November 18, 2026 — accept 10-digit customer phones in POS custom orders
 
 - POS custom orders now accept selected customer records and newly entered
