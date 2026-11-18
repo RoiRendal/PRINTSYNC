@@ -787,23 +787,29 @@ test.describe('touch workflows', () => {
     await details.getByRole('combobox', { name: 'Print type for Customer polo' }).selectOption('sublimation');
     const printingCost = details.getByRole('spinbutton', { name: 'Printing cost for Customer polo' });
     await expect(printingCost).toHaveValue('250');
+    await expect(details.getByLabel('Line total for Customer polo')).toHaveText('₱250.00');
 
     await details.getByRole('button', { name: 'Increase Customer polo' }).click();
     await expect(details.getByRole('button', { name: 'Quantity for Customer polo: 2. Click to type a value.' })).toBeVisible();
     await expect(printingCost).toHaveValue('500');
+    await expect(details.getByLabel('Line total for Customer polo')).toHaveText('₱500.00');
 
     await details.getByRole('button', { name: 'Quantity for Customer polo: 2. Click to type a value.' }).click();
     const quantity = details.getByRole('spinbutton', { name: 'Quantity for Customer polo' });
     await quantity.fill('4');
     await quantity.press('Enter');
     await expect(printingCost).toHaveValue('1000');
+    await expect(details.getByLabel('Line total for Customer polo')).toHaveText('₱1000.00');
 
     await page.keyboard.press('Escape');
+    await expect(basket.getByLabel('Line total for Customer polo')).toHaveText('₱1000.00');
     await basket.getByRole('button', { name: 'Increase Customer polo' }).click();
+    await expect(basket.getByLabel('Line total for Customer polo')).toHaveText('₱1250.00');
     await basket.getByRole('button', { name: 'Customer polo', exact: true }).click();
     const reopenedDetails = page.getByRole('dialog', { name: 'Customer polo' });
     await expect(reopenedDetails.getByRole('button', { name: 'Quantity for Customer polo: 5. Click to type a value.' })).toBeVisible();
     await expect(reopenedDetails.getByRole('spinbutton', { name: 'Printing cost for Customer polo' })).toHaveValue('1250');
+    await expect(reopenedDetails.getByLabel('Line total for Customer polo')).toHaveText('₱1250.00');
   });
 
   test('POS item details opens on a safe quantity control and restores its cart trigger', async ({ page }) => {

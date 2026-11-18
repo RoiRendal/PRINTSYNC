@@ -1,5 +1,17 @@
 # PRINTSYNC verification inventory
 
+## November 18, 2026 — include printing charges in POS line totals
+
+- POS cart rows and Item Details now show the merchandise line total after its
+  discounts plus that line's printing charge. A shared calculation keeps both
+  displays consistent; order subtotal and printing-charge breakdowns remain
+  separately itemized.
+- Extended the customer-supplied apparel responsive regression to confirm the
+  line total follows the printing charge from details through the cart. The
+  focused browser check passed, `npm run check:full` passed, and all 103
+  responsive Chromium checks passed. Browser requests used synthetic API data;
+  no database writes were used.
+
 ## November 18, 2026 — customer-supplied apparel quantity
 
 - Customer-supplied apparel quantities now change through both stepper and
