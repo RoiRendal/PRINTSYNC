@@ -1197,6 +1197,38 @@ test('stale work-phase conflict shows an error toast while the Order Production 
   expect(await pageScroller.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
 });
 
+test('Order Production Detail adds and clears notes during production', async ({ page }) => {
+  await fixtureApi(page, 'staff');
+  let saved = { ...order };
+  const notes = 'Check alignment.\nKeep one proof.';
+  await page.route('**/api/v1/orders/fixture-order', async route => {
+    if (route.request().method() === 'PATCH') {
+      const patch = route.request().postDataJSON();
+      expect(patch).toEqual({ expectedUpdatedAt: saved.updatedAt, notes: patch.notes === '' ? '' : notes });
+      saved = { ...saved, notes: patch.notes, updatedAt: new Date(Date.parse(saved.updatedAt) + 1000).toISOString() };
+    }
+    await route.fulfill({ json: { data: saved } });
+  });
+  await page.goto('/orders/fixture-order');
+  const section = page.getByRole('region', { name: 'Production Notes' });
+  await section.getByRole('button', { name: 'Add Notes' }).click();
+  await section.getByRole('textbox').fill(notes);
+  await section.getByRole('button', { name: 'Save Notes' }).click();
+  await expect(section.getByText('Check alignment.')).toBeVisible();
+
+  await page.reload();
+  await section.getByRole('button', { name: 'Edit Notes' }).click();
+  await expect(section.getByRole('textbox')).toHaveValue(notes);
+  await section.getByRole('textbox').clear();
+  await section.getByRole('button', { name: 'Save Notes' }).click();
+  await expect(section.getByRole('button', { name: 'Add Notes' })).toBeVisible();
+
+  saved = { ...saved, status: 'Delivered' };
+  await page.reload();
+  await expect(page.getByText('Delivered', { exact: true }).first()).toBeVisible();
+  await expect(section.getByRole('button', { name: 'Add Notes' })).toHaveCount(0);
+});
+
 test('Order Production Detail refresh button reloads the order and shows only its icon', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 850 });
   await fixtureApi(page, 'admin');

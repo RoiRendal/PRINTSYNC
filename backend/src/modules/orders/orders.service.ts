@@ -1107,7 +1107,7 @@ function mapUpdateFailure(error: { code?: string | null; message?: string | null
  * The rule is about CONTENT, not about the request. Advancing a work phase is
  * itself an update to this row, so a blanket "no updates once in production"
  * would break the very arrows that move the job along. What is refused is a
- * change to anything OTHER than the status.
+ * change to order contents outside the dedicated phase, scheduling and notes updates.
  */
 const EDITABLE_STATUS: OrderStatus = 'Pending';
 
@@ -1141,6 +1141,10 @@ function phaseLockedError(status: string): AppError {
     'ORDER_PHASE_LOCKED',
     `This order is already ${status}, so its details can no longer be edited. Only a Pending order can be changed — its work phase can still be advanced.`,
   );
+}
+
+function productionNotesLockedError(status: string): AppError {
+  return new AppError(409, 'ORDER_PHASE_LOCKED', `Production notes cannot be edited on a ${status} order.`);
 }
 
 /**
@@ -1266,8 +1270,6 @@ export async function updateOrder(
   const currentOrder = await supabase.from('orders').select('status').eq('id', id).eq('branch_id', branchId).maybeSingle();
   if (currentOrder.error) throw new AppError(503, 'ORDER_LOOKUP_FAILED', 'The order could not be checked.');
   if (!currentOrder.data) throw new AppError(404, 'ORDER_NOT_FOUND', 'The order was not found.');
-  if (currentOrder.data.status === 'Cancelled') throw phaseLockedError('Cancelled');
-
   const updates: Record<string, unknown> = {};
   if (input.customer !== undefined) updates.customer = input.customer;
   if (input.status !== undefined) updates.status = input.status;
@@ -1299,17 +1301,21 @@ export async function updateOrder(
    * line items are content: they describe what the job IS, and the floor is
    * already working to them.
    *
-   * So `{ dueDate }` passes at every phase, and `{ dueDate, notes }` still does
-   * not — one field of content re-freezes the whole write, because a request that
-   * carries content is a content request.
+   * A notes-only edit lets the shop record production instructions while the
+   * job is open. Mixed requests still follow the normal content edit rules.
    *
    * ⚠ The line-item path (`replace_order_with_items`, above) keeps its own gate
    * unchanged. That path re-prices the order and re-reserves stock, so it is
    * content by any reading, even when the caller's only change is a date.
    */
-  const editsContent = Object.keys(updates).some(
+  const notesOnly = input.notes !== undefined && Object.keys(updates).length === 1;
+  const editsContent = !notesOnly && Object.keys(updates).some(
     (key) => key !== 'status' && !SCHEDULING_FIELDS.includes(key),
   );
+  if (notesOnly && (currentOrder.data.status === 'Delivered' || currentOrder.data.status === 'Cancelled')) {
+    throw productionNotesLockedError(currentOrder.data.status);
+  }
+  if (currentOrder.data.status === 'Cancelled') throw phaseLockedError('Cancelled');
 
   /*
    * A compare-and-swap rather than a plain update: carrying the loaded version in
@@ -1325,6 +1331,7 @@ export async function updateOrder(
     .eq('branch_id', branchId)
     .eq('updated_at', expectedUpdatedAt);
   if (editsContent) swap = swap.eq('status', EDITABLE_STATUS);
+  if (notesOnly) swap = swap.not('status', 'in', '(Delivered,Cancelled)');
   const { data, error } = await swap.select(orderSelect).maybeSingle();
   if (error) {
     // A plain PostgREST update, so there is no plpgsql refusal to surface here —
@@ -1351,6 +1358,9 @@ export async function updateOrder(
       .eq('branch_id', branchId)
       .maybeSingle();
     if (!current.data) throw new AppError(404, 'ORDER_NOT_FOUND', 'The order was not found.');
+    if (notesOnly && (current.data.status === 'Delivered' || current.data.status === 'Cancelled')) {
+      throw productionNotesLockedError(current.data.status);
+    }
     /*
      * Checked BEFORE the version, because the phase lock is permanent: retrying
      * with a fresh version can never succeed, so reporting a conflict would send

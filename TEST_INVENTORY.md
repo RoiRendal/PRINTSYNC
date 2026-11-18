@@ -1,5 +1,16 @@
 # PRINTSYNC verification inventory
 
+## November 18, 2026 — edit production notes from Order Production Detail
+
+- Added one responsive check for adding multiline notes during production,
+  reading them after reload, clearing them, and hiding the edit control on
+  delivered orders. The responsive suite now discovers 104 checks.
+- `npm run check:full`, both backend tests, and all four focused Order Production
+  Detail browser checks passed. Browser responses were synthetic. A separate
+  local Supabase service check verified persistence, clearing, version conflicts,
+  branch scoping, the mixed-edit phase lock, and the delivered lock. The synthetic
+  local order was removed after verification. No migration was needed.
+
 ## November 18, 2026 — hide inapplicable discounts on customer-supplied apparel
 
 - Customer-supplied apparel Item Details no longer shows the Buy 12, Get 1

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { Badge, Button, ButtonLink, Card, DeleteConfirmModal, Skeleton } from '../../../shared/components/ui';
+import { Badge, Button, ButtonLink, Card, DeleteConfirmModal, Skeleton, Textarea } from '../../../shared/components/ui';
 import { InlineAlert } from '../../../shared/components/feedback/InlineAlert';
 import { cn } from '../../../shared/lib/cn';
 import { useBusinessBranding } from '../../../app/providers/BusinessBrandingProvider';
@@ -24,7 +24,7 @@ import { OrderSpecificationsCard } from '../components/orders/OrderSpecification
 import { OrderVisualAssets } from '../components/orders/OrderVisualAssets';
 import { OrderDueDateConfirmDialog } from '../components/calendar/OrderDueDateConfirmDialog';
 import { ordersApi } from '../api/ordersApi';
-import { ApiError } from '../../../shared/api/errors';
+import { ApiError, describeApiError, readApiErrorBody } from '../../../shared/api/errors';
 import { showSuccessToast } from '../../../shared/lib/toast';
 import { RefreshCw } from '../../../shared/components/ui/icons';
 import type { Order } from '../types';
@@ -48,11 +48,12 @@ export default function OrderDetailPage() {
   const canViewAllBranches = useAuthStore((state) => state.currentUser?.canViewAllBranches === true);
   const readOnlyScope = branchScope === 'all' && !canViewAllBranches;
   const navigate = useNavigate();
-  const { orders, refreshOrder } = useOrders();
+  const { orders, refreshOrder, updateOrder } = useOrders();
   const { advance, pendingOrderIds, error: phaseError, dismissError } = useOrderPhaseAdvance();
   const { reschedule, isSaving: isSavingDueDate } = useOrderReschedule();
   const { currencySymbol } = useBusinessBranding();
   const hasCancelPermission = useAuthStore((state) => state.permissions.includes('orders.cancel'));
+  const hasUpdatePermission = useAuthStore((state) => state.permissions.includes('orders.update'));
   const [order, setOrder] = useState<Order | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [missing, setMissing] = useState(false);
@@ -69,6 +70,39 @@ export default function OrderDetailPage() {
   const [cancelError, setCancelError] = useState<string | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [refreshError, setRefreshError] = useState<string | null>(null);
+  const [notesDraft, setNotesDraft] = useState<{ orderId: string; version: string; text: string } | null>(null);
+  const [isSavingNotes, setIsSavingNotes] = useState(false);
+  const [notesError, setNotesError] = useState<string | null>(null);
+  const canEditNotes = Boolean(order && order.id === orderId && hasUpdatePermission && !readOnlyScope && canReschedule(order));
+  const activeNotesDraft = notesDraft?.orderId === orderId ? notesDraft : null;
+  const notesVersionChanged = activeNotesDraft !== null && activeNotesDraft.version !== order?.updatedAt;
+
+  const handleSaveNotes = async () => {
+    if (!order || !canEditNotes || !activeNotesDraft || notesVersionChanged || isLoading || isSavingNotes) return;
+    const notes = activeNotesDraft.text.trim();
+    if (notes === (order.notes ?? '').trim()) return;
+    setIsSavingNotes(true);
+    setNotesError(null);
+    try {
+      const fresh = await updateOrder(order.id, { notes }, activeNotesDraft.version, branchScope === 'all' ? order.branchId : branchScope);
+      setOrder((current) => current?.id === fresh.id ? fresh : current);
+      setNotesDraft(null);
+      showSuccessToast('Production notes saved');
+    } catch (error: unknown) {
+      setNotesError(describeApiError(error, 'The production notes could not be saved.'));
+      const code = readApiErrorBody(error)?.code;
+      if (code === 'ORDER_CONFLICT' || code === 'ORDER_PHASE_LOCKED') {
+        try {
+          const fresh = await refreshOrder(order.id);
+          setOrder((current) => current?.id === fresh.id ? fresh : current);
+        } catch {
+          // Keep the draft and original save error visible.
+        }
+      }
+    } finally {
+      setIsSavingNotes(false);
+    }
+  };
 
   /*
    * Read the record the address names.
@@ -356,16 +390,45 @@ export default function OrderDetailPage() {
           <OrderVisualAssets order={order} activeLineItem={activeLineItem} />
         </div>
 
-        {order.notes && (
-          <section className="space-y-2">
-            <h3 className="label-caps text-ink-gray-6">
-              Production Notes
-            </h3>
-            <div className="rounded-[var(--radius-card)] border p-3 text-xs italic text-ink-gray-8">
-              &ldquo;{order.notes}&rdquo;
-            </div>
-          </section>
-        )}
+        <section className="space-y-2" aria-labelledby="production-notes-heading">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 id="production-notes-heading" className="label-caps text-ink-gray-6">Production Notes</h3>
+            {canEditNotes && !activeNotesDraft && (
+              <Button type="button" variant="secondary" disabled={isLoading || isSavingNotes} onClick={() => {
+                setNotesError(null);
+                setNotesDraft({ orderId: order.id, version: order.updatedAt, text: order.notes ?? '' });
+              }}>
+                {order.notes ? 'Edit Notes' : 'Add Notes'}
+              </Button>
+            )}
+          </div>
+          <div className="whitespace-pre-wrap break-words rounded-[var(--radius-card)] border p-3 text-xs text-ink-gray-8">
+            {order.notes || 'No production notes.'}
+          </div>
+          {activeNotesDraft && (
+            <form className="space-y-2" onSubmit={(event) => { event.preventDefault(); void handleSaveNotes(); }}>
+              <Textarea
+                aria-label="Edit production notes"
+                rows={4}
+                value={activeNotesDraft.text}
+                disabled={isSavingNotes}
+                onChange={(event) => setNotesDraft({ ...activeNotesDraft, text: event.target.value })}
+              />
+              {notesError && <InlineAlert message={notesError} className="text-2xs" />}
+              {notesVersionChanged && canEditNotes && (
+                <InlineAlert message="Review the latest notes above. Copy your draft before cancelling if you want to use it in a new edit." className="text-2xs" />
+              )}
+              <div className="flex flex-wrap gap-2">
+                <Button type="submit" disabled={!canEditNotes || isLoading || isSavingNotes || notesVersionChanged || activeNotesDraft.text.trim() === (order.notes ?? '').trim()}>
+                  {isSavingNotes ? 'Saving Notes…' : 'Save Notes'}
+                </Button>
+                <Button type="button" variant="secondary" disabled={isSavingNotes} onClick={() => setNotesDraft(null)}>
+                  Cancel
+                </Button>
+              </div>
+            </form>
+          )}
+        </section>
 
       </div>
 
