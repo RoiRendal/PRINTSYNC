@@ -6,9 +6,10 @@ import type { CartTotals } from '../../hooks/useCartTotals';
 import { Button, Input, Modal, NumberField, SurfaceCard, Stepper } from '../../../../shared/components/ui';
 import { EmptyState } from '../../../../shared/components/feedback/EmptyState';
 import { POSItemDetailsModal } from './POSItemDetailsModal';
+import { cartLineTotal } from '../../utils/cartLineTotal';
 import { POSOrderDetailsModal } from './POSOrderDetailsModal';
 import type { Customer } from '../../../customers/types';
-import { buy12Get1FreeQuantity, buy12Get1Gross } from '../../utils/quantityDiscount';
+import { buy12Get1FreeQuantity } from '../../utils/quantityDiscount';
 import { useBusinessBranding } from '../../../../app/providers/BusinessBrandingProvider';
 
 interface POSCartProps {
@@ -426,8 +427,8 @@ export function POSCart({
                         <span className="truncate">{designNameFor(item, designs) ?? 'Select design'}</span>
                       </Button>
                     )}
-                    <span className="shrink-0 tabular-nums text-sm font-medium text-ink-gray-8">
-                      {currencySymbol}{(buy12Get1Gross(item.price, item.qty, item.buy12Get1Enabled ?? true, buyXGetOneThreshold) - Math.min(item.lineDiscount ?? 0, buy12Get1Gross(item.price, item.qty, item.buy12Get1Enabled ?? true, buyXGetOneThreshold))).toFixed(2)}
+                    <span aria-label={`Line total for ${item.name}`} className="shrink-0 tabular-nums text-sm font-medium text-ink-gray-8">
+                      {currencySymbol}{cartLineTotal(item, buyXGetOneThreshold).toFixed(2)}
                     </span>
                   </div>
                 </div>

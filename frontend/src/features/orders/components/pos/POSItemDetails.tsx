@@ -4,6 +4,7 @@ import type { CartItem, PrintType } from '../../types';
 import { Button, Label, NumberField, Select, Stepper } from '../../../../shared/components/ui';
 import { PRINT_TYPE_OPTIONS } from '../../utils/printType';
 import { DTF_BACK_SIZE_OPTIONS, DTF_FRONT_SIZE_OPTIONS, DTF_FRONT_RATES, DTF_BACK_RATES, SUBLIMATION_RATE_PER_PIECE } from '../../utils/printingPricing';
+import { cartLineTotal as calculateCartLineTotal } from '../../utils/cartLineTotal';
 import { buy12Get1FreeQuantity, buy12Get1Gross, currentDiscountPercent, quantityDiscountPercent } from '../../utils/quantityDiscount';
 import { useBusinessBranding } from '../../../../app/providers/BusinessBrandingProvider';
 
@@ -67,7 +68,7 @@ export function POSItemDetails({
   const freeQuantity = buy12Enabled ? buy12Get1FreeQuantity(item.qty, buyXGetOneThreshold) : 0;
   const lineGross = buy12Get1Gross(item.price, item.qty, buy12Enabled, buyXGetOneThreshold);
   const lineDiscount = Math.min(item.lineDiscount ?? 0, lineGross);
-  const lineTotal = lineGross - lineDiscount;
+  const lineTotal = calculateCartLineTotal(item, buyXGetOneThreshold);
   const tierPercent = quantityDiscountPercent(item.qty, quantityDiscountTiers);
   const customPercent = currentDiscountPercent(item.price * item.qty, Math.max(0, lineDiscount - freeQuantity * item.price));
   const discountEnabled = item.quantityDiscountEnabled ?? true;
@@ -327,7 +328,7 @@ export function POSItemDetails({
 
       <div className="flex items-center justify-between border-t pt-3">
         <Label as="span">Line total</Label>
-        <span className="tabular-nums text-sm font-medium text-ink-gray-8">
+        <span aria-label={`Line total for ${item.name}`} className="tabular-nums text-sm font-medium text-ink-gray-8">
           {currencySymbol}{lineTotal.toFixed(2)}
         </span>
       </div>
