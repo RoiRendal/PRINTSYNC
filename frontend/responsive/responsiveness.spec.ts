@@ -790,11 +790,15 @@ test.describe('touch workflows', () => {
     await addDialog.getByRole('textbox', { name: 'Garment name' }).fill('Customer polo');
     await addDialog.getByRole('button', { name: 'Add apparel' }).click();
 
+    await expect(basket.getByText('Customer supplied', { exact: true })).toBeVisible();
+    await expect(basket.getByText('Customer supplied · printing only', { exact: true })).toHaveCount(0);
     await basket.getByRole('button', { name: 'Customer polo', exact: true }).click();
     const details = page.getByRole('dialog', { name: 'Customer polo' });
     await expect(details.getByText('None', { exact: true })).toHaveCount(0);
     await expect(details.locator('img')).toHaveCount(0);
     await expect(details.locator('.flex.flex-col.gap-3').getByRole('heading', { name: 'Customer polo', exact: true })).toHaveCount(0);
+    await expect(details.getByText(/Rate \(/)).toHaveCount(0);
+    await expect(details.getByRole('spinbutton', { name: 'Rate for Customer polo' })).toHaveCount(0);
     await expect(details.getByRole('checkbox', { name: 'Apply Buy 12, Get 1 free to Customer polo' })).toHaveCount(0);
     await expect(details.getByRole('checkbox', { name: 'Apply quantity discount to Customer polo' })).toHaveCount(0);
     await expect(details.getByText('Buy 12, Get 1 free', { exact: true })).toHaveCount(0);

@@ -360,7 +360,7 @@ export function POSCart({
                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
                   </div>
-                  {item.customerSupplied && <span className="mt-1 text-xs text-ink-gray-6">Customer supplied · printing only</span>}
+                  {item.customerSupplied && <span className="mt-1 text-xs text-ink-gray-6">Customer supplied</span>}
                   {/*
                     The line's controls, on ONE row: quantity, design, line total.
 

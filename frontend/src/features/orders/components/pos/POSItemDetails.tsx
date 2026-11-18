@@ -153,7 +153,7 @@ export function POSItemDetails({
         />
       </div>
 
-      <div className="space-y-1.5">
+      {!item.customerSupplied && <div className="space-y-1.5">
         {/*
           The unit rides on the rate, which is where ERPNext prints it too
           (`250.00 / Nos`). It is a property of the item, so it is read-only
@@ -194,7 +194,7 @@ export function POSItemDetails({
             </button>
           </div>
         )}
-      </div>
+      </div>}
 
       {/*
         The per-line discount. It could not exist before the column did — a

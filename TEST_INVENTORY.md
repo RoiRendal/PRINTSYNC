@@ -1,5 +1,14 @@
 # PRINTSYNC verification inventory
 
+## November 18, 2026 — clarify customer supplied apparel details
+
+- Customer supplied cart lines now use the shorter “Customer supplied” label,
+  and their details modal omits the inapplicable garment rate. The POS apparel
+  regression check verifies both changes.
+- `npm run check:full`, both backend tests, strict migration replay (97 migrations),
+  and all 105 responsive Chromium checks passed. The focused POS apparel check
+  passed too. No migration was needed.
+
 ## November 18, 2026 — remove duplicate apparel name in item details
 
 - Customer supplied apparel details now rely on the dialog title for the garment
