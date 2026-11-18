@@ -1,9 +1,22 @@
 # PRINTSYNC verification inventory
 
+## November 18, 2026 — accept 10-digit customer phones in POS custom orders
+
+- POS custom orders now accept selected customer records and newly entered
+  customer details with 10-digit local phone numbers, while keeping 11-digit
+  numbers valid and rejecting shorter numbers. The resolver migration mirrors
+  the Customers page/API rule; public order lookup continues to use the order ID
+  prefix. Added responsive checks for selected and newly entered customers plus
+  rollback-only local database acceptance for both valid lengths and invalid
+  shorter input.
+- `npm run check:full`, both backend tests, strict migration replay (98
+  migrations), local SQL acceptance, and all 109 responsive Chromium checks
+  passed.
+
 ## November 18, 2026 — accept 10- and 11-digit customer phone numbers
 
-- Customer creation now accepts either 10 or 11 digits in the Customers page
-  form and API validation. Responsive coverage submits both lengths.
+- Customer creation accepts either 10 or 11 digits in the Customers page form
+  and API validation. Responsive coverage submits both lengths.
 - `npm run check:full`, both backend tests, strict migration replay (97 migrations),
   and all 107 responsive Chromium checks passed. No migration was needed.
 

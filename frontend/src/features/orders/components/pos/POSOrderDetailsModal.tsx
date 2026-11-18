@@ -115,16 +115,16 @@ export function POSOrderDetailsModal({
           <Input
             type="tel"
             inputMode="numeric"
-            pattern="[0-9]{0,11}"
+            pattern="[0-9]{10,11}"
             required={posMode === 'custom' || (!customerId && Boolean(customerName.trim()))}
             value={displayedPhone}
             readOnly={customerId !== null}
             onChange={(event) => onCustomerPhoneChange(event.target.value.replace(/\D/g, '').slice(0, 11))}
-            placeholder="11-digit phone number"
+            placeholder="10- or 11-digit phone number"
             autoComplete="tel"
           />
           {posMode === 'custom' && customerId !== null && !displayedPhone && (
-            <span className="block text-xs text-ink-gray-6">Add this customer’s 11-digit phone number in Customers before creating a trackable order.</span>
+            <span className="block text-xs text-ink-gray-6">Add this customer’s 10- or 11-digit phone number in Customers before creating a trackable order.</span>
           )}
         </label>
 

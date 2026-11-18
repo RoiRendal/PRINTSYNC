@@ -273,11 +273,11 @@ export function usePOSCheckout(options: UsePOSCheckoutOptions): POSCheckoutContr
       setCheckoutError({ message: 'Please enter customer name for custom orders.', stock: null });
       return;
     }
-    if (options.posMode === 'custom' && !/^\d{11}$/.test(options.customerPhone.trim())) {
+    if (options.posMode === 'custom' && !/^\d{10,11}$/.test(options.customerPhone.trim())) {
       setCheckoutError({
         message: options.customerId
-          ? 'This customer needs an 11-digit phone number. Update their record in Customers, then try again.'
-          : 'Enter an 11-digit phone number for this customer before continuing.',
+          ? 'This customer needs a 10- or 11-digit phone number. Update their record in Customers, then try again.'
+          : 'Enter a 10- or 11-digit phone number for this customer before continuing.',
         stock: null,
       });
       return;

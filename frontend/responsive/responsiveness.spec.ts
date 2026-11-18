@@ -1048,6 +1048,70 @@ test.describe('touch workflows', () => {
   });
 });
 
+test('POS accepts a selected customer with a 10-digit phone for custom order checkout', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 850 });
+  await fixtureApi(page, 'staff');
+  await page.route('**/api/v1/customers?*', route => route.fulfill({
+    json: { data: { data: [{ ...customer, id: 'ten-digit-customer', name: 'Pat Santos', phone: '9171234567' }], page: 1, limit: 100, total: 1 } },
+  }));
+  let orderPayload: Record<string, unknown> | undefined;
+  await page.route('**/api/v1/orders', async route => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    orderPayload = route.request().postDataJSON() as Record<string, unknown>;
+    return route.fulfill({ status: 201, json: { data: { ...order, ...orderPayload, id: 'created-ten-digit-order' } } });
+  });
+  await page.goto('/pos');
+  await page.getByRole('radio', { name: 'Custom' }).click();
+  await page.getByRole('button', { name: new RegExp(item.name) }).click();
+  await page.getByRole('button', { name: 'Add customer, notes and due date', exact: true }).click();
+  const details = page.getByRole('dialog', { name: 'Order Details' });
+  await details.getByRole('textbox', { name: 'Customer name' }).fill('Pat Santos');
+  await page.getByRole('button', { name: /Pat Santos/ }).click();
+  await expect(details.getByLabel('Phone number')).toHaveValue('9171234567');
+  await details.getByLabel('Due date').fill('2026-11-30');
+  await details.getByRole('button', { name: 'Close modal' }).click();
+
+  const basket = page.locator('#pos-basket');
+  await basket.getByRole('button', { name: 'Create Order' }).click();
+  await basket.getByRole('button', { name: 'Create Order' }).click();
+
+  await expect.poll(() => orderPayload).toBeDefined();
+  expect(orderPayload?.customerId).toBe('ten-digit-customer');
+  await expect(page.getByText(/needs a 10- or 11-digit phone number/)).toHaveCount(0);
+});
+
+test('POS accepts a 10-digit phone when creating a new custom-order customer', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 850 });
+  await fixtureApi(page, 'staff');
+  await page.route('**/api/v1/customers?*', route => route.fulfill({
+    json: { data: { data: [], page: 1, limit: 100, total: 0 } },
+  }));
+  let orderPayload: Record<string, unknown> | undefined;
+  await page.route('**/api/v1/orders', async route => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    orderPayload = route.request().postDataJSON() as Record<string, unknown>;
+    return route.fulfill({ status: 201, json: { data: { ...order, ...orderPayload, id: 'created-new-ten-digit-order' } } });
+  });
+  await page.goto('/pos');
+  await page.getByRole('radio', { name: 'Custom' }).click();
+  await page.getByRole('button', { name: new RegExp(item.name) }).click();
+  await page.getByRole('button', { name: 'Add customer, notes and due date', exact: true }).click();
+  const details = page.getByRole('dialog', { name: 'Order Details' });
+  await details.getByRole('textbox', { name: 'Customer name' }).fill('New Ten Digit Customer');
+  await details.getByLabel('Phone number').fill('9171234567');
+  await details.getByLabel('Due date').fill('2026-11-30');
+  await details.getByRole('button', { name: 'Close modal' }).click();
+
+  const basket = page.locator('#pos-basket');
+  await basket.getByRole('button', { name: 'Create Order' }).click();
+  await basket.getByRole('button', { name: 'Create Order' }).click();
+
+  await expect.poll(() => orderPayload).toBeDefined();
+  expect(orderPayload?.customer).toBe('New Ten Digit Customer');
+  expect(orderPayload?.customerPhone).toBe('9171234567');
+  await expect(page.getByText(/10- or 11-digit phone number for this customer/)).toHaveCount(0);
+});
+
 test('minimized navigation exposes link labels on keyboard focus', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 850 });
   await fixtureApi(page, 'admin');

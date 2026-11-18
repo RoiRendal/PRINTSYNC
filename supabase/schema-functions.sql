@@ -6,7 +6,7 @@
 --
 -- `npm run check:schema-snapshot` fails when this file is stale.
 --
--- Source: 97 migrations in supabase/migrations/.
+-- Source: 98 migrations in supabase/migrations/.
 -- Rules: the LAST definition of each signature wins, and a `drop function`
 -- removes one. Signatures are keyed by name and argument types, so an
 -- accidental overload shows up as a separate entry rather than replacing
@@ -39,11 +39,11 @@
 --    5x  void_transaction
 --    3x  guard_cancelled_order_payment
 --    3x  list_unpaid_orders
+--    3x  resolve_pos_customer
 --    3x  write_audit_log
 --    2x  adjust_inventory_stock
 --    2x  consume_api_rate_limit
 --    2x  pos_create_sale
---    2x  resolve_pos_customer
 --    2x  validate_inventory_item_uom
 
 -- ---------------------------------------------------------------------------
@@ -1561,7 +1561,7 @@ $$;
 
 -- ---------------------------------------------------------------------------
 -- resolve_pos_customer(uuid,text,uuid,text,text,boolean,uuid,text,inet,text)
--- Last defined in: 20261114101500_order_tracking_phone_requirements.sql
+-- Last defined in: 20261118140659_allow_10_digit_pos_customer_phones.sql
 -- ---------------------------------------------------------------------------
 create or replace function public.resolve_pos_customer(
   p_branch_id uuid, p_customer text, p_customer_id uuid, p_phone text, p_email text,
@@ -1587,8 +1587,8 @@ begin
     end if;
     return null;
   end if;
-  if coalesce(p_phone, '') !~ '^\d{11}$' then
-    raise exception 'Enter an 11-digit phone number to create a customer record.';
+  if coalesce(p_phone, '') !~ '^\d{10,11}$' then
+    raise exception 'Customer phone must contain 10 or 11 digits.';
   end if;
   perform pg_advisory_xact_lock(hashtextextended(p_branch_id::text || ':' || lower(v_name), 0));
   if not coalesce(p_allow_duplicate, false) and exists (
