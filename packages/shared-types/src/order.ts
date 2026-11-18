@@ -25,6 +25,8 @@ export interface OrderLineItem {
   name: string;
   quantity: number;
   designId?: string;
+  /** The linked design's current name on an internal order read. */
+  designName?: string;
   /**
    * The rate charged for this line — NOT necessarily the catalogue price. The
    * till can override a line's rate and the order RPC stores what it is given.

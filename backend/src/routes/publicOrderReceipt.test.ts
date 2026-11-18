@@ -4,13 +4,13 @@ import type { OrderPayment } from '../modules/orderPayments/orderPayments.servic
 import type { OrderRecord } from '../modules/orders/orders.service.js';
 import { publicOrderReceipt } from './publicOrderReceipt.js';
 
-test('builds staff-formatted receipt data while withholding internal notes and payment actors', () => {
+test('builds staff-formatted receipt data while withholding internal notes, design names and payment actors', () => {
   const order = {
     id: 'ce579737-723b-4823-b28f-51ed46b06f34',
     branchId: 'balayan',
     customer: 'Fixture Customer',
     item: 'Team shirt',
-    lineItems: [{ name: 'Team shirt', quantity: 2, unitPrice: 250, lineDiscount: 25, printType: 'dtf' as const, dtfFrontPrintSize: 'a4' as const }],
+    lineItems: [{ name: 'Team shirt', designName: 'Internal design name', quantity: 2, unitPrice: 250, lineDiscount: 25, printType: 'dtf' as const, dtfFrontPrintSize: 'a4' as const }],
     quantity: 2,
     status: 'In Transit' as const,
     date: '2026-09-15',
@@ -43,6 +43,7 @@ test('builds staff-formatted receipt data while withholding internal notes and p
   assert.equal('createdBy' in receiptPayment, false);
   assert.equal(receiptPayment.notes, '');
   assert.equal(receiptLine.dtfFrontPrintSize, 'a4');
+  assert.equal('designName' in receiptLine, false);
   assert.equal(receipt.branding.businessName, 'IC Printing Services');
   assert.equal(receipt.branding.currencySymbol, '₱');
   assert.equal(receipt.branding.address, 'Balayan, Batangas');

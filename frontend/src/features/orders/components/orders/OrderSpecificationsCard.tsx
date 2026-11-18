@@ -25,9 +25,7 @@ interface OrderSpecificationsCardProps {
  * all at once, and no wrap can pull one away from its item. The words come from
  * the same label table the till's picker and the printed ticket use
  * (`utils/printType`): "DTF" must not read as one process here and another
- * there. A line with no process prints nothing rather than a dash — a legacy
- * order named as one string has no per-line fields at all, so absence is the
- * honest rendering.
+ * there. When a design is attached, its name appears beside that process.
  */
 export function OrderSpecificationsCard({
   order,
@@ -53,7 +51,7 @@ export function OrderSpecificationsCard({
       <Card variant="raised" padding="sm" className="divide-y">
         <div className="flex items-start justify-between gap-4 py-2 text-xs">
           <span className="pt-1 text-ink-gray-6">Item</span>
-          <div className="space-y-1 text-right font-medium">
+          <div className="min-w-0 space-y-1 break-words text-right font-medium">
             {lineItems.map((lineItem, index) => (
               <button
                 key={`${lineItem.name}-${index}`}
@@ -65,9 +63,10 @@ export function OrderSpecificationsCard({
                 )}
               >
                 {lineItem.name}
-                {lineItem.printType && (
+                {(lineItem.printType || lineItem.designName) && (
                   <span className="block text-2xs font-regular text-ink-gray-6">
-                    {printTypeLabel(lineItem.printType)}
+                    {lineItem.printType ? printTypeLabel(lineItem.printType) : 'Design'}
+                    {lineItem.designName && `: ${lineItem.designName}`}
                   </span>
                 )}
               </button>

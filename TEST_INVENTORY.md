@@ -1,5 +1,16 @@
 # PRINTSYNC verification inventory
 
+## November 18, 2026 — show design names in Job Specifications
+
+- Added a phone-width browser check for per-item design names, multiple printing
+  processes, and items missing a design or a process. All 105 responsive
+  Chromium checks passed on a rerun with no concurrent frontend build.
+- `npm run check:full`, both backend tests, and strict migration replay
+  (97 migrations) passed. The public receipt test verifies that design names
+  stay internal. A disposable local Supabase check verified same-branch
+  design names, renames, deleted and unlinked designs, and cross-branch exclusion.
+  No migration was needed.
+
 ## November 18, 2026 — edit production notes from Order Production Detail
 
 - Added one responsive check for adding multiline notes during production,

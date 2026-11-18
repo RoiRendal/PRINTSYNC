@@ -50,6 +50,7 @@ export interface OrderLineItem {
   name: string;
   quantity: number;
   designId?: string | undefined;
+  designName?: string | undefined;
   /** The rate charged for this line — not necessarily the catalogue price. */
   unitPrice: number;
   /**
@@ -204,13 +205,14 @@ function toRecord(
   };
 }
 
-async function loadItems(supabase: SupabaseClient, orderIds: string[]): Promise<Map<string, OrderLineItem[]>> {
+async function loadItems(supabase: SupabaseClient, orderBranches: Map<string, string>): Promise<Map<string, OrderLineItem[]>> {
   const result = new Map<string, OrderLineItem[]>();
+  const orderIds = [...orderBranches.keys()];
   if (orderIds.length === 0) return result;
   const rows = await loadInChunks(orderIds, async (chunk) => {
     const { data, error } = await supabase
       .from('order_items')
-      .select('order_id, inventory_item_id, customer_supplied, design_id, name, quantity, unit_price, line_discount, print_type, printing_cost, dtf_front_print_size, dtf_back_print_size, print_sides')
+      .select('order_id, inventory_item_id, customer_supplied, design_id, design:designs!order_items_design_id_fkey(name, branch_id), name, quantity, unit_price, line_discount, print_type, printing_cost, dtf_front_print_size, dtf_back_print_size, print_sides')
       .in('order_id', chunk)
       .order('id');
     if (error) {
@@ -223,11 +225,15 @@ async function loadItems(supabase: SupabaseClient, orderIds: string[]): Promise<
     return data;
   });
   for (const row of rows) {
-    const items = result.get(String(row.order_id)) ?? [];
+    const orderId = String(row.order_id);
+    const items = result.get(orderId) ?? [];
+    // This query uses the service client, so scope the related name to its order's branch.
+    const design = row.design as unknown as { name: string; branch_id: string } | null;
     items.push({
       itemId: row.inventory_item_id ? String(row.inventory_item_id) : undefined,
       customerSupplied: Boolean(row.customer_supplied),
       designId: row.design_id ? String(row.design_id) : undefined,
+      designName: design?.branch_id === orderBranches.get(orderId) ? design?.name : undefined,
       name: String(row.name).replace(/^Customer supplied: /, ''),
       quantity: Number(row.quantity),
       unitPrice: Number(row.unit_price),
@@ -242,7 +248,7 @@ async function loadItems(supabase: SupabaseClient, orderIds: string[]): Promise<
       // row read back through this mapper always carries a figure.
       printingCost: Number(row.printing_cost ?? 0),
     });
-    result.set(String(row.order_id), items);
+    result.set(orderId, items);
   }
   return result;
 }
@@ -274,7 +280,7 @@ async function mapOrders(
 ): Promise<OrderRecord[]> {
   const ids = rows.map((row) => String(row.id));
   const [itemMap, paymentMap, timeZone] = await Promise.all([
-    loadItems(supabase, ids),
+    loadItems(supabase, new Map(rows.map((row) => [String(row.id), String(row.branch_id)]))),
     sumPaymentsByOrder(supabase, ids),
     getShopTimeZone(supabase, branchId),
   ]);

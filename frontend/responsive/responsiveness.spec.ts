@@ -1157,6 +1157,36 @@ test('Order Production Detail shows the order printing cost in Job Specification
   await expect(vatRow.getByText('₱40.00', { exact: true })).toBeVisible();
 });
 
+test('Order Production Detail shows each design beside its printing process', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 850 });
+  await fixtureApi(page, 'staff');
+  await page.route('**/api/v1/orders/fixture-order', route => route.fulfill({
+    json: {
+      data: {
+        ...order,
+        lineItems: [
+          { name: 'Jersey', quantity: 1, unitPrice: 250, printType: 'sublimation', designName: 'Blue Hawks' },
+          { name: 'Shirt', quantity: 1, unitPrice: 250, printType: 'dtf', designName: 'Team Emblem' },
+          { name: 'Polo', quantity: 1, unitPrice: 250, printType: 'sublimation' },
+          { name: 'Cap', quantity: 1, unitPrice: 250, designName: 'Club Crest' },
+          { name: 'Paper', quantity: 1, unitPrice: 250 },
+        ],
+      },
+    },
+  }));
+  await page.goto('/orders/fixture-order');
+
+  const specifications = page.locator('section').filter({
+    has: page.getByRole('heading', { name: 'Job Specifications' }),
+  });
+  await expect(specifications.getByRole('button', { name: 'Jersey Sublimation: Blue Hawks', exact: true })).toBeVisible();
+  await expect(specifications.getByRole('button', { name: 'Shirt DTF: Team Emblem', exact: true })).toBeVisible();
+  await expect(specifications.getByRole('button', { name: 'Polo Sublimation', exact: true })).toBeVisible();
+  await expect(specifications.getByRole('button', { name: 'Cap Design: Club Crest', exact: true })).toBeVisible();
+  await expect(specifications.getByRole('button', { name: 'Paper', exact: true })).toBeVisible();
+  await fitsWidth(page);
+});
+
 test('stale work-phase conflict shows an error toast while the Order Production Detail page is scrolled', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 480 });
   await fixtureApi(page, 'admin');
