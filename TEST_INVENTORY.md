@@ -1,5 +1,18 @@
 # PRINTSYNC verification inventory
 
+## November 18, 2026 — customer-supplied apparel quantity
+
+- Customer-supplied apparel quantities now change through both stepper and
+  typed-entry controls without requiring an inventory record. The line's
+  printing charge continues to scale with quantity. Added a responsive browser
+  regression covering stepper increments, typed quantity, cart quantity, and
+  the resulting printing charge.
+- `npm run check:full` passed. The 103-check responsive run had 101 passes and
+  two timeouts in existing public order tracking and light-theme keyboard-focus
+  checks; both passed when rerun together. The focused customer-supplied apparel
+  quantity check passed. Browser API responses were synthetic; no database
+  writes were used.
+
 ## November 18, 2026 — customer-supplied apparel in POS
 
 - Added a custom-order cart path for customer-supplied garments. The line is
