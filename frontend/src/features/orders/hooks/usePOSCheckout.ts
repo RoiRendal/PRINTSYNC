@@ -364,12 +364,13 @@ export function usePOSCheckout(options: UsePOSCheckoutOptions): POSCheckoutContr
           // the API derives both from `lineItems` (orders.service.ts), and a
           // second copy here could only ever disagree with that derivation.
           lineItems: saleCart.map((i) => ({
-            itemId: i.id,
-            name: i.name,
+            itemId: i.customerSupplied ? undefined : i.id,
+            customerSupplied: i.customerSupplied ?? false,
+            name: i.customerSupplied ? `Customer supplied: ${i.name.replace(/^Customer supplied: /, '')}` : i.name,
             quantity: i.qty + ((i.buy12Get1Enabled ?? true) ? buy12Get1FreeQuantity(i.qty, buyXGetOneThreshold) : 0),
             designId: i.designId,
-            unitPrice: i.price,
-            lineDiscount: i.lineDiscount ?? 0,
+            unitPrice: i.customerSupplied ? 0 : i.price,
+            lineDiscount: i.customerSupplied ? 0 : (i.lineDiscount ?? 0),
             /*
              * The printing process and charge, per line. Sent per line so the
              * order record — and the job ticket printed from it later — names

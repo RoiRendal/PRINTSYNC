@@ -1,5 +1,22 @@
 # PRINTSYNC verification inventory
 
+## November 18, 2026 — customer-supplied apparel in POS
+
+- Added a custom-order cart path for customer-supplied garments. The line is
+  zero-priced, carries the printing charge, skips inventory reservation and is
+  labeled on printable order documents. The order API and database trigger
+  enforce the print-only line rules. Migration replay passed with zero strict
+  errors.
+- `npm run check:full` and backend tests (2/2) passed. The 102-check responsive
+  suite had 101 passes and one timeout in the POS item-details test. That test
+  passed when rerun alone. Two focused POS printing and order-document browser
+  checks also passed. Added rollback-only database acceptance coverage in
+  `supabase/tests/customer_supplied_apparel.sql`. The acceptance SQL passed on
+  local Supabase and rolled back its synthetic order and stock changes. Migration
+  `20261118013133_pos_customer_supplied_apparel` was applied to live PRINTSYNC,
+  and a read-only schema check confirmed the new column. Browser checks use
+  synthetic API responses. Production order writes were not used for testing.
+
 ## November 17, 2026 — fixed branch branding and settings
 
 - Updated the responsive checks for the fixed company name, bundled brand,

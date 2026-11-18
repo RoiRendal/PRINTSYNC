@@ -46,6 +46,7 @@ export type { OrdersSummary, OrderStatusCount };
 
 export interface OrderLineItem {
   itemId?: string | undefined;
+  customerSupplied?: boolean | undefined;
   name: string;
   quantity: number;
   designId?: string | undefined;
@@ -209,7 +210,7 @@ async function loadItems(supabase: SupabaseClient, orderIds: string[]): Promise<
   const rows = await loadInChunks(orderIds, async (chunk) => {
     const { data, error } = await supabase
       .from('order_items')
-      .select('order_id, inventory_item_id, design_id, name, quantity, unit_price, line_discount, print_type, printing_cost, dtf_front_print_size, dtf_back_print_size, print_sides')
+      .select('order_id, inventory_item_id, customer_supplied, design_id, name, quantity, unit_price, line_discount, print_type, printing_cost, dtf_front_print_size, dtf_back_print_size, print_sides')
       .in('order_id', chunk)
       .order('id');
     if (error) {
@@ -225,8 +226,9 @@ async function loadItems(supabase: SupabaseClient, orderIds: string[]): Promise<
     const items = result.get(String(row.order_id)) ?? [];
     items.push({
       itemId: row.inventory_item_id ? String(row.inventory_item_id) : undefined,
+      customerSupplied: Boolean(row.customer_supplied),
       designId: row.design_id ? String(row.design_id) : undefined,
-      name: String(row.name),
+      name: String(row.name).replace(/^Customer supplied: /, ''),
       quantity: Number(row.quantity),
       unitPrice: Number(row.unit_price),
       lineDiscount: Number(row.line_discount ?? 0),

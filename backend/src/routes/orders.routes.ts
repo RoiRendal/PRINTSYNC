@@ -17,6 +17,7 @@ export const ordersRouter = Router();
 
 const lineItemSchema = z.object({
   itemId: z.string().uuid().optional(),
+  customerSupplied: z.boolean().optional(),
   name: z.string().trim().min(1),
   quantity: z.number().int().positive(),
   designId: z.string().uuid().optional(),
@@ -45,6 +46,9 @@ const lineItemSchema = z.object({
    */
   printingCost: z.number().min(0).optional(),
 }).superRefine((line, context) => {
+  if (line.customerSupplied && (line.itemId || line.unitPrice !== 0 || line.lineDiscount !== 0 || !line.printType || (line.printingCost ?? 0) <= 0)) {
+    context.addIssue({ code: 'custom', path: ['customerSupplied'], message: 'Customer-supplied apparel requires printing, a positive print charge, and zero garment price and discount.' });
+  }
   const hasDtfSpecifications = line.dtfFrontPrintSize !== undefined || line.dtfBackPrintSize !== undefined || line.printSides !== undefined;
   if (line.printType === 'dtf') {
     if (!line.dtfFrontPrintSize || !line.printSides || (line.printSides === 'front-back' && !line.dtfBackPrintSize)) {

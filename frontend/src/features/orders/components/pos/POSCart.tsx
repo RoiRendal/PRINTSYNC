@@ -3,7 +3,7 @@ import { Trash2 } from '../../../../shared/components/ui/icons';
 import type { Design } from '../../../designs/types';
 import type { CartItem, PrintType } from '../../types';
 import type { CartTotals } from '../../hooks/useCartTotals';
-import { Button, NumberField, SurfaceCard, Stepper } from '../../../../shared/components/ui';
+import { Button, Input, Modal, NumberField, SurfaceCard, Stepper } from '../../../../shared/components/ui';
 import { EmptyState } from '../../../../shared/components/feedback/EmptyState';
 import { POSItemDetailsModal } from './POSItemDetailsModal';
 import { POSOrderDetailsModal } from './POSOrderDetailsModal';
@@ -55,6 +55,7 @@ interface POSCartProps {
   onSetLinePrintingCost: (index: number, amount: number) => void;
   /** Sets one line's printing process, or clears it (`null` = no printing). */
   onSetPrintType: (index: number, printType: PrintType | null, specs?: Pick<CartItem, 'dtfFrontPrintSize' | 'dtfBackPrintSize' | 'printSides'>) => void;
+  onAddCustomerSuppliedApparel: (name: string) => void;
   onRemoveFromCart: (index: number) => void;
   onOpenDesignSelector: (index: number) => void;
   onReset: () => void;
@@ -114,12 +115,15 @@ export function POSCart({
   onSetBuy12Get1Enabled,
   onSetLinePrintingCost,
   onSetPrintType,
+  onAddCustomerSuppliedApparel,
   onRemoveFromCart,
   onOpenDesignSelector,
   onReset,
   onCheckout,
   onCancelEdit,
 }: POSCartProps) {
+  const [isCustomerApparelOpen, setCustomerApparelOpen] = useState(false);
+  const [customerApparelName, setCustomerApparelName] = useState('');
   const { buyXGetOneThreshold } = useBusinessBranding();
   const { subtotal, discount: appliedDiscount, tax, total } = totals;
   /**
@@ -240,6 +244,7 @@ export function POSCart({
         is a figure, so it is muted ink like every other figure, not a tinted pill.
       */}
       <div className="relative shrink-0 px-4 pt-4">
+        {posMode === 'custom' && <Button type="button" variant="secondary" fullWidth className="mb-3" onClick={() => setCustomerApparelOpen(true)}>Add customer-supplied apparel</Button>}
         <div className="relative border-b border-[var(--color-outline-gray-1)] pb-2.5">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-sm font-semibold text-ink-gray-8">
@@ -354,6 +359,7 @@ export function POSCart({
                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
                   </div>
+                  {item.customerSupplied && <span className="mt-1 text-xs text-ink-gray-6">Customer supplied · printing only</span>}
                   {/*
                     The line's controls, on ONE row: quantity, design, line total.
 
@@ -555,7 +561,7 @@ export function POSCart({
                 the nudge below names: who it is for, and when it is promised.
                 Retail has neither — a walk-in sale is anonymous and instant.
               */
-              disabled={cart.length === 0 || (posMode === 'custom' && (!customerName || !dueDate))}
+              disabled={cart.length === 0 || cart.some((item) => item.customerSupplied && (!item.printType || (item.printingCost ?? 0) <= 0)) || (posMode === 'custom' && (!customerName || !dueDate))}
             >
               {posMode === 'retail' ? 'Quick Pay' : editingOrderId ? 'Update Order' : 'Create Order'}
             </Button>
@@ -578,6 +584,7 @@ export function POSCart({
             {!customerName ? 'Add a customer to continue' : 'Add a due date to continue'}
           </div>
         )}
+        {posMode === 'custom' && cart.some((item) => item.customerSupplied && (!item.printType || (item.printingCost ?? 0) <= 0)) && <div className="text-center text-xs text-ink-gray-6">Add printing details to each customer-supplied garment</div>}
       </div>
 
       {/*
@@ -636,6 +643,10 @@ export function POSCart({
         onRemove={(idx) => { onRemoveFromCart(idx); setSelectedLine(null); }}
         onClose={() => setSelectedLine(null)}
       />
+      <Modal isOpen={isCustomerApparelOpen} onClose={() => setCustomerApparelOpen(false)} title="Customer-supplied apparel" footer={<><Button variant="secondary" onClick={() => setCustomerApparelOpen(false)}>Cancel</Button><Button variant="primary" disabled={!customerApparelName.trim()} onClick={() => { onAddCustomerSuppliedApparel(customerApparelName); setCustomerApparelName(''); setCustomerApparelOpen(false); }}>Add apparel</Button></>}>
+        <label className="block space-y-1 text-sm"><span>Garment description</span><Input autoFocus value={customerApparelName} onChange={(event) => setCustomerApparelName(event.target.value)} placeholder="e.g. Customer's cotton shirt, blue" /></label>
+        <p className="mt-3 text-sm text-ink-gray-6">The customer provides the garment. Set quantity and printing details after adding it.</p>
+      </Modal>
     </SurfaceCard>
   );
 }

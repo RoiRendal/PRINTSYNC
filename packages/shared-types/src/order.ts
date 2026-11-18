@@ -20,6 +20,8 @@ export type PrintSides = 'front-only' | 'front-back';
 
 export interface OrderLineItem {
   itemId?: string;
+  /** True when the customer brings this garment, so the shop reserves no stock. */
+  customerSupplied?: boolean;
   name: string;
   quantity: number;
   designId?: string;

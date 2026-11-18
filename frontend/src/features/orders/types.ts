@@ -31,6 +31,8 @@ export type {
 export interface CartItem extends InventoryItem {
   qty: number;
   isCustom?: boolean;
+  /** This garment belongs to the customer and must not reserve shop stock. */
+  customerSupplied?: boolean;
   designId?: string;
   notes?: string;
   /**

@@ -17,6 +17,7 @@ export function publicOrderReceipt(order: OrderRecord, payments: OrderPayment[],
       item: order.item,
       lineItems: order.lineItems.map((line) => ({
         itemId: line.itemId,
+        customerSupplied: line.customerSupplied ?? false,
         name: line.name,
         quantity: line.quantity,
         designId: line.designId,
