@@ -39,6 +39,12 @@ export function OrderSpecificationsCard({
   const balanceDue = orderBalanceDue(order);
   const printingCost = order.printingCost ?? lineItems.reduce((total, lineItem) => total + (lineItem.printingCost ?? 0), 0);
   const lineSubtotal = lineItems.reduce((total, lineItem) => total + lineItem.quantity * lineItem.unitPrice, 0);
+  // Order totals also include printing charges, VAT, and discounts. Use the
+  // recorded line rates for the garment unit price, preserving the amount-based
+  // estimate only for legacy orders that have no stored lines.
+  const unitPrice = order.lineItems.length > 0
+    ? lineItems.reduce((total, lineItem) => total + lineItem.quantity * lineItem.unitPrice, 0) / order.quantity
+    : order.amount / order.quantity;
   const lineDiscount = lineItems.reduce((total, lineItem) => total + (lineItem.lineDiscount ?? 0), 0);
   const taxableBase = Math.max(0, lineSubtotal - lineDiscount - (order.cartDiscount ?? 0)) + printingCost;
   const vat = Math.max(0, order.amount - taxableBase);
@@ -79,7 +85,7 @@ export function OrderSpecificationsCard({
         </div>
         <div className="flex justify-between py-2 text-xs">
           <span className="text-ink-gray-6">Unit Price</span>
-          <span className="tabular-nums font-medium">{currencySymbol}{(order.amount / order.quantity).toFixed(2)}</span>
+          <span className="tabular-nums font-medium">{currencySymbol}{unitPrice.toFixed(2)}</span>
         </div>
         <div className="flex justify-between py-2 text-xs">
           <span className="text-ink-gray-6">Printing cost</span>

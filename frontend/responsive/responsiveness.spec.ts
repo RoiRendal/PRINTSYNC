@@ -1161,9 +1161,41 @@ test('Order Production Detail shows the order printing cost in Job Specification
   });
   const printingRow = specifications.locator('div.flex.justify-between').filter({ hasText: 'Printing cost' });
   const vatRow = specifications.locator('div.flex.justify-between').filter({ hasText: 'VAT (10%)' });
+  const unitPriceRow = specifications.locator('div.flex.justify-between').filter({ hasText: 'Unit Price' });
+  await expect(unitPriceRow.getByText('₱180.00', { exact: true })).toBeVisible();
   await expect(printingRow.getByText('₱40.00', { exact: true })).toBeVisible();
   await expect(vatRow.getByText('VAT (10%)', { exact: true })).toBeVisible();
   await expect(vatRow.getByText('₱40.00', { exact: true })).toBeVisible();
+});
+
+test('customer-supplied order unit price excludes printing charges and VAT', async ({ page }) => {
+  await fixtureApi(page, 'staff');
+  await page.route('**/api/v1/orders/fixture-order', route => route.fulfill({
+    json: {
+      data: {
+        ...order,
+        quantity: 20,
+        amount: 5600,
+        printingCost: 5000,
+        vatRate: 12,
+        lineItems: [{
+          name: 'Customer supplied: Chinese collar jacket',
+          quantity: 20,
+          unitPrice: 0,
+          customerSupplied: true,
+          printingCost: 5000,
+        }],
+      },
+    },
+  }));
+  await page.goto('/orders/fixture-order');
+
+  const specifications = page.locator('section').filter({
+    has: page.getByRole('heading', { name: 'Job Specifications' }),
+  });
+  const unitPriceRow = specifications.locator('div.flex.justify-between').filter({ hasText: 'Unit Price' });
+  await expect(unitPriceRow.getByText('₱0.00', { exact: true })).toBeVisible();
+  await expect(specifications.getByText('₱5600.00', { exact: true })).toBeVisible();
 });
 
 test('Order Production Detail shows each design beside its printing process', async ({ page }) => {

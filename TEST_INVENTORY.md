@@ -1,5 +1,15 @@
 # PRINTSYNC verification inventory
 
+## November 18, 2026 — calculate order unit price from item lines
+
+- Job Specifications now derives Unit Price from stored line rates, so printing
+  charges, discounts and VAT do not inflate the garment price. Orders without
+  stored lines retain the legacy amount-per-unit estimate. Browser coverage
+  checks both a regular priced line and customer supplied apparel with a zero
+  garment price, ₱5,000 printing cost and ₱5,600 order total.
+- `npm run check:full`, both backend tests, strict migration replay (97 migrations),
+  and all 106 responsive Chromium checks passed. No migration was needed.
+
 ## November 18, 2026 — clarify customer supplied apparel details
 
 - Customer supplied cart lines now use the shorter “Customer supplied” label,
