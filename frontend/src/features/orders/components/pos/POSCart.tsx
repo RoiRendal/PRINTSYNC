@@ -645,7 +645,7 @@ export function POSCart({
         onClose={() => setSelectedLine(null)}
       />
       <Modal isOpen={isCustomerApparelOpen} onClose={() => setCustomerApparelOpen(false)} title="Customer-supplied apparel" footer={<><Button variant="secondary" onClick={() => setCustomerApparelOpen(false)}>Cancel</Button><Button variant="primary" disabled={!customerApparelName.trim()} onClick={() => { onAddCustomerSuppliedApparel(customerApparelName); setCustomerApparelName(''); setCustomerApparelOpen(false); }}>Add apparel</Button></>}>
-        <label className="block space-y-1 text-sm"><span>Garment description</span><Input autoFocus value={customerApparelName} onChange={(event) => setCustomerApparelName(event.target.value)} placeholder="e.g. Customer's cotton shirt, blue" /></label>
+        <label className="block space-y-1 text-sm"><span>Garment name</span><Input autoFocus value={customerApparelName} onChange={(event) => setCustomerApparelName(event.target.value)} placeholder="e.g. Customer's cotton shirt, blue" /></label>
         <p className="mt-3 text-sm text-ink-gray-6">The customer provides the garment. Set quantity and printing details after adding it.</p>
       </Modal>
     </SurfaceCard>

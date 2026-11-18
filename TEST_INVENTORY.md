@@ -1,5 +1,14 @@
 # PRINTSYNC verification inventory
 
+## November 18, 2026 — simplify customer supplied apparel dialogs
+
+- The apparel item details modal omits the empty image tile, and the add apparel
+  modal calls the field “Garment name”. The existing POS apparel browser check
+  verifies both behaviors.
+- `npm run check:full`, both backend tests, strict migration replay (97 migrations),
+  and all 105 responsive Chromium checks passed. The focused apparel browser check
+  passed as well. No migration was needed.
+
 ## November 18, 2026 — simplify receipt details in Settings
 
 - The Business tab now labels the address section “Receipt details” and shows
