@@ -279,9 +279,11 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
         return previous.map((current, idx) => {
           if (idx !== cartIndex) return current;
           const product = inventory.find((inv) => inv.id === current.id);
-          if (!product) return current;
+          if (!product && !current.customerSupplied) return current;
           const promoEnabled = current.buy12Get1Enabled ?? true;
-          const qty = Math.max(1, Math.min(current.qty + delta, maxPaidQuantityForStock(product.stock, promoEnabled, buyXGetOneThreshold)));
+          const qty = current.customerSupplied
+            ? Math.max(1, current.qty + delta)
+            : Math.max(1, Math.min(current.qty + delta, maxPaidQuantityForStock(product!.stock, promoEnabled, buyXGetOneThreshold)));
           // The line's gross moves with its quantity, so a discount that was
           // legal at three units may not be at one. Clamping here keeps the
           // invariant that a line is never discounted below zero — the sale RPC
@@ -319,14 +321,16 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
         if (!item) return previous;
 
         const product = inventory.find((inv) => inv.id === item.id);
-        if (!product) return previous;
+        if (!product && !item.customerSupplied) return previous;
 
         // A non-finite figure leaves the cart alone rather than writing NaN into
         // it, which `Math.min`/`Math.max` would otherwise propagate.
         if (!Number.isFinite(qty)) return previous;
 
         const promoEnabled = item.buy12Get1Enabled ?? true;
-        const next = Math.max(1, Math.min(Math.trunc(qty), maxPaidQuantityForStock(product.stock, promoEnabled, buyXGetOneThreshold)));
+        const next = item.customerSupplied
+          ? Math.max(1, Math.min(Math.trunc(qty), Number.MAX_SAFE_INTEGER))
+          : Math.max(1, Math.min(Math.trunc(qty), maxPaidQuantityForStock(product!.stock, promoEnabled, buyXGetOneThreshold)));
         // Identity is preserved when nothing moved, matching `setLinePrice` and
         // `setLineDiscount` — the delta path rebuilds unconditionally, but there
         // is no reason for the exact path to re-render the panel for a no-op.

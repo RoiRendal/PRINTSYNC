@@ -770,6 +770,42 @@ test.describe('touch workflows', () => {
     await expect(basket.getByText('+₱999.66', { exact: true })).toBeVisible();
   });
 
+  test('POS customer-supplied apparel quantity can be stepped and typed while printing charges scale', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 850 });
+    await fixtureApi(page, 'staff');
+    await page.goto('/pos');
+    await page.getByRole('radio', { name: 'Custom' }).click();
+
+    const basket = page.locator('#pos-basket');
+    await basket.getByRole('button', { name: 'Add customer-supplied apparel' }).click();
+    const addDialog = page.getByRole('dialog', { name: 'Customer-supplied apparel' });
+    await addDialog.getByRole('textbox', { name: 'Garment description' }).fill('Customer polo');
+    await addDialog.getByRole('button', { name: 'Add apparel' }).click();
+
+    await basket.getByRole('button', { name: 'Customer polo', exact: true }).click();
+    const details = page.getByRole('dialog', { name: 'Customer polo' });
+    await details.getByRole('combobox', { name: 'Print type for Customer polo' }).selectOption('sublimation');
+    const printingCost = details.getByRole('spinbutton', { name: 'Printing cost for Customer polo' });
+    await expect(printingCost).toHaveValue('250');
+
+    await details.getByRole('button', { name: 'Increase Customer polo' }).click();
+    await expect(details.getByRole('button', { name: 'Quantity for Customer polo: 2. Click to type a value.' })).toBeVisible();
+    await expect(printingCost).toHaveValue('500');
+
+    await details.getByRole('button', { name: 'Quantity for Customer polo: 2. Click to type a value.' }).click();
+    const quantity = details.getByRole('spinbutton', { name: 'Quantity for Customer polo' });
+    await quantity.fill('4');
+    await quantity.press('Enter');
+    await expect(printingCost).toHaveValue('1000');
+
+    await page.keyboard.press('Escape');
+    await basket.getByRole('button', { name: 'Increase Customer polo' }).click();
+    await basket.getByRole('button', { name: 'Customer polo', exact: true }).click();
+    const reopenedDetails = page.getByRole('dialog', { name: 'Customer polo' });
+    await expect(reopenedDetails.getByRole('button', { name: 'Quantity for Customer polo: 5. Click to type a value.' })).toBeVisible();
+    await expect(reopenedDetails.getByRole('spinbutton', { name: 'Printing cost for Customer polo' })).toHaveValue('1250');
+  });
+
   test('POS item details opens on a safe quantity control and restores its cart trigger', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await fixtureApi(page, 'staff');
