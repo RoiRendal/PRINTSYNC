@@ -26,7 +26,7 @@ const customerSchema = z.object({
   email: z.string().trim().email().or(z.literal('')).default(''),
   notes: z.string().trim().default(''),
 });
-const createCustomerSchema = customerSchema.extend({ phone: z.string().trim().regex(/^\d{11}$/) });
+const createCustomerSchema = customerSchema.extend({ phone: z.string().trim().regex(/^\d{10,11}$/) });
 const branchQuerySchema = z.object({ branch: z.string().optional() });
 function selectedBranch(request: Request, write = false): string | null {
   const parsed = branchQuerySchema.safeParse(request.query);

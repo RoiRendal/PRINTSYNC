@@ -1,5 +1,12 @@
 # PRINTSYNC verification inventory
 
+## November 18, 2026 — accept 10- and 11-digit customer phone numbers
+
+- Customer creation now accepts either 10 or 11 digits in the Customers page
+  form and API validation. Responsive coverage submits both lengths.
+- `npm run check:full`, both backend tests, strict migration replay (97 migrations),
+  and all 107 responsive Chromium checks passed. No migration was needed.
+
 ## November 18, 2026 — calculate order unit price from item lines
 
 - Job Specifications now derives Unit Price from stored line rates, so printing

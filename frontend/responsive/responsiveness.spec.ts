@@ -2623,6 +2623,38 @@ test('customer name validation rejects whitespace before sending a request', asy
   await expect(dialog).toBeVisible();
 });
 
+test('customer creation accepts 10- and 11-digit phone numbers', async ({ page }) => {
+  await fixtureApi(page, 'admin');
+  const savedPhones: string[] = [];
+  await page.route('**/api/v1/customers', async route => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    const payload = route.request().postDataJSON() as { name: string; phone: string; email: string; notes: string };
+    savedPhones.push(payload.phone);
+    return route.fulfill({ status: 201, json: { data: {
+      ...customer,
+      id: `customer-${savedPhones.length}`,
+      name: payload.name,
+      phone: payload.phone,
+      email: payload.email,
+      notes: payload.notes,
+    } } });
+  });
+  await page.goto('/customers');
+
+  for (const [index, phone] of ['9171234567', '09171234567'].entries()) {
+    await page.getByRole('button', { name: 'Add Customer' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Add Customer' });
+    await dialog.getByRole('textbox', { name: 'Full name' }).fill(`Phone length customer ${index + 1}`);
+    const phoneInput = dialog.getByRole('textbox', { name: 'Phone number' });
+    await phoneInput.fill(phone);
+    expect(await phoneInput.evaluate((element: HTMLInputElement) => element.validity.valid)).toBe(true);
+    await dialog.getByRole('button', { name: 'Add Customer' }).click();
+    await expect(dialog).toBeHidden();
+  }
+
+  expect(savedPhones).toEqual(['9171234567', '09171234567']);
+});
+
 test('customer create and edit dialogs focus Full name and restore their opening controls', async ({ page }) => {
   await fixtureApi(page, 'admin', 'with-rows');
 
