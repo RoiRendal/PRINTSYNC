@@ -102,7 +102,9 @@ export function POSItemDetails({
           </div>
         )}
         <div className="min-w-0">
-          <h3 className="truncate text-sm font-semibold text-ink-gray-8">{item.name}</h3>
+          {!item.customerSupplied && (
+            <h3 className="truncate text-sm font-semibold text-ink-gray-8">{item.name}</h3>
+          )}
           {design && (
             <p className="mt-0.5 truncate text-sm text-ink-gray-6">Design · {design.name}</p>
           )}

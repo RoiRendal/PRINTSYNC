@@ -1,5 +1,13 @@
 # PRINTSYNC verification inventory
 
+## November 18, 2026 — remove duplicate apparel name in item details
+
+- Customer supplied apparel details now rely on the dialog title for the garment
+  name. The responsive check confirms the title remains while the duplicate body
+  heading and empty preview are absent. The focused browser check,
+  `npm run check:full`, both backend tests, and strict migration replay
+  (97 migrations) passed.
+
 ## November 18, 2026 — simplify customer supplied apparel dialogs
 
 - The apparel item details modal omits the empty image tile, and the add apparel
