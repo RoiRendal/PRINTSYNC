@@ -5,8 +5,10 @@
 - Added one responsive check for adding multiline notes during production,
   reading them after reload, clearing them, and hiding the edit control on
   delivered orders. The responsive suite now discovers 104 checks.
-- `npm run check:full`, both backend tests, and all four focused Order Production
-  Detail browser checks passed. Browser responses were synthetic. A separate
+- `npm run check:full`, both backend tests, strict migration replay (97 migrations),
+  and all 104 responsive Chromium checks passed. The first full browser run
+  found an ambiguous Settings branding assertion, which now targets the Business
+  panel. Browser responses were synthetic. A separate
   local Supabase service check verified persistence, clearing, version conflicts,
   branch scoping, the mixed-edit phase lock, and the delivered lock. The synthetic
   local order was removed after verification. No migration was needed.

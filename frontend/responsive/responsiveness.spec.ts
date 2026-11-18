@@ -1932,7 +1932,7 @@ test.describe('settings context', () => {
     for (const width of [320, 390, 1280]) {
       await page.setViewportSize({ width, height: 850 });
       await page.goto('/settings');
-      await expect(page.getByText('IC Printing Services', { exact: true })).toBeVisible();
+      await expect(page.getByRole('tabpanel', { name: 'Business' }).getByText('IC Printing Services', { exact: true })).toBeVisible();
       await expect(page.getByRole('textbox', { name: 'Company name' })).toHaveCount(0);
       await expect(page.getByRole('heading', { name: 'Business logo', exact: true })).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Upload image' })).toHaveCount(0);
