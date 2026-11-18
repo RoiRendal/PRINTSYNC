@@ -773,6 +773,12 @@ test.describe('touch workflows', () => {
   test('POS customer-supplied apparel quantity can be stepped and typed while printing charges scale', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 850 });
     await fixtureApi(page, 'staff');
+    await page.route('**/api/v1/branding/current', route => route.fulfill({ json: { data: {
+      businessName: 'IC Printing Services - Balayan', address: 'Balayan', logoUrl: null,
+      vatRate: 0, currencySymbol: '₱',
+      quantityDiscountTiers: [{ minQuantity: 1, maxQuantity: 10, percent: 5 }],
+      buyXGetOneThreshold: 12,
+    } } }));
     await page.goto('/pos');
     await page.getByRole('radio', { name: 'Custom' }).click();
 
@@ -784,6 +790,10 @@ test.describe('touch workflows', () => {
 
     await basket.getByRole('button', { name: 'Customer polo', exact: true }).click();
     const details = page.getByRole('dialog', { name: 'Customer polo' });
+    await expect(details.getByRole('checkbox', { name: 'Apply Buy 12, Get 1 free to Customer polo' })).toHaveCount(0);
+    await expect(details.getByRole('checkbox', { name: 'Apply quantity discount to Customer polo' })).toHaveCount(0);
+    await expect(details.getByText('Buy 12, Get 1 free', { exact: true })).toHaveCount(0);
+    await expect(details.getByText('Apply quantity discount', { exact: true })).toHaveCount(0);
     await details.getByRole('combobox', { name: 'Print type for Customer polo' }).selectOption('sublimation');
     const printingCost = details.getByRole('spinbutton', { name: 'Printing cost for Customer polo' });
     await expect(printingCost).toHaveValue('250');
@@ -873,6 +883,7 @@ test.describe('touch workflows', () => {
     const dialog = page.getByRole('dialog', { name: item.name });
     const promotion = dialog.getByRole('checkbox', { name: `Apply Buy 12, Get 1 free to ${item.name}` });
     await expect(promotion).toBeChecked();
+    await expect(dialog.getByRole('checkbox', { name: `Apply quantity discount to ${item.name}` })).toBeVisible();
     await promotion.uncheck();
     await expect(promotion).not.toBeChecked();
     await promotion.check();

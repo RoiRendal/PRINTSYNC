@@ -107,22 +107,24 @@ export function POSItemDetails({
         </div>
       </div>
 
-      <div className="space-y-1.5 rounded-[var(--radius-card)] border p-3">
-        <label className="flex items-start gap-2 text-xs text-ink-gray-7">
-          <input
-            type="checkbox"
-            aria-label={`Apply Buy 12, Get 1 free to ${item.name}`}
-            checked={buy12Enabled}
-            onChange={(event) => onSetBuy12Get1Enabled(index, event.target.checked)}
-          />
-          <span>
-            <span className="block font-medium">Buy 12, Get 1 free</span>
-            <span className="block text-ink-gray-6">
-              {freeQuantity > 0 ? `${freeQuantity} free · ${item.qty + freeQuantity} units supplied` : 'One free for every 12 ordered'}
+      {!item.customerSupplied && (
+        <div className="space-y-1.5 rounded-[var(--radius-card)] border p-3">
+          <label className="flex items-start gap-2 text-xs text-ink-gray-7">
+            <input
+              type="checkbox"
+              aria-label={`Apply Buy 12, Get 1 free to ${item.name}`}
+              checked={buy12Enabled}
+              onChange={(event) => onSetBuy12Get1Enabled(index, event.target.checked)}
+            />
+            <span>
+              <span className="block font-medium">Buy 12, Get 1 free</span>
+              <span className="block text-ink-gray-6">
+                {freeQuantity > 0 ? `${freeQuantity} free · ${item.qty + freeQuantity} units supplied` : 'One free for every 12 ordered'}
+              </span>
             </span>
-          </span>
-        </label>
-      </div>
+          </label>
+        </div>
+      )}
 
       {/*
         A `<div>`, not a `<label>`.
@@ -196,35 +198,37 @@ export function POSItemDetails({
         from the record the moment the order was reopened. The server now stores
         it, so the field is honest.
       */}
-      <div className="space-y-1.5">
-        <span className="block text-xs font-regular text-ink-gray-6">
-          {tierPercent === null ? 'Custom discount (%)' : tierPercent === 0 ? 'Regular price' : `Discount (${tierPercent}%)`}
-        </span>
-        {tierPercent !== 0 && (
-        <label className="flex items-center gap-2 text-xs text-ink-gray-7">
-          <input
-            type="checkbox"
-            aria-label={`Apply quantity discount to ${item.name}`}
-            checked={discountEnabled}
-            onChange={(event) => onSetQuantityDiscountEnabled(index, event.target.checked)}
-          />
-          Apply quantity discount
-        </label>
-        )}
-        {tierPercent === null && discountEnabled && <NumberField
-          aria-label={`Discount for ${item.name}`}
-          min={0}
-          max={100}
-          className="w-32"
-          inputClassName="text-right tabular-nums text-xs"
-          value={String(tierPercent === null ? customPercent : tierPercent)}
-          onChange={(raw) => {
-            const v = parseFloat(raw);
-            onSetLineDiscount(index, Number.isFinite(v) ? v : 0);
-          }}
-        />}
-        {tierPercent === null && <span className="block text-xs text-ink-gray-6">{currencySymbol}{lineDiscount.toFixed(2)} off</span>}
-      </div>
+      {!item.customerSupplied && (
+        <div className="space-y-1.5">
+          <span className="block text-xs font-regular text-ink-gray-6">
+            {tierPercent === null ? 'Custom discount (%)' : tierPercent === 0 ? 'Regular price' : `Discount (${tierPercent}%)`}
+          </span>
+          {tierPercent !== 0 && (
+            <label className="flex items-center gap-2 text-xs text-ink-gray-7">
+              <input
+                type="checkbox"
+                aria-label={`Apply quantity discount to ${item.name}`}
+                checked={discountEnabled}
+                onChange={(event) => onSetQuantityDiscountEnabled(index, event.target.checked)}
+              />
+              Apply quantity discount
+            </label>
+          )}
+          {tierPercent === null && discountEnabled && <NumberField
+            aria-label={`Discount for ${item.name}`}
+            min={0}
+            max={100}
+            className="w-32"
+            inputClassName="text-right tabular-nums text-xs"
+            value={String(tierPercent === null ? customPercent : tierPercent)}
+            onChange={(raw) => {
+              const v = parseFloat(raw);
+              onSetLineDiscount(index, Number.isFinite(v) ? v : 0);
+            }}
+          />}
+          {tierPercent === null && <span className="block text-xs text-ink-gray-6">{currencySymbol}{lineDiscount.toFixed(2)} off</span>}
+        </div>
+      )}
 
       {/*
         The printing process and the printing charge, for THIS line.

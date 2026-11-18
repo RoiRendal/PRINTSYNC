@@ -1,5 +1,15 @@
 # PRINTSYNC verification inventory
 
+## November 18, 2026 — hide inapplicable discounts on customer-supplied apparel
+
+- Customer-supplied apparel Item Details no longer shows the Buy 12, Get 1
+  free or quantity discount section. The quantity stepper and printing fields
+  remain available. Regression coverage configures an active quantity discount
+  tier to prove the quantity discount control is hidden for supplied garments,
+  and confirms both discount controls remain visible for inventory-backed items.
+- `npm run check:full` passed. Both focused POS responsive checks passed. Browser
+  API responses were synthetic; no database writes were used.
+
 ## November 18, 2026 — include printing charges in POS line totals
 
 - POS cart rows and Item Details now show the merchandise line total after its
