@@ -245,7 +245,6 @@ export function POSCart({
         is a figure, so it is muted ink like every other figure, not a tinted pill.
       */}
       <div className="relative shrink-0 px-4 pt-4">
-        {posMode === 'custom' && <Button type="button" variant="secondary" fullWidth className="mb-3" onClick={() => setCustomerApparelOpen(true)}>Add customer-supplied apparel</Button>}
         <div className="relative border-b border-[var(--color-outline-gray-1)] pb-2.5">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-sm font-semibold text-ink-gray-8">
@@ -302,6 +301,11 @@ export function POSCart({
               </span>
             )}
           </Button>}
+          {posMode === 'custom' && (
+            <Button type="button" variant="secondary" fullWidth className="mt-3" onClick={() => setCustomerApparelOpen(true)}>
+              Add customer-supplied apparel
+            </Button>
+          )}
         </div>
       </div>
 

@@ -783,7 +783,12 @@ test.describe('touch workflows', () => {
     await page.getByRole('radio', { name: 'Custom' }).click();
 
     const basket = page.locator('#pos-basket');
-    await basket.getByRole('button', { name: 'Add customer-supplied apparel' }).click();
+    const orderDetails = basket.getByRole('button', { name: 'Add customer, notes and due date', exact: true });
+    const addApparel = basket.getByRole('button', { name: 'Add customer-supplied apparel', exact: true });
+    const orderDetailsBounds = (await orderDetails.boundingBox())!;
+    const addApparelBounds = (await addApparel.boundingBox())!;
+    expect(addApparelBounds.y).toBeGreaterThan(orderDetailsBounds.y + orderDetailsBounds.height);
+    await addApparel.click();
     const addDialog = page.getByRole('dialog', { name: 'Customer-supplied apparel' });
     await expect(addDialog.getByRole('textbox', { name: 'Garment name' })).toBeVisible();
     await expect(addDialog.getByText('Garment description', { exact: true })).toHaveCount(0);

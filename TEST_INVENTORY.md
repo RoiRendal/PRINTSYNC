@@ -1,5 +1,13 @@
 # PRINTSYNC verification inventory
 
+## November 19, 2026 — place customer-supplied apparel below sale details in POS
+
+- The existing POS apparel check now verifies that the apparel button appears
+  below the customer, notes and due date button before opening the apparel dialog.
+- `npm run check:full`, both backend tests, strict migration replay (99
+  migrations, zero errors), and all 122 responsive Chromium checks passed. The
+  browser suite used synthetic API responses.
+
 ## November 19, 2026 — search table toolbars across pages
 
 - Table searches can reach records past the first API page while keeping the
