@@ -71,6 +71,15 @@ export default function POS() {
   const branchScope = new URLSearchParams(location.search).get('branch') || undefined;
   // The cashier, for the receipt's `Sold by` line.
   const currentUser = useAuthStore((state) => state.currentUser);
+  const assignedBranchId = currentUser?.branchId ?? null;
+  // The app-wide catalogue may contain multiple branches (it is also used by
+  // cross-branch inventory views and stock alerts). The till must always work
+  // from the signed-in cashier's assigned shelf, regardless of a branch filter
+  // left in the URL by another page.
+  const posInventory = useMemo(
+    () => assignedBranchId ? inventory.filter((item) => item.branchId === assignedBranchId) : [],
+    [assignedBranchId, inventory],
+  );
   const canManageDesigns = useAuthStore((state) => state.permissions.includes('designs.manage'));
   const { vatRate } = useBusinessBranding();
   const [selectedBranchSettings, setSelectedBranchSettings] = useState<{ vatRate: number } | null>(null);
@@ -102,7 +111,7 @@ export default function POS() {
    * the cart is hydrated from an order and must never be re-read from the store,
    * which is a rule about the cart, not about the screen.
    */
-  const basket = usePOSCart({ inventory, vatRate: activeVatRate, draftKey: currentUser ? `${currentUser.id}:${branchScope ?? currentUser.branchId ?? 'unassigned'}` : undefined });
+  const basket = usePOSCart({ inventory: posInventory, vatRate: activeVatRate, draftKey: currentUser ? `${currentUser.id}:${assignedBranchId ?? 'unassigned'}` : undefined });
   const {
     cart,
     vatRatePercent,
@@ -126,7 +135,7 @@ export default function POS() {
    * records sales, it does not browse them. The store is a module-level
    * singleton, so a sale recorded here is already in the list that page reads.
    */
-  const { recordCommitted, recordReconciled } = usePOSTransactions({ inventory, branchScope });
+  const { recordCommitted, recordReconciled } = usePOSTransactions({ inventory: posInventory, branchScope });
   const [searchTerm, setSearchTerm] = useState('');
   const [allowDuplicateCustomer, setAllowDuplicateCustomer] = useState(false);
   useEffect(() => { setAllowDuplicateCustomer(false); }, [customerName, customerId]);
@@ -191,8 +200,8 @@ export default function POS() {
   // The catalog's category dropdown is built from the stock on hand: the
   // sentinel leads (it is the "no filter" option) and every distinct category
   // follows, in the order the inventory reports it.
-  const categories = [ALL_CATEGORIES, ...new Set(inventory.map(item => item.category))];
-  const filteredProducts = useFilteredProducts(inventory, searchTerm, activeCategory);
+  const categories = [ALL_CATEGORIES, ...new Set(posInventory.map(item => item.category))];
+  const filteredProducts = useFilteredProducts(posInventory, searchTerm, activeCategory);
   const totals = useCartTotals(cart, 0, vatRatePercent);
   const recoveredDraft = basket.recoveryDraft;
   const recoveryTotals = useCartTotals(recoveredDraft?.cart ?? [], 0, recoveredDraft?.vatRatePercent ?? activeVatRate);
@@ -267,7 +276,7 @@ export default function POS() {
   useOrderEditHydration({
     editOrderId,
     orders,
-    inventory,
+    inventory: posInventory,
     navigate,
     setPosMode,
     hydrateFromOrder,
@@ -451,10 +460,6 @@ export default function POS() {
    * `xl:` only. Below that the two panels stack, and THIS container is the thing
    * that scrolls — a ceiling there would cut the stack off mid-panel.
    */
-  if (branchScope === 'all') {
-    return <ErrorState message="Select Balayan or Nasugbu before using the POS. All branches is view only." />;
-  }
-
   return (
     <div className="pos-workspace flex h-full min-h-0 flex-col gap-2 xl:gap-5">
       {/*
@@ -512,11 +517,11 @@ export default function POS() {
           background refresh failure never lands here: silent revalidation
           keeps the last good catalogue on screen.
         */}
-        {catalogError && inventory.length === 0 ? (
+        {catalogError && posInventory.length === 0 ? (
           <ErrorState message={catalogError} onRetry={() => { void refreshCatalog(); }} className="min-h-64" />
         ) : (
           <POSCatalog
-            inventory={inventory}
+            inventory={posInventory}
             filteredProducts={filteredProducts}
             categories={categories}
             searchTerm={searchTerm}

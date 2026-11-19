@@ -1,5 +1,16 @@
 # PRINTSYNC verification inventory
 
+## November 19, 2026 — keep POS inventory on the assigned branch
+
+- POS now filters the app-wide catalogue to the signed-in user's assigned
+  branch, so an `All branches` inventory view or URL cannot show another
+  branch's stock in the till. Opening POS from `branch=all` remains usable and
+  uses the assigned branch. Added responsive coverage with both Balayan and
+  Nasugbu items in the catalogue.
+- `npm run check:full`, both backend tests, strict migration replay (98
+  migrations), and all 111 responsive Chromium checks passed. Browser API data
+  was synthetic; no database writes or migrations were needed.
+
 ## November 19, 2026 — reorder sidebar daily work pages
 
 - The sidebar now lists Dashboard, Inventory, Point of Sale, Orders and

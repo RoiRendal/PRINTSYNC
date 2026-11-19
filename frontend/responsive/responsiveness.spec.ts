@@ -1823,6 +1823,22 @@ test.describe('branch context routing', () => {
     await expect(page.getByRole('button', { name: 'Add Stock' })).toBeVisible();
   });
 
+  test('POS opened from All branches shows only the signed-in admin\'s assigned branch inventory', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 850 });
+    await fixtureApi(page, 'admin');
+    const otherBranchItem = { ...item, id: 'nasugbu-stock', sku: 'NASUGBU-STOCK', name: 'Nasugbu branch paper', branchId: 'nasugbu' };
+    await page.route('**/api/v1/inventory*', route => {
+      if (route.request().method() !== 'GET') return route.fallback();
+      return route.fulfill({ json: { data: { data: [item, otherBranchItem], page: 1, limit: 100, total: 2 } } });
+    });
+
+    await page.goto('/pos?branch=all');
+
+    await expect(page.getByRole('button', { name: new RegExp(item.name) })).toBeVisible();
+    await expect(page.getByText(otherBranchItem.name, { exact: true })).toHaveCount(0);
+    await expect(page.getByRole('searchbox', { name: 'Search catalog' }).or(page.getByRole('textbox', { name: 'Search catalog' }))).toBeVisible();
+  });
+
   test('restock failures show an assertive toast and keep the inline recovery message', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 850 });
     await fixtureApi(page, 'admin', 'with-rows');
