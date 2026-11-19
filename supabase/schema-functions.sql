@@ -6,7 +6,7 @@
 --
 -- `npm run check:schema-snapshot` fails when this file is stale.
 --
--- Source: 98 migrations in supabase/migrations/.
+-- Source: 99 migrations in supabase/migrations/.
 -- Rules: the LAST definition of each signature wins, and a `drop function`
 -- removes one. Signatures are keyed by name and argument types, so an
 -- accidental overload shows up as a separate entry rather than replacing
@@ -37,8 +37,8 @@
 --    7x  delete_order_with_items
 --    5x  get_analytics_summary
 --    5x  void_transaction
+--    4x  list_unpaid_orders
 --    3x  guard_cancelled_order_payment
---    3x  list_unpaid_orders
 --    3x  resolve_pos_customer
 --    3x  write_audit_log
 --    2x  adjust_inventory_stock
@@ -1105,7 +1105,7 @@ $$;
 
 -- ---------------------------------------------------------------------------
 -- list_unpaid_orders(uuid,integer,integer,text)
--- Last defined in: 20261114021703_cancel_custom_orders.sql
+-- Last defined in: 20261119093544_paginate_unpaid_orders.sql
 -- ---------------------------------------------------------------------------
 create or replace function public.list_unpaid_orders(
   p_branch_id uuid,
@@ -1128,29 +1128,31 @@ begin
     raise exception 'A page offset of 0 or more is required to list unpaid orders';
   end if;
 
+  with matching_orders as (
+    select o.id, o.created_at
+    from orders o
+    where (p_branch_id is null or o.branch_id = p_branch_id)
+      and o.archived_at is null
+      and o.status <> 'Cancelled'
+      and (p_status is null or o.status = p_status)
+      and o.amount > coalesce((select sum(op.amount) from order_payments op where op.order_id = o.id), 0)
+  ), page_orders as (
+    select id, created_at
+    from matching_orders
+    order by created_at desc, id desc
+    limit p_limit offset p_offset
+  )
   select jsonb_build_object(
-    'total', (
-      select count(*) from orders o
-      where (p_branch_id is null or o.branch_id = p_branch_id)
-        and o.archived_at is null
-        and o.status <> 'Cancelled'
-        and (p_status is null or o.status = p_status)
-        and o.amount > coalesce((select sum(op.amount) from order_payments op where op.order_id = o.id), 0)
-    ),
+    'total', (select count(*) from matching_orders),
     'orders', coalesce((
       select jsonb_agg(jsonb_build_object(
-        'id', o.id, 'customer', o.customer, 'customer_id', o.customer_id,
-        'due_date', o.due_date, 'status', o.status, 'amount', o.amount,
-        'notes', o.notes, 'is_custom', o.is_custom,
+        'id', o.id, 'branch_id', o.branch_id, 'customer', o.customer, 'customer_id', o.customer_id,
+        'due_date', o.due_date, 'status', o.status, 'amount', o.amount, 'printing_cost', o.printing_cost,
+        'vat_rate', o.vat_rate, 'cart_discount', o.cart_discount, 'notes', o.notes, 'is_custom', o.is_custom,
         'created_at', o.created_at, 'updated_at', o.updated_at
-      ) order by o.created_at desc)
-      from orders o
-      where (p_branch_id is null or o.branch_id = p_branch_id)
-        and o.archived_at is null
-        and o.status <> 'Cancelled'
-        and (p_status is null or o.status = p_status)
-        and o.amount > coalesce((select sum(op.amount) from order_payments op where op.order_id = o.id), 0)
-      limit p_limit offset p_offset
+      ) order by p.created_at desc, p.id desc)
+      from page_orders p
+      join orders o on o.id = p.id
     ), '[]'::jsonb)
   ) into result;
   return result;
