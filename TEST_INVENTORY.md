@@ -1,5 +1,14 @@
 # PRINTSYNC verification inventory
 
+## November 19, 2026 — fill today's date circle in Orders calendars
+
+- Two Chromium checks verify the circle geometry, black fill with white text
+  in light mode, and white fill with black text in dark mode. They cover Custom
+  Orders and Retail Sales in month and week views at 320px and 1280px.
+- `npm run check:full`, both backend tests, strict migration replay (99
+  migrations, zero errors), and all 124 responsive Chromium checks passed.
+  The browser suite used synthetic API responses.
+
 ## November 19, 2026 — place customer-supplied apparel below sale details in POS
 
 - The existing POS apparel check now verifies that the apparel button appears

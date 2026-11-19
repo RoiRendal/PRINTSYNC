@@ -3,6 +3,7 @@ import type { OrderCalendarEvent } from '@printsync/shared-types';
 import { cn } from '../../../../shared/lib/cn';
 import { WEEKDAY_LABELS, toDateKey, weekDays } from '../../../../shared/lib/calendar';
 import type { CalendarDragProps } from './drag';
+import { CalendarDayNumber } from './CalendarDayNumber';
 import { DayWorkload } from './DayWorkload';
 import { OrderEventChip } from './OrderEventChip';
 
@@ -64,6 +65,7 @@ export function WeekGrid({ cursor, events, todayKey, onOpen, onShowDay, drag }: 
               <th
                 key={key}
                 scope="col"
+                aria-current={isToday ? 'date' : undefined}
                 className="border-b px-2 py-1.5 text-left align-bottom font-regular"
               >
                 <span className="block text-2xs uppercase tracking-wide text-ink-gray-6">
@@ -76,19 +78,7 @@ export function WeekGrid({ cursor, events, todayKey, onOpen, onShowDay, drag }: 
                   is the only reason to be in this view.
                 */}
                 <div className="mt-0.5 flex items-center gap-1.5">
-                  {/*
-                    Today is an outline on the number, never a border on the cell:
-                    a border would resize that one column and shift the row — the
-                    rule `DateField` and the month grid both follow.
-                  */}
-                  <span
-                    className={cn(
-                      'flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-2xs tabular-nums text-ink-gray-7',
-                      isToday && 'font-medium text-ink-gray-9 outline outline-1 outline-ink-gray-7',
-                    )}
-                  >
-                    {day.getDate()}
-                  </span>
+                  <CalendarDayNumber day={day.getDate()} isToday={isToday} className="text-2xs text-ink-gray-7" />
                   <DayWorkload events={byDay.get(key) ?? []} />
                 </div>
               </th>

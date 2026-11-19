@@ -8,6 +8,7 @@ import {
   toDateKey,
 } from '../../../../shared/lib/calendar';
 import type { CalendarDragProps } from './drag';
+import { CalendarDayNumber } from './CalendarDayNumber';
 import { DayWorkload } from './DayWorkload';
 import { OrderEventChip } from './OrderEventChip';
 
@@ -102,6 +103,7 @@ export function MonthGrid({ cursor, events, todayKey, onOpen, onShowDay, drag }:
                 <td
                   key={key}
                   data-date={key}
+                  aria-current={isToday ? 'date' : undefined}
                   /*
                    * The drop target. `preventDefault` on dragOver is what makes a
                    * cell droppable at all — without it the browser refuses the drop
@@ -165,20 +167,11 @@ export function MonthGrid({ cursor, events, todayKey, onOpen, onShowDay, drag }:
                   */}
                   <div className="flex items-center justify-between gap-1">
                     <DayWorkload events={dayEvents} muted={!inMonth} />
-                    {/*
-                      Today is marked with an outline, never a border: a border
-                      resizes the cell and shifts its whole row — the rule
-                      `DateField` already follows.
-                    */}
-                    <span
-                      className={cn(
-                        'flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1 text-2xs tabular-nums',
-                        inMonth ? 'text-ink-gray-7' : 'text-ink-gray-4',
-                        isToday && 'font-medium text-ink-gray-9 outline outline-1 outline-ink-gray-7',
-                      )}
-                    >
-                      {day.getDate()}
-                    </span>
+                    <CalendarDayNumber
+                      day={day.getDate()}
+                      isToday={isToday}
+                      className={cn('text-2xs', inMonth ? 'text-ink-gray-7' : 'text-ink-gray-4')}
+                    />
                   </div>
                   {/*
                     Nine chips, then the overflow link. The rest of the day is

@@ -343,6 +343,34 @@ for (const width of [320, 390]) {
   });
 }
 
+for (const view of ['custom', 'retail']) {
+  test(`${view} calendar fills today's date circle in both themes`, async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-11-06T12:00:00'));
+    await fixtureApi(page, 'admin');
+
+    for (const layout of ['month', 'week']) {
+      await page.goto(`/orders?view=${view}&layout=${layout}&cursor=2026-11-06`);
+      for (const width of [320, 1280]) {
+        await page.setViewportSize({ width, height: 850 });
+        const currentDay = page.locator('[aria-current="date"]:visible');
+        await expect(currentDay).toHaveCount(1);
+        const number = currentDay.getByText('6', { exact: true });
+        await expect(number).toBeVisible();
+        const { width: diameter, height } = (await number.boundingBox())!;
+        expect(diameter).toBe(height);
+        expect(await number.evaluate(el => parseFloat(getComputedStyle(el).borderTopLeftRadius))).toBeGreaterThanOrEqual(diameter / 2);
+
+        await page.emulateMedia({ colorScheme: 'light' });
+        await expect(number).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+        await expect(number).toHaveCSS('color', 'rgb(255, 255, 255)');
+        await page.emulateMedia({ colorScheme: 'dark' });
+        await expect(number).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+        await expect(number).toHaveCSS('color', 'rgb(0, 0, 0)');
+      }
+    }
+  });
+}
+
 test('calendar month jump focuses the current month and restores its title trigger', async ({ page }) => {
   await fixtureApi(page, 'staff');
 

@@ -18,6 +18,7 @@ import { usePaymentStore } from '../../../../app/stores/usePaymentStore';
 import { usePOSHistory } from '../../hooks/usePOSHistory';
 import { usePOSTransactions } from '../../hooks/usePOSTransactions';
 import { printDocument, usePOSReceipts } from '../../hooks/usePOSReceipts';
+import { CalendarDayNumber } from '../calendar/CalendarDayNumber';
 import { OrderListSwitch, type OrderListView } from './OrderListSwitch';
 import { ReceiptModal } from '../pos/ReceiptModal';
 import type { ViewShape } from '../../../../shared/components/ui';
@@ -177,6 +178,7 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, layou
   });
 
   const calendarDays = layout === 'month' ? monthGridDays(cursor) : weekDays(cursor);
+  const calendarTodayKey = toDateKey(today());
   const calendarSales = useMemo(() => {
     const query = history.historySearchTerm.trim().toLowerCase();
     const byDate = new Map<string, Transaction[]>();
@@ -704,9 +706,12 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, layou
             {calendarDays.map((day) => {
               const key = toDateKey(day);
               const sales = calendarSales.get(key) ?? [];
-              const dateText = `${WEEKDAY_LABELS[day.getDay()]} ${day.getDate()}`;
-              return <button key={key} type="button" data-date={key} onClick={() => setDaySalesDialog({ date: day, sales })} aria-current={key === toDateKey(today()) ? 'date' : undefined} aria-label={`${formatDayTitle(day)}, ${sales.length} ${sales.length === 1 ? 'sale' : 'sales'}`} className={`flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg border p-1 text-xs tabular-nums text-ink-gray-8 hover:bg-app-state-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink-gray-7 ${layout === 'month' && !isSameMonth(day, cursor) ? 'text-ink-gray-5' : ''} ${key === toDateKey(today()) ? 'border-ink-gray-7' : 'border-app-line'}`}>
-                <span className="truncate">{dateText}</span>
+              const isToday = key === calendarTodayKey;
+              return <button key={key} type="button" data-date={key} onClick={() => setDaySalesDialog({ date: day, sales })} aria-current={isToday ? 'date' : undefined} aria-label={`${formatDayTitle(day)}, ${sales.length} ${sales.length === 1 ? 'sale' : 'sales'}`} className={`flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg border border-app-line p-1 text-xs tabular-nums text-ink-gray-8 hover:bg-app-state-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink-gray-7 ${layout === 'month' && !isSameMonth(day, cursor) ? 'text-ink-gray-5' : ''}`}>
+                <span className="flex items-center gap-1">
+                  {WEEKDAY_LABELS[day.getDay()]}
+                  <CalendarDayNumber day={day.getDate()} isToday={isToday} />
+                </span>
                 <span className="text-ink-gray-6">{sales.length} {sales.length === 1 ? 'sale' : 'sales'}</span>
               </button>;
             })}
@@ -718,10 +723,10 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, layou
               const key = toDateKey(day);
               const sales = calendarSales.get(key) ?? [];
               const currentMonth = layout !== 'month' || isSameMonth(day, cursor);
-              const isToday = key === toDateKey(today());
-              return <div key={key} data-date={key} className={`min-h-24 min-w-0 rounded-md border border-app-line p-2 md:min-h-24 md:rounded-none md:border-0 md:border-b md:border-r md:p-1 ${layout === 'week' ? 'md:min-h-72' : ''} ${!currentMonth ? 'text-ink-gray-5 md:bg-surface-gray-1' : ''}`}>
+              const isToday = key === calendarTodayKey;
+              return <div key={key} data-date={key} aria-current={isToday ? 'date' : undefined} className={`min-h-24 min-w-0 rounded-md border border-app-line p-2 md:min-h-24 md:rounded-none md:border-0 md:border-b md:border-r md:p-1 ${layout === 'week' ? 'md:min-h-72' : ''} ${!currentMonth ? 'text-ink-gray-5 md:bg-surface-gray-1' : ''}`}>
                 <div className="mb-1 flex items-center justify-between gap-1 text-xs text-ink-gray-6">
-                  <span className={`flex h-6 min-w-6 items-center justify-center rounded-full px-1 tabular-nums ${isToday ? 'font-medium text-ink-gray-9 outline outline-1 outline-ink-gray-7' : ''}`}>{day.getDate()}</span>
+                  <CalendarDayNumber day={day.getDate()} isToday={isToday} className="size-6" />
                   <span className="ml-auto text-2xs">{sales.length || ''}</span>
                 </div>
                 <div className={`space-y-1 ${layout === 'week' ? 'md:max-h-64 md:overflow-y-auto' : ''}`}>

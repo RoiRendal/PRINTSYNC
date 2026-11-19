@@ -48,6 +48,7 @@ import { CalendarDayDialog } from './CalendarDayDialog';
 import type { CalendarDragProps } from './drag';
 import { OrderDueDateConfirmDialog } from './OrderDueDateConfirmDialog';
 import { MonthGrid } from './MonthGrid';
+import { CalendarDayNumber } from './CalendarDayNumber';
 import { MonthJumpDialog } from './MonthJumpDialog';
 import { PhaseLegend } from './PhaseLegend';
 import { UndatedRail } from './UndatedRail';
@@ -478,20 +479,23 @@ export function OrdersCalendar({
                 {(layout === 'month' ? monthGridDays(cursor) : weekDays(cursor)).map(day => {
                   const key = toDateKey(day);
                   const count = eventsForDay(key).length;
+                  const isToday = key === todayKey;
                   return (
                     <button
                       key={key}
                       type="button"
                       onClick={() => openDay(key)}
-                      aria-current={key === todayKey ? 'date' : undefined}
+                      aria-current={isToday ? 'date' : undefined}
                       aria-label={formatDayTitle(day) + ', ' + count + (count === 1 ? ' order' : ' orders')}
                       className={cn(
                         'flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg border p-1 text-xs tabular-nums hover:bg-surface-gray-2',
-                        key === todayKey && 'border-ink-gray-7',
                         layout === 'month' && !isSameMonth(day, cursor) && 'text-ink-gray-6',
                       )}
                     >
-                      <span>{WEEKDAY_LABELS[day.getDay()]} {day.getDate()}</span>
+                      <span className="flex items-center gap-1">
+                        {WEEKDAY_LABELS[day.getDay()]}
+                        <CalendarDayNumber day={day.getDate()} isToday={isToday} />
+                      </span>
                       <span className="text-ink-gray-6">{count} {count === 1 ? 'job' : 'jobs'}</span>
                     </button>
                   );
