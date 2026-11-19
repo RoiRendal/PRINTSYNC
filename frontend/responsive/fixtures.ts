@@ -138,7 +138,7 @@ function paginated<T>(data: T[]) {
   return { data, page: 1, limit: 20, total: data.length };
 }
 
-export async function fixtureApi(page: Page, role: 'admin' | 'staff' | 'signed-out', scenario: 'empty' | 'with-rows' = 'empty') {
+export async function fixtureApi(page: Page, role: 'admin' | 'staff' | 'signed-out', scenario: 'empty' | 'with-rows' = 'empty', assignedBranchId = 'balayan') {
   const staffPermissions = ['orders.read', 'orders.update', 'inventory.read', 'customers.read', 'pos.read', 'payments.read', 'settings.read'];
   const adminPermissions = ['analytics.read', 'dashboard.read', 'audit.read', 'users.manage', 'inventory.manage', 'customers.manage', 'designs.manage', 'orders.create', 'orders.update', 'orders.delete', 'orders.cancel', 'payments.create', 'payments.void', 'payments.delete', 'order_payments.delete'];
   let currentOrder = { ...order };
@@ -271,7 +271,7 @@ export async function fixtureApi(page: Page, role: 'admin' | 'staff' | 'signed-o
       case '/auth/session':
         return respond({ user: {
           id: role, role, name: 'Responsive fixture user', email: 'fixture@example.test',
-          branchId: 'balayan', canViewAllBranches: role === 'admin',
+          branchId: assignedBranchId, canViewAllBranches: role === 'admin',
           permissions: role === 'admin' ? [...staffPermissions, ...adminPermissions] : staffPermissions,
         } });
       case '/branding/current':

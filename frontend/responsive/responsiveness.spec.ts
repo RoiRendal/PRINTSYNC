@@ -2429,6 +2429,49 @@ test('design create and edit forms focus their required name fields and restore 
   }
 });
 
+for (const { assignedBranchId, targetBranchId, direction } of [
+  { assignedBranchId: 'balayan', targetBranchId: 'nasugbu', direction: 'Balayan to Nasugbu' },
+  { assignedBranchId: 'nasugbu', targetBranchId: 'balayan', direction: 'Nasugbu to Balayan' },
+]) {
+  test(`head-office admins can edit designs across branches (${direction})`, async ({ page }) => {
+    await fixtureApi(page, 'admin', 'with-rows', assignedBranchId);
+    const branchDesign = {
+      ...design,
+      branchId: targetBranchId,
+      branchName: targetBranchId === 'balayan' ? 'Balayan' : 'Nasugbu',
+    };
+    const writes: Array<{ url: string; body: Record<string, unknown> }> = [];
+    await page.route('**/api/v1/designs**', async (route) => {
+      const request = route.request();
+      const path = new URL(request.url()).pathname.slice('/api/v1'.length);
+      if (request.method() === 'GET' && path === '/designs') {
+        return route.fulfill({ json: { data: { data: [branchDesign], page: 1, limit: 20, total: 1 } } });
+      }
+      if (request.method() === 'PATCH' && path === `/designs/${branchDesign.id}`) {
+        const body = request.postDataJSON() as Record<string, unknown>;
+        writes.push({ url: request.url(), body });
+        return route.fulfill({ json: { data: { ...branchDesign, ...body } } });
+      }
+      return route.fallback();
+    });
+
+    await page.goto(`/inventory?surface=designs&designView=list&branch=${targetBranchId}`);
+    const designRow = page.getByRole('button', { name: branchDesign.name, exact: true });
+    await expect(designRow).toBeVisible();
+    await designRow.click();
+    const editDialog = page.getByRole('dialog', { name: `Edit ${branchDesign.name}` });
+    const nameField = editDialog.getByRole('textbox', { name: /Design Name/ });
+    await expect(nameField).toBeEnabled();
+    await nameField.fill(`${branchDesign.name} Updated`);
+    await editDialog.getByRole('button', { name: 'Save Changes' }).click();
+    await expect(editDialog).toBeHidden();
+
+    expect(writes).toHaveLength(1);
+    expect(new URL(writes[0].url).searchParams.get('branch')).toBe(targetBranchId);
+    expect(writes[0].body.name).toBe(`${branchDesign.name} Updated`);
+  });
+}
+
 for (const width of [320, 390]) {
   test('Orders toolbar keeps its controls touch-sized at ' + width + 'px', async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });

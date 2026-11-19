@@ -1,5 +1,17 @@
 # PRINTSYNC verification inventory
 
+## November 19, 2026 — allow admins to edit designs across branches
+
+- Head-office admins can now edit a design from a specifically selected branch,
+  regardless of their own assigned branch. The design editor still respects
+  read-only scopes and permissions. Responsive checks cover edits in both
+  Balayan-to-Nasugbu and Nasugbu-to-Balayan directions and verify the write is
+  sent to the selected branch.
+- `npm run check:full`, backend tests (2/2), strict migration replay (98
+  migrations, zero errors), and all 113 responsive Chromium checks passed.
+  Browser requests used synthetic API responses; no migration or database
+  writes were needed.
+
 ## November 19, 2026 — improve the customer form
 
 - The Add/Edit Customer modal now stacks Full name, Phone number, Email address,

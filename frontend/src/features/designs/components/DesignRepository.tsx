@@ -163,6 +163,7 @@ export function DesignRepository({
   branchScope?: string;
 }) {
   const { currentUser } = useAuth();
+  const isHeadOffice = currentUser?.canViewAllBranches === true;
   const canManageDesigns = useAuthStore((state) => state.permissions.includes('designs.manage'));
   const { designs, total, page, limit, isLoading, error, refresh, goToPage, addDesign, deleteDesign, updateDesign } = useDesigns();
   useEffect(() => { void refresh(); }, [branchScope, refresh]);
@@ -317,10 +318,12 @@ export function DesignRepository({
   };
 
   const openEditModal = (design: Design) => {
-    // Branch-scoped design reads may omit branchId; only combined reads need
-    // explicit ownership to distinguish the rows from each other.
-    const belongsToCurrentBranch = !design.branchId || design.branchId === currentUser?.branchId;
-    const canEditDesign = canManageDesigns && belongsToCurrentBranch;
+    // A branch-scoped read may omit branchId. Head-office admins may also edit
+    // a design from another selected branch; the API write is scoped to the
+    // branch in the page URL. Combined-scope and permission read-only states
+    // still open a preview rather than an editor.
+    const belongsToAccessibleBranch = isHeadOffice || !design.branchId || design.branchId === currentUser?.branchId;
+    const canEditDesign = !readOnly && canManageDesigns && belongsToAccessibleBranch;
     setEditDesignData({ ...design });
     setIsReadOnlyPreview(!canEditDesign);
     // A file picked for a previous design must not be uploaded into this one.
@@ -344,7 +347,7 @@ export function DesignRepository({
 
   const handleEditSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isReadOnlyPreview || !canManageDesigns || (editDesignData?.branchId && editDesignData.branchId !== currentUser?.branchId)) return;
+    if (readOnly || isReadOnlyPreview || !canManageDesigns || (editDesignData?.branchId && !isHeadOffice && editDesignData.branchId !== currentUser?.branchId)) return;
     if (!editDesignData) return;
     setAssetError('');
     setMutationError(null);
