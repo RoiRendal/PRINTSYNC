@@ -5,6 +5,9 @@ import { ErrorState } from '../../../shared/components/feedback/ErrorState';
 import { ImageGridSkeleton } from '../../../shared/components/feedback/ImageGridSkeleton';
 import { TableSkeleton } from '../../../shared/components/feedback/TableSkeleton';
 import { InlineAlert } from '../../../shared/components/feedback/InlineAlert';
+import { TableSearchStatus } from '../../../shared/components/feedback/TableSearchStatus';
+import { useTableSearch } from '../../../shared/hooks/useTableSearch';
+import { usersApi } from '../api/usersApi';
 import {
   Avatar,
   Button,
@@ -135,17 +138,14 @@ export default function UserManagement() {
   // dropdown itself.
   useRefocusOnChange('button[aria-label="Users view"]', usersView);
 
-  const filteredUsers = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    if (!query) return users;
-    return users.filter((user) => {
-      return (
+  const searchResults = useTableSearch({
+    query: search, rows: users, total, page, limit, goToPage, load: usersApi.list,
+    matches: (user, query) =>
         user.name.toLowerCase().includes(query) ||
         user.email.toLowerCase().includes(query) ||
-        user.phone.toLowerCase().includes(query)
-      );
-    });
-  }, [users, search]);
+        user.phone.toLowerCase().includes(query),
+  });
+  const filteredUsers = searchResults.rows;
 
   /*
    * Tick state lives on the page, and the rows on offer exclude protected accounts.
@@ -454,8 +454,8 @@ export default function UserManagement() {
    * and only when there is more than one page, because the band belongs to the
    * pager and an empty one would leave a stray strip under the last row.
    */
-  const pager = total > limit
-    ? <Pagination page={page} limit={limit} total={total} onPageChange={goToPage} />
+  const pager = searchResults.total > limit
+    ? <Pagination page={searchResults.page} limit={limit} total={searchResults.total} onPageChange={searchResults.goToPage} />
     : undefined;
 
   /*
@@ -468,7 +468,7 @@ export default function UserManagement() {
     searchTerm: search,
     onSearchTermChange: setSearch,
     onRefresh: () => refreshUsers(),
-    isRefreshing: isUsersLoading,
+    isRefreshing: isUsersLoading || searchResults.isSearching,
     onAddUser: openCreate,
     onEditUser: openEdit,
     onDeleteSelected: openDeleteSelected,
@@ -485,6 +485,7 @@ export default function UserManagement() {
       {userError && users.length > 0 && (
         <InlineAlert message={`${userError} Showing the last loaded users.`} />
       )}
+      <TableSearchStatus {...searchResults} />
       {usersView === 'image' ? (
         <UserImageGrid users={filteredUsers} {...sharedViewProps} />
       ) : (

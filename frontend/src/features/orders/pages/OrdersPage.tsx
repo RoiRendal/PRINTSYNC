@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ErrorState } from '../../../shared/components/feedback/ErrorState';
 import { TableSkeleton } from '../../../shared/components/feedback/TableSkeleton';
@@ -12,7 +12,10 @@ import { OrdersCalendar } from '../components/calendar/OrdersCalendar';
 import { ORDER_VIEW_SHAPES } from '../components/orders/ordersView';
 import { ArchivedRecordsTable } from '../components/orders/ArchivedRecordsTable';
 import { RetailSalesTable } from '../components/orders/RetailSalesTable';
-import { useOrderFilters } from '../hooks/useOrderFilters';
+import { formatOrderRef } from '../../../shared/lib/orderRef';
+import { ordersApi } from '../api/ordersApi';
+import { useTableSearch } from '../../../shared/hooks/useTableSearch';
+import { TableSearchStatus } from '../../../shared/components/feedback/TableSearchStatus';
 import { useOrders } from '../../../app/stores/useOrderStore';
 import { useUrlFilter } from '../../../shared/hooks/useUrlFilter';
 import { usePersistentView } from '../../../shared/hooks/usePersistentView';
@@ -31,6 +34,8 @@ export default function Orders() {
   const location = useLocation();
   const [, setSearchParams] = useSearchParams();
   const [searchTerm, setSearchTerm] = useState('');
+  const [listView, setListView] = useUrlFilter('view', 'custom');
+  const [layout, setLayout] = usePersistentView('layout', 'orders-layout', 'list', ORDER_VIEW_SHAPES);
   // The URL is the one source of truth for the status filter. The param is read
   // here and written by the filter dropdown in the table's toolbar; "All statuses"
   // deletes the param so the URL stays clean (`/orders`, not `/orders?status=All`).
@@ -100,23 +105,36 @@ export default function Orders() {
    * never on every render. `setFilters` has no equality guard, so calling it from
    * a render loop would refetch the list in a storm; this does not.
    */
+  const orderFilters = useMemo(() => ({
+    status: statusParam ? (statusParam as OrderStatus) : undefined,
+    unpaid: unpaidParam === 'true' ? true : undefined,
+    dueToday: dueParam === 'today' ? true : undefined,
+    overdue: overdueParam === 'true' ? true : undefined,
+    openOnly: openParam === 'true' ? true : undefined,
+    branch: branchScope,
+  }), [statusParam, unpaidParam, dueParam, overdueParam, openParam, branchScope]);
   useEffect(() => {
-    setFilters({
-      status: statusParam ? (statusParam as OrderStatus) : undefined,
-      unpaid: unpaidParam === 'true' ? true : undefined,
-      dueToday: dueParam === 'today' ? true : undefined,
-      overdue: overdueParam === 'true' ? true : undefined,
-      openOnly: openParam === 'true' ? true : undefined,
-      branch: branchScope,
-    });
-  }, [statusParam, unpaidParam, dueParam, overdueParam, openParam, branchScope, setFilters]);
+    void setFilters(orderFilters);
+  }, [orderFilters, setFilters]);
 
-  const filteredOrders = useOrderFilters(orders, {
-    searchTerm,
-    statusFilter,
-    dateFrom,
-    dateTo,
+  const loadSearchPage = useCallback(
+    (query: { page: number; limit: number }) => ordersApi.list({ ...orderFilters, ...query }),
+    [orderFilters],
+  );
+  const matches = useCallback((order: Order, query: string) => {
+    const orderDate = order.date.slice(0, 10);
+    return (statusFilter === 'All' || order.status === statusFilter) &&
+      (!dateFrom || orderDate >= dateFrom) &&
+      (!dateTo || orderDate <= dateTo) &&
+      (!query || [order.customer, order.id, formatOrderRef(order.id), order.item].some((value) => value.toLowerCase().includes(query)));
+  }, [statusFilter, dateFrom, dateTo]);
+  const pageOrders = useMemo(() => orders.filter((order) => matches(order, '')), [orders, matches]);
+  const isCustomTable = listView !== 'retail' && listView !== 'archived' && layout === 'list';
+  const searchResults = useTableSearch({
+    query: isCustomTable ? searchTerm : '',
+    rows: orders, total, page, limit, goToPage, load: loadSearchPage, matches,
   });
+  const filteredOrders = searchTerm.trim() ? searchResults.rows : pageOrders;
 
   /*
    * Tick state lives on the page, not in the store: the store is a module-level
@@ -298,7 +316,6 @@ export default function Orders() {
    * screen, so it belongs to the table — and all three carry it, so there is
    * never a screen with no way to the other two lists.
    */
-  const [listView, setListView] = useUrlFilter('view', 'custom');
   const isRetail = listView === 'retail';
   /*
    * The archive is a third list rather than a mode of either one, because it holds
@@ -318,7 +335,6 @@ export default function Orders() {
    * bookmark carrying `?layout=image` falls back to the table instead of handing
    * the page a shape it has no renderer for.
    */
-  const [layout, setLayout] = usePersistentView('layout', 'orders-layout', 'list', ORDER_VIEW_SHAPES);
   const isCalendar = layout === 'month' || layout === 'week';
   /*
    * Which date places a job on the grid. `due` is the default and is therefore
@@ -402,8 +418,6 @@ export default function Orders() {
           listView={activeView}
           onListViewChange={setListView}
           onNewOrder={() => navigate(withBranchScope('/pos', branchScope === 'all' ? currentUser?.branchId ?? undefined : branchScope))}
-          onRefresh={refresh}
-          isRefreshing={isLoading}
           layout={layout === 'month' || layout === 'week' ? layout : 'list'}
           onLayoutChange={setLayout}
           cursor={cursor}
@@ -465,6 +479,7 @@ export default function Orders() {
             <ErrorState message={error} onRetry={refresh} className="min-h-64" />
           ) : (
             <>
+              <TableSearchStatus {...searchResults} />
               {/*
                 Every way of narrowing this list now lives in the table's
                 toolbar: the status and payment filters are its two dropdowns,
@@ -499,10 +514,6 @@ export default function Orders() {
                 // and clearable.
                 scheduleFilter={scheduleFilter}
                 onScheduleFilterChange={setScheduleFilter}
-                // The date range's values stay on the page — they feed
-                // `useOrderFilters` below alongside the search term — but the
-                // controls now live in the table's toolbar, beside the search
-                // box, with the status and payment dropdowns.
                 dateFrom={dateFrom}
                 onDateFromChange={setDateFrom}
                 dateTo={dateTo}
@@ -512,14 +523,14 @@ export default function Orders() {
                 // so a job ticket does not begin with a mode change.
                 onNewOrder={() => navigate(withBranchScope('/pos', branchScope === 'all' ? currentUser?.branchId ?? undefined : branchScope), { state: { posMode: 'custom' } })}
                 onRefresh={refresh}
-                isRefreshing={isLoading}
+                isRefreshing={isLoading || searchResults.isSearching}
                 onDeleteSelected={openDeleteConfirm}
                 onArchiveSelected={openArchiveConfirm}
                 selection={selection}
                 // Handed over only when there is more than one page: the band
                 // belongs to the pager, so passing an empty one would leave a
                 // stray strip under the last row.
-                footer={total > limit ? <Pagination page={page} limit={limit} total={total} onPageChange={goToPage} /> : undefined}
+                footer={searchResults.total > limit ? <Pagination page={searchResults.page} limit={limit} total={searchResults.total} onPageChange={searchResults.goToPage} /> : undefined}
               />
 
               <OrderDetailModal

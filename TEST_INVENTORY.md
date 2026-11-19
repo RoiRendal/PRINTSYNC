@@ -1,5 +1,19 @@
 # PRINTSYNC verification inventory
 
+## November 19, 2026 — search table toolbars across pages
+
+- Table searches can reach records past the first API page while keeping the
+  active branch and list filters. The pager counts the matching rows. Nine
+  Chromium regressions cover later pages, result paging, clearing a query and
+  recovering from a failed request with synthetic API responses.
+- `npm run check:full`, backend tests (2/2), strict migration replay (99
+  migrations, zero errors), and all 122 responsive Chromium checks passed.
+  The final revision passed an 18-check focused Chromium rerun.
+- A rollback-only check on the local Supabase stack verified that 101 unpaid
+  orders split into stable 100-row and one-row pages, respect branch and status
+  filters, and retain service-role-only access. The production migration is
+  pending.
+
 ## November 19, 2026 — allow admins to edit designs across branches
 
 - Head-office admins can now edit a design from a specifically selected branch,
@@ -616,7 +630,7 @@ Run the suite from the repository root with `npm --prefix frontend run test:resp
 For a local WebKit run, install `webkit` the same way and append `-- --browser=webkit`.
 CI runs the Chromium suite in the frontend job.
 
-The 96 checks use two loopback servers for the production build and the static
+The 122 checks use two loopback servers for the production build and the static
 welcome page. The browser supplies synthetic admin, staff, and signed-out
 sessions, intercepts API requests, and blocks traffic outside the test origins.
 No backend credentials or database are required.
@@ -642,6 +656,7 @@ No backend credentials or database are required.
 | 1 | Public order lookup requires the first 8 characters plus dash and next 4 characters of the order ID, shows a generic mismatch response, keeps the prefix out of the URL, fits at 320/390/768/1440px, and downloads an order summary plus payment receipt PDFs. API responses are synthetic. |
 | 4 | Branch context on dashboard order links, supported sidebar destinations, Analytics picker changes, API requests, report return links, and consistent labeled scope control across Dashboard, Orders, Inventory, and Analytics; verifies the POS sidebar destination drops shared branch scope. |
 | 1 | Customers, Users (table and image views), and Audit Log empty states with and without a search query. |
+| 9 | Table search across API pages for stock, design repository, users, custom orders with Unpaid enabled, audit log, customers, retail sales, archived records, and Insight History. Cases cover active branch and low-stock filters, multiple result pages, clearing the query, and recovery after a failed search-page request. |
 | 1 | Inventory branch scope request, read-only controls for combined/other-branch stock, row ownership detail, and own-branch management action. |
 | 1 | Refused restock adjustment displays an assertive error toast and retains the inline recovery message in the open modal. API response is synthetic. |
 | 5 | Bulk order, retail sale, archived record, inventory, and insight-history failures display assertive toasts while retaining page-level inline recovery messages. API responses are synthetic. |

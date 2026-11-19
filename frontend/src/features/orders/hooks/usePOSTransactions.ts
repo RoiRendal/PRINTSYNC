@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo } from 'react';
-import { usePayments } from '../../../app/stores/usePaymentStore';
+import { useEffect, useMemo } from 'react';
+import { usePayments, usePaymentStore } from '../../../app/stores/usePaymentStore';
+import { useAuthStore } from '../../../app/stores/useAuthStore';
 import type { InventoryItem } from '../../inventory/types';
 import type { PaymentTransaction } from '../api/paymentsApi';
 import type { Transaction } from '../types';
@@ -79,6 +80,8 @@ export interface UsePOSTransactionsOptions {
 export interface POSTransactionsController {
   transactions: Transaction[];
   error: string | null;
+  isLoading: boolean;
+  refresh: () => Promise<void>;
   /** Reverses a recorded sale. Voiding restores the stock it consumed. */
   voidTransaction: (id: string, branch?: string) => Promise<void>;
   /**
@@ -96,10 +99,6 @@ export interface POSTransactionsController {
    * its stock — right for a mistake, wrong for a real sale being tidied away.
    */
   archiveTransaction: (id: string, branch?: string) => Promise<void>;
-  /** Shows a just-recorded sale immediately, before the next refetch. */
-  recordCommitted: (transaction: PaymentTransaction) => void;
-  /** Shows a reconciled sale immediately, before the next refetch. */
-  recordReconciled: (transaction: PaymentTransaction) => void;
 }
 
 /**
@@ -114,26 +113,21 @@ export interface POSTransactionsController {
  * subscribes to the bus itself.
  */
 export function usePOSTransactions({ inventory, branchScope }: UsePOSTransactionsOptions): POSTransactionsController {
-  const { transactions: raw, error, refresh, voidTransaction, deleteTransaction, archiveTransaction, prependTransaction } = usePayments();
+  const { transactions: raw, error, isLoading, branch, setFilters, refresh, voidTransaction, deleteTransaction, archiveTransaction } = usePayments();
+  const ownBranch = useAuthStore((state) => state.currentUser?.branchId ?? undefined);
+  const hasAllBranches = useAuthStore((state) => state.currentUser?.canViewAllBranches);
+  const requestedBranch = branchScope ?? ownBranch ?? (hasAllBranches ? 'all' : undefined);
 
   useEffect(() => {
-    void refresh();
-  }, [branchScope, refresh]);
+    const store = usePaymentStore.getState();
+    if (store.filters.branch !== requestedBranch) store.resetList();
+    void setFilters({ branch: requestedBranch });
+  }, [requestedBranch, setFilters]);
 
   const transactions = useMemo(
-    () => raw.map((transaction) => mapPaymentTransaction(transaction, inventory)),
-    [raw, inventory],
+    () => branch === requestedBranch ? raw.map((transaction) => mapPaymentTransaction(transaction, inventory)) : [],
+    [raw, inventory, branch, requestedBranch],
   );
 
-  const recordCommitted = useCallback(
-    (transaction: PaymentTransaction) => prependTransaction(transaction),
-    [prependTransaction],
-  );
-
-  const recordReconciled = useCallback(
-    (transaction: PaymentTransaction) => prependTransaction(transaction),
-    [prependTransaction],
-  );
-
-  return { transactions, error, voidTransaction, deleteTransaction, archiveTransaction, recordCommitted, recordReconciled };
+  return { transactions, error, isLoading, refresh, voidTransaction, deleteTransaction, archiveTransaction };
 }

@@ -203,6 +203,7 @@ export async function listUsers(
     .from('profiles')
     .select('id, name, phone, role_id, branch_id, can_view_all_branches, image_url, created_at, roles(name)', { count: 'exact' })
     .order('created_at', { ascending: true })
+    .order('id', { ascending: true })
     .range(start, end);
 
   if (error) throw new AppError(503, 'USERS_LOOKUP_FAILED', 'Users could not be loaded.');

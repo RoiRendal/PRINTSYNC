@@ -1,8 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { RefreshCw } from '../../../shared/components/ui/icons';
 import { ErrorState } from '../../../shared/components/feedback/ErrorState';
 import { TableSkeleton } from '../../../shared/components/feedback/TableSkeleton';
 import { InlineAlert } from '../../../shared/components/feedback/InlineAlert';
+import { TableSearchStatus } from '../../../shared/components/feedback/TableSearchStatus';
+import { useTableSearch } from '../../../shared/hooks/useTableSearch';
+import { auditApi } from '../api/auditApi';
 import {
   Button,
   Card,
@@ -122,6 +125,7 @@ function toRow(log: AuditLogRecord): AuditRow {
     actionText,
     log.action,
     recordTitle,
+    recordIdentifier,
     actorText,
     log.actorId ?? '',
     // Searchable so typing a branch name narrows the log to it — the column is
@@ -150,6 +154,8 @@ function toRow(log: AuditLogRecord): AuditRow {
     haystack,
   };
 }
+
+const matchesAuditSearch = (row: AuditRow, query: string) => row.haystack.includes(query);
 
 /**
  * `BadgeVariant` is the only valid set of values — the previous local union
@@ -193,11 +199,20 @@ export default function AuditLogPage() {
 
   const rows = useMemo(() => items.map(toRow), [items]);
 
-  const filteredRows = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    if (!query) return rows;
-    return rows.filter((row) => row.haystack.includes(query));
-  }, [rows, search]);
+  const loadSearchPage = useCallback(async ({ page, limit }: { page: number; limit: number }) => {
+    const result = await auditApi.list({
+      page,
+      pageSize: limit,
+      action: actionFilter || undefined,
+      entityType: entityTypeFilter || undefined,
+      branch: branchScope,
+    });
+    return { data: result.items.map(toRow), total: result.total, page: result.page, limit: result.pageSize };
+  }, [actionFilter, entityTypeFilter, branchScope]);
+  const searchResults = useTableSearch({
+    query: search, rows, total, page, limit: pageSize, goToPage: setPage, load: loadSearchPage, matches: matchesAuditSearch,
+  });
+  const filteredRows = searchResults.rows;
   const hasActiveFilters = Boolean(search.trim() || actionFilter || entityTypeFilter);
 
   /* Audit Log is the one list table with no checkbox column — nothing in the log
@@ -223,6 +238,7 @@ export default function AuditLogPage() {
       {error && items.length > 0 && (
         <InlineAlert message={`${error} Showing the last loaded audit events.`} />
       )}
+      <TableSearchStatus {...searchResults} />
       <Card padding="none" className="overflow-hidden">
             <CardHeader className="mb-0 flex-col gap-3 border-b p-4">
               <div className={TOOLBAR_ROW_CLASS}>
@@ -367,7 +383,7 @@ export default function AuditLogPage() {
                           </TableCell>
                         </TableRow>
                       ))}
-                      {filteredRows.length === 0 && (
+                      {filteredRows.length === 0 && !searchResults.isSearching && !searchResults.error && (
                         <TableRow className="hover:bg-transparent">
                           <TableCell colSpan={5 + (showBranchColumn ? 1 : 0)} className="whitespace-normal py-10 text-center text-sm text-ink-gray-6">
                             {hasActiveFilters
@@ -386,9 +402,9 @@ export default function AuditLogPage() {
                   in. The "Showing N of M events" line above the pager was the last
                   one left in the app, and the pager already reports "(N total)".
                 */}
-                {total > pageSize && (
+                {searchResults.total > pageSize && (
                   <div className="border-t px-4 py-3">
-                    <Pagination page={page} limit={pageSize} total={total} onPageChange={setPage} />
+                    <Pagination page={searchResults.page} limit={pageSize} total={searchResults.total} onPageChange={searchResults.goToPage} />
                 </div>
               )}
               </div>

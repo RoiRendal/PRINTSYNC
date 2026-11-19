@@ -2,6 +2,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { paymentsApi, type PaymentTransaction } from '../../features/orders/api/paymentsApi';
 import { createListStore } from '../../shared/store/createListStore';
 import { emitDataChange } from '../../shared/store/dataEvents';
+import { readListPages } from '../../shared/api/readListPages';
 
 interface PaymentActions {
   /** Reverses a sale. Voiding restores the stock the sale consumed, so the
@@ -35,15 +36,16 @@ interface PaymentActions {
  * through here, which is what lets the `payments` domain finally have a real
  * revalidator instead of the no-op the bus used to call.
  *
- * `list` forwards no pagination query on purpose: the original `loadTransactions`
- * called `paymentsApi.list()` with nothing, and the history table is not
- * paginated, so the refetch must ask for the same thing the first load did.
+ * Retail history pages and searches locally, including in its calendar view.
  */
-export const usePaymentStore = createListStore<PaymentTransaction, PaymentActions>({
-  list: () => paymentsApi.list(),
+export const usePaymentStore = createListStore<PaymentTransaction, PaymentActions, { branch?: string }>({
+  list: async ({ branch }) => {
+    const data = await readListPages((query) => paymentsApi.list({ ...query, branch }));
+    return { data, total: data.length, page: 1, limit: data.length };
+  },
   fallbackErrorMessage: 'Transactions could not be loaded.',
 
-  actions: ({ mutateItems, setError }) => ({
+  actions: ({ mutateItems, setError, snapshot }) => ({
     voidTransaction: async (id, branch) => {
       try {
         const voided = await paymentsApi.void(id, branch);
@@ -60,7 +62,9 @@ export const usePaymentStore = createListStore<PaymentTransaction, PaymentAction
     },
 
     prependTransaction: (transaction) => {
-      mutateItems((items) => [transaction, ...items]);
+      const { hasLoaded, filters } = snapshot();
+      if (!hasLoaded || (filters.branch !== 'all' && filters.branch !== transaction.branchId)) return;
+      mutateItems((items) => [transaction, ...items.filter((item) => item.id !== transaction.id)]);
       setError(null);
     },
 
@@ -105,13 +109,13 @@ export function usePayments() {
     useShallow((state) => ({
       transactions: state.items,
       error: state.error,
-      hasLoaded: state.hasLoaded,
-      ensureLoaded: state.ensureLoaded,
+      isLoading: state.isLoading,
+      branch: state.filters.branch,
+      setFilters: state.setFilters,
       refresh: state.refresh,
       voidTransaction: state.voidTransaction,
       deleteTransaction: state.deleteTransaction,
       archiveTransaction: state.archiveTransaction,
-      prependTransaction: state.prependTransaction,
     })),
   );
 }

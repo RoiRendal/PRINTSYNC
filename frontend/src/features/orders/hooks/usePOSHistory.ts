@@ -52,12 +52,7 @@ export interface POSHistoryController {
    * `rows` narrowed by the search box, and then cut down to whole pages.
    *
    * Paged here rather than in the component because the tick set has to be
-   * scoped to what is actually on screen. The store hands back a server page
-   * (`limit`, default 20) and this list is paged again in the browser, so the
-   * tail of the store's page is reachable by a page whose rows are not
-   * rendered — selecting it and then deleting would act on rows the user was
-   * never shown. Trimming the overhang here makes the last page exact, so
-   * "select all" can only ever mean the rows on the page in front of you.
+   * scoped to what is actually on screen.
    */
   filteredRows: CombinedHistoryRow[];
   /**
@@ -72,6 +67,7 @@ export interface POSHistoryController {
   selectableRows: CombinedHistoryRow[];
   totalRows: number;
   totalPages: number;
+  currentPage: number;
 }
 
 /**
@@ -276,5 +272,6 @@ export function usePOSHistory({
     selectableRows,
     totalRows,
     totalPages,
+    currentPage,
   };
 }

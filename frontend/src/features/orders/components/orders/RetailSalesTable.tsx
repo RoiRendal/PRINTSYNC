@@ -54,7 +54,6 @@ interface RetailSalesTableProps {
    */
   onNewOrder: () => void;
   /** Re-reads the sales history from the server. */
-  onRefresh: () => void;
   /**
    * A refresh is in flight.
    *
@@ -63,7 +62,6 @@ interface RetailSalesTableProps {
    * page. The flag only dims the rows and holds the button — see
    * `InventoryTable` for the full note.
    */
-  isRefreshing?: boolean;
   layout: 'list' | 'month' | 'week';
   onLayoutChange: (layout: ViewShape) => void;
   cursor: Date;
@@ -141,7 +139,7 @@ interface RetailSalesTableProps {
  * here — the square stays dead unless a voided receipt is ticked, so this
  * screen cannot reach the live-sale path.
  */
-export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRefresh, isRefreshing = false, layout, onLayoutChange, cursor, onCursorChange, branchScope, readOnly = false }: RetailSalesTableProps) {
+export function RetailSalesTable({ listView, onListViewChange, onNewOrder, layout, onLayoutChange, cursor, onCursorChange, branchScope, readOnly = false }: RetailSalesTableProps) {
   /*
    * The whole shelf, never the Inventory table's page.
    *
@@ -156,7 +154,7 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
    * form of its own here.
    */
   const { items: inventory, refresh: refreshInventory } = useCatalog();
-  const { transactions, error: transactionError, voidTransaction, deleteTransaction, archiveTransaction } = usePOSTransactions({ inventory, branchScope });
+  const { transactions, error: transactionError, isLoading: isRefreshing, refresh, voidTransaction, deleteTransaction, archiveTransaction } = usePOSTransactions({ inventory, branchScope });
   /** Every piece of paper this list can reopen, frozen at the moment of sale. */
   const receipts = usePOSReceipts();
   useEffect(() => { void refreshInventory(); }, [branchScope, refreshInventory]);
@@ -253,7 +251,7 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
   // leaving them on a page number that happens to still exist.
   useEffect(() => {
     setHistoryPage(1);
-  }, [history.historySearchTerm]);
+  }, [history.historySearchTerm, branchScope]);
 
   /**
    * Captures the ticked completed sales and opens the reversal confirmation.
@@ -459,7 +457,7 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
               type="button"
               variant="secondary"
               size="icon"
-              onClick={onRefresh}
+              onClick={refresh}
               aria-label="Refresh"
               title="Refresh"
               disabled={isRefreshing}
@@ -755,7 +753,7 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, onRef
         */}
         {history.totalPages > 1 && (
           <div className="border-t px-4 py-3">
-            <Pagination page={historyPage} limit={HISTORY_PAGE_SIZE} total={history.totalRows} onPageChange={setHistoryPage} />
+            <Pagination page={history.currentPage} limit={HISTORY_PAGE_SIZE} total={history.totalRows} onPageChange={setHistoryPage} />
           </div>
         )}
       </Card>

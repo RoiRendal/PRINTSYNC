@@ -679,6 +679,7 @@ export async function listOrders(
   }
   const { data, error, count } = await query
     .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
     .range(start, end);
   if (error) throw new AppError(503, 'ORDERS_LOOKUP_FAILED', 'Orders could not be loaded.');
   const orders = await mapOrders(supabase, data, branchId ?? undefined);

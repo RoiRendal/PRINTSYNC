@@ -109,9 +109,7 @@ export function ArchivedRecordsTable({ listView, onListViewChange, onRefresh, is
    * the whole-shelf read the live lists use, and it is primed at sign-in.
    */
   const { items: inventory } = useCatalog();
-  const archive = useArchivedRecords();
-  const refreshArchive = archive.refresh;
-  useEffect(() => { void refreshArchive(); }, [branchScope, refreshArchive]);
+  const archive = useArchivedRecords(branchScope);
   const [page, setPage] = useState(1);
   const [viewing, setViewing] = useState<{ transaction: Transaction; reference: string } | null>(null);
   const [recordsToRestore, setRecordsToRestore] = useState<ArchivedRecord[]>([]);
@@ -130,6 +128,7 @@ export function ArchivedRecordsTable({ listView, onListViewChange, onRefresh, is
     page,
     pageSize: ARCHIVE_PAGE_SIZE,
   });
+  useEffect(() => setPage(1), [history.historySearchTerm, branchScope]);
   const selection = useRowSelection(history.selectableRows.map((row) => row.trx?.id ?? row.order!.id));
 
   /** Every ticked row, tagged with the endpoint that will put it back. */
@@ -482,7 +481,7 @@ export function ArchivedRecordsTable({ listView, onListViewChange, onRefresh, is
         {/* Only when there is more than one page — `totalPages` is the honest count. */}
         {history.totalPages > 1 && (
           <div className="border-t px-4 py-3">
-            <Pagination page={page} limit={ARCHIVE_PAGE_SIZE} total={history.totalRows} onPageChange={setPage} />
+            <Pagination page={history.currentPage} limit={ARCHIVE_PAGE_SIZE} total={history.totalRows} onPageChange={setPage} />
           </div>
         )}
       </Card>

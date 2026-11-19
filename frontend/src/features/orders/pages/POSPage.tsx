@@ -19,7 +19,7 @@ import { printDocument, usePOSReceipts } from '../hooks/usePOSReceipts';
 import { usePOSCart, type PosMode } from '../hooks/usePOSCart';
 import { usePOSKeyboardShortcuts } from '../hooks/usePOSKeyboardShortcuts';
 import { useOrderEditHydration } from '../hooks/useOrderEditHydration';
-import { usePOSTransactions } from '../hooks/usePOSTransactions';
+import { usePaymentStore } from '../../../app/stores/usePaymentStore';
 import { usePOSCheckout } from '../hooks/usePOSCheckout';
 import { useOrders } from '../../../app/stores/useOrderStore';
 import { useCatalog } from '../../../app/stores/useCatalogStore';
@@ -135,7 +135,7 @@ export default function POS() {
    * records sales, it does not browse them. The store is a module-level
    * singleton, so a sale recorded here is already in the list that page reads.
    */
-  const { recordCommitted, recordReconciled } = usePOSTransactions({ inventory: posInventory, branchScope });
+  const recordCommitted = usePaymentStore((state) => state.prependTransaction);
   const [searchTerm, setSearchTerm] = useState('');
   const [allowDuplicateCustomer, setAllowDuplicateCustomer] = useState(false);
   useEffect(() => { setAllowDuplicateCustomer(false); }, [customerName, customerId]);
@@ -298,7 +298,7 @@ export default function POS() {
 
       // The sale exists. Adopt it, so the history table and the stock figures
       // describe what actually happened rather than what the till believed.
-      recordReconciled(committed);
+      recordCommitted(committed);
       // The sale exists; the history table and the stock figures now describe
       // what actually happened rather than what the till believed.
       emitDataChange('inventory');

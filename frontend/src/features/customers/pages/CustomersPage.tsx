@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Plus, RefreshCw, Trash2 } from '../../../shared/components/ui/icons';
 
 import { ErrorState } from '../../../shared/components/feedback/ErrorState';
@@ -40,6 +40,9 @@ import { useAuth, useAuthStore } from '../../../app/stores/useAuthStore';
 import { useBranches } from '../../../shared/hooks/useBranches';
 import { useUrlFilter } from '../../../shared/hooks/useUrlFilter';
 import { BranchScopeBar } from '../../../shared/components/BranchScopeBar';
+import { TableSearchStatus } from '../../../shared/components/feedback/TableSearchStatus';
+import { useTableSearch } from '../../../shared/hooks/useTableSearch';
+import { customersApi } from '../api/customersApi';
 
 interface FormState {
   name: string;
@@ -93,16 +96,19 @@ export default function CustomersPage() {
     orderCountRequestRef.current += 1;
   }, [branchScope]);
 
-  const filtered = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    if (!query) return customers;
-    return customers.filter((c) =>
+  const loadSearchPage = useCallback(
+    (query: { page: number; limit: number }) => customersApi.list({ ...query, branch: branchScope }),
+    [branchScope],
+  );
+  const searchResults = useTableSearch({
+    query: search, rows: customers, total, page, limit, goToPage, load: loadSearchPage,
+    matches: (c, query) =>
       c.name.toLowerCase().includes(query) ||
       c.phone.toLowerCase().includes(query) ||
       c.email.toLowerCase().includes(query) ||
-      c.notes.toLowerCase().includes(query)
-    );
-  }, [customers, search]);
+      c.notes.toLowerCase().includes(query),
+  });
+  const filtered = searchResults.rows;
 
   /*
    * Tick state lives on the page. The rows on offer are the filtered ones, so a
@@ -271,6 +277,7 @@ export default function CustomersPage() {
       {error && customers.length > 0 && (
         <InlineAlert message={`${error} Showing the last loaded customers.`} />
       )}
+      <TableSearchStatus {...searchResults} />
       <Card padding="none" className="overflow-hidden">
             <CardHeader className="mb-0 flex-col gap-3 border-b p-4 md:flex-row md:items-center md:justify-end">
               <div className={TOOLBAR_ROW_CLASS}>
@@ -407,7 +414,7 @@ export default function CustomersPage() {
                       {filtered.length === 0 && (
                         <TableRow className="hover:bg-transparent">
                           <TableCell colSpan={4 + (showBranchColumn ? 1 : 0)} className="whitespace-normal py-10 text-center text-sm text-ink-gray-6">
-                            {search.trim() ? 'No customers match your search.' : 'No customers yet.'}
+                            {searchResults.isSearching || searchResults.error ? '' : search.trim() ? 'No customers match your search.' : 'No customers yet.'}
                           </TableCell>
                         </TableRow>
                       )}
@@ -420,9 +427,9 @@ export default function CustomersPage() {
                   row — which is why the two tables that take a `footer` prop are
                   handed one only when it has something in it.
                 */}
-                {total > limit && (
+                {searchResults.total > limit && (
                   <div className="border-t px-4 py-3">
-                    <Pagination page={page} limit={limit} total={total} onPageChange={goToPage} />
+                    <Pagination page={searchResults.page} limit={limit} total={searchResults.total} onPageChange={searchResults.goToPage} />
                 </div>
               )}
               </div>

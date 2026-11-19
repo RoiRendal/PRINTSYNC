@@ -180,6 +180,7 @@ export async function listTransactions(
     ? base.not('archived_at', 'is', null)
     : base.is('archived_at', null))
     .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
     .range(start, end);
   if (error) throw new AppError(503, 'TRANSACTIONS_LOOKUP_FAILED', 'Transactions could not be loaded.');
   const transactions = await mapTransactions(supabase, data, branchId ?? undefined);

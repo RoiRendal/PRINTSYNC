@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Image as ImageIcon, Plus, RefreshCw, Trash2 } from '../../../shared/components/ui/icons';
 
 import { designsApi } from '../api/designsApi';
@@ -11,6 +11,8 @@ import { ApiError } from '../../../shared/api/errors';
 import { EmptyState } from '../../../shared/components/feedback/EmptyState';
 import { ErrorState } from '../../../shared/components/feedback/ErrorState';
 import { InlineAlert } from '../../../shared/components/feedback/InlineAlert';
+import { TableSearchStatus } from '../../../shared/components/feedback/TableSearchStatus';
+import { useTableSearch } from '../../../shared/hooks/useTableSearch';
 import { showSuccessToast } from '../../../shared/lib/toast';
 import { TableSkeleton } from '../../../shared/components/feedback/TableSkeleton';
 import { usePersistentView } from '../../../shared/hooks/usePersistentView';
@@ -236,13 +238,18 @@ export function DesignRepository({
    * the owner actually sees. A month that could not be searched for would be a
    * bucket nobody could open.
    */
-  const filteredDesigns = designs.filter((design) =>
-    design.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    design.category.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    // Guarded on a month being set: `monthLabel(null)` is an em dash, and
-    // matching that would make a design with no month answer to a search for one.
-    (design.month !== null && monthLabel(design.month).toLowerCase().includes(searchTerm.toLowerCase())),
+  const loadSearchPage = useCallback(
+    (query: { page: number; limit: number }) => designsApi.list({ ...query, branch: branchScope }),
+    [branchScope],
   );
+  const searchResults = useTableSearch({
+    query: searchTerm, rows: designs, total, page, limit, goToPage, load: loadSearchPage,
+    matches: (design, query) =>
+      design.name.toLowerCase().includes(query) ||
+      design.category.toLowerCase().includes(query) ||
+      (design.month !== null && monthLabel(design.month).toLowerCase().includes(query)),
+  });
+  const filteredDesigns = searchResults.rows;
 
   /*
    * Tick state lives here. The rows on offer are the FILTERED ones, so a design
@@ -456,8 +463,8 @@ export function DesignRepository({
    * only the first 20 designs with no way to reach the rest. Both shapes get it
    * now, because hiding rows is not a property of how they are drawn.
    */
-  const pager = total > limit
-    ? <Pagination page={page} limit={limit} total={total} onPageChange={goToPage} />
+  const pager = searchResults.total > limit
+    ? <Pagination page={searchResults.page} limit={limit} total={searchResults.total} onPageChange={searchResults.goToPage} />
     : undefined;
 
   return (
@@ -466,6 +473,7 @@ export function DesignRepository({
       {mutationError && (
         <InlineAlert message={mutationError} onDismiss={() => setMutationError(null)} />
       )}
+      <TableSearchStatus {...searchResults} />
 
       <Card padding="none" className="overflow-hidden">
         {/*
@@ -552,7 +560,7 @@ export function DesignRepository({
           on the data.
         */}
         <CardContent className={designView === 'list' ? undefined : 'p-4'}>
-          {isLoading ? (
+          {isLoading || searchResults.isSearching ? (
             designView === 'list'
               ? <TableSkeleton columns={5 + (showBranchColumn ? 1 : 0)} />
               : <DesignGridSkeleton />

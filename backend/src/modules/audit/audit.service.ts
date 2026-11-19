@@ -237,6 +237,7 @@ export async function listAuditLogs(
       { count: 'exact' },
     )
     .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
     .range(start, end);
 
   if (input.action) query = query.eq('action', input.action);

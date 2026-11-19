@@ -9,7 +9,7 @@ export function createDesignsApi(client: ApiClient = apiClient) {
       uploadImageThroughApi<{ imageUrl: string; assetType: string; assetSizeBytes: number }>(
         '/designs/assets', file, { fileName: file.name, contentType: file.type, sizeBytes: file.size }, client,
       ),
-    list: (query?: { page?: number; limit?: number }) => client.get<PaginatedResponse<Design>>('/designs', query),
+    list: (query?: { page?: number; limit?: number; branch?: string }) => client.get<PaginatedResponse<Design>>('/designs', query),
     create: (payload: CreateDesign) => client.post<Design, CreateDesign>('/designs', payload),
     update: (id: string, payload: UpdateDesign) => client.patch<Design, UpdateDesign>(`/designs/${id}`, payload),
     remove: (id: string) => client.delete<void>(`/designs/${id}`),

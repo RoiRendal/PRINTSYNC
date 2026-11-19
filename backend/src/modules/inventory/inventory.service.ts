@@ -117,7 +117,8 @@ export async function listInventory(
   let query = supabase
     .from('inventory_items')
     .select('id, sku, name, description, category, stock, reorder_level, price, cost_price, uom, image_url, created_at, updated_at, branch_id, branches(name)', { count: 'exact' })
-    .order('name');
+    .order('name')
+    .order('id');
   /*
    * `null` is the head-office combined view, allowed only through
    * `resolveBranchScope`. Writes do not call this list function; inventory routes

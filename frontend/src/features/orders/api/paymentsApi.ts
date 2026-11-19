@@ -68,7 +68,7 @@ export function createPaymentsApi(client: ApiClient = apiClient) {
      * not model is a request that lies about itself, so the flag is omitted rather
      * than sent as `false`. Translated here so no caller has to know.
      */
-    list: (query?: { page?: number; limit?: number; archived?: boolean }) => {
+    list: (query?: { page?: number; limit?: number; archived?: boolean; branch?: string }) => {
       const { archived, ...rest } = query ?? {};
       return client.get<PaginatedResponse<PaymentTransaction>>(
         '/payments/transactions',

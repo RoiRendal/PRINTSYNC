@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { InlineAlert } from '../../../shared/components/feedback/InlineAlert';
 import { DesignRepository } from '../../designs/components/DesignRepository';
 import { ErrorState } from '../../../shared/components/feedback/ErrorState';
@@ -8,7 +8,9 @@ import { InventoryFormModal } from '../components/InventoryFormModal';
 import { InventoryRestockModal } from '../components/InventoryRestockModal';
 import { InventoryImageGrid } from '../components/InventoryImageGrid';
 import { InventoryTable } from '../components/InventoryTable';
-import { useFilteredInventory } from '../hooks/useFilteredInventory';
+import { matchesInventorySearch } from '../hooks/useFilteredInventory';
+import { useTableSearch } from '../../../shared/hooks/useTableSearch';
+import { TableSearchStatus } from '../../../shared/components/feedback/TableSearchStatus';
 import { useAuthStore } from '../../../app/stores/useAuthStore';
 import { useInventory } from '../../../app/stores/useInventoryStore';
 import { useUrlFilter } from '../../../shared/hooks/useUrlFilter';
@@ -115,7 +117,14 @@ export default function Inventory() {
     setFilters({ ...(lowStockOnly ? { lowStock: 1 as const } : {}), ...(branchScope ? { branch: branchScope } : {}) });
   }, [lowStockOnly, branchScope, setFilters]);
 
-  const { filteredItems } = useFilteredInventory(items, searchTerm);
+  const loadSearchPage = useCallback(
+    (query: { page: number; limit: number }) => inventoryApi.list({ ...query, lowStock: lowStockOnly ? 1 : undefined, branch: branchScope }),
+    [lowStockOnly, branchScope],
+  );
+  const searchResults = useTableSearch({
+    query: viewMode === 'inventory' ? searchTerm : '', rows: items, total, page, limit, goToPage, load: loadSearchPage, matches: matchesInventorySearch,
+  });
+  const filteredItems = searchResults.rows;
 
   /*
    * Tick state lives on the page. The rows on offer are the filtered ones, so a
@@ -258,8 +267,8 @@ export default function Inventory() {
    * Built once and handed to whichever view is showing. Both render it inside
    * their own card footer, so the band sits in the same place in either shape.
    */
-  const pager = total > limit
-    ? <Pagination page={page} limit={limit} total={total} onPageChange={goToPage} />
+  const pager = searchResults.total > limit
+    ? <Pagination page={searchResults.page} limit={limit} total={searchResults.total} onPageChange={searchResults.goToPage} />
     : undefined;
 
   /*
@@ -302,6 +311,7 @@ export default function Inventory() {
       {error && items.length > 0 && (
         <InlineAlert message={`${error} Showing the last loaded stock.`} />
       )}
+      <TableSearchStatus {...searchResults} />
       {mutationError && (
         <InlineAlert message={mutationError} onDismiss={() => setMutationError(null)} />
       )}
@@ -343,7 +353,7 @@ export default function Inventory() {
               lowStockOnly={lowStockOnly}
               onLowStockOnlyChange={(next) => setLowStockParam(next ? '1' : '')}
               onRefresh={refresh}
-              isRefreshing={isLoading}
+              isRefreshing={isLoading || searchResults.isSearching}
               readOnly={readOnly}
               onAddItem={() => handleOpenModal()}
               onOpenItem={handleOpenItem}
@@ -363,7 +373,7 @@ export default function Inventory() {
               lowStockOnly={lowStockOnly}
               onLowStockOnlyChange={(next) => setLowStockParam(next ? '1' : '')}
               onRefresh={refresh}
-              isRefreshing={isLoading}
+              isRefreshing={isLoading || searchResults.isSearching}
               readOnly={readOnly}
               showBranch={showBranchColumn}
               onAddItem={() => handleOpenModal()}

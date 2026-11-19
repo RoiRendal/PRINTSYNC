@@ -5,7 +5,7 @@ import { ApiError } from '../../../shared/api/errors';
 
 export function createCustomersApi(client: ApiClient = apiClient) {
   return {
-    list: (query?: { page?: number; limit?: number }) => client.get<PaginatedResponse<Customer>>('/customers', query),
+    list: (query?: { page?: number; limit?: number; branch?: string }) => client.get<PaginatedResponse<Customer>>('/customers', query),
     listAll: async (): Promise<Customer[]> => {
       const customers: Customer[] = [];
       for (let page = 1; page <= 100; page += 1) {

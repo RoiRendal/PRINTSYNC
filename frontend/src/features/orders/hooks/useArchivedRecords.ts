@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { readListPages } from '../../../shared/api/readListPages';
 import { emitDataChange } from '../../../shared/store/dataEvents';
 import { useCatalog } from '../../../app/stores/useCatalogStore';
 import { ordersApi } from '../api/ordersApi';
@@ -6,17 +7,6 @@ import { paymentsApi } from '../api/paymentsApi';
 import type { PaymentTransaction } from '../api/paymentsApi';
 import type { Order, Transaction } from '../types';
 import { mapPaymentTransaction } from './usePOSTransactions';
-
-/**
- * How many archived records of each kind are read in one go.
- *
- * Stated rather than hidden: the archive is paged in the browser from this window,
- * exactly as the live lists are paged from the store's page. A shop whose archive
- * grows past this needs server-side paging, and the honest thing is to say so here
- * rather than to truncate in silence. It is deliberately larger than a page —
- * the archive is read to find one record, not to work through.
- */
-const ARCHIVE_LIMIT = 100;
 
 /**
  * A record the archive can put back.
@@ -80,7 +70,7 @@ export interface ArchivedRecordsController {
  * else's state. Emitting the domain change is how the archive tells it, without
  * the two ever sharing a store.
  */
-export function useArchivedRecords(): ArchivedRecordsController {
+export function useArchivedRecords(branchScope?: string): ArchivedRecordsController {
   /*
    * The whole shelf, never the Inventory table's page — the same read the live
    * history makes (see `RetailSalesTable`). An archived receipt's lines are
@@ -93,32 +83,43 @@ export function useArchivedRecords(): ArchivedRecordsController {
    * its own.
    */
   const { items: inventory } = useCatalog();
-  const [rawTransactions, setRawTransactions] = useState<PaymentTransaction[]>([]);
-  const [orders, setOrders] = useState<Order[]>([]);
+  const [result, setResult] = useState<{
+    branchScope?: string;
+    sales: PaymentTransaction[];
+    orders: Order[];
+  } | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const request = useRef<AbortController | null>(null);
 
   const load = useCallback(async () => {
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
     setIsLoading(true);
+    setError(null);
     try {
       const [sales, jobs] = await Promise.all([
-        paymentsApi.list({ archived: true, limit: ARCHIVE_LIMIT }),
-        ordersApi.list({ archived: true, limit: ARCHIVE_LIMIT }),
+        readListPages((query) => paymentsApi.list({ ...query, archived: true, branch: branchScope }), controller.signal),
+        readListPages((query) => ordersApi.list({ ...query, archived: true, branch: branchScope }), controller.signal),
       ]);
-      setRawTransactions(sales.data);
-      setOrders(jobs.data);
-      setError(null);
+      if (!controller.signal.aborted) setResult({ branchScope, sales, orders: jobs });
     } catch (caught) {
-      // The archive is a secondary screen, so a failed read must not throw into
-      // the page — it reports and leaves the last good list on screen.
-      setError(caught instanceof Error ? caught.message : 'The archive could not be loaded.');
+      if (!controller.signal.aborted) {
+        setError(caught instanceof Error ? caught.message : 'The archive could not be loaded.');
+        controller.abort();
+      }
     } finally {
-      setIsLoading(false);
+      if (request.current === controller) setIsLoading(false);
     }
-  }, []);
+  }, [branchScope]);
 
   useEffect(() => {
     void load();
+    return () => {
+      request.current?.abort();
+      request.current = null;
+    };
   }, [load]);
 
   const restoreRecord = useCallback(
@@ -155,10 +156,11 @@ export function useArchivedRecords(): ArchivedRecordsController {
     [load],
   );
 
+  const scopedResult = result?.branchScope === branchScope ? result : null;
   const transactions = useMemo(
-    () => rawTransactions.map((transaction) => mapPaymentTransaction(transaction, inventory)),
-    [rawTransactions, inventory],
+    () => scopedResult?.sales.map((transaction) => mapPaymentTransaction(transaction, inventory)) ?? [],
+    [scopedResult, inventory],
   );
 
-  return { transactions, orders, isLoading, error, refresh: load, restoreRecord, deleteReceipt };
+  return { transactions, orders: scopedResult?.orders ?? [], isLoading, error, refresh: load, restoreRecord, deleteReceipt };
 }
