@@ -2046,6 +2046,17 @@ test.describe('branch context routing', () => {
 
     await page.getByRole('button', { name: customer.name, exact: true }).click();
     const editDialog = page.getByRole('dialog', { name: 'Edit Customer' });
+    const customerFieldLabels = await editDialog.locator('form label').allTextContents();
+    expect(customerFieldLabels.map((label) => label.replace(/\* \(required\)/g, '').trim())).toEqual(['Full name', 'Phone number', 'Email address', 'Notes']);
+    const phoneField = editDialog.getByRole('textbox', { name: 'Phone number' });
+    await expect(phoneField).toHaveAttribute('required', '');
+    await phoneField.fill('');
+    await editDialog.getByRole('button', { name: 'Save Changes' }).click();
+    expect(writes).toHaveLength(0);
+    const notesField = editDialog.getByRole('textbox', { name: 'Notes' });
+    await expect(notesField).toHaveAttribute('rows', '3');
+    await expect(notesField).toHaveCSS('resize', 'vertical');
+    await phoneField.fill(customer.phone);
     await editDialog.getByRole('textbox', { name: 'Email address' }).fill('updated@example.test');
     await editDialog.getByRole('button', { name: 'Save Changes' }).click();
     await expect(editDialog).toBeHidden();
@@ -2773,7 +2784,7 @@ test('customer create and edit dialogs focus Full name and restore their opening
     await customerRecord.click();
     const editDialog = page.getByRole('dialog', { name: 'Edit Customer' });
     await expect(editDialog.getByRole('textbox', { name: 'Full name' })).toBeFocused();
-    await expect(editDialog.getByRole('textbox', { name: 'Phone number' })).not.toHaveAttribute('required', '');
+    await expect(editDialog.getByRole('textbox', { name: 'Phone number' })).toHaveAttribute('required', '');
     const editBounds = await editDialog.locator('.surface-modal').boundingBox();
     expect(editBounds).not.toBeNull();
     expect(editBounds!.x).toBeGreaterThanOrEqual(0);

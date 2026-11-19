@@ -1,5 +1,17 @@
 # PRINTSYNC verification inventory
 
+## November 19, 2026 — improve the customer form
+
+- The Add/Edit Customer modal now stacks Full name, Phone number, Email address,
+  and Notes in one column. Notes uses a three-row resizable textarea, and Phone
+  is required when editing as well as creating a customer. Responsive coverage
+  checks the field order, Notes resizing, and that an empty edit phone blocks
+  saving.
+- `npm run check:full`, backend tests (2/2), strict migration replay (98
+  migrations, zero errors), and all 111 responsive Chromium checks passed.
+  Browser requests used synthetic API responses; no migration or database
+  writes were needed.
+
 ## November 19, 2026 — keep POS inventory on the assigned branch
 
 - POS now filters the app-wide catalogue to the signed-in user's assigned
