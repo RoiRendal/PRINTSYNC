@@ -1,5 +1,14 @@
 # PRINTSYNC verification inventory
 
+## November 20, 2026 — show only custom design in Order Production Detail
+
+- Visual Assets now shows a single Custom design tile for the selected order
+  line; product images and product fallbacks are removed. The responsive
+  regression verifies the design image is shown and the Product label is absent.
+- `npm run check:full` and all 127 responsive Chromium checks passed. Browser
+  requests used synthetic API responses; no database writes or migrations were
+  needed.
+
 ## November 20, 2026 — show weekly date ranges in Analytics
 
 - Chromium verifies Monday–Sunday labels in Sales Performance and Product

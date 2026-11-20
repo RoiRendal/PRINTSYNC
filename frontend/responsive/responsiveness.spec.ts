@@ -1457,6 +1457,26 @@ test('Order Production Detail shows the order printing cost in Job Specification
   await expect(vatRow.getByText('₱40.00', { exact: true })).toBeVisible();
 });
 
+test('Order Production Detail shows only the custom design in Visual Assets', async ({ page }) => {
+  await fixtureApi(page, 'admin', 'with-rows');
+  await page.route('**/api/v1/orders/fixture-order', route => route.fulfill({
+    json: {
+      data: {
+        ...order,
+        lineItems: order.lineItems.map(lineItem => ({ ...lineItem, designId: design.id })),
+      },
+    },
+  }));
+  await page.goto('/orders/fixture-order');
+
+  const assets = page.locator('section').filter({
+    has: page.getByRole('heading', { name: 'Visual Assets' }),
+  });
+  await expect(assets.getByText('Custom design', { exact: true })).toBeVisible();
+  await expect(assets.getByText('Product', { exact: true })).toHaveCount(0);
+  await expect(assets.getByRole('img', { name: 'Custom design' })).toHaveAttribute('src', design.imageUrl);
+});
+
 test('customer-supplied order unit price excludes printing charges and VAT', async ({ page }) => {
   await fixtureApi(page, 'staff');
   await page.route('**/api/v1/orders/fixture-order', route => route.fulfill({
