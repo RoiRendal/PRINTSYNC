@@ -1,5 +1,14 @@
 # PRINTSYNC verification inventory
 
+## November 20, 2026 — omit production notes from Job Tickets
+
+- The printable document no longer carries or renders order production notes.
+  The Job Ticket browser regression supplies a saved internal note and verifies
+  it is absent from the ticket.
+- `npm run check:full`, all three backend tests, and all 128 responsive
+  Chromium checks passed. Browser requests used synthetic API responses; no
+  database writes or migrations were needed.
+
 ## November 20, 2026 — remove business services copy from the login page
 
 - The login page no longer displays the full sublimation and custom-uniforms

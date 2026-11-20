@@ -106,8 +106,6 @@ export interface PrintableDocument {
    * prints the line; a reprint prints nothing rather than guessing.
    */
   soldBy?: string;
-  /** Order documents only: production notes for the shop floor. */
-  notes?: string;
   /** Order documents only. `undefined` for a retail receipt. */
   balance?: {
     totalPaid: number;
@@ -230,7 +228,6 @@ export function documentFromSale(input: {
     },
     customerName,
     soldBy,
-    notes: undefined,
     balance: undefined,
   };
 }
@@ -290,7 +287,6 @@ export function documentFromTransaction(transaction: Transaction): PrintableDocu
       settled: transaction.paymentMethod !== 'Custom Order',
     },
     customerName: undefined,
-    notes: undefined,
     balance: undefined,
     voided: transaction.status === 'voided',
   };
@@ -469,7 +465,6 @@ export function documentFromOrder(
     },
     payment: { method: 'Custom Order', settled: balanceDue <= 0 },
     customerName: order.customer,
-    notes: order.notes,
     balance: {
       totalPaid,
       balanceDue,

@@ -56,7 +56,7 @@ export function PrintableDocumentView({ document, reprintNote, branding }: Print
   const businessDisplayName = DEFAULT_BUSINESS_DISPLAY_NAME;
   const businessAddress = branding?.address ?? contextBusinessAddress;
   const currencySymbol = DEFAULT_CURRENCY_SYMBOL;
-  const { kind, lines, totals, payment, customerName, soldBy, notes, balance, voided } = document;
+  const { kind, lines, totals, payment, customerName, soldBy, balance, voided } = document;
   const isOrder = kind === 'order';
   const money = (value: number) => `${currencySymbol}${value.toFixed(2)}`;
   /**
@@ -287,12 +287,6 @@ export function PrintableDocumentView({ document, reprintNote, branding }: Print
           <p className="text-[10px] text-zinc-500">No payment collected at the till.</p>
         )}
       </Section>
-
-      {notes && (
-        <div className="border-t border-dashed border-black/20 pt-2 text-[10px] dark:border-zinc-400">
-          <p><strong>Notes:</strong> {notes}</p>
-        </div>
-      )}
 
       <div className="text-center text-[10px]">
         <p className="font-bold uppercase">

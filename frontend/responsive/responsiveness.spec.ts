@@ -3172,6 +3172,9 @@ test('work phase confirmation starts on Cancel and restores focus', async ({ pag
 
 test('job ticket waits for payment details and marks a failed read before printing', async ({ page }) => {
   await fixtureApi(page, 'admin', 'with-rows');
+  await page.route('**/api/v1/orders/fixture-order', route => route.fulfill({
+    json: { data: { ...order, notes: 'Internal production note must stay off the ticket.' } },
+  }));
   let ticketReads = 0;
   let ticketOpened = false;
   let markTicketReadStarted!: () => void;
@@ -3219,6 +3222,8 @@ test('job ticket waits for payment details and marks a failed read before printi
   await expect(dialog.getByRole('alert')).toHaveCount(0);
   await expect(dialog).toContainText('Cash payment');
   await expect(dialog).not.toContainText('Payment method details unavailable.');
+  await expect(dialog).not.toContainText('Internal production note must stay off the ticket.');
+  await expect(dialog).not.toContainText('Notes:');
   await expect(dialog.getByRole('button', { name: 'Print Job Ticket' })).toBeVisible();
 });
 
