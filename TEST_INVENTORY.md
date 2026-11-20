@@ -1,5 +1,13 @@
 # PRINTSYNC verification inventory
 
+## November 20, 2026 — default Inventory Designs and the POS catalog to List View
+
+- Existing Chromium checks verify that both screens start in List View with
+  no saved preference and retain a selection of Image View after refresh.
+- `npm run check:full`, both backend tests, strict migration replay (99
+  migrations, zero errors), and all 124 responsive Chromium checks passed.
+  The browser suite used synthetic API responses.
+
 ## November 19, 2026 — fill today's date circle in Orders calendars
 
 - Two Chromium checks verify the circle geometry, black fill with white text

@@ -30,18 +30,6 @@ import type { ViewShape } from '../../../shared/components/ui';
 import { usePersistentView } from '../../../shared/hooks/usePersistentView';
 import { DEFAULT_CURRENCY_SYMBOL } from '../../../shared/constants/branding';
 
-/**
- * Which shape the till's catalogue is drawn in.
- *
- * `image` is the tile grid this screen has always had — the default, so an
- * absent param means the tiles, and picking them again CLEARS the param
- * rather than storing `?view=image`. `list` is the dense row picker. The
- * value lives in the URL for the same reason the stock list's and the design
- * repository's do: a refresh keeps the shape the cashier chose, Back returns
- * to the previous one, and a link can open the till as a list.
- */
-const DEFAULT_CATALOG_VIEW: ViewShape = 'image';
-
 type POSConfirmation =
   | { kind: 'reset-basket' }
   | { kind: 'switch-mode'; mode: PosMode }
@@ -140,14 +128,7 @@ export default function POS() {
   const [allowDuplicateCustomer, setAllowDuplicateCustomer] = useState(false);
   useEffect(() => { setAllowDuplicateCustomer(false); }, [customerName, customerId]);
   const [activeCategory, setActiveCategory] = useState(ALL_CATEGORIES);
-  /*
-   * The catalogue's shape, in the URL and written back to it — the shared
-   * `ViewSelect` vocabulary (`image` tiles / `list` rows), with the page
-   * owning the value exactly as the stock list and the design repository
-   * do. An unrecognised value falls back to the tiles rather than an empty
-   * screen: a stale bookmark must still show the shelf.
-   */
-  const [catalogView, setCatalogViewParam] = usePersistentView('view', 'pos-catalog', DEFAULT_CATALOG_VIEW, ['list', 'image'] as const);
+  const [catalogView, setCatalogViewParam] = usePersistentView<ViewShape>('view', 'pos-catalog', 'list', ['list', 'image']);
   const [posMode, setPosMode] = useState<PosMode>(() => basket.editingOrderId || basket.cart.some(item => item.isCustom) ? 'custom' : 'retail');
   const [pendingConfirmation, setPendingConfirmation] = useState<POSConfirmation | null>(null);
   /**
@@ -550,12 +531,6 @@ export default function POS() {
               setPosMode(mode);
               basket.resetForModeSwitch();
             }}
-            /*
-             * The view picker leads the catalog's filter row — the shared
-             * `ViewSelect`, so the tiles and the rows carry the app's one
-             * view vocabulary. The URL owns the value (above); these two
-             * props are its reader and its writer.
-             */
             view={catalogView}
             onViewChange={setCatalogViewParam}
             searchRef={searchInputRef}

@@ -97,16 +97,6 @@ function rejectAsset(file: File): string | null {
 const DESIGN_SKELETON_COUNT = 10;
 
 /**
- * Which shape the repository is drawn in.
- *
- * The default here is `image`, the opposite of the stock surface's `list` —
- * the repository has always been a wall of artwork, and that is what the people
- * using it expect to land on. `?designView=list` asks for the table; an absent
- * param means the grid, so the common case stays a clean `/inventory`.
- */
-const DEFAULT_DESIGN_VIEW: ViewShape = 'image';
-
-/**
  * The loading form of this component's own card grid.
  *
  * It lives here, next to the markup it mirrors, rather than in
@@ -169,18 +159,7 @@ export function DesignRepository({
   const canManageDesigns = useAuthStore((state) => state.permissions.includes('designs.manage'));
   const { designs, total, page, limit, isLoading, error, refresh, goToPage, addDesign, deleteDesign, updateDesign } = useDesigns();
   useEffect(() => { void refresh(); }, [branchScope, refresh]);
-  /*
-   * The chosen view lives in the URL (D3), the same way the stock surface's
-   * does: it survives a refresh, Back returns to the previous shape, and a link
-   * can open the repository as a table. Picking the default CLEARS the param
-   * rather than storing `?designView=image`.
-   *
-   * An unrecognised value falls back to the grid instead of rendering an empty
-   * screen — a stale bookmark must still show the artwork.
-   */
-  // The clear value IS the default (see the stock surface): choosing the grid
-  // removes the param rather than storing `?designView=image`.
-  const [designView, setDesignViewParam] = usePersistentView('designView', 'designs', DEFAULT_DESIGN_VIEW, ['list', 'image'] as const);
+  const [designView, setDesignViewParam] = usePersistentView<ViewShape>('designView', 'designs', 'list', ['list', 'image']);
   const showBranchColumn = branchScope === 'all';
 
   // Switching shape rebuilds the header that holds the picker, so focus is put

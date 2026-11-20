@@ -79,8 +79,7 @@ export interface ViewSelectProps {
  * is decoration, and this app removes those. The chevron stays because it is not
  * decoration — it is the only thing marking this as a control that opens.
  *
- * Which shape is the default is the caller's decision, not this component's: the
- * stock list defaults to the table, the design repository to the grid.
+ * The caller selects the default view.
  */
 export function ViewSelect({
   value,

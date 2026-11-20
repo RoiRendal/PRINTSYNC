@@ -463,6 +463,11 @@ test.describe('touch workflows', () => {
   test('POS keeps its basket across rotation, resize and explicit draft restore', async ({ page }) => {
     await fixtureApi(page, 'staff');
     await page.goto('/pos');
+    const catalogView = page.getByRole('button', { name: 'Catalog view' });
+    await expect(catalogView).toHaveText('List View');
+    await catalogView.tap();
+    await page.getByRole('menuitemradio', { name: 'Image View' }).tap();
+    await expect(catalogView).toHaveText('Image View');
     await page.getByRole('button', { name: new RegExp(item.name) }).tap();
     const review = page.getByRole('button', { name: /Review basket.*1 item/ });
     await review.tap();
@@ -489,6 +494,7 @@ test.describe('touch workflows', () => {
     await expect(restore).toBeVisible();
     await restore.getByRole('button', { name: 'Restore draft' }).tap();
     await expect(review).toBeVisible();
+    await expect(catalogView).toHaveText('Image View');
   });
 
   test('POS payment refusal keeps the sale available for a safe retry', async ({ page }) => {
@@ -2708,6 +2714,13 @@ test('Design image cards open for keyboard users and restore focus after Escape'
   await page.setViewportSize({ width: 390, height: 844 });
   await fixtureApi(page, 'admin', 'with-rows');
   await page.goto('/inventory?surface=designs');
+  const designView = page.getByRole('button', { name: 'Design view' });
+  await expect(designView).toHaveText('List View');
+  await expect(page.getByRole('row', { name: new RegExp(design.name) })).toBeVisible();
+  await designView.click();
+  await page.getByRole('menuitemradio', { name: 'Image View' }).click();
+  await page.reload();
+  await expect(designView).toHaveText('Image View');
 
   const editButton = page.getByRole('button', { name: `Edit design ${design.name}` });
   await expect(editButton).toBeVisible();
