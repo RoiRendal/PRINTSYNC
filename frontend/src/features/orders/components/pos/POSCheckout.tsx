@@ -140,6 +140,7 @@ export function POSCheckout({
 }: POSCheckoutProps) {
   const { buyXGetOneThreshold } = useBusinessBranding();
   const { subtotal, discount: appliedDiscount, tax, total } = totals;
+  const isRetail = posMode === 'retail';
 
   /**
    * Cash the customer put down. `null` means "exactly the total", which is the
@@ -147,7 +148,7 @@ export function POSCheckout({
    * and an empty field is not a shortfall.
    */
   const [cashReceived, setCashReceived] = useState<number | null>(null);
-  const isCash = posMode === 'retail' && paymentMethod === 'Cash';
+  const isCash = isRetail && paymentMethod === 'Cash';
   const paid = isCash && cashReceived !== null ? cashReceived : total;
   const remaining = total - paid;
 
@@ -194,14 +195,14 @@ export function POSCheckout({
             </span>
             <div>
               <h2 className="text-lg font-semibold text-ink-gray-8">
-                {posMode === 'retail'
+                {isRetail
                   ? 'Transaction Successful'
                   : isEditing
                     ? 'Order Updated'
                     : 'Order Created'}
               </h2>
               <p className="text-xs text-ink-gray-6">
-                {posMode === 'retail'
+                {isRetail
                   ? 'Inventory updated and record saved.'
                   : isEditing
                     ? 'Changes saved to this order.'
@@ -214,7 +215,7 @@ export function POSCheckout({
               )}
             </div>
             <Button type="button" variant="secondary" onClick={onPrintReceipt}>
-              {posMode === 'retail' ? 'Print Receipt' : 'Print Order Summary'}
+              {isRetail ? 'Print Receipt' : 'Print Order Summary'}
             </Button>
             <Button type="button" variant="primary" onClick={onNext}>
               {isEditing ? 'Back to order' : 'Next sale'}
@@ -253,7 +254,7 @@ export function POSCheckout({
               <div className="flex justify-between"><span>VAT ({totals.vatRatePercent}%)</span><span>{currencySymbol}{tax.toFixed(2)}</span></div>
             </div>
 
-            {posMode === 'retail' && (
+            {isRetail && (
               <div className="space-y-2">
                 <Label as="span">Payment Method</Label>
                 {/*
@@ -336,44 +337,39 @@ export function POSCheckout({
 
       {!checkoutSuccess && (
         <div className="shrink-0 space-y-3 border-t border-[var(--color-outline-gray-1)] p-4">
-          {/*
-            ERPNext's three-cell totals strip. It only says anything because the
-            cashier can enter what the customer handed over: with `Paid Amount`
-            pinned to the total, `Remaining Amount` would be a hard-coded zero in
-            a coloured box — ornament, which R19–R25 spent four rounds removing.
-            The strip is what the tendered field is FOR.
-
-            Only the Remaining VALUE carries a hue, and only when it means
-            something: red while the customer is short (and the sale cannot be
-            confirmed), green when change is due. That is the D5 carve-out, and
-            it stays inside this strip — no other figure on the till is coloured.
-          */}
-          <div className="grid grid-cols-3 divide-x divide-[var(--color-outline-gray-1)] rounded-[var(--radius-card)] border border-[var(--color-outline-gray-1)]">
+          <div className={cn(
+            'rounded-[var(--radius-card)] border border-[var(--color-outline-gray-1)]',
+            isRetail && 'grid grid-cols-3 divide-x divide-[var(--color-outline-gray-1)]',
+          )}>
             <div className="px-3 py-2">
               <span className="block text-xs font-regular text-ink-gray-6">Grand Total</span>
               <span className="tabular-nums text-xs font-medium text-ink-gray-8">{currencySymbol}{total.toFixed(2)}</span>
             </div>
-            <div className="px-3 py-2">
-              <span className="block text-xs font-regular text-ink-gray-6">Paid Amount</span>
-              <span className="tabular-nums text-xs font-medium text-ink-gray-8">{currencySymbol}{paid.toFixed(2)}</span>
-            </div>
-            <div className="px-3 py-2">
-              <span className="block text-xs font-regular text-ink-gray-6">
-                {remaining > 0 ? 'Remaining' : 'Change'}
-              </span>
-              <span
-                className={cn(
-                  'tabular-nums text-xs font-medium',
-                  remaining > 0
-                    ? 'text-ink-red-8'
-                    : remaining < 0
-                      ? 'text-ink-green-8'
-                      : 'text-ink-gray-8',
-                )}
-              >
-                {currencySymbol}{Math.abs(remaining).toFixed(2)}
-              </span>
-            </div>
+            {isRetail && (
+              <>
+                <div className="px-3 py-2">
+                  <span className="block text-xs font-regular text-ink-gray-6">Paid Amount</span>
+                  <span className="tabular-nums text-xs font-medium text-ink-gray-8">{currencySymbol}{paid.toFixed(2)}</span>
+                </div>
+                <div className="px-3 py-2">
+                  <span className="block text-xs font-regular text-ink-gray-6">
+                    {remaining > 0 ? 'Remaining' : 'Change'}
+                  </span>
+                  <span
+                    className={cn(
+                      'tabular-nums text-xs font-medium',
+                      remaining > 0
+                        ? 'text-ink-red-8'
+                        : remaining < 0
+                          ? 'text-ink-green-8'
+                          : 'text-ink-gray-8',
+                    )}
+                  >
+                    {currencySymbol}{Math.abs(remaining).toFixed(2)}
+                  </span>
+                </div>
+              </>
+            )}
           </div>
 
           <div className="flex gap-3">
@@ -396,7 +392,7 @@ export function POSCheckout({
             >
               {isSubmitting
                 ? 'Processing…'
-                : posMode === 'retail'
+                : isRetail
                   ? 'Confirm & Pay'
                   : isEditing
                     ? 'Update Order'

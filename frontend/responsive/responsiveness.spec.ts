@@ -520,6 +520,9 @@ test.describe('touch workflows', () => {
     await checkout.getByRole('button', { name: 'Quick Pay' }).tap();
     const panel = page.locator('#pos-basket');
     const confirm = panel.getByRole('button', { name: 'Confirm & Pay' });
+    await expect(panel.getByText('Grand Total', { exact: true })).toBeVisible();
+    await expect(panel.getByText('Paid Amount', { exact: true })).toBeVisible();
+    await expect(panel.getByText('Change', { exact: true })).toBeVisible();
     await confirm.tap();
     await expect(panel.getByRole('alert')).toContainText('The payment was declined.');
     await expect(panel.getByText(new RegExp(item.name))).toBeVisible();
@@ -1110,6 +1113,8 @@ test('POS accepts a selected customer with a 10-digit phone for custom order che
 
   const basket = page.locator('#pos-basket');
   await basket.getByRole('button', { name: 'Create Order' }).click();
+  await expect(basket.getByText('Grand Total', { exact: true })).toBeVisible();
+  await expect(basket.getByText(/^(Paid Amount|Change|Remaining)$/)).toHaveCount(0);
   await basket.getByRole('button', { name: 'Create Order' }).click();
 
   await expect.poll(() => orderPayload).toBeDefined();

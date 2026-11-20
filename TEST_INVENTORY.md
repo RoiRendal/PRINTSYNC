@@ -1,5 +1,13 @@
 # PRINTSYNC verification inventory
 
+## November 20, 2026 — show only Grand Total in the custom-order checkout totals strip
+
+- Existing Chromium checkout checks verify the custom-order totals strip shows
+  Grand Total and the retail checkout still shows Paid Amount and Change.
+- `npm run check:full`, both backend tests, strict migration replay (99
+  migrations, zero errors), and all 121 responsive Chromium checks passed.
+  The browser suite used synthetic API responses.
+
 ## November 20, 2026 — remove the Retail Sales calendar
 
 - Legacy Retail Sales Month and Week links open the sales table with receipt
