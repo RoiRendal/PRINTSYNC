@@ -418,10 +418,6 @@ export default function Orders() {
           listView={activeView}
           onListViewChange={setListView}
           onNewOrder={() => navigate(withBranchScope('/pos', branchScope === 'all' ? currentUser?.branchId ?? undefined : branchScope))}
-          layout={layout === 'month' || layout === 'week' ? layout : 'list'}
-          onLayoutChange={setLayout}
-          cursor={cursor}
-          onCursorChange={handleCursorChange}
           branchScope={branchScope}
           readOnly={readOnlyScope}
         />

@@ -1,5 +1,14 @@
 # PRINTSYNC verification inventory
 
+## November 20, 2026 — remove the Retail Sales calendar
+
+- Legacy Retail Sales Month and Week links open the sales table with receipt
+  details available from each row. Chromium verifies this at 320px and 1280px,
+  including switching to the corresponding Custom Orders calendar.
+- `npm run check:full`, both backend tests, strict migration replay (99
+  migrations, zero errors), and all 121 responsive Chromium checks passed.
+  The browser suite used synthetic API responses.
+
 ## November 20, 2026 — default Inventory Designs and the POS catalog to List View
 
 - Existing Chromium checks verify that both screens start in List View with
@@ -655,7 +664,7 @@ Run the suite from the repository root with `npm --prefix frontend run test:resp
 For a local WebKit run, install `webkit` the same way and append `-- --browser=webkit`.
 CI runs the Chromium suite in the frontend job.
 
-The 122 checks use two loopback servers for the production build and the static
+The 121 checks use two loopback servers for the production build and the static
 welcome page. The browser supplies synthetic admin, staff, and signed-out
 sessions, intercepts API requests, and blocks traffic outside the test origins.
 No backend credentials or database are required.
@@ -695,7 +704,8 @@ No backend credentials or database are required.
 | 2 | Add Stock focuses its required Material Name field, labels and sizes the image chooser, fits the preview to phone widths, keeps submit reachable, dismisses by Escape, and restores focus to the trigger at 320px and 390px. |
 | 2 | Generated insight detail dialog stays within 640px on phone and desktop, and has no page overflow. |
 | 3 | The same twenty admin routes and view variants preserve title, overflow, and runtime-error expectations at 320/390px, 768/1024px, and 1280/1440px, split into phone/tablet/desktop runs; Order Detail checks its section heading hierarchy. |
-| 4 | Retail Sales Month and Week calendars keep period controls usable, open receipt details, apply the shared search, and avoid horizontal overflow at 320, 390, 768, and 1280px. API responses are synthetic. |
+| 2 | Legacy Retail Sales Month and Week links open the sales table at 320px and 1280px. Receipt details are accessible from the table, and switching to Custom Orders shows its calendar. API responses are synthetic. |
+| 1 | Custom Orders highlights today's date with a filled circle in both themes and in Month and Week views at 320px and 1280px. |
 | 1 | Custom Orders month cells show nine event chips before +N more; the overflow dialog retains the full day list. API responses are synthetic. |
 | 1 | Staff routes retain page identity and avoid horizontal overflow at 320, 390, 768, and 1280px; admin-only deep links return to the permitted Orders page and stay out of the staff navigation. |
 | 1 | Customer create save remains open during the pending request, rejects Escape dismissal, announces saving and refusal states, and preserves entered values. |
