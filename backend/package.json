@@ -15,7 +15,7 @@
     "lint": "tsc --noEmit -p tsconfig.json",
     "check:image-formats": "node scripts/check-image-formats.mjs",
     "check:branch-source": "node scripts/check-branch-source.mjs",
-    "test": "tsx --test src/routes/orderTrackingUuidRange.test.ts src/routes/publicOrderReceipt.test.ts",
+    "test": "tsx --test src/routes/orderTrackingUuidRange.test.ts src/routes/publicOrderReceipt.test.ts src/modules/analytics/analytics.service.test.ts",
     "verify:ai": "tsx src/scripts/verifyAiInsights.ts"
   },
   "dependencies": {

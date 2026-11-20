@@ -415,7 +415,7 @@ function bucketKey(value: string | Date, bucket: AnalyticsBucket, timeZone: stri
     return `${paddedYear}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
   }
   if (bucket === 'week') {
-    return `${paddedYear} W${String(isoWeek(year, month, day)).padStart(2, '0')}`;
+    return isoWeekKey(year, month, day);
   }
   if (bucket === 'month') {
     return `${MONTH_NAMES[month - 1]} ${paddedYear}`;
@@ -427,19 +427,21 @@ function bucketKey(value: string | Date, bucket: AnalyticsBucket, timeZone: stri
 }
 
 /**
- * ISO-8601 week number for a calendar date.
+ * ISO-8601 week-year and week number for a calendar date.
  *
  * Takes the shop-local year/month/day rather than reading them off a `Date` with
  * `getUTC*`: the week a sale belongs to is a property of the local calendar date,
  * so the local date has to be the input. The arithmetic is the standard
  * "move to the Thursday of this week, then count from January 1".
  */
-function isoWeek(year: number, month: number, day: number): number {
-  const d = new Date(Date.UTC(year, month - 1, day));
-  const dayNum = d.getUTCDay() || 7;
-  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
-  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
-  return Math.ceil(((d.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7);
+function isoWeekKey(year: number, month: number, day: number): string {
+  const thursday = new Date(Date.UTC(year, month - 1, day));
+  const weekday = thursday.getUTCDay() || 7;
+  thursday.setUTCDate(thursday.getUTCDate() + 4 - weekday);
+  const weekYear = thursday.getUTCFullYear();
+  const yearStart = Date.UTC(weekYear, 0, 1);
+  const week = Math.ceil(((thursday.getTime() - yearStart) / 86_400_000 + 1) / 7);
+  return `${String(weekYear).padStart(4, '0')} W${String(week).padStart(2, '0')}`;
 }
 
 /**

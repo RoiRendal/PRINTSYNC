@@ -50,7 +50,7 @@ interface SalesComparisonSectionProps {
  * much, and in what direction.
  *
  * The Timeline dropdowns are the bucket labels the server returned for the
- * selected period — whole weeks in "Weekly" ("2026 W06"), whole months in
+ * selected period — whole weeks in "Weekly" ("2026 Nov 2-8"), whole months in
  * "Monthly" ("February 2026"), whole years in "Yearly" ("2025"). They used to
  * be one granularity finer (days, weeks, quarters), so the switcher promised a
  * comparison of weeks and the dropdowns offered days.

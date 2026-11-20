@@ -1,6 +1,8 @@
 import type { AnalyticsBucket, InsightRequest } from '../api/analyticsApi';
 import { analyticsApi } from '../api/analyticsApi';
 import { describeApiError } from '../../../shared/api/errors';
+import { MONTH_NAMES } from '../../../shared/lib/months';
+import { formatCurrentWeekLabel } from '../utils/analyticsWeek';
 
 export type Period = 'weekly' | 'monthly' | 'yearly';
 
@@ -81,34 +83,9 @@ export function comparisonFigures(totalA: number, totalB: number): {
   return { difference, growth };
 }
 
-const MONTH_NAMES = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-] as const;
-
-/** ISO-8601 week number of a LOCAL calendar date (the shop reads its own clock). */
-function isoWeekOfLocalDate(date: Date): number {
-  const thursday = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  const dayNum = thursday.getDay() || 7;
-  thursday.setDate(thursday.getDate() + 4 - dayNum);
-  const yearStart = new Date(thursday.getFullYear(), 0, 1);
-  return Math.ceil(((thursday.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7);
-}
-
 /**
  * The bucket label of the period that is still running right now — the week,
- * month or year containing `now`, in the same shape the server labels its
- * buckets.
+ * month or year containing `now`, in the same format displayed in the reports.
  *
  * Both analytics sections use it to mark a selection as partial: a period that
  * is still accumulating sales is not comparable to a finished one, and the
@@ -124,7 +101,7 @@ export function currentPeriodLabel(period: Period, now: Date): string {
 
   if (period === 'yearly') return String(year);
   if (period === 'monthly') return `${MONTH_NAMES[now.getMonth()]} ${year}`;
-  return `${year} W${String(isoWeekOfLocalDate(now)).padStart(2, '0')}`;
+  return formatCurrentWeekLabel(now);
 }
 
 export const money = new Intl.NumberFormat('en-PH', {

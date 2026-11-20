@@ -1,4 +1,5 @@
 import { apiClient, type ApiClient } from '../../../shared/api/client';
+import { formatWeekBucketLabel } from '../utils/analyticsWeek';
 // ⚠ Type-only. `@printsync/shared-types` is the published contract — the report
 // shape now lives there too, because the backend stores it and two screens
 // render it. Vite has no alias for the package on purpose, so a value import
@@ -169,14 +170,25 @@ function branchParam(scope: BranchScope): string {
   return scope ? `&branch=${encodeURIComponent(scope)}` : '';
 }
 
+function formatWeeklyBuckets<T extends { buckets: { label: string }[] }>(series: T): T {
+  return {
+    ...series,
+    buckets: series.buckets.map(bucket => ({ ...bucket, label: formatWeekBucketLabel(bucket.label) })),
+  };
+}
+
 export function createAnalyticsApi(client: ApiClient = apiClient) {
   return {
     summary: (from: string, to: string, branch: BranchScope = undefined) =>
       client.get<AnalyticsSummary>(`/analytics/summary?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}${branchParam(branch)}`),
-    salesTimeline: (from: string, to: string, bucket: AnalyticsBucket, branch: BranchScope = undefined) =>
-      client.get<SalesTimeline>(`/analytics/sales-timeline?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&bucket=${bucket}${branchParam(branch)}`),
-    productTrends: (from: string, to: string, bucket: AnalyticsBucket, branch: BranchScope = undefined) =>
-      client.get<ProductTrends>(`/analytics/product-trends?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&bucket=${bucket}${branchParam(branch)}`),
+    salesTimeline: async (from: string, to: string, bucket: AnalyticsBucket, branch: BranchScope = undefined) => {
+      const series = await client.get<SalesTimeline>(`/analytics/sales-timeline?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&bucket=${bucket}${branchParam(branch)}`);
+      return bucket === 'week' ? formatWeeklyBuckets(series) : series;
+    },
+    productTrends: async (from: string, to: string, bucket: AnalyticsBucket, branch: BranchScope = undefined) => {
+      const series = await client.get<ProductTrends>(`/analytics/product-trends?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&bucket=${bucket}${branchParam(branch)}`);
+      return bucket === 'week' ? formatWeeklyBuckets(series) : series;
+    },
     inventoryForecast: (from: string, to: string, horizonDays: number, branch: BranchScope = undefined) =>
       client.get<InventoryForecast>(`/analytics/inventory-forecast?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&horizonDays=${horizonDays}${branchParam(branch)}`),
     /**

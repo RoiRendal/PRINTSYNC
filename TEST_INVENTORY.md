@@ -1,5 +1,15 @@
 # PRINTSYNC verification inventory
 
+## November 20, 2026 — show weekly date ranges in Analytics
+
+- Chromium verifies Monday–Sunday labels in Sales Performance and Product
+  Trends at 390px and 1280px, including month and year boundaries and the
+  current-period notice. A backend fixture verifies that sales and product
+  quantities from the same shop-local ISO week stay together across New Year.
+- `npm run check:full`, all three backend tests, strict migration replay (99
+  migrations, zero errors), and all 126 responsive Chromium checks passed.
+  The backend test and browser suite used synthetic data.
+
 ## November 20, 2026 — return to the POS cart after switching modes
 
 - Chromium verifies both mode-switch directions at 390px and 1280px, keeps
@@ -683,7 +693,7 @@ Run the suite from the repository root with `npm --prefix frontend run test:resp
 For a local WebKit run, install `webkit` the same way and append `-- --browser=webkit`.
 CI runs the Chromium suite in the frontend job.
 
-The 124 checks use two loopback servers for the production build and the static
+The 126 checks use two loopback servers for the production build and the static
 welcome page. The browser supplies synthetic admin, staff, and signed-out
 sessions, intercepts API requests, and blocks traffic outside the test origins.
 No backend credentials or database are required.
@@ -705,6 +715,7 @@ No backend credentials or database are required.
 | 1 | Dashboard, Analytics, and Settings headings follow the shell h1 with h2 sections and a nested h3, at phone and desktop widths. Settings also checks keyboard tab selection, focus, panel visibility, and page width across all tabs. |
 | 1 | Short landscape stock form, numeric input, reachable actions, and focus restoration. |
 | 1 | Sales chart data disclosure at phone width. |
+| 2 | Sales Performance and Product Trends display weekly date ranges in the charts and chart data at 390px and 1280px, including across months and years. Sales timeline pickers and both current-period notices are also covered. |
 | 1 | Public welcome sign-in link and short-landscape sign-in validation. |
 | 1 | Public order lookup requires the first 8 characters plus dash and next 4 characters of the order ID, shows a generic mismatch response, keeps the prefix out of the URL, fits at 320/390/768/1440px, and downloads an order summary plus payment receipt PDFs. API responses are synthetic. |
 | 4 | Branch context on dashboard order links, supported sidebar destinations, Analytics picker changes, API requests, report return links, and consistent labeled scope control across Dashboard, Orders, Inventory, and Analytics; verifies the POS sidebar destination drops shared branch scope. |

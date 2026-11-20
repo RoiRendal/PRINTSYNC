@@ -1105,6 +1105,61 @@ test.describe('touch workflows', () => {
 });
 
 for (const width of [390, 1280]) {
+  test('Analytics charts display weekly date ranges at ' + width + 'px', async ({ page }) => {
+    await page.setViewportSize({ width, height: 850 });
+    await page.clock.setFixedTime(new Date(2027, 0, 2, 12));
+    await fixtureApi(page, 'admin');
+    const weeks = [
+      { key: '2026 W45', label: '2026 Nov 2-8' },
+      { key: '2026 W49', label: '2026 Nov 30-Dec 6' },
+      { key: '2026 W53', label: '2026 Dec 28-2027 Jan 3' },
+    ] as const;
+    await page.route('**/api/v1/analytics/sales-timeline?*', route => {
+      if (new URL(route.request().url()).searchParams.get('bucket') !== 'week') return route.fallback();
+      return route.fulfill({ json: { data: {
+        bucket: 'week',
+        buckets: weeks.map(({ key }, index) => ({ label: key, revenue: 100 * (index + 1), transactionCount: index + 1 })),
+      } } });
+    });
+    await page.route('**/api/v1/analytics/product-trends?*', route => {
+      if (new URL(route.request().url()).searchParams.get('bucket') !== 'week') return route.fallback();
+      return route.fulfill({ json: { data: {
+        bucket: 'week',
+        buckets: weeks.map(({ key }, index) => ({ label: key, items: [{ name: 'Shirt', quantity: index + 1 }] })),
+      } } });
+    });
+
+    await page.goto('/analytics/sales');
+    const timelineA = page.getByRole('combobox', { name: 'Timeline A' });
+    const timelineB = page.getByRole('combobox', { name: 'Timeline B' });
+    await expect(timelineB).toHaveValue('October 2026');
+    await page.getByRole('radio', { name: 'Weekly' }).click();
+    await expect(timelineA.getByRole('option')).toHaveText(weeks.map(({ label }) => label));
+    await expect(timelineB).toHaveValue(weeks[2].label);
+    await expect(page.getByText('In progress — sales so far, not the full period.')).toBeVisible();
+    await timelineA.selectOption(weeks[0].label);
+    await expect(page.getByRole('application').locator('text').filter({ hasText: weeks[2].label })).toBeVisible();
+    await page.getByText('View chart data', { exact: true }).click();
+    const salesData = page.getByRole('table', { name: 'Sales comparison chart data' });
+    await expect(salesData.getByText(weeks[0].label, { exact: true })).toBeVisible();
+    await expect(salesData.getByText(weeks[2].label, { exact: true })).toBeVisible();
+    await expect(salesData.getByText(/300/)).toBeVisible();
+    await fitsWidth(page);
+
+    await page.goto('/analytics/products');
+    await page.getByRole('radio', { name: 'Weekly' }).click();
+    await expect(page.getByText('In progress — sales so far, not the full period.')).toBeVisible();
+    await expect(page.getByRole('application').locator('text').filter({ hasText: weeks[2].label })).toBeVisible();
+    await page.getByText('View chart data', { exact: true }).click();
+    const productData = page.getByRole('table', { name: 'Product trend chart data' });
+    for (const { label } of weeks) {
+      await expect(productData.getByText(label, { exact: true })).toBeVisible();
+    }
+    await fitsWidth(page);
+  });
+}
+
+for (const width of [390, 1280]) {
   test('POS returns to the cart after switching checkout modes at ' + width + 'px', async ({ page }) => {
     await page.setViewportSize({ width, height: 850 });
     await fixtureApi(page, 'staff');

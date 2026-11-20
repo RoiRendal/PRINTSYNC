@@ -13,7 +13,7 @@ import { comparisonFigures, currentPeriodLabel, type Period } from './analytics-
  * ### Vocabulary
  *
  * - a **segment** is one bucket — a week, a month or a year, already labelled
- *   whole by the server ("2026 W42", "October 2026", "2025").
+ *   whole on the report ("2026 Nov 2-8", "October 2026", "2025").
  * - the **running segment** is the one containing today: it is still
  *   accumulating sales, so comparing against it measures a partial period.
  * - the **base / previous** pair is newest vs the one before it — the
