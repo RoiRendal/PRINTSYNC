@@ -122,14 +122,14 @@ export function useCheckoutAttemptKey(cartSignature: string, draftKey?: string):
       return existing.key;
     }
     const key = keyRef.current ?? createIdempotencyKey();
-    keyRef.current = key;
     const saved: SavedAttempt = { signature: cartSignature, key, payload, pending: true };
-    attemptRef.current = saved;
     if (draftKey) {
       // Save before the request: a restored basket must retry the same sale.
       localStorage.setItem(attemptStorageKey(draftKey), JSON.stringify(saved));
       attempts.set(draftKey, saved);
     }
+    keyRef.current = key;
+    attemptRef.current = saved;
     return key;
   }, [cartSignature, draftKey]);
 
@@ -154,6 +154,7 @@ export function useCheckoutAttemptKey(cartSignature: string, draftKey?: string):
 
   const completeAttempt = useCallback((): void => {
     keyRef.current = null;
+    attemptRef.current = null;
     if (draftKey) { attempts.delete(draftKey); try { localStorage.removeItem(attemptStorageKey(draftKey)); } catch { /* The in-memory key is cleared. */ } }
   }, [draftKey]);
 

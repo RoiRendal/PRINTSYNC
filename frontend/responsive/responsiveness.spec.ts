@@ -23,6 +23,18 @@ async function expectBulkErrorToast(page: Page, subject: string) {
   await expect(page.locator('main [role="alert"]').first()).toBeVisible();
 }
 
+async function openCustomOrderCheckout(page: Page) {
+  const basket = page.locator('#pos-basket');
+  await basket.getByRole('button', { name: 'Add customer, notes and due date', exact: true }).click();
+  const details = page.getByRole('dialog', { name: 'Order Details' });
+  await details.getByRole('textbox', { name: 'Customer name' }).fill('Mode Switch Customer');
+  await details.getByLabel('Phone number').fill('09171234567');
+  await details.getByLabel('Due date').fill('2026-12-15');
+  await details.getByRole('button', { name: 'Close modal' }).click();
+  await basket.getByRole('button', { name: 'Create Order' }).click();
+  await expect(basket.getByRole('button', { name: 'Back to cart' })).toBeVisible();
+}
+
 async function fillCreateUserForm(dialog: Locator, email: string) {
   await dialog.getByRole('textbox', { name: /Staff identity/ }).fill('Avery Print Staff');
   await dialog.getByRole('textbox', { name: /Email/ }).fill(email);
@@ -596,6 +608,10 @@ test.describe('touch workflows', () => {
     await expect(panel.getByRole('alert')).toContainText('Could not confirm');
     await expect(panel.getByRole('alert')).toContainText('retry the same checkout only');
     await expect(confirm).toBeEnabled();
+    await page.getByRole('button', { name: /Back to catalog/ }).tap();
+    await expect(page.getByRole('radio', { name: 'Custom' })).toBeDisabled();
+    await page.getByRole('button', { name: /Review basket.*1 item/ }).tap();
+    await expect(panel.getByRole('alert')).toContainText('retry the same checkout only');
     await confirm.tap();
     await expect(panel.getByRole('heading', { name: 'Transaction Successful' })).toBeVisible();
     expect(attempts).toHaveLength(2);
@@ -1086,6 +1102,118 @@ test.describe('touch workflows', () => {
     await expect(error).toBeInViewport();
     await fitsWidth(page);
   });
+});
+
+for (const width of [390, 1280]) {
+  test('POS returns to the cart after switching checkout modes at ' + width + 'px', async ({ page }) => {
+    await page.setViewportSize({ width, height: 850 });
+    await fixtureApi(page, 'staff');
+    await page.route('**/api/v1/payments/transactions', route => route.request().method() === 'POST'
+      ? route.fulfill({ status: 409, json: { error: { message: 'The payment was declined.' } } })
+      : route.fallback());
+    await page.goto('/pos');
+    const basket = page.locator('#pos-basket');
+    const retail = page.getByRole('radio', { name: 'Retail' });
+    const custom = page.getByRole('radio', { name: 'Custom' });
+    const addItem = page.getByRole('button', { name: new RegExp(item.name) });
+    const backToCatalog = page.getByRole('button', { name: /Back to catalog/ });
+    const reviewBasket = page.getByRole('button', { name: /Review basket/ });
+    const confirmation = page.getByRole('dialog', { name: 'Discard this unfinished basket and switch mode?' });
+    const compact = width < 1280;
+
+    await custom.click();
+    await expect(custom).toBeChecked();
+    await retail.click();
+    await expect(retail).toBeChecked();
+
+    await addItem.click();
+    if (compact) await reviewBasket.click();
+    await basket.getByRole('button', { name: 'Quick Pay' }).click();
+    await basket.getByLabel('Cash received', { exact: true }).fill('500');
+    await basket.getByRole('button', { name: 'Confirm & Pay' }).click();
+    await expect(basket.getByRole('alert')).toContainText('The payment was declined.');
+    if (compact) await backToCatalog.click();
+    await custom.click();
+    await confirmation.getByRole('button', { name: 'Keep current mode' }).click();
+    await expect(retail).toBeChecked();
+    if (compact) await reviewBasket.click();
+    await expect(basket.getByLabel('Cash received', { exact: true })).toHaveValue('500');
+
+    if (compact) await backToCatalog.click();
+    await custom.click();
+    await confirmation.getByRole('button', { name: 'Discard and switch' }).click();
+    await expect(basket.getByText('No items in cart.', { exact: true })).toBeVisible();
+    await expect(basket.getByRole('button', { name: 'Back to cart' })).toHaveCount(0);
+    await expect(basket.getByRole('alert')).toHaveCount(0);
+    await expect(basket.getByRole('button', { name: 'Create Order' })).toBeDisabled();
+
+    if (compact) await backToCatalog.click();
+    await expect(custom).toBeChecked();
+    await addItem.click();
+    if (compact) await reviewBasket.click();
+    await openCustomOrderCheckout(page);
+    if (compact) await backToCatalog.click();
+    await retail.click();
+    await confirmation.getByRole('button', { name: 'Discard and switch' }).click();
+    await expect(basket.getByText('No items in cart.', { exact: true })).toBeVisible();
+    await expect(basket.getByRole('button', { name: 'Back to cart' })).toHaveCount(0);
+    await expect(basket.getByRole('button', { name: 'Quick Pay' })).toBeDisabled();
+
+    if (compact) await backToCatalog.click();
+    await expect(retail).toBeChecked();
+    await addItem.click();
+    if (compact) await reviewBasket.click();
+    await basket.getByRole('button', { name: 'Quick Pay' }).click();
+    await expect(basket.getByLabel('Cash received', { exact: true })).toHaveValue('');
+    await expect(basket.getByRole('alert')).toHaveCount(0);
+  });
+}
+
+test('POS keeps an unresolved custom order in checkout until its original request is retried', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 850 });
+  await fixtureApi(page, 'staff');
+  const attempts: unknown[] = [];
+  let releaseRequest!: () => void;
+  const requestHeld = new Promise<void>(resolve => { releaseRequest = resolve; });
+  await page.route('**/api/v1/orders', async route => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    const payload = route.request().postDataJSON();
+    attempts.push(payload);
+    if (attempts.length === 1) {
+      await requestHeld;
+      return route.fulfill({ status: 503, json: { error: { message: 'The connection was interrupted.' } } });
+    }
+    return route.fulfill({ status: 201, json: { data: { ...order, ...payload, id: 'mode-switch-order' } } });
+  });
+  await page.goto('/pos');
+  const retail = page.getByRole('radio', { name: 'Retail' });
+  const custom = page.getByRole('radio', { name: 'Custom' });
+  const basket = page.locator('#pos-basket');
+  await custom.click();
+  await page.getByRole('button', { name: new RegExp(item.name) }).click();
+  await openCustomOrderCheckout(page);
+  const confirm = basket.getByRole('button', { name: 'Create Order' });
+  await confirm.click();
+  try {
+    await expect.poll(() => attempts.length).toBe(1);
+    await expect(retail).toBeDisabled();
+  } finally {
+    releaseRequest();
+  }
+  await expect(basket.getByRole('alert')).toContainText('The order may have been saved');
+  await expect(retail).toBeDisabled();
+  await expect(basket.getByRole('button', { name: 'Back to cart' })).toBeDisabled();
+  await expect(confirm).toBeEnabled();
+  await confirm.click();
+  await expect(basket.getByRole('heading', { name: 'Order Created' })).toBeVisible();
+  expect(attempts).toHaveLength(2);
+  expect(attempts[0]).toEqual(expect.objectContaining({ idempotencyKey: expect.any(String) }));
+  expect(attempts[1]).toEqual(attempts[0]);
+  await basket.getByRole('button', { name: 'Next sale' }).last().click();
+  await expect(retail).toBeEnabled();
+  await retail.click();
+  await expect(retail).toBeChecked();
+  await expect(basket.getByText('No items in cart.', { exact: true })).toBeVisible();
 });
 
 test('POS accepts a selected customer with a 10-digit phone for custom order checkout', async ({ page }) => {

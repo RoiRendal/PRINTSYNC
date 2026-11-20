@@ -240,6 +240,7 @@ interface POSCatalogProps {
    * the basket when it moves), exactly as before.
    */
   posMode: PosMode;
+  modeSwitchDisabled: boolean;
   onSelectMode: (mode: PosMode) => void;
   /**
    * Which shape the catalogue is drawn in, and the way to change it.
@@ -266,6 +267,7 @@ export function POSCatalog({
   activeCategory,
   currencySymbol,
   posMode,
+  modeSwitchDisabled,
   onSelectMode,
   view,
   onViewChange,
@@ -304,6 +306,7 @@ export function POSCatalog({
           size="sm"
           value={posMode}
           onChange={onSelectMode}
+          disabled={modeSwitchDisabled}
           fill
           className="w-full"
           options={[

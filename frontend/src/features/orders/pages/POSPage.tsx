@@ -206,7 +206,7 @@ export default function POS() {
    * key — that is what lets a retry after a dropped response come back as the
    * original sale instead of a second charge.
    */
-  const { beginAttempt, peekAttempt, completeAttempt, getAttemptPayload, markAttemptResolved } = useCheckoutAttemptKey(cartSignature, currentUser ? `${currentUser.id}:${currentUser.branchId ?? 'unassigned'}` : undefined);
+  const { beginAttempt, peekAttempt, completeAttempt, getAttemptPayload, hasPendingAttempt, markAttemptResolved } = useCheckoutAttemptKey(cartSignature, currentUser ? `${currentUser.id}:${currentUser.branchId ?? 'unassigned'}` : undefined);
   const orderSignature = useMemo(() => JSON.stringify({ cart, customerName, customerId, customerPhone, customerEmail, allowDuplicateCustomer, orderNotes, dueDate, vatRatePercent }), [cart, customerName, customerId, customerPhone, customerEmail, allowDuplicateCustomer, orderNotes, dueDate, vatRatePercent]);
   const orderAttempt = usePOSOrderAttemptKey(orderSignature, currentUser ? `${currentUser.id}:${currentUser.branchId ?? 'unassigned'}` : undefined);
 
@@ -323,8 +323,7 @@ export default function POS() {
     if (confirmation.kind === 'reset-basket') {
       basket.resetCart();
     } else if (confirmation.kind === 'switch-mode') {
-      setPosMode(confirmation.mode);
-      basket.resetForModeSwitch();
+      switchMode(confirmation.mode);
     } else {
       basket.forgetDraft();
       basket.clearAfterSale();
@@ -417,6 +416,26 @@ export default function POS() {
     },
   });
 
+  const hasUnresolvedCheckout = posMode === 'retail' ? hasPendingAttempt() : orderAttempt.hasPendingAttempt();
+  const modeSwitchDisabled = checkout.isSubmitting || checkout.checkoutSuccess || hasUnresolvedCheckout;
+
+  const switchMode = (mode: PosMode) => {
+    if (modeSwitchDisabled) return;
+    setPosMode(mode);
+    basket.resetForModeSwitch();
+    checkout.resetCheckout();
+    setRightMode('cart');
+    if (rightMode === 'checkout') setShowBasket(true);
+  };
+
+  const handleSelectMode = (mode: PosMode) => {
+    if (mode === posMode || modeSwitchDisabled) return;
+    if (cart.length || customerName || orderNotes || editingOrderId) {
+      setPendingConfirmation({ kind: 'switch-mode', mode });
+      return;
+    }
+    switchMode(mode);
+  };
 
   /*
    * The till fills the height the shell leaves it, UP TO A CEILING — it does not
@@ -522,15 +541,8 @@ export default function POS() {
              * the cart never carries a mode's line items into the other one.
              */
             posMode={posMode}
-            onSelectMode={(mode) => {
-              if (mode === posMode || checkout.isSubmitting || checkout.checkoutSuccess) return;
-              if (cart.length || customerName || orderNotes) {
-                setPendingConfirmation({ kind: 'switch-mode', mode });
-                return;
-              }
-              setPosMode(mode);
-              basket.resetForModeSwitch();
-            }}
+            modeSwitchDisabled={modeSwitchDisabled}
+            onSelectMode={handleSelectMode}
             view={catalogView}
             onViewChange={setCatalogViewParam}
             searchRef={searchInputRef}
@@ -550,6 +562,7 @@ export default function POS() {
           <POSCheckout
             checkoutSuccess={checkout.checkoutSuccess}
             isSubmitting={checkout.isSubmitting}
+            hasUnresolvedCheckout={hasUnresolvedCheckout}
             checkoutError={checkout.checkoutError}
             posMode={posMode}
             isEditing={editingOrderId !== null}

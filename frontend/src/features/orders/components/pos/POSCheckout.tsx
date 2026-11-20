@@ -77,6 +77,7 @@ const RECONCILIATION_PANEL: Record<
 interface POSCheckoutProps {
   checkoutSuccess: boolean;
   isSubmitting: boolean;
+  hasUnresolvedCheckout: boolean;
   checkoutError: CheckoutError | null;
   posMode: 'retail' | 'custom';
   /**
@@ -124,6 +125,7 @@ interface POSCheckoutProps {
 export function POSCheckout({
   checkoutSuccess,
   isSubmitting,
+  hasUnresolvedCheckout,
   checkoutError,
   posMode,
   isEditing = false,
@@ -173,7 +175,7 @@ export function POSCheckout({
             type="button"
             variant="secondary"
             onClick={checkoutSuccess ? onNext : onBack}
-            disabled={isSubmitting || reconciliation?.kind === 'unknown'}
+            disabled={isSubmitting || hasUnresolvedCheckout}
           >
             {(!checkoutSuccess || isEditing) && <ChevronLeft className="h-3 w-3" aria-hidden="true" />}
             {checkoutSuccess ? (isEditing ? 'Back to order' : 'Next sale') : 'Back to cart'}
@@ -233,7 +235,12 @@ export function POSCheckout({
                 className="text-sm"
               />
             ) : (
-              <InlineAlert message={checkoutError.message} className="text-sm" />
+              <InlineAlert
+                message={!isRetail && hasUnresolvedCheckout
+                  ? 'The order may have been saved. Retry without changing its details. The same request key will prevent a duplicate order.'
+                  : checkoutError.message}
+                className="text-sm"
+              />
             ))}
 
             <div className="space-y-1 border-b border-[var(--color-outline-gray-1)] pb-3 tabular-nums text-sm text-ink-gray-6">
@@ -267,7 +274,7 @@ export function POSCheckout({
                 <SegmentedControl
                   aria-label="Payment method"
                   fill
-                  disabled={isSubmitting || reconciliation?.kind === 'unknown'}
+                  disabled={isSubmitting || hasUnresolvedCheckout}
                   value={paymentMethod}
                   onChange={onPaymentMethodChange}
                   options={[
@@ -373,7 +380,7 @@ export function POSCheckout({
           </div>
 
           <div className="flex gap-3">
-            <Button type="button" variant="secondary" fullWidth disabled={isSubmitting || reconciliation?.kind === 'unknown'} onClick={onBack}>Cancel</Button>
+            <Button type="button" variant="secondary" fullWidth disabled={isSubmitting || hasUnresolvedCheckout} onClick={onBack}>Cancel</Button>
             {/*
               Disabled while a sale is in flight. The idempotency key already
               makes a repeat harmless, but stopping the second request at the

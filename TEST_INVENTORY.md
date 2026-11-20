@@ -1,5 +1,16 @@
 # PRINTSYNC verification inventory
 
+## November 20, 2026 — return to the POS cart after switching modes
+
+- Chromium verifies both mode-switch directions at 390px and 1280px, keeps
+  checkout open when the switch is cancelled, and clears the previous basket
+  and checkout state after a confirmed switch. It also verifies that an
+  unresolved retail payment or custom order keeps the original request
+  retryable with its saved idempotency key.
+- `npm run check:full`, both backend tests, strict migration replay (99
+  migrations, zero errors), and all 124 responsive Chromium checks passed.
+  The browser suite used synthetic API responses.
+
 ## November 20, 2026 — show only Grand Total in the custom-order checkout totals strip
 
 - Existing Chromium checkout checks verify the custom-order totals strip shows
@@ -672,7 +683,7 @@ Run the suite from the repository root with `npm --prefix frontend run test:resp
 For a local WebKit run, install `webkit` the same way and append `-- --browser=webkit`.
 CI runs the Chromium suite in the frontend job.
 
-The 121 checks use two loopback servers for the production build and the static
+The 124 checks use two loopback servers for the production build and the static
 welcome page. The browser supplies synthetic admin, staff, and signed-out
 sessions, intercepts API requests, and blocks traffic outside the test origins.
 No backend credentials or database are required.
@@ -724,7 +735,9 @@ No backend credentials or database are required.
 | 2 | Mobile calendar day buttons meet 44px targets and populated/empty day dialogs fit and show the expected content at 320px and 390px. |
 | 1 | POS payment refusal at phone width preserves the basket and retries the identical item payload with the same idempotency key before success. |
 | 1 | POS reconciles a committed sale after its payment response is lost, warns staff not to ring it up again, and does not repost. |
-| 1 | POS keeps an unresolved checkout retryable with the same idempotency key and item payload. |
+| 1 | POS locks the mode selector during an unresolved retail payment and retries with the same idempotency key and item payload. |
+| 2 | Switching between Retail and Custom during checkout returns to an empty cart at 390px and 1280px. Cancelling the switch preserves checkout and the cash amount. A fresh retail checkout starts with a clean cash field and error state. |
+| 1 | POS locks mode switching and Back during an unresolved custom order, retries the same keyed payload, and allows switching after the successful checkout is closed. |
 | 1 | POS identifies the short-stock line and refreshes the catalogue after an insufficient-stock refusal. |
 | 2 | Orders list toolbar controls stay visible, at least 44px tall, and within the viewport at 320px and 390px. |
 | 2 | Customers toolbar and form, Inventory table/gallery toolbars, and the Design Repository toolbar meet 44px minimum phone target heights at 320px and 390px; stock/design actions have visible narrow-screen labels. |

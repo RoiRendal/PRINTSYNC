@@ -36,11 +36,11 @@ export function usePOSOrderAttemptKey(signature: string, draftKey?: string) {
     }
     const key = createIdempotencyKey();
     const saved = { signature, key, payload };
-    attempt.current = saved;
     if (draftKey) {
       localStorage.setItem(storageKey(draftKey), JSON.stringify(saved));
       attempts.set(draftKey, saved);
     }
+    attempt.current = saved;
     return { ...payload, idempotencyKey: key };
   }, [draftKey, signature]);
 
@@ -54,5 +54,6 @@ export function usePOSOrderAttemptKey(signature: string, draftKey?: string) {
     attempt.current = resolved;
     if (draftKey) { try { localStorage.setItem(storageKey(draftKey), JSON.stringify(resolved)); } catch { /* keep the in-memory state */ } attempts.set(draftKey, resolved); }
   }, [draftKey]);
-  return { beginAttempt, completeAttempt, resolveRejection };
+  const hasPendingAttempt = () => attempt.current !== null && !attempt.current.resolved;
+  return { beginAttempt, completeAttempt, resolveRejection, hasPendingAttempt };
 }
