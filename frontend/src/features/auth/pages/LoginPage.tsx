@@ -192,7 +192,6 @@ export default function LoginPage() {
             <h2 id="login-brand-title" className="mt-6 text-3xl font-semibold text-ink-gray-8">{loginBusinessName}</h2>
             <p className="mt-2 text-base text-ink-gray-6">Balayan · Nasugbu</p>
             <p className="mt-2 text-sm leading-relaxed text-ink-gray-6">Mon–Sat: Balayan 9:00 am–5:00 pm · Nasugbu 8:00 am–6:00 pm. Sunday closed.</p>
-            <p className="mt-3 max-w-[36rem] text-base leading-relaxed text-ink-gray-6">Full sublimation, jerseys, tarpaulins, T-shirts, and custom uniforms for teams, schools, and businesses.</p>
           </div>
 
           <section className="login-workspace-modules border-t border-outline-gray-1 pt-6" aria-label="Workspace modules">

@@ -1457,6 +1457,15 @@ test('Order Production Detail shows the order printing cost in Job Specification
   await expect(vatRow.getByText('₱40.00', { exact: true })).toBeVisible();
 });
 
+test('login page omits the business services description', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 850 });
+  await fixtureApi(page, 'signed-out');
+  await page.goto('/login');
+
+  await expect(page.getByRole('heading', { name: 'Sign in to PRINTSYNC' })).toBeVisible();
+  await expect(page.getByText('Full sublimation, jerseys, tarpaulins, T-shirts, and custom uniforms for teams, schools, and businesses.', { exact: true })).toHaveCount(0);
+});
+
 test('Order Production Detail shows only the custom design in Visual Assets', async ({ page }) => {
   await fixtureApi(page, 'admin', 'with-rows');
   await page.route('**/api/v1/orders/fixture-order', route => route.fulfill({

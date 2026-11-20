@@ -1,5 +1,14 @@
 # PRINTSYNC verification inventory
 
+## November 20, 2026 — remove business services copy from the login page
+
+- The login page no longer displays the full sublimation and custom-uniforms
+  description. A desktop Chromium regression verifies the sign-in form remains
+  visible and the removed copy is absent.
+- `npm run check:full` and all 128 responsive Chromium checks passed. Browser
+  requests used synthetic API responses; no database writes or migrations were
+  needed.
+
 ## November 20, 2026 — show only custom design in Order Production Detail
 
 - Visual Assets now shows a single Custom design tile for the selected order
