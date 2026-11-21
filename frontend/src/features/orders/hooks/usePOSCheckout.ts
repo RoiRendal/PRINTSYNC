@@ -32,9 +32,6 @@ const RECONCILIATION_MESSAGE: Record<CheckoutFailureOutcome['kind'], string> = {
     'The till could not confirm whether the sale completed. The original checkout is saved with its reference; retry that same checkout to reconcile it. Do not change the basket or customer details.',
 };
 
-/** Persisted so a cashier does not re-pick Cash/Card on every sale. */
-const LAST_PAYMENT_METHOD_KEY = 'printsync:last-payment-method';
-
 function documentFromAttempt(payload: CreatePaymentTransaction, transactionId: string, soldBy?: string): PrintableDocument {
   const cart: CartItem[] = payload.items.map((item) => ({
     id: item.itemId ?? item.name,
@@ -70,7 +67,6 @@ function documentFromAttempt(payload: CreatePaymentTransaction, transactionId: s
   return documentFromSale({
     cart,
     totals,
-    paymentMethod: payload.paymentMethod === 'Card' ? 'Card' : 'Cash',
     customerName: '',
     transactionId,
     soldBy,
@@ -112,7 +108,6 @@ function documentFromTransaction(transaction: Transaction, soldBy?: string): Pri
       total: transaction.total,
       vatRatePercent: afterDiscount > 0 ? transaction.tax / afterDiscount * 100 : 0,
     },
-    paymentMethod: transaction.paymentMethod === 'Card' ? 'Card' : 'Cash',
     customerName: transaction.customer,
     transactionId: transaction.id,
     soldBy,
@@ -199,11 +194,8 @@ export interface POSCheckoutController {
   checkoutError: CheckoutError | null;
   checkoutSuccess: boolean;
   checkoutRecovered: boolean;
-  paymentMethod: 'Cash' | 'Card';
   /** Clears the transient checkout state (error, success, recovered). */
   resetCheckout: () => void;
-  /** Persists the chosen method and feeds it to the modal. */
-  handlePaymentMethodChange: (method: 'Cash' | 'Card') => void;
   /** Runs the sale. The modal's confirm button and (indirectly) Enter call this. */
   finalize: () => Promise<void>;
   finishCheckout: () => void;
@@ -234,20 +226,11 @@ export function usePOSCheckout(options: UsePOSCheckoutOptions): POSCheckoutContr
   const [checkoutError, setCheckoutError] = useState<CheckoutError | null>(null);
   const [checkoutSuccess, setCheckoutSuccess] = useState(false);
   const [checkoutRecovered, setCheckoutRecovered] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState<'Cash' | 'Card'>(() => {
-    const saved = typeof window !== 'undefined' ? localStorage.getItem(LAST_PAYMENT_METHOD_KEY) : null;
-    return saved === 'Card' ? 'Card' : 'Cash';
-  });
 
   const resetCheckout = () => {
     setCheckoutError(null);
     setCheckoutSuccess(false);
     setCheckoutRecovered(false);
-  };
-
-  const handlePaymentMethodChange = (method: 'Cash' | 'Card') => {
-    setPaymentMethod(method);
-    if (typeof window !== 'undefined') localStorage.setItem(LAST_PAYMENT_METHOD_KEY, method);
   };
 
   const finalize = async () => {
@@ -328,7 +311,7 @@ export function usePOSCheckout(options: UsePOSCheckoutOptions): POSCheckoutContr
           discount: trxDiscount,
           tax: trxTax,
           total: trxTotal,
-          paymentMethod: paymentMethod,
+          paymentMethod: 'Cash',
           paymentAmount: trxTotal,
         } satisfies Omit<CreatePaymentTransaction, 'idempotencyKey'>;
         const idempotencyKey = options.beginAttempt(currentPayload);
@@ -435,14 +418,14 @@ export function usePOSCheckout(options: UsePOSCheckoutOptions): POSCheckoutContr
             options.editingOrderVersion,
           );
           options.recordCompletedSale(
-            documentFromSale({ cart: saleCart, totals: saleTotals, paymentMethod: paymentMethod, customerName: options.customerName, orderId: updated.id, soldBy: options.soldBy }),
+            documentFromSale({ cart: saleCart, totals: saleTotals, customerName: options.customerName, orderId: updated.id, soldBy: options.soldBy }),
           );
         } else {
           const safeOrder = options.beginOrderAttempt(preparedOrder);
           const created = await options.addOrder(safeOrder);
           options.completeOrderAttempt();
           options.recordCompletedSale(
-            documentFromSale({ cart: saleCart, totals: saleTotals, paymentMethod: paymentMethod, customerName: options.customerName, orderId: created.id, soldBy: options.soldBy }),
+            documentFromSale({ cart: saleCart, totals: saleTotals, customerName: options.customerName, orderId: created.id, soldBy: options.soldBy }),
           );
         }
         saleCompleted = true;
@@ -527,9 +510,7 @@ export function usePOSCheckout(options: UsePOSCheckoutOptions): POSCheckoutContr
     checkoutError,
     checkoutSuccess,
     checkoutRecovered,
-    paymentMethod,
     resetCheckout,
-    handlePaymentMethodChange,
     finalize,
     finishCheckout,
   };

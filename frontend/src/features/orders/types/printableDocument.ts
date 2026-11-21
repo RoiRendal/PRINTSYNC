@@ -8,14 +8,8 @@ import { printSpecificationsLabel } from '../utils/printingPricing';
  * `receipt` is a counter sale that was paid at the till — a tax receipt.
  * `order` is a custom job entered into the production pipeline, which is an
  * acknowledgement rather than proof of payment, and carries a balance.
- *
- * These are two different documents, not two skins on one. Naming the
- * distinction here is what stops a custom job printing "Paid via Cash".
  */
 export type PrintableDocumentKind = 'receipt' | 'order';
-
-/** How the money was taken. `Custom Order` means "not collected at the till". */
-export type PrintablePaymentMethod = 'Cash' | 'Card' | 'Custom Order';
 
 export interface PrintableDocumentLine {
   /** Stable key for React, and the design reference when one is attached. */
@@ -88,7 +82,6 @@ export interface PrintableDocument {
   lines: PrintableDocumentLine[];
   totals: PrintableDocumentTotals;
   payment: {
-    method: PrintablePaymentMethod;
     /** `true` when the document shows money actually collected. */
     settled: boolean;
   };
@@ -163,7 +156,6 @@ export function vatLabel(vatRatePercent: number): string {
 export function documentFromSale(input: {
   cart: CartItem[];
   totals: CartTotals;
-  paymentMethod: 'Cash' | 'Card';
   customerName?: string;
   orderId?: string;
   /**
@@ -184,7 +176,7 @@ export function documentFromSale(input: {
   /** Injectable clock so tests are not time-dependent. */
   now?: Date;
 }): PrintableDocument {
-  const { cart, totals, paymentMethod, customerName, orderId, transactionId, soldBy } = input;
+  const { cart, totals, customerName, orderId, transactionId, soldBy } = input;
   const now = input.now ?? new Date();
   const isOrder = Boolean(orderId);
   const totalUnits = cart.reduce((sum, item) => sum + item.qty, 0) || 1;
@@ -221,9 +213,6 @@ export function documentFromSale(input: {
       total: totals.total,
     },
     payment: {
-      // A custom job is created, not paid for. Saying "Cash" would assert money
-      // that was never collected.
-      method: isOrder ? 'Custom Order' : paymentMethod,
       settled: !isOrder,
     },
     customerName,
@@ -250,8 +239,9 @@ export function documentFromTransaction(transaction: Transaction): PrintableDocu
   const totalUnits = transaction.items.reduce((sum, item) => sum + item.qty, 0) || 1;
   const averageUnitPrice = transaction.subtotal / totalUnits;
 
+  const isOrder = transaction.paymentMethod === 'Custom Order';
   return {
-    kind: transaction.paymentMethod === 'Custom Order' ? 'order' : 'receipt',
+    kind: isOrder ? 'order' : 'receipt',
     reference: transaction.id,
     date: transaction.date,
     lines: transaction.items.map((item, index) => ({
@@ -283,8 +273,7 @@ export function documentFromTransaction(transaction: Transaction): PrintableDocu
       total: transaction.total,
     },
     payment: {
-      method: transaction.paymentMethod,
-      settled: transaction.paymentMethod !== 'Custom Order',
+      settled: !isOrder,
     },
     customerName: undefined,
     balance: undefined,
@@ -463,7 +452,7 @@ export function documentFromOrder(
       taxLabel,
       total: order.amount,
     },
-    payment: { method: 'Custom Order', settled: balanceDue <= 0 },
+    payment: { settled: balanceDue <= 0 },
     customerName: order.customer,
     balance: {
       totalPaid,

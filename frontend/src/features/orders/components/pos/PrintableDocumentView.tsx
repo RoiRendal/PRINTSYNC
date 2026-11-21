@@ -62,9 +62,8 @@ export function PrintableDocumentView({ document, reprintNote, branding }: Print
   /**
    * The order's own payments, as the ticket was built with them.
    *
-   * Absent on a receipt — a settled sale has one payment and the block names its
-   * method — and absent on a document whose writer never read the payments, in
-   * which case the block falls back to the sentence it always printed.
+   * A retail receipt shows its paid total. An order document falls back to
+   * payment status when it has no payment rows.
    */
   const orderPayments = balance?.payments ?? [];
 
@@ -249,8 +248,7 @@ export function PrintableDocumentView({ document, reprintNote, branding }: Print
       </Section>
 
       {/*
-        `Payments` is its own block because it answers a different question from
-        `Totals`: not what the goods cost, but what was handed over and how.
+        `Payments` shows how much was paid against the total.
 
         A receipt records the one payment that settled it. An ORDER lists what
         has come in against the job so far — the rows the ticket was built with —
@@ -267,7 +265,7 @@ export function PrintableDocumentView({ document, reprintNote, branding }: Print
       <Section label="Payments">
         {!isOrder ? (
           <div className="flex justify-between text-[10px]">
-            <span>Paid via {payment.method}</span>
+            <span>Amount Paid</span>
             <span className="tabular-nums">{money(totals.total)}</span>
           </div>
         ) : balance?.paymentDetailsUnavailable ? (

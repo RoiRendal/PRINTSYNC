@@ -1,5 +1,19 @@
 # PRINTSYNC verification inventory
 
+## November 21, 2026 — remove the payment method from Retail POS
+
+- Retail checkout drops the Cash/Card selector and its saved preference. It
+  shows Amount tendered and calculates change. New retail sales use Cash for the
+  existing API field. New and historical retail receipts show Amount Paid.
+- Updated existing browser checks for short tender, change, safe retry,
+  restoring a pending legacy Card sale after reload, and reprinting a
+  historical Card receipt at 320px and 1280px.
+- A rollback-only check on local Supabase verified a Cash sale and its replay
+  recorded one payment and decremented stock once. No migration was needed.
+- `npm run check:full`, all three backend tests, strict replay of all 99
+  migrations, and all 130 responsive Chromium checks passed. Browser responses
+  were synthetic.
+
 ## November 21, 2026 — remove the payment method from Order Production Detail
 
 - Payment History omits the method selector, row badges, and method text in
@@ -771,7 +785,7 @@ No backend credentials or database are required.
 | 2 | Add Stock focuses its required Material Name field, labels and sizes the image chooser, fits the preview to phone widths, keeps submit reachable, dismisses by Escape, and restores focus to the trigger at 320px and 390px. |
 | 2 | Generated insight detail dialog stays within 640px on phone and desktop, and has no page overflow. |
 | 3 | The same twenty admin routes and view variants preserve title, overflow, and runtime-error expectations at 320/390px, 768/1024px, and 1280/1440px, split into phone/tablet/desktop runs; Order Detail checks its section heading hierarchy. |
-| 2 | Legacy Retail Sales Month and Week links open the sales table at 320px and 1280px. Receipt details are accessible from the table, and switching to Custom Orders shows its calendar. API responses are synthetic. |
+| 2 | Legacy Retail Sales Month and Week links open the sales table at 320px and 1280px. A historical Card receipt reprints with Amount Paid and no method label. Switching to Custom Orders shows its calendar. API responses are synthetic. |
 | 1 | Custom Orders highlights today's date with a filled circle in both themes and in Month and Week views at 320px and 1280px. |
 | 1 | Custom Orders month cells show nine event chips before +N more; the overflow dialog retains the full day list. API responses are synthetic. |
 | 1 | Staff routes retain page identity and avoid horizontal overflow at 320, 390, 768, and 1280px; admin-only deep links return to the permitted Orders page and stay out of the staff navigation. |
@@ -781,9 +795,9 @@ No backend credentials or database are required.
 | 1 | Customer create/edit dialogs focus the required Full name field, fit at 320, 768, and 1280px, and restore focus to their opener after Escape. |
 | 1 | Calendar due-date confirmation starts on Cancel, Escape returns to its originating day cell, and a refused move stays announced and allows a corrected retry. |
 | 2 | Mobile calendar day buttons meet 44px targets and populated/empty day dialogs fit and show the expected content at 320px and 390px. |
-| 1 | POS payment refusal at phone width preserves the basket and retries the identical item payload with the same idempotency key before success. |
+| 1 | Retail POS checkout at phone width omits method selection, ignores a saved Card preference on a new sale, validates tender, preserves the request after refusal, and shows Amount Paid on the receipt. |
 | 1 | POS reconciles a committed sale after its payment response is lost, warns staff not to ring it up again, and does not repost. |
-| 1 | POS locks the mode selector during an unresolved retail payment and retries with the same idempotency key and item payload. |
+| 1 | POS locks mode switching during an unresolved retail payment and retries a pending legacy Card checkout after reload with its exact saved payload and key. |
 | 2 | Switching between Retail and Custom during checkout returns to an empty cart at 390px and 1280px. Cancelling the switch preserves checkout and the cash amount. A fresh retail checkout starts with a clean cash field and error state. |
 | 1 | POS locks mode switching and Back during an unresolved custom order, retries the same keyed payload, and allows switching after the successful checkout is closed. |
 | 1 | POS identifies the short-stock line and refreshes the catalogue after an insufficient-stock refusal. |

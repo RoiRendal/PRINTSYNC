@@ -3,7 +3,7 @@ import { CheckCircle2, ChevronLeft } from '../../../../shared/components/ui/icon
 import type { InsufficientStockDetails, Transaction } from '@printsync/shared-types';
 import type { CartItem } from '../../types';
 import type { CartTotals } from '../../hooks/useCartTotals';
-import { Badge, Button, Label, NumberField, SegmentedControl, SurfaceCard } from '../../../../shared/components/ui';
+import { Badge, Button, Label, NumberField, SurfaceCard } from '../../../../shared/components/ui';
 import { InlineAlert, type InlineAlertTone } from '../../../../shared/components/feedback/InlineAlert';
 import { cn } from '../../../../shared/lib/cn';
 import { buy12Get1FreeQuantity, buy12Get1Gross } from '../../utils/quantityDiscount';
@@ -94,7 +94,6 @@ interface POSCheckoutProps {
   isEditing?: boolean;
   cart: CartItem[];
   totals: CartTotals;
-  paymentMethod: 'Cash' | 'Card';
   currencySymbol: string;
   /**
    * `true` when the sale on screen was rescued by reconciliation — the cashier's
@@ -103,7 +102,6 @@ interface POSCheckoutProps {
    * loud, because the cashier believes the sale failed.
    */
   recovered?: boolean;
-  onPaymentMethodChange: (method: 'Cash' | 'Card') => void;
   onConfirm: () => void;
   /** Leaves the checkout and gives the right column back to the cart. */
   onBack: () => void;
@@ -131,10 +129,8 @@ export function POSCheckout({
   isEditing = false,
   cart,
   totals,
-  paymentMethod,
   currencySymbol,
   recovered = false,
-  onPaymentMethodChange,
   onConfirm,
   onBack,
   onPrintReceipt,
@@ -145,13 +141,12 @@ export function POSCheckout({
   const isRetail = posMode === 'retail';
 
   /**
-   * Cash the customer put down. `null` means "exactly the total", which is the
+   * Amount the customer tendered. `null` means "exactly the total", which is the
    * overwhelmingly common case and needs no typing — so the field starts empty
    * and an empty field is not a shortfall.
    */
-  const [cashReceived, setCashReceived] = useState<number | null>(null);
-  const isCash = isRetail && paymentMethod === 'Cash';
-  const paid = isCash && cashReceived !== null ? cashReceived : total;
+  const [amountTendered, setAmountTendered] = useState<number | null>(null);
+  const paid = isRetail ? amountTendered ?? total : total;
   const remaining = total - paid;
 
   /** The panel to show for an unconfirmed checkout, or `null` for an ordinary failure. */
@@ -262,51 +257,22 @@ export function POSCheckout({
             </div>
 
             {isRetail && (
-              <div className="space-y-2">
-                <Label as="span">Payment Method</Label>
-                {/*
-                  Cash/Card was a Button pair with `variant` keyed off the
-                  selection, so one of the two was always the darkest thing in the
-                  panel — competing with "Confirm & Pay" directly beneath it for
-                  the same attention. As a segmented control the choice reads as a
-                  choice and the confirm button keeps the one dark slot.
-                */}
-                <SegmentedControl
-                  aria-label="Payment method"
-                  fill
-                  disabled={isSubmitting || hasUnresolvedCheckout}
-                  value={paymentMethod}
-                  onChange={onPaymentMethodChange}
-                  options={[
-                    { value: 'Cash', label: 'Cash' },
-                    { value: 'Card', label: 'Card' },
-                  ]}
-                />
-              </div>
-            )}
-
-            {/*
-              Cash received. Only for cash: a card is tendered for the exact
-              amount by definition, so there is nothing for the cashier to type
-              and nothing to give back.
-            */}
-            {isCash && (
               /*
                 ⚠ A `<div>`, not a `<label>`: `NumberField` contains BUTTONS, and a
                 label forwards a click anywhere inside it to its first one — so a
                 label wrapper would make clicking the caption step the amount.
               */
               <div className="space-y-1.5">
-                <Label as="span">Cash received ({currencySymbol})</Label>
+                <Label as="span">Amount tendered ({currencySymbol})</Label>
                 <NumberField
-                  aria-label="Cash received"
+                  aria-label="Amount tendered"
                   min={0}
                   inputClassName="text-right tabular-nums text-sm"
-                  value={cashReceived === null ? '' : String(cashReceived)}
+                  value={amountTendered === null ? '' : String(amountTendered)}
                   placeholder={total.toFixed(2)}
                   onChange={(raw) => {
-                    const v = parseFloat(raw);
-                    setCashReceived(raw === '' ? null : Number.isFinite(v) ? Math.max(0, v) : null);
+                    const amount = parseFloat(raw);
+                    setAmountTendered(Number.isFinite(amount) ? Math.max(0, amount) : null);
                   }}
                 />
               </div>
@@ -385,9 +351,7 @@ export function POSCheckout({
               Disabled while a sale is in flight. The idempotency key already
               makes a repeat harmless, but stopping the second request at the
               button is what keeps a double-click from looking like a hang.
-              Also disabled while the customer is short: the sale RPC requires the
-              received amount to equal the total, so confirming a short payment
-              could only ever come back as a server error.
+              Also disabled while the tendered amount is below the sale total.
             */}
             <Button
               type="button"

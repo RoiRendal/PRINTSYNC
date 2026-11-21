@@ -508,15 +508,18 @@ test.describe('touch workflows', () => {
     await expect(catalogView).toHaveText('Image View');
   });
 
-  test('POS payment refusal keeps the sale available for a safe retry', async ({ page }) => {
+  test('Retail POS checks out and prints without a payment method, including after refusal', async ({ page }) => {
     await fixtureApi(page, 'staff');
-    const attempts: Array<{ idempotencyKey: string; items: unknown }> = [];
+    await page.addInitScript(() => localStorage.setItem('printsync:last-payment-method', 'Card'));
+    const attempts: unknown[] = [];
     await page.route('**/api/v1/payments/transactions', async route => {
       if (route.request().method() !== 'POST') return route.fallback();
       const payload = route.request().postDataJSON();
-      attempts.push({ idempotencyKey: payload.idempotencyKey, items: payload.items });
+      attempts.push(payload);
+      expect(payload.paymentMethod).toBe('Cash');
+      expect(payload.paymentAmount).toBe(payload.total);
       if (attempts.length === 1) {
-        return route.fulfill({ status: 409, json: { error: { message: 'The payment was declined. Check the payment method and try again.' } } });
+        return route.fulfill({ status: 409, json: { error: { message: 'The payment was declined.' } } });
       }
       return route.fulfill({ json: { data: {
         id: 'fixture-payment', status: 'completed', items: payload.items,
@@ -529,12 +532,19 @@ test.describe('touch workflows', () => {
     await page.goto('/pos');
     await page.getByRole('button', { name: new RegExp(item.name) }).tap();
     await page.getByRole('button', { name: /Review basket.*1 item/ }).tap();
-    const checkout = page.locator('#pos-basket');
-    await checkout.getByRole('button', { name: 'Quick Pay' }).tap();
     const panel = page.locator('#pos-basket');
+    await panel.getByRole('button', { name: 'Quick Pay' }).tap();
     const confirm = panel.getByRole('button', { name: 'Confirm & Pay' });
+    const tendered = panel.getByRole('spinbutton', { name: 'Amount tendered' });
+    await expect(panel.getByText('Payment method', { exact: true })).toHaveCount(0);
+    await expect(panel.getByRole('radio', { name: /^(Cash|Card)$/ })).toHaveCount(0);
     await expect(panel.getByText('Grand Total', { exact: true })).toBeVisible();
     await expect(panel.getByText('Paid Amount', { exact: true })).toBeVisible();
+    await expect(panel.getByText('Change', { exact: true })).toBeVisible();
+    await tendered.fill('0');
+    await expect(panel.getByText('Remaining', { exact: true })).toBeVisible();
+    await expect(confirm).toBeDisabled();
+    await tendered.fill('1000');
     await expect(panel.getByText('Change', { exact: true })).toBeVisible();
     await confirm.tap();
     await expect(panel.getByRole('alert')).toContainText('The payment was declined.');
@@ -544,8 +554,11 @@ test.describe('touch workflows', () => {
     await expect(panel.getByRole('heading', { level: 2, name: 'Transaction Successful' })).toBeVisible();
     await expect(panel.getByRole('status').getByRole('heading', { level: 2, name: 'Transaction Successful' })).toBeVisible();
     expect(attempts).toHaveLength(2);
-    expect(attempts[1]!.idempotencyKey).toBe(attempts[0]!.idempotencyKey);
-    expect(attempts[1]!.items).toEqual(attempts[0]!.items);
+    expect(attempts[1]).toEqual(attempts[0]);
+    await panel.getByRole('button', { name: 'Print Receipt' }).tap();
+    const receipt = page.getByRole('dialog', { name: 'Receipt' }).locator('#receipt-content');
+    await expect(receipt.getByText('Amount Paid', { exact: true })).toBeVisible();
+    await expect(receipt).not.toContainText(/Paid via|\b(?:Cash|Card)\b/i);
   });
 
   test('POS reconciles a committed sale after its payment response is lost', async ({ page }) => {
@@ -580,13 +593,13 @@ test.describe('touch workflows', () => {
     expect(paymentPosts).toBe(1);
   });
 
-  test('POS preserves the same checkout when payment status cannot be confirmed', async ({ page }) => {
+  test('POS preserves a pending legacy Card checkout across an upgrade and reload', async ({ page }) => {
     await fixtureApi(page, 'staff');
-    const attempts: Array<{ idempotencyKey: string; items: unknown }> = [];
+    const attempts: Array<Record<string, unknown>> = [];
     await page.route('**/api/v1/payments/transactions', async route => {
       if (route.request().method() !== 'POST') return route.fallback();
       const payload = route.request().postDataJSON();
-      attempts.push({ idempotencyKey: payload.idempotencyKey, items: payload.items });
+      attempts.push(payload);
       if (attempts.length === 1) {
         return route.fulfill({ status: 503, json: { error: { message: 'The connection was interrupted.' } } });
       }
@@ -613,11 +626,26 @@ test.describe('touch workflows', () => {
     await expect(page.getByRole('radio', { name: 'Custom' })).toBeDisabled();
     await page.getByRole('button', { name: /Review basket.*1 item/ }).tap();
     await expect(panel.getByRole('alert')).toContainText('retry the same checkout only');
+
+    // Simulate a pending attempt written by the pre-upgrade checkout.
+    const legacyRequest = { ...attempts[0], paymentMethod: 'Card' };
+    await page.evaluate((idempotencyKey) => {
+      const storageKey = Object.keys(localStorage).find(key => key.startsWith('printsync:pos-attempt:v1:'));
+      if (!storageKey) throw new Error('No pending checkout was saved');
+      const saved = JSON.parse(localStorage.getItem(storageKey)!);
+      if (saved.key !== idempotencyKey || !saved.pending) throw new Error('Unexpected saved checkout');
+      saved.payload.paymentMethod = 'Card';
+      localStorage.setItem(storageKey, JSON.stringify(saved));
+    }, attempts[0]!.idempotencyKey);
+    await page.reload();
+    await page.getByRole('dialog', { name: 'Restore unfinished sale?' }).getByRole('button', { name: 'Restore draft' }).tap();
+    await page.getByRole('button', { name: /Review basket.*1 item/ }).tap();
+    await panel.getByRole('button', { name: 'Quick Pay' }).tap();
+    await expect(panel.getByRole('radio', { name: /^(Cash|Card)$/ })).toHaveCount(0);
     await confirm.tap();
     await expect(panel.getByRole('heading', { name: 'Transaction Successful' })).toBeVisible();
     expect(attempts).toHaveLength(2);
-    expect(attempts[1]!.idempotencyKey).toBe(attempts[0]!.idempotencyKey);
-    expect(attempts[1]!.items).toEqual(attempts[0]!.items);
+    expect(attempts[1]).toEqual(legacyRequest);
   });
 
   test('POS flags the short-stock item and refreshes the catalogue after refusal', async ({ page }) => {
@@ -1185,7 +1213,7 @@ for (const width of [390, 1280]) {
     await addItem.click();
     if (compact) await reviewBasket.click();
     await basket.getByRole('button', { name: 'Quick Pay' }).click();
-    await basket.getByLabel('Cash received', { exact: true }).fill('500');
+    await basket.getByLabel('Amount tendered', { exact: true }).fill('500');
     await basket.getByRole('button', { name: 'Confirm & Pay' }).click();
     await expect(basket.getByRole('alert')).toContainText('The payment was declined.');
     if (compact) await backToCatalog.click();
@@ -1193,7 +1221,7 @@ for (const width of [390, 1280]) {
     await confirmation.getByRole('button', { name: 'Keep current mode' }).click();
     await expect(retail).toBeChecked();
     if (compact) await reviewBasket.click();
-    await expect(basket.getByLabel('Cash received', { exact: true })).toHaveValue('500');
+    await expect(basket.getByLabel('Amount tendered', { exact: true })).toHaveValue('500');
 
     if (compact) await backToCatalog.click();
     await custom.click();
@@ -1220,7 +1248,7 @@ for (const width of [390, 1280]) {
     await addItem.click();
     if (compact) await reviewBasket.click();
     await basket.getByRole('button', { name: 'Quick Pay' }).click();
-    await expect(basket.getByLabel('Cash received', { exact: true })).toHaveValue('');
+    await expect(basket.getByLabel('Amount tendered', { exact: true })).toHaveValue('');
     await expect(basket.getByRole('alert')).toHaveCount(0);
   });
 }
@@ -1810,6 +1838,9 @@ for (const width of [320, 1280]) {
   test('Retail Sales opens the table from legacy calendar links at ' + width + 'px', async ({ page }) => {
     await page.setViewportSize({ width, height: 860 });
     await fixtureApi(page, 'admin', 'with-rows');
+    await page.route('**/api/v1/payments/transactions*', route => route.fulfill({
+      json: { data: { data: [{ ...transaction, paymentMethod: 'Card' }], total: 1, page: 1, limit: 20 } },
+    }));
 
     for (const layout of ['month', 'week']) {
       await page.goto(`/orders?view=retail&layout=${layout}&cursor=2026-11-06`);
@@ -1823,8 +1854,13 @@ for (const width of [320, 1280]) {
       await sale.click();
       const details = page.getByRole('dialog', { name: 'Transaction Details' });
       await expect(details.getByText('#' + transaction.id, { exact: true })).toBeVisible();
-      await page.keyboard.press('Escape');
+      await details.getByRole('button', { name: 'View Receipt' }).click();
       await expect(details).toBeHidden();
+      const receiptDialog = page.getByRole('dialog', { name: 'Receipt' });
+      const receipt = receiptDialog.locator('#receipt-content');
+      await expect(receipt.getByText('Amount Paid', { exact: true })).toBeVisible();
+      await expect(receipt).not.toContainText(/Paid via|\bCard\b/i);
+      await receiptDialog.getByRole('button', { name: 'Close', exact: true }).click();
 
       await page.getByRole('radio', { name: 'Custom Orders' }).click();
       await expect(page.getByRole('button', { name: 'Orders view' })).toHaveText(layout === 'month' ? 'Month View' : 'Week View');

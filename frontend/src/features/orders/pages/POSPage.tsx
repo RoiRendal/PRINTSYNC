@@ -568,10 +568,8 @@ export default function POS() {
             isEditing={editingOrderId !== null}
             cart={cart}
             totals={totals}
-            paymentMethod={checkout.paymentMethod}
             currencySymbol={activeCurrencySymbol}
             recovered={checkout.checkoutRecovered}
-            onPaymentMethodChange={checkout.handlePaymentMethodChange}
             onConfirm={checkout.finalize}
             onBack={() => { setRightMode('cart'); checkout.resetCheckout(); }}
             onPrintReceipt={receipts.openReceiptModal}
