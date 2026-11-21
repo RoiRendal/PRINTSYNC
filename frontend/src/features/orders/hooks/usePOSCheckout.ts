@@ -256,11 +256,16 @@ export function usePOSCheckout(options: UsePOSCheckoutOptions): POSCheckoutContr
       setCheckoutError({ message: 'Please enter customer name for custom orders.', stock: null });
       return;
     }
-    if (options.posMode === 'custom' && !/^\d{10,11}$/.test(options.customerPhone.trim())) {
+    // An existing customer is already linked to a Customers record. During
+    // order hydration we intentionally leave the editable phone field blank;
+    // the Order contract carries the customer id, not a copy of contact data.
+    // Requiring that blank draft value here made every edit of a linked order
+    // fail before its update request could reach the server. The server remains
+    // authoritative for the linked record; this check is for a new, unlinked
+    // customer whose phone is being entered on the till.
+    if (options.posMode === 'custom' && !options.customerId && !/^\d{10,11}$/.test(options.customerPhone.trim())) {
       setCheckoutError({
-        message: options.customerId
-          ? 'This customer needs a 10- or 11-digit phone number. Update their record in Customers, then try again.'
-          : 'Enter a 10- or 11-digit phone number for this customer before continuing.',
+        message: 'Enter a 10- or 11-digit phone number for this customer before continuing.',
         stock: null,
       });
       return;

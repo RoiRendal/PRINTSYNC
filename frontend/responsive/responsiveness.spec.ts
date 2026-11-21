@@ -1745,6 +1745,30 @@ test('Order Production Detail refresh button reloads the order and shows only it
   await expect(page.getByRole('heading', { level: 2, name: 'Refreshed Fixture Customer', exact: true })).toBeVisible();
 });
 
+test('editing an order with a linked customer does not require a duplicate phone value', async ({ page }) => {
+  await fixtureApi(page, 'admin', 'with-rows');
+  const linkedOrder = { ...order, status: 'Pending' as const, customer: customer.name, customerId: customer.id };
+  let updatePayload: Record<string, unknown> | null = null;
+  await page.route('**/api/v1/orders', route => route.fulfill({ json: { data: { data: [linkedOrder], page: 1, limit: 20, total: 1 } } }));
+  await page.route('**/api/v1/orders/fixture-order', route => {
+    if (route.request().method() === 'PATCH') {
+      updatePayload = route.request().postDataJSON() as Record<string, unknown>;
+      return route.fulfill({ json: { data: { ...linkedOrder, ...updatePayload, updatedAt: '2026-11-06T04:00:00Z' } } });
+    }
+    return route.fulfill({ json: { data: linkedOrder } });
+  });
+
+  await page.goto('/orders/fixture-order');
+  await page.getByRole('button', { name: 'Edit Order' }).click();
+  const basket = page.locator('#pos-basket');
+  await expect(basket.getByRole('button', { name: 'Update Order' })).toBeEnabled();
+  await basket.getByRole('button', { name: 'Update Order' }).click();
+  await page.getByRole('button', { name: 'Update Order', exact: true }).last().click();
+
+  await expect.poll(() => updatePayload).not.toBeNull();
+  await expect(page.getByText(/needs a 10- or 11-digit phone number/)).toHaveCount(0);
+});
+
 test('admin cancels a Pending custom order only after confirmation and sees it locked', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 850 });
   await fixtureApi(page, 'admin');

@@ -1,5 +1,17 @@
 # PRINTSYNC verification inventory
 
+## November 21, 2026 — fix order edits with linked customers
+
+- Custom-order checkout validates a newly entered phone number only when no
+  customer record is linked. Order hydration intentionally leaves that draft
+  phone blank for linked customers; the server remains authoritative for the
+  customer record.
+- A responsive browser regression edits a Pending order with a linked customer
+  and verifies the update request is sent without the phone-number error.
+- `npm run check:full`, all three backend tests, and all 140 responsive
+  Chromium checks passed. Browser requests used synthetic API responses; no
+  migration or database writes were needed.
+
 ## November 21, 2026 — hide Confidence across AI insights
 
 - Inventory Forecast, Sales Performance, and Product Trends omit Confidence
