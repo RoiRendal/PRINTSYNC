@@ -1383,14 +1383,11 @@ test('minimized navigation exposes link labels on keyboard focus', async ({ page
   await expect(page).toHaveURL(/\/settings$/);
 });
 
-test('public order tracking opens the staff-formatted receipt and clears the status responsively', async ({ page }) => {
+test('public order tracking omits payment receipts and the redundant status pill', async ({ page }) => {
   await fixtureApi(page, 'signed-out');
-  for (const width of [320, 390, 768, 1440]) {
-    await page.setViewportSize({ width, height: 860 });
-    await page.goto('/');
-    await expect(page.getByRole('heading', { name: 'Your order, at a glance.' })).toBeVisible();
-    await fitsWidth(page);
-  }
+  await page.setViewportSize({ width: 1440, height: 860 });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Your order, at a glance.' })).toBeVisible();
 
   const form = page.locator('.landing-tracking-form');
   expect(await form.getByLabel('Last 4 phone digits').count()).toBe(0);
@@ -1404,8 +1401,15 @@ test('public order tracking opens the staff-formatted receipt and clears the sta
   const submittedLookup = await lookupRequest;
   expect(submittedLookup.postDataJSON()).toEqual({ orderIdPrefix: 'a2cd679a-aa0c' });
   await expect(page).not.toHaveURL(/a2cd679a-aa0c/i);
-  await expect(page.getByRole('heading', { name: order.status })).toBeVisible();
-  await expect(page.getByText('Balance due')).toBeVisible();
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 860 });
+    await expect(page.getByRole('heading', { name: order.status })).toBeVisible();
+    await expect(page.locator('.landing-status-chip')).toHaveCount(0);
+    await expect(page.getByText('Balance due')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Payment receipts', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Download PDF', exact: true })).toHaveCount(0);
+    await fitsWidth(page);
+  }
 
   await page.getByRole('button', { name: 'View order receipt' }).click();
   const receiptDialog = page.getByRole('dialog', { name: 'Order Receipt' });
@@ -1421,10 +1425,6 @@ test('public order tracking opens the staff-formatted receipt and clears the sta
   await expect(receipt).not.toContainText('Notes:');
   await receiptDialog.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(receiptDialog).toHaveCount(0);
-
-  const paymentDownload = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Download PDF' }).click();
-  expect((await paymentDownload).suggestedFilename()).toMatch(/PRINTSYNC-payment-.*\.pdf$/);
 
   await page.getByRole('button', { name: 'Clear order status' }).click();
   await expect(page.locator('.landing-tracking-result')).toHaveCount(0);

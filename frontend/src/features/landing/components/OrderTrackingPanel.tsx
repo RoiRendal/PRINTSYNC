@@ -18,14 +18,6 @@ interface PublicTrackedOrder {
   total: number;
   totalPaid: number;
   balanceDue: number;
-  payments: Array<{
-    id: string;
-    date: string;
-    method: string;
-    amount: number;
-    change: number;
-    refund: { amount: number; date: string; method: string } | null;
-  }>;
   receipt: {
     order: Order;
     branding: PrintableDocumentBranding;
@@ -39,37 +31,6 @@ function dateLabel(value: string | null | undefined): string {
 }
 
 function money(value: number): string { return `PHP ${value.toFixed(2)}`; }
-
-function startPdf(title: string, order: PublicTrackedOrder, jsPDF: typeof import('jspdf').jsPDF): InstanceType<typeof import('jspdf').jsPDF> {
-  const pdf = new jsPDF();
-  pdf.setFont('helvetica', 'bold');
-  pdf.setFontSize(18);
-  pdf.text('PRINTSYNC', 18, 20);
-  pdf.setFontSize(13);
-  pdf.text(title, 18, 31);
-  pdf.setFont('helvetica', 'normal');
-  pdf.setFontSize(10);
-  pdf.text(`Order: ${order.orderId}`, 18, 41);
-  pdf.text(`Customer: ${order.customerName}`, 18, 47);
-  return pdf;
-}
-
-async function downloadPaymentReceipt(order: PublicTrackedOrder, payment: PublicTrackedOrder['payments'][number]): Promise<void> {
-  const { jsPDF } = await import('jspdf');
-  const pdf = startPdf('Payment receipt', order, jsPDF);
-  pdf.setFontSize(10);
-  pdf.text(`Payment date: ${dateLabel(payment.date)}`, 18, 59);
-  pdf.text(`Payment method: ${payment.method}`, 18, 67);
-  pdf.text(`Amount applied: ${money(payment.amount)}`, 18, 75);
-  if (payment.change > 0) pdf.text(`Change returned: ${money(payment.change)}`, 18, 83);
-  if (payment.refund) {
-    pdf.setFont('helvetica', 'bold');
-    pdf.text('REFUNDED', 18, 99);
-    pdf.setFont('helvetica', 'normal');
-    pdf.text(`Refund: ${money(payment.refund.amount)} · ${dateLabel(payment.refund.date)}`, 18, 107);
-  }
-  pdf.save(`PRINTSYNC-payment-${payment.id.slice(0, 8)}.pdf`);
-}
 
 export function OrderTrackingPanel() {
   const [orderIdPrefix, setOrderIdPrefix] = useState('');
@@ -106,7 +67,7 @@ export function OrderTrackingPanel() {
       <div className="landing-tracking-intro">
         <span className="landing-eyebrow">ORDER CHECK-IN</span>
         <h2 id="landing-tracking-title">Your order, at a glance.</h2>
-        <p>Enter the first 8 characters and next 4 characters of your order ID to see its progress and payment records.</p>
+        <p>Enter the first 8 characters and next 4 characters of your order ID to see its progress and payment summary.</p>
       </div>
       <div className="landing-tracking-card">
         <form className="landing-tracking-form" onSubmit={lookup}>
@@ -123,7 +84,6 @@ export function OrderTrackingPanel() {
             <div className="landing-tracking-result-heading">
               <div><span className="landing-eyebrow">ORDER STATUS</span><h3>{order.status}</h3></div>
               <div className="landing-tracking-result-actions">
-                <span className={`landing-status-chip${order.status === 'Cancelled' ? ' is-cancelled' : ''}`}>{order.status}</span>
                 <button type="button" className="landing-clear-button" aria-label="Clear order status" onClick={() => { setOrder(null); setIsReceiptOpen(false); setError(''); }}>Clear</button>
               </div>
             </div>
@@ -138,15 +98,6 @@ export function OrderTrackingPanel() {
               {order.lines.map((line, index) => <li key={`${line.name}-${index}`}><span>{line.quantity} × {line.name}</span><strong>{money(Math.max(0, line.unitPrice * line.quantity - line.discount))}</strong></li>)}
             </ul>
             <button type="button" className="landing-download-button" onClick={() => setIsReceiptOpen(true)}>View order receipt</button>
-            <div className="landing-tracking-payments">
-              <h4>Payment receipts</h4>
-              {order.payments.length === 0 ? <p>No payments have been recorded yet.</p> : order.payments.map((payment) => (
-                <div className="landing-tracking-payment" key={payment.id}>
-                  <div><strong>{dateLabel(payment.date)}</strong><span>{payment.method}{payment.refund ? ' · Refunded' : ''} · {money(payment.amount)}</span></div>
-                  <button type="button" className="landing-download-button landing-download-button--small" onClick={() => downloadPaymentReceipt(order, payment)}>Download PDF</button>
-                </div>
-              ))}
-            </div>
           </div>
         )}
       </div>

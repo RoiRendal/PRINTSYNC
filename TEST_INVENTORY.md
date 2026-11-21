@@ -1,5 +1,17 @@
 # PRINTSYNC verification inventory
 
+## November 21, 2026 — simplify public order tracking
+
+- Removed the Payment receipts list and its payment PDF download action from
+  landing-page tracking, plus the duplicate status pill beside Clear. The order
+  status heading, payment summary, order receipt, and Clear action remain.
+- The responsive tracking check verifies the removed elements stay absent and
+  that the order receipt and Clear flow still work at phone, tablet, and desktop
+  widths.
+- `npm run check:full` and all 140 responsive Chromium checks passed. Browser
+  requests used synthetic API responses; no migration or database writes were
+  needed.
+
 ## November 21, 2026 — fix order edits with linked customers
 
 - Custom-order checkout validates a newly entered phone number only when no
