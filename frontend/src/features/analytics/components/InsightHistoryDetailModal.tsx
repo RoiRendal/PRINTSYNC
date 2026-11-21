@@ -47,9 +47,6 @@ export function InsightHistoryDetailModal({
           </div>
           <Field label="Risk / Watchout">{record.report.riskWatchout}</Field>
           <Field label="Recommended Action">{record.report.recommendedAction}</Field>
-          <Field label="Confidence">
-            {Math.max(0, Math.min(100, record.report.confidence)).toFixed(1)}%
-          </Field>
         </div>
       )}
     </Modal>

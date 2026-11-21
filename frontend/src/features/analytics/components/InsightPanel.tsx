@@ -1,4 +1,4 @@
-import { Badge, Button, DropdownMenu, SurfaceCard } from '../../../shared/components/ui';
+import { Button, DropdownMenu, SurfaceCard } from '../../../shared/components/ui';
 import {
   displayedInsightEntry,
   formatInsightStamp,
@@ -121,7 +121,6 @@ export function InsightPanel({
           </div>
           <p><span className="font-semibold text-ink-gray-8">Risk / Watchout:</span> {displayed.report.riskWatchout}</p>
           <p><span className="font-semibold text-ink-gray-8">Recommended Action:</span> {displayed.report.recommendedAction}</p>
-          <Badge variant="accent">Confidence {Math.max(0, Math.min(100, displayed.report.confidence)).toFixed(1)}%</Badge>
         </div>
       ) : (
         <p className="mt-4 text-xs text-ink-gray-6">Generate insights to view a fixed mini-report.</p>

@@ -3048,10 +3048,60 @@ for (const [section, feature] of [['forecast', 'forecast'], ['sales', 'sales'], 
     await checkbox.uncheck();
     await overview.click();
     const dialog = page.getByRole('dialog', { name: 'Generated insight' });
-    await expect(dialog.getByText('Confidence', { exact: true })).toBeVisible();
+    await expect(dialog.getByText(record.report.recommendedAction, { exact: true })).toBeVisible();
+    await expect(dialog).not.toContainText(/Confidence|0\.9%/i);
     await dialog.getByRole('button', { name: 'Close', exact: true }).last().click();
     await page.getByPlaceholder('Search...').fill('No matching report');
     await expect(table.getByRole('cell', { name: 'No generated insights match your search.' })).toHaveAttribute('colspan', '3');
+  });
+
+  test(`Insight panel for ${section} hides confidence on new and previous insights`, async ({ page }) => {
+    await fixtureApi(page, 'admin');
+    if (feature === 'forecast') {
+      await page.route('**/api/v1/analytics/inventory-forecast?**', route => route.fulfill({
+        json: { data: { horizonDays: 30, items: [{
+          name: 'Fixture paper', sku: 'PAPER', currentStock: 2, reorderLevel: 5,
+          avgDailyDemand: 1, forecastDemand: 30, recommendedReorder: 28,
+          unitPrice: 10, status: 'critical', r2: null, thinHistory: true,
+        }] } },
+      }));
+    } else if (feature === 'trend') {
+      await page.route('**/api/v1/analytics/product-trends?**', route => route.fulfill({
+        json: { data: { bucket: 'month', buckets: [{ label: '2026-10', items: [{ name: 'Shirt', quantity: 5 }] }] } },
+      }));
+    }
+    const saved = {
+      ...insightHistoryRecord,
+      feature,
+      report: { ...insightHistoryRecord.report, overview: 'Previous insight overview', confidence: 83.7 },
+    };
+    const generated = {
+      ...saved,
+      id: 'new-fixture-insight',
+      createdAt: '2026-11-06T04:00:00Z',
+      report: { ...saved.report, overview: 'New insight overview', confidence: 97.1 },
+    };
+    await page.route('**/api/v1/analytics/insights?**', route => route.fulfill({
+      json: { data: { items: [saved], total: 1, page: 1, pageSize: 20 } },
+    }));
+    await page.route('**/api/v1/analytics/insights', route => {
+      expect(route.request().method()).toBe('POST');
+      expect(route.request().postDataJSON().feature).toBe(feature);
+      return route.fulfill({ json: { data: generated } });
+    });
+
+    await page.goto(`/analytics/${section}`);
+    const main = page.getByRole('main');
+    await expect(main.getByText(saved.report.overview)).toBeVisible();
+    await expect(main).not.toContainText(/Confidence|83\.7%/i);
+    await main.getByRole('button', { name: 'Generate Insights' }).click();
+    await expect(main.getByText(generated.report.overview)).toBeVisible();
+    await expect(main).not.toContainText(/Confidence|97\.1%/i);
+
+    await main.getByRole('button', { name: 'Insight history' }).click();
+    await page.getByRole('menu', { name: 'Insight history' }).getByRole('menuitemradio', { checked: false }).click();
+    await expect(main.getByText(saved.report.overview)).toBeVisible();
+    await expect(main).not.toContainText(/Confidence|83\.7%/i);
   });
 }
 
