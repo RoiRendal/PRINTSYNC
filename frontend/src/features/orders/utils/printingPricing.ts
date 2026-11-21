@@ -2,15 +2,24 @@ import type { DtfBackPrintSize, DtfFrontPrintSize, PrintSides, PrintType } from 
 
 /** Starter print-only rates, in PHP, benchmarked against current Philippine shop listings. */
 export const DTF_FRONT_RATES: Record<DtfFrontPrintSize, number> = {
+  '2x2': 40,
+  '3x3': 50,
   '4x4': 60,
+  '5x5': 75,
   '6x8': 110,
   a4: 160,
+  '10x12': 190,
   a3: 220,
 };
 
 export const DTF_BACK_RATES: Record<DtfBackPrintSize, number> = {
+  '2x2': 40,
+  '3x3': 50,
+  '4x4': 60,
+  '5x5': 75,
   '6x8': 110,
   a4: 160,
+  '10x12': 190,
   a3: 220,
   '12x16': 320,
 };
@@ -19,15 +28,24 @@ export const DTF_BACK_RATES: Record<DtfBackPrintSize, number> = {
 export const SUBLIMATION_RATE_PER_PIECE = 250;
 
 export const DTF_FRONT_SIZE_OPTIONS: ReadonlyArray<{ value: DtfFrontPrintSize; label: string }> = [
+  { value: '2x2', label: 'Mini · up to 2 × 2 in' },
+  { value: '3x3', label: 'Extra small · up to 3 × 3 in' },
   { value: '4x4', label: 'Small · up to 4 × 4 in' },
+  { value: '5x5', label: '5-inch · up to 5 × 5 in' },
   { value: '6x8', label: 'Medium · up to 6 × 8 in' },
   { value: 'a4', label: 'A4 · up to 8.3 × 11.7 in' },
+  { value: '10x12', label: 'Large · up to 10 × 12 in' },
   { value: 'a3', label: 'A3 · up to 11.7 × 16.5 in' },
 ];
 
 export const DTF_BACK_SIZE_OPTIONS: ReadonlyArray<{ value: DtfBackPrintSize; label: string }> = [
+  { value: '2x2', label: 'Mini · up to 2 × 2 in' },
+  { value: '3x3', label: 'Extra small · up to 3 × 3 in' },
+  { value: '4x4', label: 'Small · up to 4 × 4 in' },
+  { value: '5x5', label: '5-inch · up to 5 × 5 in' },
   { value: '6x8', label: 'Medium · up to 6 × 8 in' },
   { value: 'a4', label: 'A4 · up to 8.3 × 11.7 in' },
+  { value: '10x12', label: 'Large · up to 10 × 12 in' },
   { value: 'a3', label: 'A3 · up to 11.7 × 16.5 in' },
   { value: '12x16', label: 'Full back · up to 12 × 16 in' },
 ];

@@ -14,8 +14,8 @@ export type OrderStatus =
  * guess at.
  */
 export type PrintType = 'sublimation' | 'dtf';
-export type DtfFrontPrintSize = '4x4' | '6x8' | 'a4' | 'a3';
-export type DtfBackPrintSize = '6x8' | 'a4' | 'a3' | '12x16';
+export type DtfFrontPrintSize = '2x2' | '3x3' | '4x4' | '5x5' | '6x8' | 'a4' | '10x12' | 'a3';
+export type DtfBackPrintSize = '2x2' | '3x3' | '4x4' | '5x5' | '6x8' | 'a4' | '10x12' | 'a3' | '12x16';
 export type PrintSides = 'front-only' | 'front-back';
 
 export interface OrderLineItem {

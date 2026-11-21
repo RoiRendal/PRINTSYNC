@@ -1,5 +1,25 @@
 # PRINTSYNC verification inventory
 
+## November 22, 2026 — expand DTF print sizes
+
+- Front and back size selectors now include 2×2, 3×3, 5×5, and 10×12 inch
+  print areas. Back sizes retain the existing 12×16 option; front sizes stop at
+  A3.
+- Print-only per-piece rates follow Mister Printer's published 3–20 piece
+  ladder for 2×2 (₱40), 3×3 (₱50), 4×4 (₱60), 5×5 (₱75), 6×8 (₱110), A4
+  (₱160), 10×12 (₱190), and A3 (₱220). The existing 12×16 back rate remains
+  ₱320.
+- Shared types, API validation, order RPC validation, and database constraints
+  accept the expanded selections. A responsive browser check verifies the
+  option counts, sample prices, and quantity-scaled front/back charges.
+- `npm run check:full`, all three backend tests, and strict replay of all 101
+  migrations passed. The 139 responsive Chromium checks passed (137 in the
+  initial full run and the two load-timeout cases on a single-worker retry).
+  Browser requests were synthetic. The local Supabase migration was applied,
+  then create and replace RPCs accepted and persisted the expanded sizes inside
+  a transaction that was rolled back. The disposable local database had zero
+  orders afterward; no remote database was targeted.
+
 ## November 21, 2026 — hide inventory taxonomy management
 
 - Removed the Inventory tab and catalog preview from Settings. Inventory item

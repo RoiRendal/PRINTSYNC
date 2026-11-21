@@ -33,8 +33,8 @@ const lineItemSchema = z.object({
    * violation inside the transaction.
    */
   printType: z.enum(PRINT_TYPES).optional(),
-  dtfFrontPrintSize: z.enum(['4x4', '6x8', 'a4', 'a3']).optional(),
-  dtfBackPrintSize: z.enum(['6x8', 'a4', 'a3', '12x16']).optional(),
+  dtfFrontPrintSize: z.enum(['2x2', '3x3', '4x4', '5x5', '6x8', 'a4', '10x12', 'a3']).optional(),
+  dtfBackPrintSize: z.enum(['2x2', '3x3', '4x4', '5x5', '6x8', 'a4', '10x12', 'a3', '12x16']).optional(),
   printSides: z.enum(['front-only', 'front-back']).optional(),
   /*
    * The apparel printing charge for THIS line, in currency.

@@ -6,7 +6,7 @@
 --
 -- `npm run check:schema-snapshot` fails when this file is stale.
 --
--- Source: 100 migrations in supabase/migrations/.
+-- Source: 101 migrations in supabase/migrations/.
 -- Rules: the LAST definition of each signature wins, and a `drop function`
 -- removes one. Signatures are keyed by name and argument types, so an
 -- accidental overload shows up as a separate entry rather than replacing
@@ -30,8 +30,8 @@
 -- live signature. The earlier generations are still in the migration
 -- directory, which is why the current body is reproduced below.
 -- ---------------------------------------------------------------------------
---   12x  create_order_with_items
---   11x  replace_order_with_items
+--   13x  create_order_with_items
+--   12x  replace_order_with_items
 --    9x  get_orders_summary
 --    8x  create_transaction_with_payment
 --    7x  delete_order_with_items
@@ -227,7 +227,7 @@ $$;
 
 -- ---------------------------------------------------------------------------
 -- create_order_with_items(text,text,numeric,text,boolean,uuid,jsonb,uuid,date,text,inet,text,uuid,numeric,numeric)
--- Last defined in: 20261113131143_dtf_print_specifications.sql
+-- Last defined in: 20261121230819_expand_dtf_print_sizes.sql
 -- ---------------------------------------------------------------------------
 create or replace function public.create_order_with_items(
   p_customer text,
@@ -342,9 +342,9 @@ begin
     end if;
 
     if item_print_type = 'dtf' and (item_front_size is not null or item_back_size is not null or item_print_sides is not null) then
-      if item_front_size is null or item_front_size not in ('4x4', '6x8', 'a4', 'a3')
+      if item_front_size is null or item_front_size not in ('2x2', '3x3', '4x4', '5x5', '6x8', 'a4', '10x12', 'a3')
         or item_print_sides is null or item_print_sides not in ('front-only', 'front-back')
-        or (item_print_sides = 'front-back' and (item_back_size is null or item_back_size not in ('6x8', 'a4', 'a3', '12x16')))
+        or (item_print_sides = 'front-back' and (item_back_size is null or item_back_size not in ('2x2', '3x3', '4x4', '5x5', '6x8', 'a4', '10x12', 'a3', '12x16')))
         or (item_print_sides = 'front-only' and item_back_size is not null) then
         raise exception 'Invalid DTF print specifications';
       end if;
@@ -1352,7 +1352,7 @@ $$;
 
 -- ---------------------------------------------------------------------------
 -- replace_order_with_items(uuid,text,text,numeric,text,boolean,jsonb,uuid,uuid,date,timestamptz,text,inet,text,uuid,numeric,numeric)
--- Last defined in: 20261113131143_dtf_print_specifications.sql
+-- Last defined in: 20261121230819_expand_dtf_print_sizes.sql
 -- ---------------------------------------------------------------------------
 create or replace function public.replace_order_with_items(
   p_order_id uuid,
@@ -1496,9 +1496,9 @@ begin
     end if;
 
     if item_print_type = 'dtf' and (item_front_size is not null or item_back_size is not null or item_print_sides is not null) then
-      if item_front_size is null or item_front_size not in ('4x4', '6x8', 'a4', 'a3')
+      if item_front_size is null or item_front_size not in ('2x2', '3x3', '4x4', '5x5', '6x8', 'a4', '10x12', 'a3')
         or item_print_sides is null or item_print_sides not in ('front-only', 'front-back')
-        or (item_print_sides = 'front-back' and (item_back_size is null or item_back_size not in ('6x8', 'a4', 'a3', '12x16')))
+        or (item_print_sides = 'front-back' and (item_back_size is null or item_back_size not in ('2x2', '3x3', '4x4', '5x5', '6x8', 'a4', '10x12', 'a3', '12x16')))
         or (item_print_sides = 'front-only' and item_back_size is not null) then
         raise exception 'Invalid DTF print specifications';
       end if;

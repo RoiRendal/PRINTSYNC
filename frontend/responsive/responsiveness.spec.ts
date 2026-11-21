@@ -731,6 +731,10 @@ test.describe('touch workflows', () => {
     await expect(printSides).toHaveValue('front-only');
     await expect(backSize).toBeDisabled();
     await expect(printingCost).toHaveValue('60');
+    await expect(frontSize.locator('option')).toHaveCount(8);
+    await expect(frontSize.locator('option[value="2x2"]')).toContainText('₱40');
+    await expect(frontSize.locator('option[value="5x5"]')).toContainText('₱75');
+    await expect(frontSize.locator('option[value="10x12"]')).toContainText('₱190');
 
     await dialog.getByRole('button', { name: `Increase ${item.name}` }).click();
     await expect(printingCost).toHaveValue('120');
@@ -740,7 +744,10 @@ test.describe('touch workflows', () => {
     await printSides.selectOption('front-back');
     await expect(backSize).toBeEnabled();
     await expect(backSize).toHaveValue('a4');
+    await expect(backSize.locator('option')).toHaveCount(9);
     await expect(printingCost).toHaveValue('760');
+    await backSize.selectOption('10x12');
+    await expect(printingCost).toHaveValue('820');
     await backSize.selectOption('12x16');
     await expect(printingCost).toHaveValue('1080');
 
