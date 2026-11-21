@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { appOrigin, welcomeOrigin } from '../playwright.responsive.config';
 import { auditRecord, customer, design, directoryUser, fixtureApi, insightHistoryRecord, item, order, transaction } from './fixtures';
 import { buy12Get1FreeQuantity } from '../src/features/orders/utils/quantityDiscount';
+import { formatOrderRef } from '../src/shared/lib/orderRef';
 
 async function fitsWidth(page: Page) {
   await expect.poll(() => page.evaluate(() =>
@@ -1428,6 +1429,13 @@ for (const theme of ['light', 'dark'] as const) {
   });
 }
 
+test('UUID order references use the Production Detail prefix and preserve readable legacy IDs', () => {
+  const lsTorresOrderId = '5f55737f-0e27-44b8-8c3d-e54d443d23e1';
+  expect(formatOrderRef(lsTorresOrderId)).toBe('#5f55737f');
+  expect(formatOrderRef(lsTorresOrderId.toUpperCase())).toBe('#5f55737f');
+  expect(formatOrderRef('ORD-0001')).toBe('#ORD-0001');
+});
+
 test('Order Production Detail shows the order printing cost in Job Specifications', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 850 });
   await fixtureApi(page, 'admin');
@@ -2147,7 +2155,7 @@ test.describe('branch context routing', () => {
       return route.fallback();
     });
     await page.goto('/orders?view=archived');
-    await page.getByRole('checkbox', { name: `Select ${order.id}` }).check();
+    await page.getByRole('checkbox', { name: `Select ${formatOrderRef(order.id)}` }).check();
     await page.getByRole('button', { name: 'Restore 1 selected record' }).click();
     const dialog = page.getByRole('dialog', { name: 'Confirm Restore' });
     await dialog.getByRole('button', { name: 'Confirm' }).click();

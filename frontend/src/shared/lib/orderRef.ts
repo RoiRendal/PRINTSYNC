@@ -8,13 +8,13 @@
  * - a seeded or legacy id that is already short and meaningful (`ORD-0001`) is
  *   shown whole — truncating it would destroy the only readable part;
  * - a live id is a UUID, far too long to read aloud or match against a job
- *   ticket, so it becomes its last eight characters.
+ *   ticket, so it becomes its first eight characters. That is the prefix shown
+ *   in Production Detail and accepted by public order tracking; using the UUID's
+ *   tail made the same order appear to have a different ID in the Orders list.
  *
- * ⚠ Two surfaces show this and they must agree: the Orders table's "Order ID"
- * column, and the audit log's Record column, which has to name the order an
- * audit row is about. It used to be written inline in the Orders table; the
- * audit log would otherwise have grown a second copy, and two copies of a
- * truncation rule is how one order ends up with two names.
+ * This shared display rule is used by the Orders table, calendar, archive, and
+ * audit log. Keeping it in one place prevents those views from naming the same
+ * order differently.
  *
  * ⚠ It lives here and NOT in `@printsync/shared-types`, even though both the
  * backend and the frontend read orders. That package is a **type-only**
@@ -25,5 +25,9 @@
  * *shown*, not part of the contract.
  */
 export function formatOrderRef(id: string): string {
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+    return `#${id.slice(0, 8).toLowerCase()}`;
+  }
+
   return `#${id.length > 10 ? id.replace('ORD-', 'PS-').slice(-8) : id}`;
 }

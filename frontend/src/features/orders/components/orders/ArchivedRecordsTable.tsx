@@ -17,21 +17,21 @@ import { useCatalog } from '../../../../app/stores/useCatalogStore';
 import { usePOSHistory } from '../../hooks/usePOSHistory';
 import { OrderListSwitch, type OrderListView } from './OrderListSwitch';
 import { useArchivedRecords } from '../../hooks/useArchivedRecords';
+import { formatOrderRef } from '../../../../shared/lib/orderRef';
 
 const ARCHIVE_PAGE_SIZE = DEFAULT_PAGE_SIZE;
 
 /**
  * The short reference a record is shown and named by.
  *
- * Same expression the history uses, for the same reason: a confirmation has to
- * name exactly the rows the user ticked, and a second copy that drifted would name
- * a record the user does not recognise.
+ * Use the shared order reference so confirmations and live order lists name the
+ * same record, including the UUID prefix people can find in Production Detail.
  */
 const saleRef = (sale: Transaction) => `#${sale.id.replace('TRX-', '').slice(-8)}`;
 
 /** What the confirmation names a job by — the customer, plus its reference. */
 const orderLabel = (order: Order) => {
-  const ref = `#${order.id.replace('TRX-', '').slice(-8)}`;
+  const ref = formatOrderRef(order.id);
   return order.customer ? `${order.customer} (${ref})` : ref;
 };
 
@@ -398,7 +398,7 @@ export function ArchivedRecordsTable({ listView, onListViewChange, onRefresh, is
                   {history.filteredRows.map((row) => {
                     const trx = row.source === 'trx' ? row.trx! : history.orderToHistoryTransaction(row.order!);
                     const key = row.source === 'trx' ? row.trx!.id : row.order!.id;
-                    const refDisplay = row.source === 'trx' ? saleRef(row.trx!) : row.order!.id;
+                    const refDisplay = row.source === 'trx' ? saleRef(row.trx!) : formatOrderRef(row.order!.id);
                     /*
                      * A receipt can be voided as well as archived, and that still
                      * matters here: restoring a voided receipt puts a reversed sale
