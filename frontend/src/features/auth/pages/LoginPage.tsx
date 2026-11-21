@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
-import { ChevronLeft, ClipboardList, Lock, Mail, Package, Phone, ShoppingCart } from '../../../shared/components/ui/icons';
+import { ClipboardList, Home, Lock, Mail, Package, Phone, ShoppingCart } from '../../../shared/components/ui/icons';
 import bundledBusinessLogo from '../../../assets/brand-logo.png';
 import { businessInitials } from '../../../shared/constants/branding';
 import { useBusinessBranding } from '../../../app/providers/BusinessBrandingProvider';
@@ -85,16 +85,15 @@ export default function LoginPage() {
   return (
     <main className="login-page bg-surface-gray-1 text-ink-gray-8">
       <div className="login-shell mx-auto grid w-full max-w-[1600px] grid-cols-1 overflow-hidden bg-surface-base lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:rounded-[var(--radius-card)] lg:border lg:border-outline-gray-1">
-        <section className="login-form-panel flex items-center justify-center px-4 py-10 sm:px-6 md:px-10 lg:px-12 xl:px-20" aria-labelledby="login-title">
+        <section className="login-form-panel relative flex items-center justify-center px-4 py-10 sm:px-6 md:px-10 lg:px-12 xl:px-20" aria-labelledby="login-title">
+          <Link
+            to="/"
+            aria-label="Back to home"
+            className="absolute left-4 top-4 z-10 inline-flex size-11 items-center justify-center rounded-[var(--radius-button)] text-ink-gray-6 hover:bg-surface-gray-1 hover:text-ink-gray-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-outline-gray-5)] sm:left-6 md:left-10 lg:left-12 xl:left-20"
+          >
+            <Home className="h-5 w-5" aria-hidden="true" />
+          </Link>
           <div className="w-full max-w-[440px]">
-            <Link
-              to="/"
-              className="mb-6 inline-flex min-h-11 items-center gap-1.5 rounded-[var(--radius-button)] text-sm font-medium text-ink-gray-6 underline-offset-4 hover:text-ink-gray-8 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-outline-gray-5)]"
-            >
-              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-              Back to home
-            </Link>
-
             <div className="login-mobile-business flex items-center lg:hidden">
               {renderBusinessMark('compact')}
               <div className="min-w-0">
