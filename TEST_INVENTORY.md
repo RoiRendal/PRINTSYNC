@@ -1,5 +1,20 @@
 # PRINTSYNC verification inventory
 
+## November 22, 2026 — refresh Branch Comparison after order payments
+
+- Analytics overview uses the shop calendar for its year-to-date dates. A
+  backend regression covers the Manila midnight boundary at New Year.
+- The browser check simulates a Balayan payment and undo, verifies the
+  comparison refresh on focus and on its visible-tab timer, and checks the
+  exact Balayan, Nasugbu, and combined revenue amounts.
+- A local Supabase check verified branch attribution at midnight in a rolled
+  back transaction. A separate authenticated local API check recorded and
+  undid a payment, checked the overview and comparison, and removed its
+  fixture order and account. No migration was needed.
+- `npm run check:full` and all four backend tests passed. The 142 Chromium
+  checks completed with 140 first-attempt passes and two heading checks that
+  passed on retry.
+
 ## November 22, 2026 — soften login home icon color
 
 - The icon-only Back to home link uses the muted `ink-gray-5` color in light

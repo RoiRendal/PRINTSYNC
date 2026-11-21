@@ -11,8 +11,9 @@ import {
   TableRow,
   cellTitle,
 } from '../../../shared/components/ui';
-import { money } from './analytics-types';
 import { SectionCard } from './SectionCard';
+
+const money = new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' });
 
 interface BranchComparisonSectionProps {
   comparison: BranchComparison | null;
@@ -90,7 +91,7 @@ export function BranchComparisonSection({ comparison, error, isLoading }: Branch
   return (
     <SectionCard
       title="Branch Comparison"
-      description="Balayan and Nasugbu side by side for the selected period. Head office only."
+      description="Year-to-date revenue from retail sales and custom order payments, less refunds."
     >
       {isLoading ? (
         <AnalyticsSectionSkeleton />

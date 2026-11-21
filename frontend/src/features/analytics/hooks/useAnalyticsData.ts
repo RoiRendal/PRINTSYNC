@@ -37,6 +37,7 @@ const ANALYTICS_DOMAINS: readonly DataDomain[] = [
  * several parallel analytics queries twice over.
  */
 const RELOAD_DEBOUNCE_MS = 400;
+const OVERVIEW_POLL_MS = 60_000;
 
 /**
  * One fetched panel: the value, the sentence to show if it failed, and whether
@@ -52,9 +53,7 @@ export interface AnalyticsResource<T> {
  * The window every analytics figure is reported over.
  *
  * Year-to-date, and **not a control** — which is why there is no period state
- * here. The summary and the branch comparison are both defined over this window,
- * so there has never been anything for a reader to choose; the per-panel period
- * pickers change the *bucketing* of a series, not the window it is drawn from.
+ * here. The inventory forecast uses this window for its historical inputs.
  */
 function useAnalyticsDateRange(): { from: string; to: string } {
   return useMemo(() => {
@@ -104,7 +103,7 @@ function useSeriesDateRange(period: Period): { from: string; to: string } {
  * they would keep rendering whatever the numbers were at mount time — and the
  * only way to refresh them would be to navigate away and back.
  */
-function useAnalyticsReloadToken(): number {
+function useAnalyticsReloadToken(refreshOverview = false): number {
   const [reloadToken, setReloadToken] = useState(0);
   const reloadTimerRef = useRef<number | null>(null);
 
@@ -116,20 +115,36 @@ function useAnalyticsReloadToken(): number {
       }
     };
 
-    const unsubscribe = subscribeToDataChanges((domains) => {
-      if (!includesAnyDomain(domains, ANALYTICS_DOMAINS)) return;
+    const scheduleReload = () => {
       cancelPendingReload();
       reloadTimerRef.current = window.setTimeout(() => {
         reloadTimerRef.current = null;
         setReloadToken((token) => token + 1);
       }, RELOAD_DEBOUNCE_MS);
+    };
+    const unsubscribe = subscribeToDataChanges((domains) => {
+      if (includesAnyDomain(domains, ANALYTICS_DOMAINS)) scheduleReload();
     });
+
+    // The live stream only carries the signed-in user's branch. Check the
+    // overview again on return and periodically while it is visible.
+    const refreshIfVisible = () => {
+      if (document.visibilityState === 'visible') scheduleReload();
+    };
+    const poll = refreshOverview ? window.setInterval(refreshIfVisible, OVERVIEW_POLL_MS) : undefined;
+    if (refreshOverview) {
+      window.addEventListener('focus', refreshIfVisible);
+      document.addEventListener('visibilitychange', refreshIfVisible);
+    }
 
     return () => {
       unsubscribe();
       cancelPendingReload();
+      if (poll !== undefined) window.clearInterval(poll);
+      window.removeEventListener('focus', refreshIfVisible);
+      document.removeEventListener('visibilitychange', refreshIfVisible);
     };
-  }, []);
+  }, [refreshOverview]);
 
   return reloadToken;
 }
@@ -219,12 +234,11 @@ export function useAnalyticsOverview(
   branchScope: BranchScope = undefined,
   includeBranchComparison = false,
 ): AnalyticsOverviewState {
-  const range = useAnalyticsDateRange();
-  const reloadToken = useAnalyticsReloadToken();
+  const reloadToken = useAnalyticsReloadToken(true);
 
   const summary = useAnalyticsResource(
-    () => analyticsApi.summary(range.from, range.to, branchScope),
-    [range.from, range.to, branchScope, reloadToken],
+    () => analyticsApi.summary(branchScope),
+    [branchScope, reloadToken],
     'Analytics could not be loaded.',
   );
 
@@ -235,8 +249,8 @@ export function useAnalyticsOverview(
    * derived from the selected branch.
    */
   const comparison = useAnalyticsResource(
-    () => analyticsApi.branchComparison(range.from, range.to),
-    [range.from, range.to, reloadToken],
+    () => analyticsApi.branchComparison(),
+    [reloadToken],
     'The branch comparison could not be loaded.',
     includeBranchComparison,
   );

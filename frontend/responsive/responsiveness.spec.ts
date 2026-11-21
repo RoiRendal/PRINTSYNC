@@ -1406,6 +1406,37 @@ test('Order Production Detail shows the order printing cost in Job Specification
   await expect(vatRow.getByText('₱40.00', { exact: true })).toBeVisible();
 });
 
+test('Branch Comparison refreshes Balayan and combined revenue after a payment and undo', async ({ page }) => {
+  await page.clock.install();
+  await fixtureApi(page, 'admin');
+  let balayanRevenue = 1800;
+  await page.route('**/api/v1/analytics/branch-comparison', route => {
+    expect(new URL(route.request().url()).search).toBe('');
+    return route.fulfill({ json: { data: {
+      branches: [
+        { branchId: 'balayan', name: 'Balayan', revenue: balayanRevenue, transactionCount: 3, orderCount: 2, averageTransactionValue: balayanRevenue / 3 },
+        { branchId: 'nasugbu', name: 'Nasugbu', revenue: 950, transactionCount: 3, orderCount: 2, averageTransactionValue: 950 / 3 },
+      ],
+      combined: { revenue: balayanRevenue + 950, transactionCount: 6, orderCount: 4, averageTransactionValue: (balayanRevenue + 950) / 6 },
+    } } });
+  });
+  await page.goto('/analytics');
+  const revenue = (branch: string) => page.getByRole('row', { name: new RegExp(branch) }).getByRole('cell').nth(1);
+  await expect(revenue('Balayan')).toHaveText('₱1,800.00');
+
+  // A payment from the other branch has no event on this session's stream.
+  balayanRevenue += 0.25;
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(revenue('Balayan')).toHaveText('₱1,800.25');
+  await expect(revenue('All branches')).toHaveText('₱2,750.25');
+  await expect(revenue('Nasugbu')).toHaveText('₱950.00');
+
+  balayanRevenue -= 0.25;
+  await page.clock.fastForward(60_000);
+  await expect(revenue('Balayan')).toHaveText('₱1,800.00');
+  await expect(revenue('All branches')).toHaveText('₱2,750.00');
+});
+
 test('login page omits the business services description', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 850 });
   await fixtureApi(page, 'signed-out');

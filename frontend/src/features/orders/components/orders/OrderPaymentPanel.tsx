@@ -13,6 +13,7 @@ import { InlineAlert } from '../../../../shared/components/feedback/InlineAlert'
 import { showSuccessToast } from '../../../../shared/lib/toast';
 import { useBusinessBranding } from '../../../../app/providers/BusinessBrandingProvider';
 import { ApiError } from '../../../../shared/api/errors';
+import { emitDataChange } from '../../../../shared/store/dataEvents';
 import { orderBalanceDue } from '../../utils/orderBalance';
 import { orderPaymentsApi, type OrderPayment } from '../../api/orderPaymentsApi';
 import type { Order } from '../../types';
@@ -74,6 +75,7 @@ export function OrderPaymentPanel({ order, onRefreshOrder, readOnly = false, wri
     const amount = Math.min(tendered, balanceDue);
     try {
       await orderPaymentsApi.create({ orderId: order.id, amount, method: 'Cash', notes: paymentNotes, tendered }, writeBranch);
+      emitDataChange('orders', 'payments');
       setPaymentAmount('');
       setPaymentNotes('');
       setPaymentError(null);
@@ -132,6 +134,7 @@ export function OrderPaymentPanel({ order, onRefreshOrder, readOnly = false, wri
     setIsUndoing(true);
     try {
       await orderPaymentsApi.remove(undoPayment.id, writeBranch);
+      emitDataChange('orders', 'payments');
       const [freshPayments] = await Promise.all([
         orderPaymentsApi.list(order.id),
         onRefreshOrder(order.id),

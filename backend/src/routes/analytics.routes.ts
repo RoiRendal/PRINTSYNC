@@ -4,11 +4,13 @@ import { getSupabaseAdminClient } from '../integrations/supabase/adminClient.js'
 import { authenticate } from '../middleware/authenticate.js';
 import { requirePermission, requireHeadOffice } from '../middleware/authorize.js';
 import {
+  analyticsYearToDate,
   getAnalyticsSummary,
   getInventoryForecast,
   getProductTrends,
   getSalesTimeline,
   type AnalyticsBucket,
+  type AnalyticsRange,
 } from '../modules/analytics/analytics.service.js';
 import {
   generateInsightReport,
@@ -25,6 +27,7 @@ import {
   type BranchScope,
 } from '../shared/branchScope.js';
 import { sendSuccess } from '../shared/apiResponse.js';
+import { getShopTimeZone } from '../shared/shopClock.js';
 
 export const analyticsRouter = Router();
 
@@ -72,10 +75,19 @@ function effectiveBranch(request: {
   });
 }
 
-const querySchema = z.object({
-  from: z.string().date(),
-  to: z.string().date(),
-});
+const overviewQuerySchema = z.object({
+  from: z.string().date().optional(),
+  to: z.string().date().optional(),
+}).refine(({ from, to }) => Boolean(from) === Boolean(to));
+
+async function overviewRange(
+  supabase: ReturnType<typeof getSupabase>,
+  query: z.infer<typeof overviewQuerySchema>,
+  branchId: string | null,
+): Promise<AnalyticsRange> {
+  if (query.from && query.to) return { from: query.from, to: query.to };
+  return analyticsYearToDate(await getShopTimeZone(supabase, branchId ?? undefined));
+}
 
 const bucketQuerySchema = z.object({
   from: z.string().date(),
@@ -192,10 +204,13 @@ function getSupabase() {
 }
 
 analyticsRouter.get('/summary', authenticate, requirePermission('analytics.read'), async (request, response) => {
-  const parsed = querySchema.safeParse(request.query);
+  const parsed = overviewQuerySchema.safeParse(request.query);
   if (!parsed.success) throw new AppError(400, 'INVALID_ANALYTICS_QUERY', 'Both from and to dates are required.');
   const branch = effectiveBranch(request);
-  sendSuccess(response, await getAnalyticsSummary(getSupabase(), parsed.data, branch.branchId));
+  const supabase = getSupabase();
+  const range = await overviewRange(supabase, parsed.data, branch.branchId);
+  response.set('Cache-Control', 'private, no-store');
+  sendSuccess(response, await getAnalyticsSummary(supabase, range, branch.branchId));
 });
 
 analyticsRouter.get('/sales-timeline', authenticate, requirePermission('analytics.read'), async (request, response) => {
@@ -239,9 +254,10 @@ analyticsRouter.get('/inventory-forecast', authenticate, requirePermission('anal
  * screens — the failure mode a second aggregation would introduce.
  */
 analyticsRouter.get('/branch-comparison', authenticate, requireHeadOffice, async (request, response) => {
-  const parsed = querySchema.safeParse(request.query);
+  const parsed = overviewQuerySchema.safeParse(request.query);
   if (!parsed.success) throw new AppError(400, 'INVALID_ANALYTICS_QUERY', 'Both from and to dates are required.');
   const supabase = getSupabase();
+  const range = await overviewRange(supabase, parsed.data, null);
 
   // The comparison is a head-office screen by definition, so `requireHeadOffice`
   // above already guarantees the caller may cross branches — there is no `?branch=`
@@ -258,7 +274,7 @@ analyticsRouter.get('/branch-comparison', authenticate, requireHeadOffice, async
 
   const perBranch = await Promise.all(
     branches.map(async (branch) => {
-      const summary = await getAnalyticsSummary(supabase, parsed.data, String(branch.id));
+      const summary = await getAnalyticsSummary(supabase, range, String(branch.id));
       return {
         branchId: String(branch.id),
         code: String(branch.code),
@@ -276,10 +292,11 @@ analyticsRouter.get('/branch-comparison', authenticate, requireHeadOffice, async
   // The combined figure is its own call — not the sum of the per-branch results —
   // so a branch added or deactivated mid-request cannot make "the total" disagree
   // with "all branches" on the single-branch view. It is the same read either way.
-  const combined = await getAnalyticsSummary(supabase, parsed.data, null);
+  const combined = await getAnalyticsSummary(supabase, range, null);
 
+  response.set('Cache-Control', 'private, no-store');
   sendSuccess(response, {
-    range: parsed.data,
+    range,
     branches: perBranch,
     combined: {
       revenue: combined.revenue,

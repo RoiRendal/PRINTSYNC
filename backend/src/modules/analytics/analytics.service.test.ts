@@ -1,7 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { getProductTrends, getSalesTimeline } from './analytics.service.js';
+import { analyticsYearToDate, getProductTrends, getSalesTimeline } from './analytics.service.js';
+
+test('analytics year to date rolls over at Manila midnight', () => {
+  assert.deepEqual(analyticsYearToDate('Asia/Manila', new Date('2026-12-31T15:59:59Z')), {
+    from: '2026-01-01', to: '2026-12-31',
+  });
+  assert.deepEqual(analyticsYearToDate('Asia/Manila', new Date('2026-12-31T16:00:00Z')), {
+    from: '2027-01-01', to: '2027-01-01',
+  });
+});
 
 test('sales and product trends keep shop-local ISO weeks together across New Year', async () => {
   const rowsByTable: Record<string, unknown[]> = {

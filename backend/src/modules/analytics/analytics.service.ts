@@ -9,6 +9,11 @@ export interface AnalyticsRange {
   to: string;
 }
 
+export function analyticsYearToDate(timeZone: string, now = new Date()): AnalyticsRange {
+  const today = toShopDateKey(now, timeZone);
+  return { from: `${today.slice(0, 4)}-01-01`, to: today };
+}
+
 /**
  * The granularity an analytics series is bucketed at.
  *

@@ -179,8 +179,8 @@ function formatWeeklyBuckets<T extends { buckets: { label: string }[] }>(series:
 
 export function createAnalyticsApi(client: ApiClient = apiClient) {
   return {
-    summary: (from: string, to: string, branch: BranchScope = undefined) =>
-      client.get<AnalyticsSummary>(`/analytics/summary?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}${branchParam(branch)}`),
+    summary: (branch: BranchScope = undefined) =>
+      client.get<AnalyticsSummary>('/analytics/summary', { branch }),
     salesTimeline: async (from: string, to: string, bucket: AnalyticsBucket, branch: BranchScope = undefined) => {
       const series = await client.get<SalesTimeline>(`/analytics/sales-timeline?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&bucket=${bucket}${branchParam(branch)}`);
       return bucket === 'week' ? formatWeeklyBuckets(series) : series;
@@ -196,8 +196,7 @@ export function createAnalyticsApi(client: ApiClient = apiClient) {
      * the server reads the branch list itself, so the set being compared is not
      * something a request can widen.
      */
-    branchComparison: (from: string, to: string) =>
-      client.get<BranchComparison>(`/analytics/branch-comparison?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
+    branchComparison: () => client.get<BranchComparison>('/analytics/branch-comparison'),
     /**
      * The AI insight report for one analytics section.
      *
