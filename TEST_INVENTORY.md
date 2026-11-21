@@ -1,5 +1,15 @@
 # PRINTSYNC verification inventory
 
+## November 21, 2026 — remove the payment method from Order Production Detail
+
+- Payment History omits the method selector, row badges, and method text in
+  undo labels. The recording form sends the existing Cash default to the API.
+- The browser regression uses synthetic payments to verify the display of a
+  legacy Card payment, recording with change, and undoing the new payment.
+  No database migration is needed.
+- `npm run check:full`, all three backend tests, and all 130 responsive
+  Chromium checks passed. The browser suite made no live database writes.
+
 ## November 20, 2026 — omit production notes from Job Tickets
 
 - The printable document no longer carries or renders order production notes.
@@ -720,7 +730,7 @@ Run the suite from the repository root with `npm --prefix frontend run test:resp
 For a local WebKit run, install `webkit` the same way and append `-- --browser=webkit`.
 CI runs the Chromium suite in the frontend job.
 
-The 126 checks use two loopback servers for the production build and the static
+The 130 checks use two loopback servers for the production build and the static
 welcome page. The browser supplies synthetic admin, staff, and signed-out
 sessions, intercepts API requests, and blocks traffic outside the test origins.
 No backend credentials or database are required.
@@ -790,6 +800,7 @@ No backend credentials or database are required.
 | 1 | POS item details focuses the safe quantity value, shows keyboard focus on the next stepper action, fits at phone width, and restores focus to its cart-line trigger after Escape. |
 | 1 | POS DTF and sublimation print controls calculate front-only and front/back rates by selected sizes and quantity, enable back-size selection only for two-sided DTF, allow printing-cost override, and show the charge in the cart breakdown. API responses are synthetic. |
 | 1 | Order Production Detail displays aggregate printing cost and VAT rate/amount in Job Specifications using synthetic order data. |
+| 1 | Order Production Detail omits payment methods from the form, history rows, and undo confirmation while recording and undoing a synthetic payment at 390px. |
 | 1 | Users image view exposes each profile edit action as a keyboard button with a visible focus ring, opens the edit dialog on Enter, and restores focus after Escape at phone width. |
 | 1 | Design image view exposes each edit action as a keyboard button with a visible focus ring, opens the edit dialog on Enter, and restores focus after Escape at phone width. |
 | 1 | Shared DateField provides 44px phone controls, stays inside 320px and 390px viewports, moves focus into month/year grids, and returns focus to its input on Escape. |

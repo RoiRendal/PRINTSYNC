@@ -6,9 +6,7 @@ import {
   Input,
   Label,
   NumberField,
-  Select,
   Skeleton,
-  StatusLabel,
 } from '../../../../shared/components/ui';
 import { Undo } from '../../../../shared/components/ui/icons';
 import { InlineAlert } from '../../../../shared/components/feedback/InlineAlert';
@@ -31,9 +29,7 @@ interface OrderPaymentPanelProps {
  * What has been paid against this order, and the form that records the next
  * payment.
  *
- * The panel owns its own state and its own fetch because that is what both
- * surfaces need: the dialog and the order's page each hold an order and must not
- * know how payments are listed. The figures beside the form are read through
+ * The panel owns its own state and fetch. The figures beside the form are read through
  * `utils/orderBalance` — the same derivation the specifications card uses, so
  * "what is owed" cannot be answered two ways on one screen.
  */
@@ -43,7 +39,6 @@ export function OrderPaymentPanel({ order, onRefreshOrder, readOnly = false, wri
   const [paymentsLoading, setPaymentsLoading] = useState(false);
   const [paymentError, setPaymentError] = useState<string | null>(null);
   const [paymentAmount, setPaymentAmount] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState<'Cash' | 'Card' | 'Other'>('Cash');
   const [paymentNotes, setPaymentNotes] = useState('');
   /** The payment whose undo is being confirmed, or `null` when none is. */
   const [undoPayment, setUndoPayment] = useState<OrderPayment | null>(null);
@@ -56,7 +51,6 @@ export function OrderPaymentPanel({ order, onRefreshOrder, readOnly = false, wri
     setPayments([]);
     setPaymentError(null);
     setPaymentAmount('');
-    setPaymentMethod('Cash');
     setPaymentNotes('');
     if (!order?.id) return;
     setPaymentsLoading(true);
@@ -79,7 +73,7 @@ export function OrderPaymentPanel({ order, onRefreshOrder, readOnly = false, wri
      */
     const amount = Math.min(tendered, balanceDue);
     try {
-      await orderPaymentsApi.create({ orderId: order.id, amount, method: paymentMethod, notes: paymentNotes, tendered }, writeBranch);
+      await orderPaymentsApi.create({ orderId: order.id, amount, method: 'Cash', notes: paymentNotes, tendered }, writeBranch);
       setPaymentAmount('');
       setPaymentNotes('');
       setPaymentError(null);
@@ -116,7 +110,7 @@ export function OrderPaymentPanel({ order, onRefreshOrder, readOnly = false, wri
    * so the dialog can name a deposit without opening the order's paperwork.
    */
   const paymentLabel = (payment: OrderPayment) =>
-    `${payment.method} payment of ${currencySymbol}${payment.amount.toFixed(2)} on ${payment.createdAt.slice(0, 10)}` +
+    `payment of ${currencySymbol}${payment.amount.toFixed(2)} on ${payment.createdAt.slice(0, 10)}` +
     (payment.notes.trim() !== '' ? ` (${payment.notes.trim()})` : '');
 
   /*
@@ -156,8 +150,8 @@ export function OrderPaymentPanel({ order, onRefreshOrder, readOnly = false, wri
   };
 
   return (
-    <Card variant="raised" padding="md" className="space-y-4">
-      <h3 className="label-caps text-ink-gray-6">
+    <Card variant="raised" padding="md" className="space-y-4" role="region" aria-labelledby="order-payment-history-heading">
+      <h3 id="order-payment-history-heading" className="label-caps text-ink-gray-6">
         Payment History
       </h3>
       {paymentError && <InlineAlert message={paymentError} className="text-2xs" />}
@@ -170,20 +164,10 @@ export function OrderPaymentPanel({ order, onRefreshOrder, readOnly = false, wri
           {payments.map((payment) => (
             <div key={payment.id} className="flex items-center justify-between rounded-[var(--radius-card)] border p-2.5">
               <div>
-                <div>
-                  <p className="mb-1"><StatusLabel tone={payment.method === 'Cash' ? 'green' : payment.method === 'Card' ? 'blue' : 'purple'} className="text-2xs">{payment.method}</StatusLabel></p>
-                  <p className="text-2xs text-ink-gray-6">{payment.createdAt.slice(0, 10)}</p>
-                  {/*
-                    The note travels with the payment — it is what the cashier
-                    typed when this money was recorded, so it is read beside the
-                    money, not hunted for. The server stores an empty string when
-                    nothing was typed, and a payment without a note renders no
-                    line at all rather than a blank one.
-                  */}
-                  {payment.notes.trim() !== '' && (
-                    <p className="mt-1 text-2xs text-ink-gray-6">{payment.notes}</p>
-                  )}
-                </div>
+                <p className="text-2xs text-ink-gray-6">{payment.createdAt.slice(0, 10)}</p>
+                {payment.notes.trim() !== '' && (
+                  <p className="mt-1 text-2xs text-ink-gray-6">{payment.notes}</p>
+                )}
               </div>
               <div className="flex items-center gap-2">
                 <div className="text-right">
@@ -230,27 +214,17 @@ export function OrderPaymentPanel({ order, onRefreshOrder, readOnly = false, wri
 
       {!readOnly && <form onSubmit={handleRecordPayment} className="space-y-2 border-t pt-3">
         <p className="text-2xs font-semibold text-ink-gray-6">Record Payment</p>
-        <div className="grid grid-cols-2 gap-2">
-          <div className="space-y-1.5">
-            <Label as="span" required className="text-2xs">Amount tendered</Label>
-            <NumberField
-              required
-              aria-label="Amount tendered"
-              min={0.01}
-              inputClassName="text-xs"
-              placeholder="Amount tendered"
-              value={paymentAmount}
-              onChange={(raw) => setPaymentAmount(raw)}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label as="span" className="text-2xs">Payment method</Label>
-            <Select className="text-xs" value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value as 'Cash' | 'Card' | 'Other')}>
-              <option value="Cash">Cash</option>
-              <option value="Card">Card</option>
-              <option value="Other">Other</option>
-            </Select>
-          </div>
+        <div className="space-y-1.5">
+          <Label as="span" required className="text-2xs">Amount tendered</Label>
+          <NumberField
+            required
+            aria-label="Amount tendered"
+            min={0.01}
+            inputClassName="text-xs"
+            placeholder="Amount tendered"
+            value={paymentAmount}
+            onChange={setPaymentAmount}
+          />
         </div>
         {/*
           Not an error: a customer handing over a ₱1,000 note for a ₱900
@@ -313,26 +287,14 @@ export function OrderPaymentPanel({ order, onRefreshOrder, readOnly = false, wri
  * state that does not tell you anything about what is coming, and on the order's
  * page it appeared for a beat while the order was already on screen.
  *
- * Two rows of the real row's geometry — badge, two lines, amount — built from
- * the same primitives, so the delta when the data lands is small. Two, not more:
- * "a placeholder must never OVER-reserve", and no third row's height would be a
- * guess about data that has not arrived.
- *
- * No change line on the placeholder rows. That line exists only when the
- * customer overpaid, and every real row does not carry one.
+ * Two rows with placeholders for the date and amount.
  */
 function PaymentHistorySkeleton() {
   return (
     <div className="space-y-2" role="status" aria-busy="true" aria-label="Loading payments">
       {[0, 1].map((key) => (
         <div key={key} className="flex items-center justify-between rounded-[var(--radius-card)] border p-2.5">
-          <div className="flex items-center gap-2">
-            <Skeleton className="h-6 w-6 rounded-full" />
-            <div className="space-y-1">
-              <Skeleton className="h-2.5 w-14" />
-              <Skeleton className="h-2 w-16" />
-            </div>
-          </div>
+          <Skeleton className="h-2.5 w-14" />
           <Skeleton className="h-2.5 w-14" />
         </div>
       ))}

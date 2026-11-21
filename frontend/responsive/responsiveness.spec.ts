@@ -1626,6 +1626,75 @@ test('Order Production Detail adds and clears notes during production', async ({
   await expect(section.getByRole('button', { name: 'Add Notes' })).toHaveCount(0);
 });
 
+test('Order Production Detail records and undoes payments without showing the method', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fixtureApi(page, 'admin');
+  const legacyPayment = {
+    id: 'legacy-payment',
+    orderId: order.id,
+    amount: 250,
+    method: 'Card',
+    notes: 'Initial deposit',
+    change: 0,
+    createdAt: '2026-11-06T04:00:00Z',
+  };
+  const newPayment = {
+    ...legacyPayment,
+    id: 'final-payment',
+    method: 'Cash',
+    notes: 'Final installment',
+    change: 50,
+    createdAt: '2026-11-07T04:00:00Z',
+  };
+  let paidInFull = false;
+  await page.route('**/api/v1/orders/fixture-order', route => route.fulfill({
+    json: { data: paidInFull ? { ...order, totalPaid: 500, balanceDue: 0 } : order },
+  }));
+  await page.route('**/api/v1/order-payments/fixture-order', route => route.fulfill({
+    json: { data: paidInFull ? [newPayment, legacyPayment] : [legacyPayment] },
+  }));
+  await page.route('**/api/v1/order-payments', route => {
+    expect(route.request().method()).toBe('POST');
+    expect(route.request().postDataJSON()).toEqual({
+      orderId: order.id, amount: 250, method: 'Cash', notes: 'Final installment', tendered: 300,
+    });
+    paidInFull = true;
+    return route.fulfill({ status: 201, json: { data: newPayment } });
+  });
+  await page.route('**/api/v1/order-payments/final-payment', route => {
+    expect(route.request().method()).toBe('DELETE');
+    paidInFull = false;
+    return route.fulfill({ status: 204 });
+  });
+
+  await page.goto('/orders/fixture-order');
+  const history = page.getByRole('region', { name: 'Payment History' });
+  await expect(history.getByText('Initial deposit')).toBeVisible();
+  await expect(history.getByText('2026-11-06')).toBeVisible();
+  await expect(history.getByText('Card', { exact: true })).toHaveCount(0);
+  await expect(history.getByRole('button', { name: 'Undo payment of ₱250.00 on 2026-11-06 (Initial deposit)' })).toBeVisible();
+  await expect(history.getByText('Payment method', { exact: true })).toHaveCount(0);
+  await expect(history.getByRole('combobox')).toHaveCount(0);
+  await fitsWidth(page);
+
+  await history.getByRole('spinbutton', { name: 'Amount tendered' }).fill('300');
+  await history.getByRole('textbox', { name: 'Notes' }).fill('Final installment');
+  const record = history.getByRole('button', { name: 'Record Payment' });
+  await record.click();
+  await expect(history.getByText('Change ₱50.00')).toBeVisible();
+  await expect(history.getByText('Cash', { exact: true })).toHaveCount(0);
+  await expect(record).toBeDisabled();
+
+  const undo = history.getByRole('button', { name: 'Undo payment of ₱250.00 on 2026-11-07 (Final installment)', exact: true });
+  await expect(undo).toHaveAttribute('title', 'Undo payment of ₱250.00 on 2026-11-07 (Final installment)');
+  await undo.click();
+  const confirmation = page.getByRole('dialog', { name: 'Undo Recorded Payment' });
+  await expect(confirmation.getByText('payment of ₱250.00 on 2026-11-07 (Final installment)', { exact: true })).toBeVisible();
+  await confirmation.getByRole('button', { name: 'Confirm' }).click();
+  await expect(history.getByText('Final installment')).toHaveCount(0);
+  await expect(record).toBeEnabled();
+});
+
 test('Order Production Detail refresh button reloads the order and shows only its icon', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 850 });
   await fixtureApi(page, 'admin');
