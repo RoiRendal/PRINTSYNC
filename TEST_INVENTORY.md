@@ -1,5 +1,17 @@
 # PRINTSYNC verification inventory
 
+## November 21, 2026 — simplify AI Insights History columns
+
+- Inventory Forecast, Sales Performance, and Product Trends history tables
+  show Generated and Overview. The history API no longer looks up or returns
+  the creator's display name. Saved report details retain Confidence.
+- Three responsive checks verify each route at 390px and 1280px, including
+  loading, row selection, report details, and the empty search result.
+- `npm run check:full`, all three backend tests, strict replay of all 100
+  migrations, and all 136 Chromium checks passed. A fixture-based service
+  check verified saving and listing all three report types without a
+  profile query. No database migration was needed.
+
 ## November 21, 2026 — make Dashboard admin-only
 
 - Staff sign in to Orders. The Dashboard link is hidden, and direct Dashboard
@@ -759,7 +771,7 @@ Run the suite from the repository root with `npm --prefix frontend run test:resp
 For a local WebKit run, install `webkit` the same way and append `-- --browser=webkit`.
 CI runs the Chromium suite in the frontend job.
 
-The 133 checks use two loopback servers for the production build and the static
+The 136 checks use two loopback servers for the production build and the static
 welcome page. The browser supplies synthetic admin, staff, and signed-out
 sessions, intercepts API requests, and blocks traffic outside the test origins.
 No backend credentials or database are required.
@@ -787,6 +799,7 @@ No backend credentials or database are required.
 | 4 | Branch context on dashboard order links, supported sidebar destinations, Analytics picker changes, API requests, report return links, and consistent labeled scope control across Dashboard, Orders, Inventory, and Analytics; verifies the POS sidebar destination drops shared branch scope. |
 | 1 | Customers, Users (table and image views), and Audit Log empty states with and without a search query. |
 | 9 | Table search across API pages for stock, design repository, users, custom orders with Unpaid enabled, audit log, customers, retail sales, archived records, and Insight History. Cases cover active branch and low-stock filters, multiple result pages, clearing the query, and recovery after a failed search-page request. |
+| 3 | Inventory Forecast, Sales Performance, and Product Trends Insight History show Generated and Overview at phone and desktop widths. Covers the loading and empty states, selection, and the saved report dialog. |
 | 1 | Inventory branch scope request, read-only controls for combined/other-branch stock, row ownership detail, and own-branch management action. |
 | 1 | Refused restock adjustment displays an assertive error toast and retains the inline recovery message in the open modal. API response is synthetic. |
 | 5 | Bulk order, retail sale, archived record, inventory, and insight-history failures display assertive toasts while retaining page-level inline recovery messages. API responses are synthetic. |

@@ -115,7 +115,6 @@ export const insightHistoryRecord: InsightHistoryRecord = {
   },
   branchId: null,
   createdBy: 'admin',
-  createdByName: 'Fixture Admin',
   createdAt: '2026-11-05T04:00:00Z',
 };
 

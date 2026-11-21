@@ -19,8 +19,7 @@ import { containsPattern } from '../../shared/likePattern.js';
  *
  * The reports themselves are produced by `insight.service.ts`; this module is
  * only where they are kept. It follows `audit.service.ts` deliberately — the
- * paging, the branch scoping and the read-time name resolution are all the
- * same shapes, because they answer the same questions.
+ * paging and branch scoping follow the same patterns.
  */
 
 interface InsightReportRow {
@@ -80,34 +79,9 @@ export async function saveInsightReport(
     feature: row.feature as InsightFeature,
     report: row.report,
     branchId: row.branch_id,
-    // The name is not resolved on the write path: the caller pressed the button
-    // and knows who they are, and a second read here would be a round trip for
-    // a field the response's consumer does not render. The list resolves it.
     createdBy: row.created_by,
-    createdByName: null,
     createdAt: row.created_at,
   };
-}
-
-/**
- * Resolve the page's distinct creator ids to staff names.
- *
- * Same shape, and same reasoning, as `audit.service.ts`'s `resolveActorNames`:
- * the name is looked up at read time rather than copied onto the row, so a
- * renamed account shows its current name and a deleted one falls back to the
- * identifier. One `.in()` covers the whole page — best-effort, and a failed
- * lookup never fails the read.
- */
-async function resolveCreatorNames(
-  supabase: SupabaseClient,
-  creatorIds: string[],
-): Promise<Map<string, string>> {
-  if (creatorIds.length === 0) return new Map();
-
-  const { data, error } = await supabase.from('profiles').select('id, name').in('id', creatorIds);
-  if (error || !data) return new Map();
-
-  return new Map(data.map((profile) => [profile.id as string, profile.name as string]));
 }
 
 /**
@@ -162,10 +136,6 @@ export async function listInsightHistory(
    * `_` from behaving as a wildcard (proved against the live database — an
    * unescaped `%` matched rows containing no percent sign), and quoting stops a
    * comma from being read as the `or` expression's separator.
-   *
-   * The author and the timestamp are NOT searched. A name comes from another
-   * table and the stamp is rendered in the reader's timezone, so neither is text
-   * this table can match on honestly.
    */
   const search = input.search?.trim();
   if (search) {
@@ -185,11 +155,6 @@ export async function listInsightHistory(
 
   const rows = (data ?? []) as unknown as InsightReportRow[];
 
-  const creatorIds = Array.from(
-    new Set(rows.map((row) => row.created_by).filter((id): id is string => typeof id === 'string' && id !== '')),
-  );
-  const creatorNames = await resolveCreatorNames(supabase, creatorIds);
-
   return {
     items: rows.map<InsightHistoryRecord>((row) => ({
       id: row.id,
@@ -197,7 +162,6 @@ export async function listInsightHistory(
       report: row.report,
       branchId: row.branch_id,
       createdBy: row.created_by,
-      createdByName: row.created_by ? creatorNames.get(row.created_by) ?? null : null,
       createdAt: row.created_at,
     })),
     page: input.page,

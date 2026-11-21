@@ -68,6 +68,7 @@ import { withBranchScope } from '../../../shared/lib/branchScope';
  * debounce, so the app has one pause rather than several.
  */
 const SEARCH_DEBOUNCE_MS = 400;
+const DATA_COLUMN_COUNT = 2;
 
 export default function InsightHistoryPage({
   feature,
@@ -100,13 +101,11 @@ export default function InsightHistoryPage({
 
   const rows = useMemo(
     () =>
-      items.map((record) => {
-        const when = formatInsightStamp(record.createdAt);
-        const overview = record.report.overview;
-        const confidence = `${Math.max(0, Math.min(100, record.report.confidence)).toFixed(1)}%`;
-        const by = record.createdByName ?? '—';
-        return { record, when, overview, confidence, by };
-      }),
+      items.map((record) => ({
+        record,
+        when: formatInsightStamp(record.createdAt),
+        overview: record.report.overview,
+      })),
     [items],
   );
 
@@ -176,8 +175,7 @@ export default function InsightHistoryPage({
     return (
       <div className="space-y-3">
         <BackLink to={withBranchScope(backTo, branchScope)} label={backLabel} />
-        {/* Four data columns — the tick column is the skeleton's own. */}
-        <TableSkeleton columns={4} className="min-h-64" />
+        <TableSkeleton columns={DATA_COLUMN_COUNT} className="min-h-64" />
       </div>
     );
   }
@@ -218,9 +216,7 @@ export default function InsightHistoryPage({
         <CardHeader className="mb-0 border-b p-4">
           <div className={TOOLBAR_ROW_CLASS}>
             {/*
-              Narrows the rows on screen, matching the values the table renders
-              — the audit log's rule. No label of its own: `SearchInput`'s
-              placeholder is the same on every list table, deliberately.
+              Searches the saved report text, including the full details.
             */}
             <SearchInput
               className={TOOLBAR_SEARCH_WIDTH_CLASS}
@@ -281,9 +277,7 @@ export default function InsightHistoryPage({
                 <colgroup>
                   <col style={{ width: '44px' }} />
                   <col style={{ width: '160px' }} />
-                  <col style={{ width: '380px' }} />
-                  <col style={{ width: '110px' }} />
-                  <col style={{ width: 'min(160px, 18.62%)' }} />
+                  <col />
                 </colgroup>
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
@@ -299,18 +293,15 @@ export default function InsightHistoryPage({
                     {/*
                       When rows are ticked the header collapses to the
                       "# items selected" message (ERPNext item-list behaviour);
-                      every column label disappears. colSpan 4 = the four data
-                      columns.
+                      both data column labels disappear.
                     */}
                     {selection.count === 0 ? (
                       <>
                         <TableHead>Generated</TableHead>
                         <TableHead>Overview</TableHead>
-                        <TableHead className="text-right">Confidence</TableHead>
-                        <TableHead>By</TableHead>
                       </>
                     ) : (
-                      <TableHead colSpan={4} className="!font-medium">
+                      <TableHead colSpan={DATA_COLUMN_COUNT} className="!font-medium">
                         {formatSelectedCount(selection.count)}
                       </TableHead>
                     )}
@@ -342,15 +333,6 @@ export default function InsightHistoryPage({
                       <TableCell className="text-ink-gray-8" recordLabel="Overview" recordPrimary title={cellTitle('Overview', row.overview)}>
                         <TableRecordButton className="text-ink-gray-8" onClick={() => setSelected(row.record)}>{row.overview}</TableRecordButton>
                       </TableCell>
-                      <TableCell
-                        className="text-right tabular-nums text-ink-gray-8"
-                        recordLabel="Confidence" title={cellTitle('Confidence', row.confidence)}
-                      >
-                        {row.confidence}
-                      </TableCell>
-                      <TableCell className="text-ink-gray-8" recordLabel="By" title={cellTitle('By', row.by)}>
-                        {row.by}
-                      </TableCell>
                     </TableRow>
                   ))}
                   {/*
@@ -362,7 +344,7 @@ export default function InsightHistoryPage({
                   */}
                   {rows.length === 0 && (
                     <TableRow className="hover:bg-transparent">
-                      <TableCell colSpan={5} className="whitespace-normal py-10 text-center text-sm text-ink-gray-6">
+                      <TableCell colSpan={DATA_COLUMN_COUNT + 1} className="whitespace-normal py-10 text-center text-sm text-ink-gray-6">
                         {debouncedSearch.trim()
                           ? 'No generated insights match your search.'
                           : 'No insights have been generated for this section yet.'}

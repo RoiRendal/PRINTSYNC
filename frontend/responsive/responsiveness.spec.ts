@@ -3005,6 +3005,56 @@ for (const width of [320, 390]) {
   });
 }
 
+for (const [section, feature] of [['forecast', 'forecast'], ['sales', 'sales'], ['products', 'trend']]) {
+  test(`Insight History for ${section} renders only Generated and Overview`, async ({ page }) => {
+    await fixtureApi(page, 'admin');
+    let finishLoading!: () => void;
+    const loading = new Promise<void>(resolve => { finishLoading = resolve; });
+    const record = { ...insightHistoryRecord, feature, createdByName: 'Legacy Insight Author' };
+    await page.route('**/api/v1/analytics/insights?**', async route => {
+      const params = new URL(route.request().url()).searchParams;
+      expect(params.get('feature')).toBe(feature);
+      await loading;
+      const items = params.has('search') ? [] : [record];
+      return route.fulfill({ json: { data: { items, total: items.length, page: 1, pageSize: 20 } } });
+    });
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await page.goto(`/analytics/${section}/history`);
+    try {
+      const skeleton = page.getByRole('status', { name: 'Loading table' });
+      await expect(skeleton.getByRole('columnheader')).toHaveCount(3);
+    } finally {
+      finishLoading();
+    }
+
+    const table = page.getByRole('table');
+    const row = table.locator('tbody tr');
+    const overview = row.getByRole('button', { name: record.report.overview, exact: true });
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 860 });
+      await expect(table.locator('thead th')).toHaveText(['', 'Generated', 'Overview']);
+      await expect(table.locator('colgroup col')).toHaveCount(3);
+      await expect(row.getByRole('cell')).toHaveCount(3);
+      await expect(row.locator('.record-label')).toHaveText(['Generated', 'Overview']);
+      await expect(row).not.toContainText(/Legacy Insight Author|0\.9%/);
+      await expect(overview).toBeVisible();
+      await fitsWidth(page);
+    }
+
+    const checkbox = row.getByRole('checkbox');
+    await checkbox.check();
+    await expect(table.getByRole('columnheader', { name: '1 item selected' })).toHaveAttribute('colspan', '2');
+    await expect(page.getByRole('button', { name: 'Delete 1 selected generated insight' })).toBeEnabled();
+    await checkbox.uncheck();
+    await overview.click();
+    const dialog = page.getByRole('dialog', { name: 'Generated insight' });
+    await expect(dialog.getByText('Confidence', { exact: true })).toBeVisible();
+    await dialog.getByRole('button', { name: 'Close', exact: true }).last().click();
+    await page.getByPlaceholder('Search...').fill('No matching report');
+    await expect(table.getByRole('cell', { name: 'No generated insights match your search.' })).toHaveAttribute('colspan', '3');
+  });
+}
+
 for (const width of [390, 1280]) {
   test('generated insight detail dialog respects its responsive maximum at ' + width + 'px', async ({ page }) => {
     await page.setViewportSize({ width, height: 860 });

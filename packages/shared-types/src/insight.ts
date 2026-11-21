@@ -60,13 +60,9 @@ export interface InsightHistoryRecord {
   branchId: string | null;
   /**
    * The account that pressed "Generate Insights", or `null` when the profile is
-   * gone. Resolved to `createdByName` at read time, exactly like
-   * `AuditLogRecord.actorName` — a stored copy would keep naming someone whose
-   * account has since been deleted.
+   * gone.
    */
   createdBy: string | null;
-  /** `createdBy` resolved from `profiles.name`; `null` when there is no name to show. */
-  createdByName: string | null;
   createdAt: string;
 }
 
