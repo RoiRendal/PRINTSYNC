@@ -1,5 +1,14 @@
 # PRINTSYNC verification inventory
 
+## November 22, 2026 — soften login home icon color
+
+- The icon-only Back to home link uses the muted `ink-gray-5` color in light
+  and dark themes; hover and keyboard focus treatments remain distinct.
+- Two responsive browser checks verify the icon-only link and its computed
+  theme color. `npm run check:full` passed. The 141-check responsive run had
+  140 passes and one unrelated legacy POS reload timeout; that case passed on
+  a single-worker retry. No migration or database writes were needed.
+
 ## November 22, 2026 — expand DTF print sizes
 
 - Front and back size selectors now include 2×2, 3×3, 5×5, and 10×12 inch

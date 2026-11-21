@@ -89,7 +89,7 @@ export default function LoginPage() {
           <Link
             to="/"
             aria-label="Back to home"
-            className="absolute left-4 top-4 z-10 inline-flex size-11 items-center justify-center rounded-[var(--radius-button)] text-ink-gray-6 hover:bg-surface-gray-1 hover:text-ink-gray-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-outline-gray-5)] sm:left-6 md:left-10 lg:left-12 xl:left-20"
+            className="absolute left-4 top-4 z-10 inline-flex size-11 items-center justify-center rounded-[var(--radius-button)] text-ink-gray-5 hover:bg-surface-gray-1 hover:text-ink-gray-8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-outline-gray-5)] sm:left-6 md:left-10 lg:left-12 xl:left-20"
           >
             <Home className="h-5 w-5" aria-hidden="true" />
           </Link>

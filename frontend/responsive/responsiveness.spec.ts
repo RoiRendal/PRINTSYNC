@@ -1415,6 +1415,23 @@ test('login page omits the business services description', async ({ page }) => {
   await expect(page.getByText('Full sublimation, jerseys, tarpaulins, T-shirts, and custom uniforms for teams, schools, and businesses.', { exact: true })).toHaveCount(0);
 });
 
+for (const [theme, expectedColor] of [
+  ['light', 'rgb(124, 124, 124)'],
+  ['dark', 'rgb(122, 122, 122)'],
+] as const) {
+  test(`login home icon blends into the ${theme} background`, async ({ page }) => {
+    await page.addInitScript((selectedTheme) => localStorage.setItem('theme', selectedTheme), theme);
+    await fixtureApi(page, 'signed-out');
+    await page.goto('/login');
+
+    const homeLink = page.getByRole('link', { name: 'Back to home' });
+    await expect(homeLink).toBeVisible();
+    await expect(homeLink).toHaveText('');
+    await expect(homeLink.locator('svg')).toBeVisible();
+    await expect(homeLink).toHaveCSS('color', expectedColor);
+  });
+}
+
 test('Order Production Detail shows only the custom design in Visual Assets', async ({ page }) => {
   await fixtureApi(page, 'admin', 'with-rows');
   await page.route('**/api/v1/orders/fixture-order', route => route.fulfill({
