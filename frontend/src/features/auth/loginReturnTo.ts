@@ -25,7 +25,7 @@ type ReturnLocation = {
 };
 
 /** Accept only known app routes from router state; never treat a return path as a URL. */
-export function getLoginReturnTo(state: unknown): string | null {
+export function getLoginReturnTo(state: unknown, canAccess: (pathname: string) => boolean): string | null {
   if (typeof state !== 'object' || state === null) return null;
   const from = (state as { from?: unknown }).from;
   if (typeof from !== 'object' || from === null) return null;
@@ -33,6 +33,7 @@ export function getLoginReturnTo(state: unknown): string | null {
   const { pathname, search = '', hash = '' } = from as ReturnLocation;
   const isOrderDetail = typeof pathname === 'string' && /^\/orders\/[^/\\%?#]+$/.test(pathname);
   if (typeof pathname !== 'string' || (!RETURNABLE_PATHS.has(pathname) && !isOrderDetail)) return null;
+  if (!canAccess(pathname)) return null;
   if (typeof search !== 'string' || (search !== '' && (!search.startsWith('?') || /[#\\\u0000-\u001f]/.test(search)))) {
     return null;
   }

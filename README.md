@@ -45,7 +45,7 @@ configurable at runtime from **Settings**.
 | **Designs** | Reusable customer artwork in Supabase Storage, linked to orders and POS lines. Reached from within Orders and POS. |
 | **Customers** | Contact details and order history; selecting during order/POS creation. Deleting a customer with history warns and reports the affected order count. |
 | **Analytics** | Server-computed KPIs, sales timeline, product trends, inventory forecast, branch comparison (Balayan vs Nasugbu), and on-demand **AI insight reports** (Gemini) saved to a per-feature history. |
-| **Dashboard** | At-a-glance KPIs, recent activity, low-stock signals. |
+| **Dashboard** | Admin-only overview of KPIs, recent activity, and low stock. |
 | **Users & roles** | Admin-managed accounts with role-based access (`admin`, `staff`). |
 | **Audit log** | Append-only record of auth events, user management, and order changes — admin-readable only. |
 | **Settings** | Business branding, logo upload, VAT rate, currency. |

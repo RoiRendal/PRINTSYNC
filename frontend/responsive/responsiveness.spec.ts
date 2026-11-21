@@ -1953,19 +1953,60 @@ test('page and card headings follow the shell heading hierarchy', async ({ page 
   }
 });
 
+for (const { role, entry, destination } of [
+  { role: 'staff', entry: '/login', destination: 'orders' },
+  { role: 'staff', entry: '/dashboard?branch=all', destination: 'orders' },
+  { role: 'admin', entry: '/login', destination: 'dashboard' },
+] as const) {
+  test(`${role} sign-in from ${entry} opens ${destination}`, async ({ page }) => {
+    await fixtureApi(page, 'signed-out');
+    await page.route('**/api/v1/auth/login', route => route.fulfill({
+      json: { data: { user: {
+        id: role, role, name: 'Responsive fixture user', email: 'fixture@example.test',
+        branchId: 'balayan', canViewAllBranches: role === 'admin',
+        // Include the historical grant to exercise sign-in before migration rollout.
+        permissions: ['orders.read', 'dashboard.read'],
+      } } },
+    }));
+
+    const summaryRequests: string[] = [];
+    page.on('request', request => {
+      if (new URL(request.url()).pathname === '/api/v1/orders/summary') summaryRequests.push(request.url());
+    });
+    await page.goto(entry);
+    await page.getByRole('heading', { name: 'Sign in to PRINTSYNC' }).waitFor();
+    await page.getByRole('textbox', { name: /Email address/ }).fill('fixture@example.test');
+    await page.locator('input[type="password"]').fill('fixture-password');
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/${destination}$`));
+
+    if (role === 'staff') {
+      await expect(page.getByRole('heading', { level: 1, name: 'Orders', exact: true })).toBeVisible();
+      await expect(page.locator('a[href^="/dashboard"]')).toHaveCount(0);
+      expect(summaryRequests).toHaveLength(0);
+    } else {
+      await expect(page.getByRole('heading', { name: 'Order intake' })).toBeVisible();
+      expect(summaryRequests.length).toBeGreaterThan(0);
+    }
+  });
+}
+
 test('staff routes remain usable across devices and admin-only deep links return to the permitted Orders page', async ({ page }) => {
   test.setTimeout(60_000);
   const allowedRoutes = [
-    { path: '/dashboard', title: 'Dashboard' },
     { path: '/orders', title: 'Orders' },
     { path: '/orders/fixture-order', title: 'Order Production Detail' },
     { path: '/inventory', title: 'Inventory' },
     { path: '/pos', title: 'Point of Sale' },
     { path: '/customers', title: 'Customers' },
   ];
-  const adminOnlyRoutes = ['/analytics', '/users', '/audit', '/settings'];
+  const adminOnlyRoutes = ['/dashboard', '/analytics', '/users', '/audit', '/settings'];
   const runtimeErrors: string[] = [];
+  const summaryRequests: string[] = [];
   page.on('pageerror', error => runtimeErrors.push(error.message));
+  page.on('request', request => {
+    if (new URL(request.url()).pathname === '/api/v1/orders/summary') summaryRequests.push(request.url());
+  });
   await fixtureApi(page, 'staff', 'with-rows');
 
   for (const width of [320, 390, 768, 1280]) {
@@ -1974,6 +2015,7 @@ test('staff routes remain usable across devices and admin-only deep links return
       await page.goto(route.path);
       await expect(page.getByRole('heading', { level: 1, name: route.title, exact: true })).toBeVisible();
       await fitsWidth(page);
+      await expect(page.locator('a[href^="/dashboard"]')).toHaveCount(0);
       await expect(page.getByRole('link', { name: 'Analytics', exact: true })).toHaveCount(0);
       await expect(page.getByRole('link', { name: 'Users', exact: true })).toHaveCount(0);
       await expect(page.getByRole('link', { name: 'Audit Log', exact: true })).toHaveCount(0);
@@ -1986,6 +2028,11 @@ test('staff routes remain usable across devices and admin-only deep links return
       await fitsWidth(page);
     }
   }
+  for (const alias of ['/Dashboard', '/%64ashboard', '/dashboard/?branch=all']) {
+    await page.goto(alias);
+    await expect(page).toHaveURL(/\/orders$/);
+  }
+  expect(summaryRequests).toHaveLength(0);
   expect(runtimeErrors).toEqual([]);
 });
 
@@ -2095,7 +2142,7 @@ test.describe('branch context routing', () => {
     }
 
     await fixtureApi(page, 'staff');
-    await page.goto('/dashboard');
+    await page.goto('/orders');
     await expect(page.getByRole('button', { name: 'Branch scope' })).toHaveCount(0);
   });
 

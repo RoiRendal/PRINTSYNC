@@ -324,12 +324,10 @@ ordersRouter.get('/', authenticate, requirePermission('orders.read'), async (req
  * "summary" is passed to `getOrder` as an order id, which fails as an invalid uuid
  * rather than as a missing route.
  *
- * The gate is `orders.read`, not `analytics.read`. These are order counts, not
- * analytics — and `orders.read` is what staff already hold, so the endpoint is
- * reachable by the people the Workspace is being built for. `analytics.read` would
- * have made the page admin-only again through the back door.
+ * This is the Dashboard's data source. The Dashboard grant controls access to
+ * its summary, including financial and inventory totals.
  */
-ordersRouter.get('/summary', authenticate, requirePermission('orders.read'), async (request, response) => {
+ordersRouter.get('/summary', authenticate, requirePermission('dashboard.read'), async (request, response) => {
   /*
    * The counts are the caller's branch by default, or the branch they asked for —
    * `?branch=all` gives head office both shops in one payload. The permission check

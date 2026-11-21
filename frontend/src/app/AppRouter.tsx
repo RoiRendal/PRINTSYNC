@@ -5,7 +5,7 @@ import { AppProviders } from './providers/AppProviders';
 import { useAuth } from '../app/stores/useAuthStore';
 import LoginPage from '../features/auth/pages/LoginPage';
 import PublicLandingPage from '../features/landing/pages/PublicLandingPage';
-import { NAV_ITEMS } from '../shared/constants/navigation';
+import { getFirstAllowedPath } from '../shared/constants/navigation';
 import { ErrorBoundary } from '../shared/components/feedback/ErrorBoundary';
 import { PageSkeleton } from '../shared/components/feedback/PageSkeleton';
 
@@ -71,14 +71,13 @@ function NavigateToFirstAllowedPage() {
   if (!currentUser) {
     return <Navigate to="/login" replace />;
   }
-  const firstAllowed = NAV_ITEMS.find((item) => currentUser.access.includes(item.key));
-  return <Navigate to={firstAllowed?.path ?? '/login'} replace />;
+  return <Navigate to={getFirstAllowedPath(currentUser.access)} replace />;
 }
 
-function RequirePageAccess({ children }: { children: React.ReactNode }) {
+function RequirePageAccess({ children, path }: { children: React.ReactNode; path?: string }) {
   const location = useLocation();
   const { canAccess } = useAuth();
-  if (!canAccess(location.pathname)) {
+  if (!canAccess(path ?? location.pathname)) {
     return <NavigateToFirstAllowedPage />;
   }
   return <>{children}</>;
@@ -96,12 +95,13 @@ export default function App() {
             <Route element={<ProtectedLayout />}>
               {/*
                 The bare address is the public shop welcome page. Dashboard
-                stays on its own protected route for signed-in staff.
+                stays on its own protected route for admins. Check its canonical
+                path even when the router matches a different spelling of the URL.
               */}
               <Route
                 path="/dashboard"
                 element={
-                  <RequirePageAccess>
+                  <RequirePageAccess path="/dashboard">
                     <Dashboard />
                   </RequirePageAccess>
                 }

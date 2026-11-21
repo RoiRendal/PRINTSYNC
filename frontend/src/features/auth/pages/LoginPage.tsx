@@ -8,10 +8,11 @@ import { Button, Input, Label } from '../../../shared/components/ui';
 import { InlineAlert } from '../../../shared/components/feedback/InlineAlert';
 import { useAuth } from '../../../app/stores/useAuthStore';
 import { getLoginReturnTo } from '../loginReturnTo';
+import { getFirstAllowedPath } from '../../../shared/constants/navigation';
 
 // Keep the compact ERP layout while giving staff persistent labels and touch-sized controls.
 export default function LoginPage() {
-  const { login, currentUser, isSessionLoading, authError } = useAuth();
+  const { login, currentUser, isSessionLoading, authError, canAccess } = useAuth();
   const location = useLocation();
   const { businessLogoUrl, businessDisplayName } = useBusinessBranding();
   const loginBusinessName = businessDisplayName
@@ -32,7 +33,7 @@ export default function LoginPage() {
 
   // Keep a signed-in user out of the sign-in screen and inside the application.
   if (currentUser) {
-    return <Navigate to={getLoginReturnTo(location.state) ?? '/dashboard'} replace />;
+    return <Navigate to={getLoginReturnTo(location.state, canAccess) ?? getFirstAllowedPath(currentUser.access)} replace />;
   }
 
   if (isSessionLoading) {

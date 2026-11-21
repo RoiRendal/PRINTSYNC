@@ -1,5 +1,20 @@
 # PRINTSYNC verification inventory
 
+## November 21, 2026 — make Dashboard admin-only
+
+- Staff sign in to Orders. The Dashboard link is hidden, and direct Dashboard
+  URLs redirect to Orders without requesting its summary. Admins still sign in
+  to Dashboard.
+- The Dashboard summary API requires `dashboard.read`. Migration
+  `20261121083133_revoke_staff_dashboard_access` removes the staff grant.
+  The auth service also drops the old grant during rollout.
+- `npm run check:full`, all three backend tests, strict replay of all 100
+  migrations, and all 133 responsive Chromium checks passed.
+- A disposable Supabase stack replayed all migrations. Real local sign-ins
+  verified that staff can load Orders but receive HTTP 403 for the summary,
+  even with the old grant restored. Admins received the summary for both
+  their own branch and All branches. The test stack was removed afterward.
+
 ## November 21, 2026 — remove the payment method from Retail POS
 
 - Retail checkout drops the Cash/Card selector and its saved preference. It
@@ -744,7 +759,7 @@ Run the suite from the repository root with `npm --prefix frontend run test:resp
 For a local WebKit run, install `webkit` the same way and append `-- --browser=webkit`.
 CI runs the Chromium suite in the frontend job.
 
-The 130 checks use two loopback servers for the production build and the static
+The 133 checks use two loopback servers for the production build and the static
 welcome page. The browser supplies synthetic admin, staff, and signed-out
 sessions, intercepts API requests, and blocks traffic outside the test origins.
 No backend credentials or database are required.
@@ -788,7 +803,8 @@ No backend credentials or database are required.
 | 2 | Legacy Retail Sales Month and Week links open the sales table at 320px and 1280px. A historical Card receipt reprints with Amount Paid and no method label. Switching to Custom Orders shows its calendar. API responses are synthetic. |
 | 1 | Custom Orders highlights today's date with a filled circle in both themes and in Month and Week views at 320px and 1280px. |
 | 1 | Custom Orders month cells show nine event chips before +N more; the overflow dialog retains the full day list. API responses are synthetic. |
-| 1 | Staff routes retain page identity and avoid horizontal overflow at 320, 390, 768, and 1280px; admin-only deep links return to the permitted Orders page and stay out of the staff navigation. |
+| 1 | Staff routes retain page identity and avoid horizontal overflow at 320, 390, 768, and 1280px. Admin-only deep links, including alternate Dashboard URLs, redirect to Orders. Dashboard stays out of staff navigation and sends no summary request. |
+| 3 | Staff sign-in from the login page or a Dashboard bookmark lands on Orders even with an old Dashboard grant. Admin sign-in opens Dashboard and loads the summary. |
 | 1 | Customer create save remains open during the pending request, rejects Escape dismissal, announces saving and refusal states, and preserves entered values. |
 | 1 | Customer edit refusal announces the server error and preserves edited values for correction. |
 | 1 | Customer name validation rejects whitespace-only input with a native message before any request is sent. |

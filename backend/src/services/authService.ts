@@ -111,7 +111,9 @@ export async function loadAuthContext(
       // to initials, so it is passed through rather than defaulted to a string.
       imageUrl: typeof profile.image_url === 'string' ? profile.image_url : null,
     },
-    permissions: permissions.map((permission) => permission.key),
+    // Enforce the admin-only Dashboard during rollout even on a database that
+    // still has the historical staff grant.
+    permissions: permissions.map(({ key }) => key).filter((key) => roleName === 'admin' || key !== 'dashboard.read'),
   };
 
   authCache.set(user.id, {

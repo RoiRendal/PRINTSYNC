@@ -42,7 +42,6 @@ export const ADMIN_PAGE_ACCESS: PageAccessKey[] = [
 ];
 
 export const STAFF_PAGE_ACCESS: PageAccessKey[] = [
-  'dashboard',
   'orders',
   'pos',
   'inventory',
@@ -64,6 +63,10 @@ export const NAV_ITEMS: NavItem[] = [
   { key: 'audit', label: 'Audit Log', path: '/audit', icon: ScrollText },
   { key: 'settings', label: 'Settings', path: '/settings', icon: SettingsIcon },
 ];
+
+export function getFirstAllowedPath(access: readonly string[]): string {
+  return NAV_ITEMS.find((item) => access.includes(item.key))?.path ?? '/';
+}
 
 /**
  * The nav entry that owns a path.
