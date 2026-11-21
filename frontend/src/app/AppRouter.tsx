@@ -11,8 +11,6 @@ import { PageSkeleton } from '../shared/components/feedback/PageSkeleton';
 
 const Dashboard = lazy(() => import('../features/dashboard/pages/DashboardPage'));
 const Inventory = lazy(() => import('../features/inventory/pages/InventoryPage'));
-const Uoms = lazy(() => import('../features/inventory/pages/UomsPage'));
-const InventoryCategories = lazy(() => import('../features/inventory/pages/InventoryCategoriesPage'));
 const POS = lazy(() => import('../features/orders/pages/POSPage'));
 const AnalyticsLayout = lazy(() => import('../features/analytics/pages/AnalyticsLayout'));
 const Analytics = lazy(() => import('../features/analytics/pages/AnalyticsPage'));
@@ -119,8 +117,6 @@ export default function App() {
               */}
               <Route path="/orders/:orderId" element={<RequirePageAccess><OrderDetail /></RequirePageAccess>} />
               <Route path="/inventory" element={<RequirePageAccess><Inventory /></RequirePageAccess>} />
-              <Route path="/inventory/categories" element={<RequirePageAccess><InventoryCategories /></RequirePageAccess>} />
-              <Route path="/uoms" element={<RequirePageAccess><Uoms /></RequirePageAccess>} />
               <Route path="/pos" element={<RequirePageAccess><POS /></RequirePageAccess>} />
               {/*
                 Analytics is a parent route with seven screens under it: the

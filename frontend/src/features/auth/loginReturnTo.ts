@@ -3,7 +3,6 @@ const RETURNABLE_PATHS = new Set([
   '/dashboard',
   '/orders',
   '/inventory',
-  '/inventory/categories',
   '/pos',
   '/analytics',
   '/analytics/sales',

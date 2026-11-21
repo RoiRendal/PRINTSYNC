@@ -24,8 +24,7 @@ import type { CreateInventoryItem, InventoryItem } from '../types';
 import { useAuth } from '../../../app/stores/useAuthStore';
 import { useBranches } from '../../../shared/hooks/useBranches';
 import { BranchScopeBar } from '../../../shared/components/BranchScopeBar';
-import { Modal, Button, Input, Label } from '../../../shared/components/ui';
-import { inventoryApi, type InventoryCategory, type UnitOfMeasure } from '../api/inventoryApi';
+import { inventoryApi } from '../api/inventoryApi';
 import { showErrorToast, showSuccessToast } from '../../../shared/lib/toast';
 
 /**
@@ -71,16 +70,6 @@ export default function Inventory() {
   const [itemsToDelete, setItemsToDelete] = useState<InventoryItem[]>([]);
   const [isDeleting, setIsDeleting] = useState(false);
   const [mutationError, setMutationError] = useState<string | null>(null);
-  const [isUomModalOpen, setIsUomModalOpen] = useState(false);
-  const [newUomName, setNewUomName] = useState('');
-  const [createdUom, setCreatedUom] = useState<UnitOfMeasure | null>(null);
-  const [isCreatingUom, setIsCreatingUom] = useState(false);
-  const [uomCreateError, setUomCreateError] = useState<string | null>(null);
-  const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
-  const [newCategoryName, setNewCategoryName] = useState('');
-  const [createdCategory, setCreatedCategory] = useState<InventoryCategory | null>(null);
-  const [isCreatingCategory, setIsCreatingCategory] = useState(false);
-  const [categoryCreateError, setCategoryCreateError] = useState<string | null>(null);
 
   /*
    * The chosen view lives in the URL (D3), so a refresh keeps it, Back returns
@@ -187,30 +176,6 @@ export default function Inventory() {
     } catch (error: unknown) {
       setMutationError(error instanceof ApiError ? error.message : 'The inventory item could not be saved.');
     }
-  };
-
-  const handleCreateUom = async (event: React.FormEvent) => {
-    event.preventDefault(); setIsCreatingUom(true); setUomCreateError(null);
-    try {
-      const created = await inventoryApi.createUom(newUomName);
-      showSuccessToast('Unit of measure created');
-      setCreatedUom(created);
-      setNewUomName(''); setIsUomModalOpen(false);
-    }
-    catch (error: unknown) { setUomCreateError(error instanceof ApiError ? error.message : 'The UOM could not be created.'); }
-    finally { setIsCreatingUom(false); }
-  };
-
-  const handleCreateCategory = async (event: React.FormEvent) => {
-    event.preventDefault(); setIsCreatingCategory(true); setCategoryCreateError(null);
-    try {
-      const created = await inventoryApi.createCategory(newCategoryName);
-      showSuccessToast('Inventory category created');
-      setCreatedCategory(created);
-      setNewCategoryName(''); setIsCategoryModalOpen(false);
-    }
-    catch (error: unknown) { setCategoryCreateError(error instanceof ApiError ? error.message : 'The category could not be created.'); }
-    finally { setIsCreatingCategory(false); }
   };
 
   const handleDeleteSelected = () => {
@@ -397,23 +362,8 @@ export default function Inventory() {
         mutationError={mutationError}
         onClose={handleCloseModal}
         onSubmit={handleSubmit}
-        newlyCreatedUom={createdUom}
-        onOpenCreateUom={() => {
-          setNewUomName(''); setIsUomModalOpen(true);
-        }}
-        newlyCreatedCategory={createdCategory}
-        onOpenCreateCategory={() => {
-          setNewCategoryName(''); setCategoryCreateError(null); setIsCategoryModalOpen(true);
-        }}
       />
 
-      <Modal isOpen={!readOnly && isUomModalOpen} onClose={() => { if (!isCreatingUom) setIsUomModalOpen(false); }} dismissible={!isCreatingUom} title="New UOM" maxWidth="max-w-[575px]" footer={<><Button type="button" variant="secondary" onClick={() => setIsUomModalOpen(false)} disabled={isCreatingUom}>Cancel</Button><Button type="submit" form="inventory-create-uom-form" variant="primary" isLoading={isCreatingUom}>Save</Button></>}>
-        <form id="inventory-create-uom-form" onSubmit={handleCreateUom} className="space-y-3"><div className="space-y-1.5"><Label htmlFor="inventory-new-uom" required>UOM Name</Label><Input id="inventory-new-uom" data-autofocus required maxLength={32} value={newUomName} onChange={(event) => setNewUomName(event.target.value)} /><p className="text-2xs text-ink-gray-6">Use up to 32 characters. Names are unique regardless of capitalization.</p></div>{uomCreateError && <InlineAlert message={uomCreateError} />}</form>
-      </Modal>
-
-      <Modal isOpen={!readOnly && isCategoryModalOpen} onClose={() => { if (!isCreatingCategory) setIsCategoryModalOpen(false); }} dismissible={!isCreatingCategory} title="New Category" maxWidth="max-w-[575px]" footer={<><Button type="button" variant="secondary" onClick={() => setIsCategoryModalOpen(false)} disabled={isCreatingCategory}>Cancel</Button><Button type="submit" form="inventory-create-category-form" variant="primary" isLoading={isCreatingCategory}>Save</Button></>}>
-        <form id="inventory-create-category-form" onSubmit={handleCreateCategory} className="space-y-3"><div className="space-y-1.5"><Label htmlFor="inventory-new-category" required>Category Name</Label><Input id="inventory-new-category" data-autofocus required maxLength={64} value={newCategoryName} onChange={(event) => setNewCategoryName(event.target.value)} /><p className="text-2xs text-ink-gray-6">Use up to 64 characters. Names are unique regardless of capitalization.</p></div>{categoryCreateError && <InlineAlert message={categoryCreateError} />}</form>
-      </Modal>
 
       <InventoryRestockModal
         item={restockingItem}

@@ -1,5 +1,18 @@
 # PRINTSYNC verification inventory
 
+## November 21, 2026 — hide inventory taxonomy management
+
+- Removed the Inventory tab and catalog preview from Settings. Inventory item
+  forms still list and allow selection of existing UOMs and categories, while
+  their create options and management links are gone.
+- Removed the in-form taxonomy creation dialogs and the UOM/category routes.
+  Direct visits now follow the normal first-allowed-page redirect. The API and
+  backend support remain available for future re-enabling.
+- Browser checks verify the hidden controls, existing catalog selection, and
+  route redirects. `npm run check:full` and all 139 responsive Chromium checks
+  passed. Browser requests used synthetic API responses; no migration or
+  database writes were needed.
+
 ## November 21, 2026 — simplify public order tracking
 
 - Removed the Payment receipts list and its payment PDF download action from

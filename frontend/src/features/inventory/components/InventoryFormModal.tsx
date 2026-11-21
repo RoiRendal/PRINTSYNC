@@ -1,7 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useAuthStore } from '../../../app/stores/useAuthStore';
-import { ArrowRight, Image as ImageIcon } from '../../../shared/components/ui/icons';
+import { Image as ImageIcon } from '../../../shared/components/ui/icons';
 import { InlineAlert } from '../../../shared/components/feedback/InlineAlert';
 import {
   Button,
@@ -28,10 +26,6 @@ interface InventoryFormModalProps {
   mutationError: string | null;
   onClose: () => void;
   onSubmit: (formData: CreateInventoryItem) => Promise<void>;
-  onOpenCreateUom: () => void;
-  newlyCreatedUom: UnitOfMeasure | null;
-  onOpenCreateCategory: () => void;
-  newlyCreatedCategory: InventoryCategory | null;
 }
 
 /* The form keeps the SKU controlled and trims it before submission. */
@@ -72,14 +66,7 @@ export function InventoryFormModal({
   mutationError,
   onClose,
   onSubmit,
-  onOpenCreateUom,
-  newlyCreatedUom,
-  onOpenCreateCategory,
-  newlyCreatedCategory,
 }: InventoryFormModalProps) {
-  const canManageUoms = useAuthStore((state) => state.permissions.includes('inventory.manage'));
-  const canManageCategories = useAuthStore((state) => state.permissions.includes('inventory.manage'));
-  const navigate = useNavigate();
   const [uoms, setUoms] = useState<UnitOfMeasure[]>([]);
   const [isLoadingUoms, setIsLoadingUoms] = useState(false);
   const [uomLoadError, setUomLoadError] = useState<string | null>(null);
@@ -162,20 +149,6 @@ export function InventoryFormModal({
     }
   }, [isOpen]);
 
-  useEffect(() => {
-    if (newlyCreatedUom) {
-      setUoms((current) => current.some((unit) => unit.id === newlyCreatedUom.id) ? current : [...current, newlyCreatedUom]);
-      setFormData((current) => ({ ...current, uom: newlyCreatedUom.name }));
-    }
-  }, [newlyCreatedUom]);
-
-  useEffect(() => {
-    if (newlyCreatedCategory) {
-      setCategories((current) => current.some((category) => category.id === newlyCreatedCategory.id) ? current : [...current, newlyCreatedCategory].sort((a, b) => a.name.localeCompare(b.name)));
-      setFormData((current) => ({ ...current, category: newlyCreatedCategory.name }));
-    }
-  }, [newlyCreatedCategory]);
-
   const handleAssetSelected = (file: File | undefined) => {
     setAssetError('');
     if (!file) return;
@@ -253,17 +226,9 @@ export function InventoryFormModal({
             <div className="space-y-1.5">
               <Label htmlFor="inventory-uom" required>Unit of Measure</Label>
               <div className="flex min-w-0 gap-2">
-                <Select id="inventory-uom" required value={formData.uom} disabled={isLoadingUoms} onChange={(event) => {
-                  if (event.target.value === '__create__') {
-                    onOpenCreateUom();
-                  } else setFormData({ ...formData, uom: event.target.value });
-                }} className="min-w-0 flex-1 max-sm:h-11">
+                <Select id="inventory-uom" required value={formData.uom} disabled={isLoadingUoms} onChange={(event) => setFormData({ ...formData, uom: event.target.value })} className="min-w-0 flex-1 max-sm:h-11">
                   {uoms.map((unit) => <option key={unit.id} value={unit.name}>{unit.name}</option>)}
-                  {canManageUoms && <option value="__create__">Create a new UOM</option>}
                 </Select>
-                <Button type="button" variant="secondary" size="icon" aria-label="Manage units of measure" title="Manage units of measure" onClick={() => navigate('/uoms')} className="shrink-0 max-sm:h-11 max-sm:w-11">
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </Button>
               </div>
               {isLoadingUoms && <p role="status" className="text-2xs text-ink-gray-6">Loading units…</p>}
               {uomLoadError && <div className="space-y-1.5"><InlineAlert variant="inline" message={uomLoadError} /><Button type="button" variant="secondary" onClick={() => void loadUoms()} disabled={isLoadingUoms} className="max-sm:min-h-11">Retry</Button></div>}
@@ -282,19 +247,11 @@ export function InventoryFormModal({
             <div className="space-y-1.5">
               <Label htmlFor="inventory-category" required>Category</Label>
               <div className="flex min-w-0 gap-2">
-                <Select id="inventory-category" required value={formData.category} disabled={isLoadingCategories} onChange={(event) => {
-                  if (event.target.value === '__create__') {
-                    onOpenCreateCategory();
-                  } else setFormData({ ...formData, category: event.target.value });
-                }} className="min-w-0 flex-1 max-sm:h-11">
+                <Select id="inventory-category" required value={formData.category} disabled={isLoadingCategories} onChange={(event) => setFormData({ ...formData, category: event.target.value })} className="min-w-0 flex-1 max-sm:h-11">
                   <option value="">Select Category</option>
                   {formData.category && !categories.some((category) => category.name === formData.category) && <option value={formData.category}>{formData.category}</option>}
                   {categories.map((category) => <option key={category.id} value={category.name}>{category.name}</option>)}
-                  {canManageCategories && <option value="__create__">Create a new category</option>}
                 </Select>
-                <Button type="button" variant="secondary" size="icon" aria-label="Manage inventory categories" title="Manage inventory categories" onClick={() => navigate('/inventory/categories')} className="shrink-0 max-sm:h-11 max-sm:w-11">
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </Button>
               </div>
               {isLoadingCategories && <p role="status" className="text-2xs text-ink-gray-6">Loading categories…</p>}
               {categoryLoadError && <div className="space-y-1.5"><InlineAlert variant="inline" message={categoryLoadError} /><Button type="button" variant="secondary" onClick={() => void loadCategories()} disabled={isLoadingCategories} className="max-sm:min-h-11">Retry</Button></div>}

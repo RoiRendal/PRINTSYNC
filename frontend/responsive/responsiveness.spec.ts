@@ -180,135 +180,41 @@ for (const width of [320, 390, 768, 1023, 1024, 1440]) {
   });
 }
 
-test('inventory UOM quick-create selects the new unit and UOM page lists the catalog', async ({ page }) => {
-  await fixtureApi(page, 'admin');
-  await page.setViewportSize({ width: 1440, height: 900 });
+test('inventory item forms select existing UOMs and categories without management controls', async ({ page }) => {
+  await fixtureApi(page, 'admin', 'with-rows');
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/inventory');
   await page.getByRole('button', { name: 'Add Stock' }).click();
+
   const itemDialog = page.getByRole('dialog', { name: 'Add New Item' });
-  const selector = itemDialog.getByLabel('Unit of Measure');
-  await page.setViewportSize({ width: 390, height: 844 });
+  const uomSelector = itemDialog.getByLabel('Unit of Measure');
+  const categorySelector = itemDialog.getByLabel('Category');
+  await expect(uomSelector.locator('option', { hasText: 'Create a new UOM' })).toHaveCount(0);
+  await expect(categorySelector.locator('option', { hasText: 'Create a new category' })).toHaveCount(0);
+  await expect(itemDialog.getByRole('button', { name: 'Manage units of measure' })).toHaveCount(0);
+  await expect(itemDialog.getByRole('button', { name: 'Manage inventory categories' })).toHaveCount(0);
+  await uomSelector.selectOption('ream');
+  await categorySelector.selectOption('Paper');
+  await expect(uomSelector).toHaveValue('ream');
+  await expect(categorySelector).toHaveValue('Paper');
+  await expect(page.getByRole('dialog', { name: 'New UOM' })).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'New Category' })).toHaveCount(0);
   await fitsWidth(page);
-  const manageButton = itemDialog.getByRole('button', { name: 'Manage units of measure' });
-  await expect.poll(async () => (await manageButton.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(44);
-  await expect.poll(async () => (await manageButton.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-  await selector.selectOption('__create__');
-  const createDialog = page.getByRole('dialog', { name: 'New UOM' });
-  await createDialog.getByLabel('UOM Name').fill('Carton');
-  await createDialog.getByRole('button', { name: 'Save' }).click();
-  await expect(createDialog).toBeHidden();
-  await expect(selector).toHaveValue('Carton');
-
-  await page.getByRole('button', { name: 'Manage units of measure' }).click();
-  await expect(page).toHaveURL(/\/uoms$/);
-  await expect(page.getByRole('table').getByRole('cell', { name: 'ream' }).first()).toBeVisible();
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await fitsWidth(page);
-  await expect(page.getByRole('columnheader', { name: 'UOM Name' })).toBeVisible();
-  await expect(page.getByRole('columnheader', { name: 'Status' })).toHaveCount(0);
-  await expect(page.getByRole('columnheader', { name: 'Actions' })).toHaveCount(0);
-  await expect(page.getByText('Shared units used across inventory items.')).toHaveCount(0);
-  await expect(page.getByText(/^\d+ units?$/)).toHaveCount(0);
-  await page.getByRole('textbox', { name: 'Search units of measure' }).fill('ream');
-  await expect(page.getByRole('table').getByRole('cell', { name: 'pc' })).toHaveCount(0);
-  await expect(page.getByRole('table').getByRole('cell', { name: 'ream' }).first()).toBeVisible();
-  await page.getByRole('textbox', { name: 'Search units of measure' }).fill('');
-  const cartonRow = page.getByRole('row').filter({ hasText: 'Carton' });
-  await cartonRow.click();
-  const editDialog = page.getByRole('dialog', { name: 'Edit UOM' });
-  await editDialog.getByLabel('UOM Name').fill('Case');
-  await editDialog.getByRole('button', { name: 'Save changes' }).click();
-  const caseRow = page.getByRole('row').filter({ hasText: 'Case' });
-  await expect(caseRow).toBeVisible();
-  await caseRow.focus();
-  await page.keyboard.press('Enter');
-  await expect(editDialog).toBeVisible();
-  await expect(editDialog.getByLabel('UOM Name')).toHaveValue('Case');
-  await editDialog.getByRole('button', { name: 'Cancel' }).click();
-
-  await page.getByRole('checkbox', { name: 'Select UOM pc' }).check();
-  await page.getByRole('checkbox', { name: 'Select UOM ream' }).check();
-  await page.getByRole('checkbox', { name: 'Select UOM Case' }).check();
-  await page.getByRole('button', { name: 'Delete 3 selected UOMs' }).click();
-  const deleteDialog = page.getByRole('dialog', { name: 'Delete UOMs' });
-  await expect(deleteDialog.getByText('pc', { exact: true })).toBeVisible();
-  await deleteDialog.getByRole('button', { name: 'Confirm' }).click();
-  await expect(deleteDialog.getByText(/assigned to inventory items and cannot be deleted/)).toBeVisible();
-  await expect(deleteDialog.getByText('pc', { exact: true })).toBeVisible();
-  await expect(page.getByRole('row').filter({ hasText: 'Case' })).toHaveCount(0);
-  await expect(page.getByRole('row').filter({ hasText: 'ream' })).toHaveCount(0);
-  await deleteDialog.getByRole('button', { name: 'Cancel' }).click();
-
-  await page.getByRole('button', { name: 'Add UOM' }).click();
-  const secondCreateDialog = page.getByRole('dialog', { name: 'New UOM' });
-  await secondCreateDialog.getByLabel('UOM Name').fill('Carton');
-  await secondCreateDialog.getByRole('button', { name: 'Save' }).click();
-  await page.getByRole('checkbox', { name: 'Select UOM Carton' }).check();
-  await page.getByRole('button', { name: 'Delete 1 selected UOM' }).click();
-  const successfulDeleteDialog = page.getByRole('dialog', { name: 'Delete UOMs' });
-  await successfulDeleteDialog.getByRole('button', { name: 'Confirm' }).click();
-  await expect(successfulDeleteDialog).toBeHidden();
-
-  await page.setViewportSize({ width: 390, height: 844 });
-  await fitsWidth(page);
-  const addUomBounds = await page.getByRole('button', { name: 'Add UOM' }).first().boundingBox();
-  expect(addUomBounds).not.toBeNull();
-  expect(addUomBounds!.height).toBeGreaterThanOrEqual(44);
 });
 
-test('inventory category selector quick-creates and catalog supports row editing and protected bulk deletion', async ({ page }) => {
-  await fixtureApi(page, 'admin');
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/inventory');
-  await page.getByRole('button', { name: 'Add Stock' }).click();
-  const itemDialog = page.getByRole('dialog', { name: 'Add New Item' });
-  const selector = itemDialog.getByLabel('Category');
-  await page.setViewportSize({ width: 390, height: 844 });
-  await fitsWidth(page);
-  const manageButton = itemDialog.getByRole('button', { name: 'Manage inventory categories' });
-  await expect.poll(async () => (await manageButton.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(44);
-  await expect.poll(async () => (await manageButton.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
-  await selector.selectOption('__create__');
-  const createDialog = page.getByRole('dialog', { name: 'New Category' });
-  await createDialog.getByLabel('Category Name').fill('Large Format');
-  await createDialog.getByRole('button', { name: 'Save' }).click();
-  await expect(createDialog).toBeHidden();
-  await expect(selector).toHaveValue('Large Format');
+test('inventory taxonomy settings tab and catalog pages are hidden', async ({ page }) => {
+  await fixtureApi(page, 'admin', 'with-rows');
+  await page.goto('/settings');
+  await expect(page.getByRole('tab', { name: 'Inventory', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Inventory catalogs' })).toHaveCount(0);
 
-  await manageButton.click();
-  await expect(page).toHaveURL(/\/inventory\/categories$/);
-  await expect(page.getByRole('columnheader', { name: 'Category Name' })).toBeVisible();
-  await expect(page.getByRole('columnheader', { name: 'Actions' })).toHaveCount(0);
-  await expect(page.getByText(/\d+ categories/)).toHaveCount(0);
-  const paperRow = page.getByRole('row').filter({ hasText: 'Paper' });
-  await expect(paperRow).toBeVisible();
-  const newCategoryRow = page.getByRole('row').filter({ hasText: 'Large Format' });
-  await newCategoryRow.click();
-  const editDialog = page.getByRole('dialog', { name: 'Edit Category' });
-  await editDialog.getByLabel('Category Name').fill('Tarpaulin');
-  await editDialog.getByRole('button', { name: 'Save changes' }).click();
-  await expect(page.getByRole('row').filter({ hasText: 'Tarpaulin' })).toBeVisible();
-
-  await page.getByRole('checkbox', { name: 'Select category Paper' }).check();
-  await page.getByRole('checkbox', { name: 'Select category Tarpaulin' }).check();
-  await page.getByRole('button', { name: 'Delete 2 selected categories' }).click();
-  const deleteDialog = page.getByRole('dialog', { name: 'Delete categories' });
-  await deleteDialog.getByRole('button', { name: 'Confirm' }).click();
-  await expect(deleteDialog.getByText(/assigned to inventory items and cannot be deleted/)).toBeVisible();
-  await expect(page.getByRole('row').filter({ hasText: 'Paper' })).toBeVisible();
-  await expect(page.getByRole('row').filter({ hasText: 'Tarpaulin' })).toHaveCount(0);
-  await deleteDialog.getByRole('button', { name: 'Cancel' }).click();
-});
-
-test('staff can view the inventory category catalog without management controls', async ({ page }) => {
-  await fixtureApi(page, 'staff');
-  await page.goto('/inventory/categories');
-  await expect(page).toHaveURL(/\/inventory\/categories$/);
-  await expect(page.getByRole('columnheader', { name: 'Category Name' })).toBeVisible();
-  await expect(page.getByRole('row').filter({ hasText: 'Paper' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Add category' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Delete selected categories' })).toHaveCount(0);
-  await expect(page.getByRole('checkbox', { name: 'Select category Paper' })).toBeDisabled();
+  for (const path of ['/uoms', '/inventory/categories']) {
+    await page.goto(path);
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add UOM' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Add category' })).toHaveCount(0);
+  }
 });
 
 for (const width of [320, 390]) {
@@ -1954,21 +1860,10 @@ test('page and card headings follow the shell heading hierarchy', async ({ page 
         const periodControl = exportPanel.getByRole('button', { name: 'Download period' });
         expect((await exportButton.boundingBox())!.x).toBeLessThan((await periodControl.boundingBox())!.x);
 
-        for (const name of ['Notifications', 'Data Export', 'Inventory']) {
+        for (const name of ['Notifications', 'Data Export']) {
           await page.getByRole('tab', { name, exact: true }).click();
           await expect(page.getByRole('tabpanel', { name })).toBeVisible();
-          if (name === 'Inventory') {
-            await expect(page.getByRole('heading', { level: 2, name: 'Inventory catalogs' })).toBeVisible();
-            await expect(page.getByText('pc', { exact: true })).toBeVisible();
-            await expect(page.getByText('Paper', { exact: true })).toBeVisible();
-            await expect(page.getByRole('button', { name: 'Manage UOMs' })).toBeVisible();
-            await expect(page.getByRole('button', { name: 'Manage categories' })).toBeVisible();
-            const uomPreview = page.getByRole('heading', { name: 'Units of measure' });
-            const categoryPreview = page.getByRole('heading', { name: 'Inventory categories' });
-            expect((await categoryPreview.boundingBox())!.y).toBeGreaterThan((await uomPreview.boundingBox())!.y);
-          } else {
-            await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
-          }
+          await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
           await fitsWidth(page);
         }
       }
