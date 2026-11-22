@@ -1,5 +1,14 @@
 # PRINTSYNC verification inventory
 
+## November 22, 2026 — hide Method from Retail Sales
+
+- The Retail Sales table now shows Ref ID, Date, Items and Total. The payment
+  method remains available in the transaction details view.
+- Responsive checks confirm the Method heading and Card value are absent from
+  the table at 320px and 1280px. `npm run check:full` and all 148 responsive
+  browser checks passed. API responses were synthetic; no database writes were
+  needed.
+
 ## November 22, 2026 — hide system details in the Audit entry modal
 
 - The Audit entry modal hides Source values, raw action codes, database IDs and

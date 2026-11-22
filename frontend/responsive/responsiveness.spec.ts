@@ -2012,6 +2012,8 @@ for (const width of [320, 1280]) {
       const table = page.getByRole('table').filter({ has: page.getByRole('columnheader', { name: 'Ref ID' }) });
       const sale = table.getByRole('row', { name: new RegExp(transaction.id.slice(-8)) });
       await expect(sale).toBeVisible();
+      await expect(table.getByRole('columnheader', { name: 'Method' })).toHaveCount(0);
+      await expect(sale.getByRole('cell', { name: /Method.*Card/ })).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Retail sales view' })).toHaveCount(0);
       await expect(page.getByRole('group', { name: /Retail sales by (month|week)/ })).toHaveCount(0);
       await fitsWidth(page);

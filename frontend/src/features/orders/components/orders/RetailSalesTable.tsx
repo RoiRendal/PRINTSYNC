@@ -539,7 +539,6 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, branc
                   <col style={{ width: '190px' }} />
                   <col style={{ width: '140px' }} />
                   <col style={{ width: '150px' }} />
-                  <col style={{ width: 'min(140px, 14.5%)' }} />
                   <col style={{ width: '130px' }} />
                 </colgroup>
                 <TableHeader>
@@ -565,11 +564,10 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, branc
                         <TableHead>Ref ID</TableHead>
                         <TableHead>Date</TableHead>
                         <TableHead>Items</TableHead>
-                        <TableHead>Method</TableHead>
                         <TableHead className="text-right">Total</TableHead>
                       </>
                     ) : (
-                      <TableHead colSpan={5} className="!font-medium">
+                      <TableHead colSpan={4} className="!font-medium">
                         {formatSelectedCount(selection.count)}
                       </TableHead>
                     )}
@@ -594,7 +592,6 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, branc
                     */
                     const units = trx.items.reduce((acc, curr) => acc + curr.qty, 0);
                     const itemsText = `${units} Units`;
-                    const methodText = row.trx!.paymentMethod;
                     const totalText = `₱${trx.total.toFixed(2)}`;
                     return (
                       <TableRow key={key} className="cursor-pointer" onClick={() => history.selectTransaction(trx)}>
@@ -635,14 +632,13 @@ export function RetailSalesTable({ listView, onListViewChange, onNewOrder, branc
                         <TableCell recordLabel="Items" title={cellTitle('Items', itemsText)}>
                           <span className="tabular-nums text-ink-gray-8">{itemsText}</span>
                         </TableCell>
-                        <TableCell recordLabel="Method" title={cellTitle('Method', methodText)}><StatusLabel tone="accent">{methodText}</StatusLabel></TableCell>
                         <TableCell className="text-right tabular-nums text-ink-gray-8" recordLabel="Total" title={cellTitle('Total', totalText)}>{totalText}</TableCell>
                       </TableRow>
                     );
                   })}
                   {history.filteredRows.length === 0 && (
                     <TableRow className="hover:bg-transparent">
-                      <TableCell colSpan={6} className="whitespace-normal py-12">
+                      <TableCell colSpan={5} className="whitespace-normal py-12">
                         <EmptyState title={history.historySearchTerm ? 'No entries match filters' : 'No retail sales yet'} />
                       </TableCell>
                     </TableRow>
