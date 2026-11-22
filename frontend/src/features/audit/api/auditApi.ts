@@ -21,6 +21,7 @@ export function createAuditApi(client: ApiClient = apiClient) {
       const queryString = params.toString();
       return client.get<AuditLogListResult>(`/audit-logs${queryString ? `?${queryString}` : ''}`);
     },
+    delete: (id: string) => client.delete<{ deleted: boolean }>(`/audit-logs/${encodeURIComponent(id)}`),
   };
 }
 

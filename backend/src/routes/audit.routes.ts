@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { getSupabaseAdminClient } from '../integrations/supabase/adminClient.js';
 import { authenticate } from '../middleware/authenticate.js';
 import { requirePermission } from '../middleware/authorize.js';
-import { listAuditLogs } from '../modules/audit/audit.service.js';
+import { deleteAuditLog, listAuditLogs } from '../modules/audit/audit.service.js';
 import { AppError } from '../shared/errors.js';
 import { sendSuccess } from '../shared/apiResponse.js';
 import { scopeFromRequest } from '../shared/branchScope.js';
@@ -41,4 +41,22 @@ auditRouter.get('/', async (request, response) => {
       canViewAllBranches: request.auth?.profile.canViewAllBranches === true,
     }),
   );
+});
+
+auditRouter.delete('/:id', requirePermission('audit.delete'), async (request, response) => {
+  const parsedId = z.string().uuid().safeParse(request.params.id);
+  if (!parsedId.success) throw new AppError(400, 'INVALID_AUDIT_LOG_ID', 'The audit log id is invalid.');
+
+  const auth = request.auth;
+  if (!auth) throw new AppError(401, 'AUTHENTICATION_REQUIRED', 'Authentication is required.');
+
+  const deleted = await deleteAuditLog(getSupabase(), {
+    id: parsedId.data,
+    actorId: auth.user.id,
+    branchId: auth.profile.branchId,
+    canViewAllBranches: auth.profile.canViewAllBranches,
+  });
+  if (!deleted) throw new AppError(404, 'AUDIT_LOG_NOT_FOUND', 'The audit log event was not found.');
+
+  sendSuccess(response, { deleted: true });
 });

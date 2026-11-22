@@ -1499,6 +1499,73 @@ test('a returning staff session does not flash the public landing page while res
   await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
 });
 
+test('audit log deletion requires confirmation, can be retried, and leaves a deletion event', async ({ page }) => {
+  await fixtureApi(page, 'admin', 'with-rows');
+  let records = [auditRecord];
+  let deleteAttempts = 0;
+  await page.route('**/api/v1/audit-logs**', async route => {
+    const request = route.request();
+    if (request.method() === 'DELETE') {
+      deleteAttempts += 1;
+      if (deleteAttempts === 1) {
+        return route.fulfill({ status: 503, json: { error: { message: 'Temporary deletion failure.' } } });
+      }
+      records = [{
+        ...auditRecord,
+        id: 'fixture-deletion-event',
+        action: 'audit_log.deleted',
+        entityType: 'audit_log',
+        entityId: auditRecord.id,
+        entityName: null,
+        metadata: { deletedAction: auditRecord.action },
+        createdAt: '2026-11-22T05:00:00Z',
+      }];
+      return route.fulfill({ json: { data: { deleted: true } } });
+    }
+    if (request.method() === 'GET') {
+      return route.fulfill({ json: { data: { items: records, total: records.length, page: 1, pageSize: 20 } } });
+    }
+    return route.fallback();
+  });
+
+  await page.goto('/audit');
+  const originalRow = page.getByRole('row').filter({ hasText: 'Fixture audit order' });
+  await expect(originalRow).toBeVisible();
+  await originalRow.getByRole('button', { name: 'Delete audit event fixture-audit' }).click();
+
+  const confirmation = page.getByRole('dialog', { name: 'Confirm Deletion' });
+  await expect(confirmation.getByText(/Order created · Order Fixture audit order/)).toBeVisible();
+  await confirmation.getByRole('button', { name: 'Cancel' }).click();
+  await expect(confirmation).toBeHidden();
+  expect(deleteAttempts).toBe(0);
+  await expect(originalRow).toBeVisible();
+
+  await originalRow.getByRole('button', { name: 'Delete audit event fixture-audit' }).click();
+  await page.getByRole('dialog', { name: 'Confirm Deletion' }).getByRole('button', { name: 'Confirm' }).click();
+  await expect(page.getByRole('dialog', { name: 'Confirm Deletion' }).getByRole('alert')).toContainText('server could not confirm the change');
+  await expect(originalRow).toBeVisible();
+
+  await page.getByRole('dialog', { name: 'Confirm Deletion' }).getByRole('button', { name: 'Confirm' }).click();
+  await expect(page.getByRole('dialog', { name: 'Confirm Deletion' })).toBeHidden();
+  await expect(page.getByRole('row').filter({ hasText: 'Fixture audit order' })).toHaveCount(0);
+  await expect(page.getByRole('row').filter({ hasText: 'Audit log event deleted' })).toBeVisible();
+  await expect(page.getByRole('row').filter({ hasText: 'fixture-audit' })).toBeVisible();
+  expect(deleteAttempts).toBe(2);
+});
+
+test('audit log delete controls are hidden when the account only has read permission', async ({ page }) => {
+  await fixtureApi(page, 'admin', 'with-rows');
+  await page.route('**/api/v1/auth/session', route => route.fulfill({ json: { data: { user: {
+    id: 'admin', role: 'admin', name: 'Responsive fixture user', email: 'fixture@example.test',
+    branchId: 'balayan', canViewAllBranches: true,
+    permissions: ['analytics.read', 'dashboard.read', 'audit.read', 'users.manage', 'inventory.manage', 'customers.manage', 'designs.manage', 'orders.create', 'orders.update', 'orders.delete', 'orders.cancel', 'payments.create', 'payments.void', 'payments.delete', 'order_payments.delete'],
+  } } } }));
+
+  await page.goto('/audit');
+  await expect(page.getByRole('row').filter({ hasText: 'Fixture audit order' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Delete audit event/ })).toHaveCount(0);
+});
+
 test('login page omits the business services description', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 850 });
   await fixtureApi(page, 'signed-out');

@@ -30,6 +30,7 @@ const ACTION_LABELS: Record<string, string> = {
   'auth.login_succeeded': 'Signed in',
   'auth.login_failed': 'Failed sign-in',
   'auth.logout': 'Signed out',
+  'audit_log.deleted': 'Audit log event deleted',
   'customer.created': 'Customer created',
   'customer.updated': 'Customer updated',
   'customer.deleted': 'Customer deleted',
@@ -78,6 +79,7 @@ const ACTION_LABELS: Record<string, string> = {
 /** Plain-English label for every entity type the backend can write. */
 const ENTITY_LABELS: Record<string, string> = {
   auth: 'Sign-in',
+  audit_log: 'Audit Log Event',
   business_settings: 'Business Settings',
   customer: 'Customer',
   design: 'Design',
@@ -103,6 +105,10 @@ const ENTITY_LABELS: Record<string, string> = {
  */
 const DETAIL_KEY_LABELS: Record<string, string> = {
   amount: 'Amount',
+  deletedAction: 'Deleted Action',
+  deletedAt: 'Deleted At',
+  deletedEntityId: 'Deleted Record ID',
+  deletedEntityType: 'Deleted Record Type',
   assetSizeBytes: 'Size',
   assetType: 'Type',
   branchId: 'Branch',

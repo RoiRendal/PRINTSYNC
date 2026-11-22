@@ -5,6 +5,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 // `tsx` (which honours tsconfig paths) and then fails from `dist` at runtime.
 import type { AuditLogRecord, ListAuditLogsParams, ListAuditLogsResult } from '@printsync/shared-types';
 import { AppError } from '../../shared/errors.js';
+import { currentRequestContext } from '../../shared/requestContext.js';
 
 /*
  * The record shape comes from `@printsync/shared-types` rather than being
@@ -312,4 +313,36 @@ export async function listAuditLogs(
     pageSize: input.pageSize,
     total: count ?? 0,
   };
+}
+
+/**
+ * Removes exactly one log visible to the authenticated caller and records the
+ * removal inside the same database transaction. The RPC also enforces the
+ * caller's branch scope because this service uses the privileged client.
+ */
+export async function deleteAuditLog(
+  supabase: SupabaseClient,
+  input: {
+    id: string;
+    actorId: string;
+    branchId: string | null;
+    canViewAllBranches: boolean;
+  },
+): Promise<boolean> {
+  const context = currentRequestContext();
+  const { data, error } = await supabase.rpc('delete_audit_log', {
+    p_log_id: input.id,
+    p_actor_id: input.actorId,
+    p_branch_id: input.branchId,
+    p_can_view_all_branches: input.canViewAllBranches,
+    p_ip_address: context?.ipAddress ?? null,
+    p_user_agent: context?.userAgent ?? null,
+    p_request_id: context?.requestId ?? null,
+  });
+
+  if (error) {
+    throw new AppError(503, 'AUDIT_LOG_DELETE_FAILED', 'The audit log event could not be deleted.');
+  }
+
+  return data === true;
 }
