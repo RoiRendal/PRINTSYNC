@@ -17,7 +17,7 @@ export interface TableSkeletonProps {
   /** Data columns, i.e. everything except the select column. */
   columns?: number;
   rows?: number;
-  /** Whether the table has the shared checkbox column. Audit Log does not. */
+  /** Whether the table has the shared checkbox column. */
   select?: boolean;
   className?: string;
 }

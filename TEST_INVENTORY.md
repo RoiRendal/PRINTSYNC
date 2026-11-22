@@ -1,18 +1,19 @@
 # PRINTSYNC verification inventory
 
-## November 22, 2026 — delete audit log entries
+## November 22, 2026 — bulk delete audit log entries
 
-- Admin users with `audit.delete` can delete an individual audit event after
-  reviewing its details in the confirmation dialog. The API scopes deletion to
-  the user's branch unless the authenticated profile permits all branches.
-- The database performs the deletion and writes a new `audit_log.deleted`
-  event in one transaction, preserving the deleted event's identifying details.
-  The permission is granted to admins, and the RPC is executable only by the
-  backend service role.
-- `npm run check:full`, all 11 backend tests, strict replay of all 102
-  migrations, and all 147 responsive browser checks passed. A local database
-  transaction verified branch denial and authorized deletion with its recorded
-  event, then rolled back. Browser API responses were synthetic.
+- The Audit Log now follows the shared list-table pattern: an optional leftmost
+  select column, select-all, a selected count in the header, and one toolbar
+  delete button. It has no Actions column. Only users with `audit.delete` can
+  select rows; API deletion remains branch-scoped unless the profile permits
+  all branches.
+- The confirmation names every selected event. Deletes run through the existing
+  single-event API, successful events are recorded transactionally as
+  `audit_log.deleted`, and failed events are named so they can be retried.
+- The browser regression covers select-all, cancel, partial failure, retry,
+  audit-event creation, read-only visibility, and absence of an Actions column.
+  `npm run check:full` and all 147 responsive browser checks passed. Browser API
+  responses were synthetic; no database writes were performed for this UI change.
 
 ## November 22, 2026 — persist analytics periods with Weekly defaults
 

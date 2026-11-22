@@ -1501,7 +1501,15 @@ test('a returning staff session does not flash the public landing page while res
 
 test('audit log deletion requires confirmation, can be retried, and leaves a deletion event', async ({ page }) => {
   await fixtureApi(page, 'admin', 'with-rows');
-  let records = [auditRecord];
+  const secondAuditRecord = {
+    ...auditRecord,
+    id: 'fixture-audit-second',
+    action: 'customer.updated',
+    entityType: 'customer',
+    entityId: 'fixture-customer',
+    entityName: 'Fixture audit customer',
+  };
+  let records = [auditRecord, secondAuditRecord];
   let deleteAttempts = 0;
   await page.route('**/api/v1/audit-logs**', async route => {
     const request = route.request();
@@ -1510,16 +1518,19 @@ test('audit log deletion requires confirmation, can be retried, and leaves a del
       if (deleteAttempts === 1) {
         return route.fulfill({ status: 503, json: { error: { message: 'Temporary deletion failure.' } } });
       }
-      records = [{
+      const deletedId = new URL(request.url()).pathname.split('/').at(-1)!;
+      const deletedRecord = records.find(record => record.id === deletedId)!;
+      records = records.filter(record => record.id !== deletedId);
+      records.push({
         ...auditRecord,
-        id: 'fixture-deletion-event',
+        id: `fixture-deletion-event-${deleteAttempts}`,
         action: 'audit_log.deleted',
         entityType: 'audit_log',
-        entityId: auditRecord.id,
+        entityId: deletedId,
         entityName: null,
-        metadata: { deletedAction: auditRecord.action },
+        metadata: { deletedAction: deletedRecord.action },
         createdAt: '2026-11-22T05:00:00Z',
-      }];
+      });
       return route.fulfill({ json: { data: { deleted: true } } });
     }
     if (request.method() === 'GET') {
@@ -1531,26 +1542,35 @@ test('audit log deletion requires confirmation, can be retried, and leaves a del
   await page.goto('/audit');
   const originalRow = page.getByRole('row').filter({ hasText: 'Fixture audit order' });
   await expect(originalRow).toBeVisible();
-  await originalRow.getByRole('button', { name: 'Delete audit event fixture-audit' }).click();
+  const secondRow = page.getByRole('row').filter({ hasText: 'Fixture audit customer' });
+  await expect(secondRow).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: 'Actions' })).toHaveCount(0);
+  await page.getByRole('checkbox', { name: 'Select all audit events on this page' }).check();
+  const bulkDelete = page.getByRole('button', { name: 'Delete 2 selected audit events' });
+  await expect(bulkDelete).toBeEnabled();
+  await bulkDelete.click();
 
   const confirmation = page.getByRole('dialog', { name: 'Confirm Deletion' });
   await expect(confirmation.getByText(/Order created · Order Fixture audit order/)).toBeVisible();
+  await expect(confirmation.getByText(/Customer updated · Customer Fixture audit customer/)).toBeVisible();
   await confirmation.getByRole('button', { name: 'Cancel' }).click();
   await expect(confirmation).toBeHidden();
   expect(deleteAttempts).toBe(0);
   await expect(originalRow).toBeVisible();
 
-  await originalRow.getByRole('button', { name: 'Delete audit event fixture-audit' }).click();
+  await bulkDelete.click();
   await page.getByRole('dialog', { name: 'Confirm Deletion' }).getByRole('button', { name: 'Confirm' }).click();
-  await expect(page.getByRole('dialog', { name: 'Confirm Deletion' }).getByRole('alert')).toContainText('server could not confirm the change');
+  await expect(page.getByRole('alert').filter({ hasText: '1 of 2 audit events could not be deleted' })).toBeVisible();
   await expect(originalRow).toBeVisible();
+  await expect(secondRow).toHaveCount(0);
 
+  await originalRow.getByRole('checkbox', { name: 'Select audit event fixture-audit' }).check();
+  await page.getByRole('button', { name: 'Delete 1 selected audit event' }).click();
   await page.getByRole('dialog', { name: 'Confirm Deletion' }).getByRole('button', { name: 'Confirm' }).click();
   await expect(page.getByRole('dialog', { name: 'Confirm Deletion' })).toBeHidden();
   await expect(page.getByRole('row').filter({ hasText: 'Fixture audit order' })).toHaveCount(0);
-  await expect(page.getByRole('row').filter({ hasText: 'Audit log event deleted' })).toBeVisible();
-  await expect(page.getByRole('row').filter({ hasText: 'fixture-audit' })).toBeVisible();
-  expect(deleteAttempts).toBe(2);
+  await expect(page.getByRole('row').filter({ hasText: 'Audit log event deleted' })).toHaveCount(2);
+  expect(deleteAttempts).toBe(3);
 });
 
 test('audit log delete controls are hidden when the account only has read permission', async ({ page }) => {
@@ -1563,7 +1583,8 @@ test('audit log delete controls are hidden when the account only has read permis
 
   await page.goto('/audit');
   await expect(page.getByRole('row').filter({ hasText: 'Fixture audit order' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /Delete audit event/ })).toHaveCount(0);
+  await expect(page.getByRole('checkbox')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Delete .*selected audit events/ })).toHaveCount(0);
 });
 
 test('login page omits the business services description', async ({ page }) => {

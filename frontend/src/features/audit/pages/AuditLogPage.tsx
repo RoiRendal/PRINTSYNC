@@ -11,6 +11,7 @@ import {
   Card,
   CardContent,
   CardHeader,
+  Checkbox,
   DeleteConfirmModal,
   Pagination,
   SearchInput,
@@ -23,6 +24,8 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  TableSelectCell,
+  TableSelectHead,
   TableRecordButton,
   cellTitle,
 } from '../../../shared/components/ui';
@@ -34,8 +37,10 @@ import { useBranches } from '../../../shared/hooks/useBranches';
 import { useUrlFilter } from '../../../shared/hooks/useUrlFilter';
 import { BranchScopeBar } from '../../../shared/components/BranchScopeBar';
 import { AuditLogDetailModal } from '../components/AuditLogDetailModal';
-import { describeApiError } from '../../../shared/api/errors';
 import { formatOrderRef } from '../../../shared/lib/orderRef';
+import { useRowSelection } from '../../../shared/hooks/useRowSelection';
+import { formatSelectedCount } from '../../../shared/lib/selectionLabels';
+import { showErrorToast } from '../../../shared/lib/toast';
 import type { AuditLogRecord } from '../types';
 import {
   actionLabel,
@@ -199,7 +204,7 @@ export default function AuditLogPage() {
   const [search, setSearch] = useState('');
   /* The row whose full text the dialog is showing. Null = closed. */
   const [selected, setSelected] = useState<AuditLogRecord | null>(null);
-  const [logToDelete, setLogToDelete] = useState<AuditLogRecord | null>(null);
+  const [logsToDelete, setLogsToDelete] = useState<AuditLogRecord[]>([]);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
@@ -219,38 +224,65 @@ export default function AuditLogPage() {
     query: search, rows, total, page, limit: pageSize, goToPage: setPage, load: loadSearchPage, matches: matchesAuditSearch,
   });
   const filteredRows = searchResults.rows;
+  const selection = useRowSelection(useMemo(
+    () => (canDeleteLogs ? filteredRows.map((row) => row.log.id) : []),
+    [canDeleteLogs, filteredRows],
+  ));
   const hasActiveFilters = Boolean(search.trim() || actionFilter || entityTypeFilter);
 
-  const confirmDelete = async () => {
-    if (!logToDelete) return;
-    setIsDeleting(true);
+  const openDeleteSelected = () => {
+    const targets = filteredRows
+      .filter((row) => selection.selectedIds.has(row.log.id))
+      .map((row) => row.log);
+    if (targets.length === 0) return;
     setDeleteError(null);
-    try {
-      await auditApi.delete(logToDelete.id);
-      if (selected?.id === logToDelete.id) setSelected(null);
-      const deletedLabel = toRow(logToDelete);
-      setLogToDelete(null);
-      window.dispatchEvent(new CustomEvent('printsync:toast', { detail: {
-        id: Date.now(),
-        message: `Audit event “${deletedLabel.actionText}” was deleted.`,
-        variant: 'success',
-      } }));
-      if (items.length === 1 && page > 1) setPage(page - 1);
-      else void refresh();
-    } catch (error: unknown) {
-      setDeleteError(describeApiError(error, 'The audit log event could not be deleted.'));
-    } finally {
-      setIsDeleting(false);
-    }
+    setLogsToDelete(targets);
   };
 
-  const deleteTargetRow = logToDelete ? toRow(logToDelete) : null;
-  const deleteTargetLabel = deleteTargetRow
-    ? `${deleteTargetRow.whenFull} · ${deleteTargetRow.actionText} · ${deleteTargetRow.recordTypeText} ${deleteTargetRow.recordIdentifier}`
-    : '';
+  const confirmDelete = async () => {
+    if (logsToDelete.length === 0 || isDeleting) return;
+    const targets = logsToDelete;
+    setIsDeleting(true);
+    setDeleteError(null);
+    const failed: string[] = [];
+    let deletedCount = 0;
+    for (const log of targets) {
+      try {
+        await auditApi.delete(log.id);
+        deletedCount += 1;
+        if (selected?.id === log.id) setSelected(null);
+      } catch {
+        const row = toRow(log);
+        failed.push(`${row.whenFull} · ${row.actionText} · ${row.recordTypeText} ${row.recordIdentifier}`);
+      }
+    }
+    setIsDeleting(false);
+    setLogsToDelete([]);
+    selection.clear();
 
-  /* Audit Log has individual actions only, so the table has no bulk-selection
-     column. The destructive action is separately permission-gated per row. */
+    if (deletedCount > 0) {
+      window.dispatchEvent(new CustomEvent('printsync:toast', { detail: {
+        id: Date.now(),
+        message: `${deletedCount} audit event${deletedCount === 1 ? '' : 's'} deleted.`,
+        variant: 'success',
+      } }));
+    }
+    if (failed.length > 0) {
+      const message = `${failed.length} of ${targets.length} audit events could not be deleted: ${failed.join('; ')}.`;
+      showErrorToast(`${failed.length} audit event${failed.length === 1 ? '' : 's'} could not be deleted. See the page message for details.`);
+      setDeleteError(message);
+    }
+
+    if (items.length <= deletedCount && page > 1) setPage(page - 1);
+    else void refresh();
+  };
+
+  const deleteTargetLabels = logsToDelete.map((log) => {
+    const row = toRow(log);
+    return `${row.whenFull} · ${row.actionText} · ${row.recordTypeText} ${row.recordIdentifier}`;
+  });
+  const dataColumnCount = 5 + (showBranchColumn ? 1 : 0);
+
   /*
    * The guard is for the FIRST paint, and it deliberately steps aside once there
    * is anything to look at.
@@ -263,7 +295,7 @@ export default function AuditLogPage() {
    * and pressing Refresh hid the toolbar the button lives in. `isLoading` is also
    * what the debounced realtime refetch sets, so the page could blink on its own.
    */
-  if (isLoading && items.length === 0) return <div className="space-y-5">{scopeBar}<TableSkeleton columns={5 + (showBranchColumn ? 1 : 0) + (canDeleteLogs ? 1 : 0)} select={false} className="min-h-64" /></div>;
+  if (isLoading && items.length === 0) return <div className="space-y-5">{scopeBar}<TableSkeleton columns={dataColumnCount} select={canDeleteLogs} className="min-h-64" /></div>;
   if (error && items.length === 0) return <div className="space-y-5">{scopeBar}<ErrorState message={error} onRetry={refresh} className="min-h-64" /></div>;
 
   return (
@@ -271,6 +303,9 @@ export default function AuditLogPage() {
       {scopeBar}
       {error && items.length > 0 && (
         <InlineAlert message={`${error} Showing the last loaded audit events.`} />
+      )}
+      {deleteError && (
+        <InlineAlert message={deleteError} onDismiss={() => setDeleteError(null)} />
       )}
       <TableSearchStatus {...searchResults} />
       <Card padding="none" className="overflow-hidden">
@@ -296,6 +331,20 @@ export default function AuditLogPage() {
                 >
                   <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                 </Button>
+                {canDeleteLogs && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="icon"
+                    disabled={selection.count === 0 || isDeleting}
+                    onClick={openDeleteSelected}
+                    aria-label={selection.count > 0 ? `Delete ${selection.count} selected audit event${selection.count === 1 ? '' : 's'}` : 'Delete selected audit events'}
+                    title={selection.count === 0 ? 'Tick the rows you want to delete first.' : `Delete ${selection.count} audit event${selection.count === 1 ? '' : 's'}`}
+                    className="shrink-0"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Button>
+                )}
                 {/*
                   Both filter lists are generated from the label maps, so an
                   action that can be shown can also be filtered for. They used to
@@ -341,31 +390,56 @@ export default function AuditLogPage() {
                       "Today"/"Yesterday" instead of a full date.
                     */}
                     <colgroup>
+                      {canDeleteLogs && <col style={{ width: '44px' }} />}
                       <col style={{ width: 'min(140px, 13.2%)' }} />
                       <col style={{ width: 'min(170px, 16.03%)' }} />
                       <col style={{ width: 'min(180px, 16.98%)' }} />
                       {showBranchColumn && <col style={{ width: 'min(140px, 13.2%)' }} />}
                       <col style={{ width: showBranchColumn ? 'min(130px, 12.26%)' : 'min(150px, 15%)' }} />
-                      <col style={{ width: canDeleteLogs ? (showBranchColumn ? 'min(250px, 23%)' : 'min(330px, 34%)') : (showBranchColumn ? 'min(300px, 28.3%)' : 'min(390px, 39%)') }} />
-                      {canDeleteLogs && <col style={{ width: '3.5rem' }} />}
+                      <col style={{ width: showBranchColumn ? 'min(300px, 28.3%)' : 'min(390px, 39%)' }} />
                     </colgroup>
                     <TableHeader>
                       <TableRow className="hover:bg-transparent">
-                        <TableHead>When</TableHead>
-                        <TableHead>What Happened</TableHead>
-                        <TableHead>Record</TableHead>
-                        <TableHead>Who</TableHead>
-                        {showBranchColumn && <TableHead>Branch</TableHead>}
-                        <TableHead>Details</TableHead>
-                        {canDeleteLogs && <TableHead>Actions</TableHead>}
+                        {canDeleteLogs && (
+                          <TableSelectHead>
+                            <Checkbox
+                              checked={selection.allSelected}
+                              indeterminate={selection.isIndeterminate}
+                              disabled={filteredRows.length === 0 || isDeleting}
+                              onChange={selection.toggleAll}
+                              aria-label="Select all audit events on this page"
+                            />
+                          </TableSelectHead>
+                        )}
+                        {selection.count === 0 ? (
+                          <>
+                            <TableHead>When</TableHead>
+                            <TableHead>What Happened</TableHead>
+                            <TableHead>Record</TableHead>
+                            <TableHead>Who</TableHead>
+                            {showBranchColumn && <TableHead>Branch</TableHead>}
+                            <TableHead>Details</TableHead>
+                          </>
+                        ) : (
+                          <TableHead colSpan={dataColumnCount} className="!font-medium">
+                            {formatSelectedCount(selection.count)}
+                          </TableHead>
+                        )}
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {filteredRows.map((row) => (
-                        /* `cursor-pointer` + row click is the app's existing pattern
-                           for a row that opens something (InventoryTable's edit).
-                           There is no checkbox column here to stop propagation for. */
                         <TableRow key={row.log.id} className="cursor-pointer" onClick={() => setSelected(row.log)}>
+                          {canDeleteLogs && (
+                            <TableSelectCell onClick={(event) => event.stopPropagation()}>
+                              <Checkbox
+                                checked={selection.has(row.log.id)}
+                                disabled={isDeleting}
+                                onChange={() => selection.toggle(row.log.id)}
+                                aria-label={`Select audit event ${row.log.id}`}
+                              />
+                            </TableSelectCell>
+                          )}
                           <TableCell className="text-ink-gray-6" recordLabel="When" title={cellTitle('When', row.whenFull)}>
                             {row.whenShort}
                           </TableCell>
@@ -417,30 +491,11 @@ export default function AuditLogPage() {
                               <span className="text-ink-gray-6">—</span>
                             )}
                           </TableCell>
-                          {canDeleteLogs && (
-                            <TableCell recordLabel="Actions">
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                aria-label={`Delete audit event ${row.log.id}`}
-                                title="Delete audit event"
-                                disabled={isDeleting}
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  setDeleteError(null);
-                                  setLogToDelete(row.log);
-                                }}
-                              >
-                                <Trash2 className="h-4 w-4" aria-hidden="true" />
-                              </Button>
-                            </TableCell>
-                          )}
                         </TableRow>
                       ))}
                       {filteredRows.length === 0 && !searchResults.isSearching && !searchResults.error && (
                         <TableRow className="hover:bg-transparent">
-                          <TableCell colSpan={5 + (showBranchColumn ? 1 : 0) + (canDeleteLogs ? 1 : 0)} className="whitespace-normal py-10 text-center text-sm text-ink-gray-6">
+                          <TableCell colSpan={dataColumnCount + (canDeleteLogs ? 1 : 0)} className="whitespace-normal py-10 text-center text-sm text-ink-gray-6">
                             {hasActiveFilters
                               ? 'No audit events match your search or filters.'
                               : 'No audit events yet.'}
@@ -470,17 +525,16 @@ export default function AuditLogPage() {
           a row is only reachable here. */}
       <AuditLogDetailModal log={selected} onClose={() => setSelected(null)} />
       <DeleteConfirmModal
-        isOpen={logToDelete !== null}
-        itemLabels={deleteTargetLabel ? [deleteTargetLabel] : []}
+        isOpen={logsToDelete.length > 0}
+        itemLabels={deleteTargetLabels}
         isBusy={isDeleting}
         onClose={() => {
-          setLogToDelete(null);
+          setLogsToDelete([]);
           setDeleteError(null);
         }}
         onConfirm={() => void confirmDelete()}
         note="The deletion will be recorded in the audit log. This action cannot be undone."
       >
-        {deleteError && <InlineAlert message={deleteError} />}
       </DeleteConfirmModal>
     </div>
   );
