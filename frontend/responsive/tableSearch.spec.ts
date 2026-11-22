@@ -1,23 +1,23 @@
 import { expect, test, type Page } from '@playwright/test';
-import { auditRecord, customer, design, directoryUser, fixtureApi, insightHistoryRecord, item, order, transaction } from './fixtures';
+import { customer, design, directoryUser, fixtureApi, insightHistoryRecord, item, order, transaction } from './fixtures';
 
 const recordCount = 125;
 const lateIndex = recordCount - 1;
 const lateName = 'Cross-page needle';
 const names = Array.from({ length: recordCount }, (_, index) => index === lateIndex ? lateName : `Earlier record ${index}`);
 
-function listResponse(url: URL, rows: unknown[], audit = false) {
+function listResponse(url: URL, rows: unknown[], itemEnvelope = false) {
   const page = Number(url.searchParams.get('page') ?? '1');
-  const limit = Number(url.searchParams.get(audit ? 'pageSize' : 'limit') ?? '20');
+  const limit = Number(url.searchParams.get('limit') ?? '20');
   const items = rows.slice((page - 1) * limit, page * limit);
-  return audit
+  return itemEnvelope
     ? { items, total: rows.length, page, pageSize: limit }
     : { data: items, total: rows.length, page, limit };
 }
 
-async function mockList(page: Page, endpoint: string, rows: unknown[], audit = false) {
+async function mockList(page: Page, endpoint: string, rows: unknown[]) {
   await page.route((url) => url.pathname === `/api/v1${endpoint}`, (route) =>
-    route.fulfill({ json: { data: listResponse(new URL(route.request().url()), rows, audit) } }),
+    route.fulfill({ json: { data: listResponse(new URL(route.request().url()), rows) } }),
   );
 }
 
@@ -48,13 +48,6 @@ const cases = [
     rows: names.map((name, index) => ({ ...order, id: `order-${index}`, customer: name })),
     filters: { unpaid: 'true' },
   },
-  {
-    label: 'audit log',
-    url: '/audit',
-    endpoint: '/audit-logs',
-    rows: names.map((name, index) => ({ ...auditRecord, id: `audit-${index}`, entityName: name })),
-    audit: true,
-  },
 ];
 
 for (const entry of cases) {
@@ -63,13 +56,13 @@ for (const entry of cases) {
     const requestedPages: number[] = [];
     await page.route((url) => url.pathname === `/api/v1${entry.endpoint}`, (route) => {
       const url = new URL(route.request().url());
-      if (url.searchParams.get(entry.audit ? 'pageSize' : 'limit') === '100') {
+      if (url.searchParams.get('limit') === '100') {
         const filters = Object.entries(entry.filters ?? {});
         if (filters.every(([key, value]) => url.searchParams.get(key) === value)) {
           requestedPages.push(Number(url.searchParams.get('page')));
         }
       }
-      return route.fulfill({ json: { data: listResponse(url, entry.rows, entry.audit) } });
+      return route.fulfill({ json: { data: listResponse(url, entry.rows) } });
     });
     await page.goto(entry.url);
     await page.getByRole('button', { name: 'Next page' }).click();

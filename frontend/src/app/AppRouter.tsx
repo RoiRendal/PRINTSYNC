@@ -23,7 +23,6 @@ const Orders = lazy(() => import('../features/orders/pages/OrdersPage'));
 const OrderDetail = lazy(() => import('../features/orders/pages/OrderDetailPage'));
 const Settings = lazy(() => import('../features/settings/pages/SettingsPage'));
 const Customers = lazy(() => import('../features/customers/pages/CustomersPage'));
-const AuditLog = lazy(() => import('../features/audit/pages/AuditLogPage'));
 
 /**
  * The authenticated shell is mounted only after session restoration succeeds.
@@ -178,7 +177,8 @@ export default function App() {
               </Route>
               <Route path="/customers" element={<RequirePageAccess><Customers /></RequirePageAccess>} />
               <Route path="/users" element={<RequirePageAccess><UserManagement /></RequirePageAccess>} />
-              <Route path="/audit" element={<RequirePageAccess><AuditLog /></RequirePageAccess>} />
+              {/* Temporarily disabled for every signed-in role, including administrators. */}
+              <Route path="/audit" element={<NavigateToFirstAllowedPage />} />
               <Route path="/settings" element={<RequirePageAccess><Settings /></RequirePageAccess>} />
             </Route>
             <Route path="*" element={<NavigateToFirstAllowedPage />} />

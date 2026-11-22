@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { appOrigin, welcomeOrigin } from '../playwright.responsive.config';
-import { auditRecord, customer, design, directoryUser, fixtureApi, insightHistoryRecord, item, order, transaction } from './fixtures';
+import { customer, design, directoryUser, fixtureApi, insightHistoryRecord, item, order, transaction } from './fixtures';
 import { buy12Get1FreeQuantity } from '../src/features/orders/utils/quantityDiscount';
 import { formatOrderRef } from '../src/shared/lib/orderRef';
 
@@ -1499,122 +1499,23 @@ test('a returning staff session does not flash the public landing page while res
   await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
 });
 
-test('audit log bulk deletion requires confirmation, can be retried, and reduces the log total', async ({ page }) => {
-  await fixtureApi(page, 'admin', 'with-rows');
-  const secondAuditRecord = {
-    ...auditRecord,
-    id: 'fixture-audit-second',
-    action: 'customer.updated',
-    entityType: 'customer',
-    entityId: 'fixture-customer',
-    entityName: 'Fixture audit customer',
-  };
-  let records = [auditRecord, secondAuditRecord];
-  let deleteAttempts = 0;
-  await page.route('**/api/v1/audit-logs**', async route => {
-    const request = route.request();
-    if (request.method() === 'DELETE') {
-      deleteAttempts += 1;
-      if (deleteAttempts === 1) {
-        return route.fulfill({ status: 503, json: { error: { message: 'Temporary deletion failure.' } } });
-      }
-      const deletedId = new URL(request.url()).pathname.split('/').at(-1)!;
-      records = records.filter(record => record.id !== deletedId);
-      return route.fulfill({ json: { data: { deleted: true } } });
-    }
-    if (request.method() === 'GET') {
-      return route.fulfill({ json: { data: { items: records, total: records.length, page: 1, pageSize: 20 } } });
-    }
-    return route.fallback();
+test('Audit Log is absent from navigation and blocked for administrators and staff', async ({ page }) => {
+  const auditReads: string[] = [];
+  page.on('request', request => {
+    if (new URL(request.url()).pathname.startsWith('/api/v1/audit-logs')) auditReads.push(request.url());
   });
 
-  await page.goto('/audit');
-  const originalRow = page.getByRole('row').filter({ hasText: 'Fixture audit order' });
-  await expect(originalRow).toBeVisible();
-  const secondRow = page.getByRole('row').filter({ hasText: 'Fixture audit customer' });
-  await expect(secondRow).toBeVisible();
-  await expect(page.getByRole('columnheader', { name: 'Actions' })).toHaveCount(0);
-  await page.getByRole('checkbox', { name: 'Select all audit events on this page' }).check();
-  const bulkDelete = page.getByRole('button', { name: 'Delete 2 selected audit events' });
-  await expect(bulkDelete).toBeEnabled();
-  await bulkDelete.click();
-
-  const confirmation = page.getByRole('dialog', { name: 'Confirm Deletion' });
-  await expect(confirmation.getByText(/Order created · Order Fixture audit order/)).toBeVisible();
-  await expect(confirmation.getByText(/Customer updated · Customer Fixture audit customer/)).toBeVisible();
-  await confirmation.getByRole('button', { name: 'Cancel' }).click();
-  await expect(confirmation).toBeHidden();
-  expect(deleteAttempts).toBe(0);
-  await expect(originalRow).toBeVisible();
-
-  await bulkDelete.click();
-  await page.getByRole('dialog', { name: 'Confirm Deletion' }).getByRole('button', { name: 'Confirm' }).click();
-  await expect(page.getByRole('alert').filter({ hasText: '1 of 2 audit events could not be deleted' })).toBeVisible();
-  await expect(originalRow).toBeVisible();
-  await expect(secondRow).toHaveCount(0);
-
-  await originalRow.getByRole('checkbox', { name: 'Select audit event fixture-audit' }).check();
-  await page.getByRole('button', { name: 'Delete 1 selected audit event' }).click();
-  await page.getByRole('dialog', { name: 'Confirm Deletion' }).getByRole('button', { name: 'Confirm' }).click();
-  await expect(page.getByRole('dialog', { name: 'Confirm Deletion' })).toBeHidden();
-  await expect(page.getByRole('row').filter({ hasText: 'Fixture audit order' })).toHaveCount(0);
-  await expect(page.getByText('No audit events yet.', { exact: true })).toBeVisible();
-  expect(records).toHaveLength(0);
-  expect(deleteAttempts).toBe(3);
-});
-
-test('audit log delete controls are hidden when the account only has read permission', async ({ page }) => {
-  await fixtureApi(page, 'admin', 'with-rows');
-  await page.route('**/api/v1/auth/session', route => route.fulfill({ json: { data: { user: {
-    id: 'admin', role: 'admin', name: 'Responsive fixture user', email: 'fixture@example.test',
-    branchId: 'balayan', canViewAllBranches: true,
-    permissions: ['analytics.read', 'dashboard.read', 'audit.read', 'users.manage', 'inventory.manage', 'customers.manage', 'designs.manage', 'orders.create', 'orders.update', 'orders.delete', 'orders.cancel', 'payments.create', 'payments.void', 'payments.delete', 'order_payments.delete'],
-  } } } }));
-
-  await page.goto('/audit');
-  await expect(page.getByRole('row').filter({ hasText: 'Fixture audit order' })).toBeVisible();
-  await expect(page.getByRole('checkbox')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /Delete .*selected audit events/ })).toHaveCount(0);
-});
-
-test('Audit entry modal hides system IDs, Request Id and Source details', async ({ page }) => {
-  await fixtureApi(page, 'admin', 'with-rows');
-  const hiddenValues = {
-    ipAddress: '203.0.113.42',
-    userAgent: 'Fixture browser source that must stay hidden',
-    action: 'order.created',
-    actorId: 'actor-database-id-123',
-    entityId: 'record-database-id-456',
-    branchId: 'branch-database-id-789',
-    metadata: {
-      requestId: 'request-database-id-123',
-      deletedEntityId: 'metadata-record-id-234',
-      orderId: 'related-order-id-345',
-    },
-  };
-  await page.route('**/api/v1/audit-logs**', route => {
-    if (route.request().method() !== 'GET') return route.fallback();
-    return route.fulfill({ json: { data: { items: [{ ...auditRecord, ...hiddenValues }], total: 1, page: 1, pageSize: 20 } } });
-  });
-
-  await page.goto('/audit');
-  await page.getByRole('row').filter({ hasText: 'Fixture audit order' }).click();
-
-  const dialog = page.getByRole('dialog', { name: 'Audit entry' });
-  await expect(dialog).toBeVisible();
-  await expect(dialog.getByText('Order created', { exact: true })).toBeVisible();
-  await expect(dialog.getByText('Fixture audit order', { exact: true })).toBeVisible();
-  await expect(dialog.getByText('Fixture Admin', { exact: true })).toBeVisible();
-  await expect(dialog.getByText('Balayan', { exact: true })).toBeVisible();
-  await expect(dialog.getByText('Details', { exact: true })).toBeVisible();
-  await expect(dialog.getByText('Source', { exact: true })).toHaveCount(0);
-  await expect(dialog.getByText('Request Id', { exact: true })).toHaveCount(0);
-  for (const value of Object.values(hiddenValues).filter((value): value is string => typeof value === 'string')) {
-    await expect(dialog.getByText(value, { exact: true })).toHaveCount(0);
+  for (const role of ['admin', 'staff'] as const) {
+    await fixtureApi(page, role);
+    await page.goto('/');
+    await expect(page.getByRole('link', { name: 'Audit Log', exact: true })).toHaveCount(0);
+    const expectedPath = role === 'admin' ? '/dashboard' : '/orders';
+    await page.goto('/audit');
+    await expect(page).toHaveURL(new RegExp(`${expectedPath}$`));
+    await expect(page.getByRole('heading', { name: role === 'admin' ? 'Dashboard' : 'Orders', level: 1 })).toBeVisible();
   }
-  for (const value of Object.values(hiddenValues.metadata)) {
-    await expect(dialog.getByText(value, { exact: true })).toHaveCount(0);
-  }
+
+  expect(auditReads).toEqual([]);
 });
 
 test('login page omits the business services description', async ({ page }) => {
@@ -1969,7 +1870,6 @@ test('admin routes retain page identity and fit at ' + group + ' widths', async 
     { path: '/analytics/forecast/history', title: 'Inventory Forecast History' },
     { path: '/customers', title: 'Customers' },
     { path: '/users', title: 'Users' },
-    { path: '/audit', title: 'Audit Log' },
     { path: '/settings', title: 'Settings' },
   ];
   const runtimeErrors: string[] = [];
@@ -2201,7 +2101,6 @@ test.describe('branch context routing', () => {
       { route: '/orders', endpoint: '/api/v1/orders', row: order.customer, warning: 'Showing the last loaded orders.' },
       { route: '/customers', endpoint: '/api/v1/customers', row: customer.name, warning: 'Showing the last loaded customers.' },
       { route: '/users', endpoint: '/api/v1/users', row: directoryUser.name, warning: 'Showing the last loaded users.' },
-      { route: '/audit', endpoint: '/api/v1/audit-logs', row: auditRecord.entityName!, warning: 'Showing the last loaded audit events.' },
       { route: '/analytics/sales/history', endpoint: '/api/v1/analytics/insights', row: insightHistoryRecord.report.overview, warning: 'Showing the last loaded history.' },
     ];
 
@@ -2637,24 +2536,6 @@ test.describe('branch context routing', () => {
     }
   });
 });
-
-for (const width of [320, 390, 768, 1023, 1024, 1280]) {
-  test('audit filters remain reachable without horizontal overflow at ' + width + 'px', async ({ page }) => {
-    await page.setViewportSize({ width, height: 860 });
-    await fixtureApi(page, 'admin', 'with-rows');
-    await page.goto('/audit');
-    const actionFilter = page.getByRole('combobox', { name: 'Filter by audit action' });
-    const entityFilter = page.getByRole('combobox', { name: 'Filter by record type' });
-    await expect(actionFilter).toBeVisible();
-    await expect(entityFilter).toBeVisible();
-    await fitsWidth(page);
-    await actionFilter.selectOption({ label: 'Order created' });
-    await expect(actionFilter).toHaveValue('order.created');
-    await entityFilter.selectOption({ label: 'Order' });
-    await expect(entityFilter).toHaveValue('order');
-    await expect(page.getByText('Fixture audit order', { exact: true })).toBeVisible();
-  });
-}
 
 test.describe('settings context', () => {
 test('shows only receipt address in receipt details and explains branch VAT defaults on phone and desktop', async ({ page }) => {
@@ -3320,10 +3201,6 @@ test('empty list messages distinguish no data from no search matches', async ({ 
   await page.goto('/users?usersView=image');
   await expect(page.getByText('No users to display.', { exact: true })).toBeVisible();
 
-  await page.goto('/audit');
-  await expect(page.getByText('No audit events yet.', { exact: true })).toBeVisible();
-  await page.locator('input[placeholder="Search..."]').fill('no such audit event');
-  await expect(page.getByText('No audit events match your search or filters.', { exact: true })).toBeVisible();
 });
 
 test('Users image cards open for keyboard users and restore focus after Escape', async ({ page }) => {

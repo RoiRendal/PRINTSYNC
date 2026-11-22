@@ -1,5 +1,14 @@
 # PRINTSYNC verification inventory
 
+## November 22, 2026 — temporarily disable Audit Log access
+
+- Removed Audit Log from the signed-in navigation and administrator page-access
+  choices. Direct `/audit` visits now redirect admins and staff to their first
+  allowed page; responsive coverage confirms neither role reads the audit API.
+- Audit Log page-interaction checks are excluded while the page is disabled.
+  `npm run check:full` and all 139 responsive browser checks passed. Browser API
+  responses were synthetic; no database writes were needed.
+
 ## November 22, 2026 — hide Method from Retail Sales
 
 - The Retail Sales table now shows Ref ID, Date, Items and Total. The payment
