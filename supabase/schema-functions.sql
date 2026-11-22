@@ -586,7 +586,7 @@ $$;
 
 -- ---------------------------------------------------------------------------
 -- delete_audit_log(uuid,uuid,uuid,boolean,inet,text,text)
--- Last defined in: 20261122013622_audit_log_deletion.sql
+-- Last defined in: 20261122024212_audit_log_deletion.sql
 -- ---------------------------------------------------------------------------
 create or replace function public.delete_audit_log(
   p_log_id uuid,
