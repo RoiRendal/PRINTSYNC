@@ -305,7 +305,7 @@ export function usePOSCheckout(options: UsePOSCheckoutOptions): POSCheckoutContr
           items: saleCart.map((item) => ({
             itemId: item.id,
             name: item.name,
-            quantity: item.qty + ((item.buy12Get1Enabled ?? true) ? buy12Get1FreeQuantity(item.qty, buyXGetOneThreshold) : 0),
+            quantity: item.qty,
             unitPrice: item.price,
             lineDiscount: item.lineDiscount ?? 0,
           })),

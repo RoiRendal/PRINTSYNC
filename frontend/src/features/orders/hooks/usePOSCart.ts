@@ -5,6 +5,21 @@ import { buy12Get1FreeQuantity, buy12Get1LineDiscount, currentDiscountPercent, m
 import { calculatePrintingCost } from '../utils/printingPricing';
 import { useBusinessBranding } from '../../../app/providers/BusinessBrandingProvider';
 
+function lineEarnsFreeUnits(item: CartItem): boolean {
+  // The offer is retained for custom orders; counter sales never include it.
+  return Boolean(item.isCustom && (item.buy12Get1Enabled ?? true));
+}
+
+function removeRetailFreeUnits(item: CartItem, threshold: number): CartItem {
+  if (item.isCustom || item.buy12Get1Enabled === false) return item;
+  const oldFreeDiscount = buy12Get1FreeQuantity(item.qty, threshold) * item.price;
+  return {
+    ...item,
+    buy12Get1Enabled: false,
+    lineDiscount: Math.max(0, (item.lineDiscount ?? 0) - oldFreeDiscount),
+  };
+}
+
 /** What the till is being used for: a counter sale, or a job going into production. */
 export type PosMode = 'retail' | 'custom';
 
@@ -180,7 +195,7 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
   const [recovery, setRecovery] = useState(() => saved ? undefined : readDraft(draftKey));
   const [draftStorageError, setDraftStorageError] = useState(false);
   const spent = useRef(false);
-  const [cart, setCart] = useState<CartItem[]>(saved?.cart ?? []);
+  const [cart, setCart] = useState<CartItem[]>(saved?.cart.map((item) => removeRetailFreeUnits(item, buyXGetOneThreshold)) ?? []);
   const [vatRatePercent, setVatRatePercent] = useState(saved?.vatRatePercent ?? vatRate);
   const [customerName, setCustomerName] = useState(saved?.customerName ?? '');
   const [customerId, setCustomerId] = useState<string | null>(saved?.customerId ?? null);
@@ -210,11 +225,17 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
   const discardDraft = () => { setRecovery(undefined); };
   const restoreDraft = (): PosMode => {
     if (!recovery) return 'retail';
-    setCart(recovery.cart); setVatRatePercent(recovery.vatRatePercent);
+    const mode = recovery.editingOrderId || recovery.cart.some(item => item.isCustom) ? 'custom' : 'retail';
+    setCart(
+      mode === 'retail'
+        ? recovery.cart.map((item) => removeRetailFreeUnits(item, buyXGetOneThreshold))
+        : recovery.cart,
+    );
+    setVatRatePercent(recovery.vatRatePercent);
     setCustomerName(recovery.customerName); setCustomerId(recovery.customerId); setCustomerPhone(recovery.customerPhone); setCustomerEmail(recovery.customerEmail); setOrderNotes(recovery.orderNotes);
     setDueDate(recovery.dueDate); setEditingOrderId(recovery.editingOrderId); setEditingOrderVersion(recovery.editingOrderVersion);
     setRecovery(undefined);
-    return recovery.editingOrderId || recovery.cart.some(item => item.isCustom) ? 'custom' : 'retail';
+    return mode;
   };
 
   useEffect(() => {
@@ -229,7 +250,7 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
       const existing = previous.find((item) => item.id === product.id && !item.isCustom);
       if (existing && mode === 'retail') {
         if (existing.qty >= product.stock) return previous;
-        const promoEnabled = existing.buy12Get1Enabled ?? true;
+        const promoEnabled = lineEarnsFreeUnits(existing);
         const qty = existing.qty + 1;
         if (qty + (promoEnabled ? buy12Get1FreeQuantity(qty, buyXGetOneThreshold) : 0) > product.stock) return previous;
         return previous.map((item) => {
@@ -241,7 +262,7 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
           return { ...item, qty, lineDiscount: buy12Get1LineDiscount(item.price, qty, enabled, promoEnabled, percent, quantityDiscountTiers, buyXGetOneThreshold) };
         });
       }
-      return [...previous, { ...product, qty: 1, isCustom: mode === 'custom', cataloguePrice: product.price }];
+      return [...previous, { ...product, qty: 1, isCustom: mode === 'custom', buy12Get1Enabled: mode === 'custom', cataloguePrice: product.price }];
     });
   }, [quantityDiscountTiers, buyXGetOneThreshold]);
 
@@ -280,7 +301,7 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
           if (idx !== cartIndex) return current;
           const product = inventory.find((inv) => inv.id === current.id);
           if (!product && !current.customerSupplied) return current;
-          const promoEnabled = current.buy12Get1Enabled ?? true;
+          const promoEnabled = lineEarnsFreeUnits(current);
           const qty = current.customerSupplied
             ? Math.max(1, current.qty + delta)
             : Math.max(1, Math.min(current.qty + delta, maxPaidQuantityForStock(product!.stock, promoEnabled, buyXGetOneThreshold)));
@@ -327,7 +348,7 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
         // it, which `Math.min`/`Math.max` would otherwise propagate.
         if (!Number.isFinite(qty)) return previous;
 
-        const promoEnabled = item.buy12Get1Enabled ?? true;
+        const promoEnabled = lineEarnsFreeUnits(item);
         const next = item.customerSupplied
           ? Math.max(1, Math.min(Math.trunc(qty), Number.MAX_SAFE_INTEGER))
           : Math.max(1, Math.min(Math.trunc(qty), maxPaidQuantityForStock(product!.stock, promoEnabled, buyXGetOneThreshold)));
@@ -338,7 +359,7 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
 
         const tierPercent = quantityDiscountPercent(next, quantityDiscountTiers);
         const enabled = item.quantityDiscountEnabled ?? true;
-        const currentBogo = (item.buy12Get1Enabled ?? true) ? buy12Get1FreeQuantity(item.qty, buyXGetOneThreshold) * item.price : 0;
+        const currentBogo = lineEarnsFreeUnits(item) ? buy12Get1FreeQuantity(item.qty, buyXGetOneThreshold) * item.price : 0;
         const percent = tierPercent ?? item.customDiscountPercent ?? currentDiscountPercent(item.price * item.qty, Math.max(0, (item.lineDiscount ?? 0) - currentBogo));
         return previous.map((current, idx) =>
           idx === cartIndex
@@ -378,7 +399,7 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
          */
         const tierPercent = quantityDiscountPercent(item.qty, quantityDiscountTiers);
         const enabled = item.quantityDiscountEnabled ?? true;
-        const promoEnabled = item.buy12Get1Enabled ?? true;
+        const promoEnabled = lineEarnsFreeUnits(item);
         const oldFreeDiscount = promoEnabled ? buy12Get1FreeQuantity(item.qty, buyXGetOneThreshold) * item.price : 0;
         const percent = tierPercent ?? item.customDiscountPercent ?? currentDiscountPercent(item.price * item.qty, Math.max(0, (item.lineDiscount ?? 0) - oldFreeDiscount));
         const clampedDiscount = buy12Get1LineDiscount(next, item.qty, enabled, promoEnabled, percent, quantityDiscountTiers, buyXGetOneThreshold);
@@ -395,7 +416,7 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
         if (item.customerSupplied) return item;
         const tierPercent = quantityDiscountPercent(item.qty, quantityDiscountTiers);
         const customPercent = tierPercent ?? Math.min(100, Math.max(0, Number.isFinite(percent) ? percent : 0));
-        const next = buy12Get1LineDiscount(item.price, item.qty, item.quantityDiscountEnabled ?? true, item.buy12Get1Enabled ?? true, customPercent, quantityDiscountTiers, buyXGetOneThreshold);
+        const next = buy12Get1LineDiscount(item.price, item.qty, item.quantityDiscountEnabled ?? true, lineEarnsFreeUnits(item), customPercent, quantityDiscountTiers, buyXGetOneThreshold);
         return (item.lineDiscount ?? 0) === next && (tierPercent !== null || item.customDiscountPercent === customPercent)
           ? item
           : { ...item, lineDiscount: next, ...(tierPercent === null ? { customDiscountPercent: customPercent } : {}) };
@@ -408,12 +429,12 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
       if (idx !== cartIndex) return item;
       if (item.customerSupplied) return item;
       const tierPercent = quantityDiscountPercent(item.qty, quantityDiscountTiers);
-      const bogoDiscount = (item.buy12Get1Enabled ?? true) ? buy12Get1FreeQuantity(item.qty, buyXGetOneThreshold) * item.price : 0;
+      const bogoDiscount = lineEarnsFreeUnits(item) ? buy12Get1FreeQuantity(item.qty, buyXGetOneThreshold) * item.price : 0;
       const percent = tierPercent ?? item.customDiscountPercent ?? currentDiscountPercent(item.price * item.qty, Math.max(0, (item.lineDiscount ?? 0) - bogoDiscount));
       return {
         ...item,
         quantityDiscountEnabled: enabled,
-        lineDiscount: buy12Get1LineDiscount(item.price, item.qty, enabled, item.buy12Get1Enabled ?? true, percent, quantityDiscountTiers, buyXGetOneThreshold),
+        lineDiscount: buy12Get1LineDiscount(item.price, item.qty, enabled, lineEarnsFreeUnits(item), percent, quantityDiscountTiers, buyXGetOneThreshold),
       };
     }));
   }, [quantityDiscountTiers, buyXGetOneThreshold]);
@@ -422,6 +443,7 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
     setCart((previous) => previous.map((item, idx) => {
       if (idx !== cartIndex) return item;
       if (item.customerSupplied) return item;
+      if (!item.isCustom) return item;
       const product = inventory.find((inv) => inv.id === item.id);
       const qty = enabled && product
         ? Math.max(1, Math.min(item.qty, maxPaidQuantityForStock(product.stock, true, buyXGetOneThreshold)))

@@ -352,9 +352,9 @@ export default function Settings() {
               {discountTiersDraft.length === 0 && <p className="text-xs text-ink-gray-6">No automatic quantity discounts. Cashiers can still enter a custom discount.</p>}
             </div>
             <div className="max-w-xs space-y-1.5">
-              <Label as="label" htmlFor="buy-x-threshold">Buy X, get 1 free — qualifying quantity</Label>
-              <NumberField id="buy-x-threshold" aria-label="Buy X, get 1 free qualifying quantity" min={1} max={100000} value={buyXThresholdDraft} onChange={setBuyXThresholdDraft} />
-              <p className="text-xs text-ink-gray-6">One free item is added for each complete set of X paid items.</p>
+              <Label as="label" htmlFor="buy-x-threshold">Custom orders: Buy X, get 1 free — qualifying quantity</Label>
+              <NumberField id="buy-x-threshold" aria-label="Custom orders Buy X, get 1 free qualifying quantity" min={1} max={100000} value={buyXThresholdDraft} onChange={setBuyXThresholdDraft} />
+              <p className="text-xs text-ink-gray-6">One free item is added to custom orders for each complete set of X paid items.</p>
             </div>
             <div className="flex flex-wrap gap-2"><Button type="button" onClick={handleSaveDiscounts}>Save discount offers</Button></div>
             {defaultsError && <InlineAlert variant="inline" message={defaultsError} />}

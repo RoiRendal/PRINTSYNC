@@ -1,5 +1,14 @@
 # PRINTSYNC verification inventory
 
+## November 22, 2026 — remove Buy X, Get 1 free from retail POS
+
+- Retail POS lines no longer expose the free-unit option or include bonus units
+  in their total, stock quantity, or sale payload. Custom order lines retain the
+  offer; restored retail drafts have any legacy free-unit discount removed.
+- Browser checks cover retail checkout, custom-order preservation and legacy
+  draft restoration. `npm run check:full` and all 140 responsive browser checks
+  passed. Browser API responses were synthetic; no database writes were needed.
+
 ## November 22, 2026 — temporarily disable Audit Log access
 
 - Removed Audit Log from the signed-in navigation and administrator page-access

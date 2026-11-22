@@ -386,7 +386,7 @@ test.describe('touch workflows', () => {
     await page.getByRole('menuitemradio', { name: 'Image View' }).tap();
     await expect(catalogView).toHaveText('Image View');
     await page.getByRole('button', { name: new RegExp(item.name) }).tap();
-    const review = page.getByRole('button', { name: /Review basket.*1 item/ });
+    const review = page.getByRole('button', { name: /Review basket.*(?:1 item|12 items)/ });
     await review.tap();
     const basket = page.locator('#pos-basket');
     await expect(basket).toBeFocused();
@@ -405,6 +405,14 @@ test.describe('touch workflows', () => {
     await expect(basket.getByText(item.name, { exact: true })).toBeVisible();
     await expect(page.getByRole('searchbox', { name: 'Search catalog' }).or(page.getByRole('textbox', { name: 'Search catalog' }))).toBeVisible();
 
+    // Model a saved retail basket from before free units were removed.
+    await page.evaluate(() => {
+      const key = Object.keys(localStorage).find((entry) => entry.startsWith('printsync:pos-draft:v1:'));
+      if (!key) throw new Error('No retail draft was saved');
+      const entry = JSON.parse(localStorage.getItem(key)!);
+      entry.draft.cart[0] = { ...entry.draft.cart[0], qty: 12, buy12Get1Enabled: true, lineDiscount: 250 };
+      localStorage.setItem(key, JSON.stringify(entry));
+    });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.reload();
     const restore = page.getByRole('dialog', { name: 'Restore unfinished sale?' });
@@ -412,6 +420,9 @@ test.describe('touch workflows', () => {
     await restore.getByRole('button', { name: 'Restore draft' }).tap();
     await expect(review).toBeVisible();
     await expect(catalogView).toHaveText('Image View');
+    await review.tap();
+    await expect(basket).toContainText('₱3000.00');
+    await expect(basket).not.toContainText('free');
   });
 
   test('Retail POS checks out and prints without a payment method, including after refusal', async ({ page }) => {
@@ -856,7 +867,7 @@ test.describe('touch workflows', () => {
     await expect(trigger).toBeFocused();
   });
 
-  test('POS uses the saved quantity discount and Buy X, Get 1 threshold in checkout stock quantity', async ({ page }) => {
+  test('retail POS no longer offers Buy X, Get 1 free and checks out only the paid quantity', async ({ page }) => {
     expect(buy12Get1FreeQuantity(12)).toBe(1);
     expect(buy12Get1FreeQuantity(24)).toBe(2);
     await page.setViewportSize({ width: 1280, height: 850 });
@@ -888,21 +899,37 @@ test.describe('touch workflows', () => {
     }
     await basket.getByRole('button', { name: item.name, exact: true }).click();
     const dialog = page.getByRole('dialog', { name: item.name });
-    const promotion = dialog.getByRole('checkbox', { name: `Apply Buy 12, Get 1 free to ${item.name}` });
-    await expect(promotion).toBeChecked();
+    await expect(dialog.getByRole('checkbox', { name: `Apply Buy 12, Get 1 free to ${item.name}` })).toHaveCount(0);
+    await expect(dialog.getByText('Buy 12, Get 1 free', { exact: true })).toHaveCount(0);
     await expect(dialog.getByRole('checkbox', { name: `Apply quantity discount to ${item.name}` })).toBeVisible();
-    await promotion.uncheck();
-    await expect(promotion).not.toBeChecked();
-    await promotion.check();
-    await expect(dialog.getByText('1 free · 7 units supplied')).toBeVisible();
     await page.keyboard.press('Escape');
+    await expect(basket.getByLabel('1 free')).toHaveCount(0);
     await basket.getByRole('button', { name: 'Quick Pay' }).click();
     await expect(basket).toContainText('₱');
     await expect(basket).not.toContainText('$');
+    await expect(basket).toContainText(`6x ${item.name}`);
+    await expect(basket).not.toContainText('free');
     await page.locator('#pos-basket').getByRole('button', { name: 'Confirm & Pay' }).click();
     await expect(page.locator('#pos-basket').getByRole('heading', { level: 2, name: 'Transaction Successful' })).toBeVisible();
-    expect(checkoutPayload?.items).toEqual([expect.objectContaining({ quantity: 7, lineDiscount: 325 })]);
-    expect(checkoutPayload?.subtotal).toBe(1750);
+    expect(checkoutPayload?.items).toEqual([expect.objectContaining({ quantity: 6, lineDiscount: 75 })]);
+    expect(checkoutPayload?.subtotal).toBe(1500);
+  });
+
+  test('custom POS keeps Buy X, Get 1 free on custom order lines', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 850 });
+    await fixtureApi(page, 'staff');
+    await page.goto('/pos');
+    await page.getByRole('radio', { name: 'Custom' }).click();
+    await page.getByRole('button', { name: new RegExp(item.name) }).click();
+    const basket = page.locator('#pos-basket');
+    await expect(basket.getByRole('button', { name: item.name, exact: true })).toBeVisible();
+    for (let quantity = 1; quantity < 12; quantity += 1) {
+      await basket.getByRole('button', { name: `Increase ${item.name}` }).click();
+    }
+    await basket.getByRole('button', { name: item.name, exact: true }).click();
+    const details = page.getByRole('dialog', { name: item.name });
+    await expect(details.getByRole('checkbox', { name: `Apply Buy 12, Get 1 free to ${item.name}` })).toBeChecked();
+    await expect(details.getByText('1 free · 13 units supplied')).toBeVisible();
   });
 
   test('POS date picker keeps its controls touch-sized and within phone viewports', async ({ page }) => {
@@ -2574,7 +2601,7 @@ test('shows only receipt address in receipt details and explains branch VAT defa
     await page.getByRole('spinbutton', { name: 'Discount tier 1 minimum quantity' }).fill('4');
     await page.getByRole('spinbutton', { name: 'Discount tier 1 maximum quantity' }).fill('8');
     await page.getByRole('spinbutton', { name: 'Discount tier 1 percentage' }).fill('6.5');
-    await page.getByRole('spinbutton', { name: 'Buy X, get 1 free qualifying quantity' }).fill('6');
+    await page.getByRole('spinbutton', { name: 'Custom orders Buy X, get 1 free qualifying quantity' }).fill('6');
     await page.getByRole('button', { name: 'Save discount offers' }).click();
     await expect.poll(() => savedPayload).toBeDefined();
     expect(savedPayload).toMatchObject({

@@ -412,7 +412,7 @@ export function POSCart({
                       onIncrement={() => onUpdateQty(idx, 1)}
                       onSetValue={(qty) => onSetQty(idx, qty)}
                     />
-                    {item.buy12Get1Enabled !== false && buy12Get1FreeQuantity(item.qty, buyXGetOneThreshold) > 0 && (
+                    {posMode === 'custom' && item.buy12Get1Enabled !== false && buy12Get1FreeQuantity(item.qty, buyXGetOneThreshold) > 0 && (
                       <span className="shrink-0 text-xs text-ink-green-7" aria-label={`${buy12Get1FreeQuantity(item.qty, buyXGetOneThreshold)} free`}>+{buy12Get1FreeQuantity(item.qty, buyXGetOneThreshold)} free</span>
                     )}
                     {/*

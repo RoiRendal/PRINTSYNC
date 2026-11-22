@@ -64,7 +64,7 @@ export function POSItemDetails({
   const { quantityDiscountTiers, buyXGetOneThreshold } = useBusinessBranding();
   const design = item.designId ? designs.find((d) => d.id === item.designId) : undefined;
   const image = design?.imageUrl ?? item.imageUrl;
-  const buy12Enabled = item.buy12Get1Enabled ?? true;
+  const buy12Enabled = posMode === 'custom' && (item.buy12Get1Enabled ?? true);
   const freeQuantity = buy12Enabled ? buy12Get1FreeQuantity(item.qty, buyXGetOneThreshold) : 0;
   const lineGross = buy12Get1Gross(item.price, item.qty, buy12Enabled, buyXGetOneThreshold);
   const lineDiscount = Math.min(item.lineDiscount ?? 0, lineGross);
@@ -111,7 +111,7 @@ export function POSItemDetails({
         </div>
       </div>
 
-      {!item.customerSupplied && (
+      {!item.customerSupplied && posMode === 'custom' && (
         <div className="space-y-1.5 rounded-[var(--radius-card)] border p-3">
           <label className="flex items-start gap-2 text-xs text-ink-gray-7">
             <input
