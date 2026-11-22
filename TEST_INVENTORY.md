@@ -1,5 +1,19 @@
 # PRINTSYNC verification inventory
 
+## November 22, 2026 — prevent signed-in landing-page flash
+
+- The public landing route now stays on an accessible session-check state while
+  the cookie-backed session is restored. Signed-out visitors still get the
+  public page; signed-in staff go directly to their first permitted workspace
+  page.
+- A responsive browser regression delays session restoration and verifies the
+  public heading never appears before the signed-in user reaches the dashboard.
+- `npm run check:full` passed, including both workspace checks, schema snapshot,
+  and frontend/backend production builds. The 144-check responsive run passed
+  142 checks; two unrelated POS touch cases timed out waiting for the Custom
+  radio under parallel load and both passed on a single-worker rerun. No
+  migration or database writes were needed; browser API responses were synthetic.
+
 ## November 22, 2026 — All branches AI insight history
 
 - The three analytics insight-history pages request all records when the

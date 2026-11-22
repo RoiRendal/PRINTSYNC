@@ -120,6 +120,17 @@ export default function PublicLandingPage() {
     return <Navigate to={firstAllowedPage?.path ?? '/login'} replace />;
   }
 
+  // A fresh tab has to restore its cookie-backed session before we know whether
+  // this is a public visit or a returning staff member. Keep the public page
+  // hidden during that check so authenticated users never see it flash first.
+  if (isSessionLoading) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-surface-gray-1 px-6 text-sm text-ink-gray-5" role="status" aria-label="Checking your session" aria-live="polite">
+        Checking your session…
+      </main>
+    );
+  }
+
   return (
     <main className="public-landing">
       <header className="landing-header">

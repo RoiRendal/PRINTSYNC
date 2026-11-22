@@ -1437,6 +1437,25 @@ test('Branch Comparison refreshes Balayan and combined revenue after a payment a
   await expect(revenue('All branches')).toHaveText('₱2,750.00');
 });
 
+test('a returning staff session does not flash the public landing page while restoring', async ({ page }) => {
+  await fixtureApi(page, 'admin');
+  await page.route('**/api/v1/auth/session', async route => {
+    await page.waitForTimeout(300);
+    return route.fulfill({ json: { data: { user: {
+      id: 'admin', role: 'admin', name: 'Responsive fixture user', email: 'fixture@example.test',
+      branchId: 'balayan', canViewAllBranches: true,
+      permissions: ['orders.read', 'orders.update', 'inventory.read', 'customers.read', 'pos.read', 'payments.read', 'settings.read', 'analytics.read', 'dashboard.read', 'audit.read', 'users.manage', 'inventory.manage', 'customers.manage', 'designs.manage', 'orders.create', 'orders.delete', 'orders.cancel', 'payments.create', 'payments.void', 'payments.delete', 'order_payments.delete'],
+    } } } });
+  });
+
+  await page.goto('/');
+
+  await expect(page.getByRole('status', { name: 'Checking your session' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Make your team stand out.' })).toHaveCount(0);
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
+});
+
 test('login page omits the business services description', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 850 });
   await fixtureApi(page, 'signed-out');
