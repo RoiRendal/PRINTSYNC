@@ -1,9 +1,9 @@
-import { useState } from 'react';
 import { BackToAnalyticsLink } from '../components/BackToAnalyticsLink';
 import { ProductTrendSection } from '../components/ProductTrendSection';
-import type { Period } from '../components/analytics-types';
+import { periods } from '../components/analytics-types';
 import { useProductTrends } from '../hooks/useAnalyticsData';
 import { useAnalyticsScope } from '../hooks/useAnalyticsScope';
+import { usePersistentView } from '../../../shared/hooks/usePersistentView';
 
 /**
  * Objective 3's second clause: "identify product demand trends".
@@ -11,7 +11,7 @@ import { useAnalyticsScope } from '../hooks/useAnalyticsScope';
  * Dedicated full-width page for the trend chart, selector and summary tiles.
  */
 export default function ProductTrendPage() {
-  const [period, setPeriod] = useState<Period>('monthly');
+  const [period, setPeriod] = usePersistentView('trendPeriod', 'analytics-product-period', 'weekly', periods);
   const { branchScope } = useAnalyticsScope();
   const { data, error, isLoading } = useProductTrends(period, branchScope);
 

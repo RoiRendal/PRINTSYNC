@@ -1074,8 +1074,7 @@ for (const width of [390, 1280]) {
     await page.goto('/analytics/sales');
     const timelineA = page.getByRole('combobox', { name: 'Timeline A' });
     const timelineB = page.getByRole('combobox', { name: 'Timeline B' });
-    await expect(timelineB).toHaveValue('October 2026');
-    await page.getByRole('radio', { name: 'Weekly' }).click();
+    await expect(timelineB).toHaveValue(weeks[2].label);
     await expect(timelineA.getByRole('option')).toHaveText(weeks.map(({ label }) => label));
     await expect(timelineB).toHaveValue(weeks[2].label);
     await expect(page.getByText('In progress — sales so far, not the full period.')).toBeVisible();
@@ -1089,7 +1088,7 @@ for (const width of [390, 1280]) {
     await fitsWidth(page);
 
     await page.goto('/analytics/products');
-    await page.getByRole('radio', { name: 'Weekly' }).click();
+    await expect(page.getByRole('radio', { name: 'Weekly' })).toBeChecked();
     await expect(page.getByText('In progress — sales so far, not the full period.')).toBeVisible();
     await expect(page.getByRole('application').locator('text').filter({ hasText: weeks[2].label })).toBeVisible();
     await page.getByText('View chart data', { exact: true }).click();
@@ -1100,6 +1099,50 @@ for (const width of [390, 1280]) {
     await fitsWidth(page);
   });
 }
+
+test('analytics period choices default to Weekly and persist separately for each page and user', async ({ page }) => {
+  await fixtureApi(page, 'admin');
+
+  const expectSelected = async (label: string) => {
+    await expect(page.getByRole('radio', { name: label })).toBeChecked();
+  };
+
+  await page.goto('/analytics/sales');
+  await expectSelected('Weekly');
+  await page.getByRole('radio', { name: 'Monthly' }).click();
+  await page.reload();
+  await expectSelected('Monthly');
+
+  await page.goto('/analytics/products');
+  await expectSelected('Weekly');
+  await page.getByRole('radio', { name: 'Yearly' }).click();
+  await page.reload();
+  await expectSelected('Yearly');
+
+  await page.goto('/analytics/forecast');
+  await expectSelected('Weekly');
+  await page.getByRole('radio', { name: 'Monthly' }).click();
+  await page.reload();
+  await expectSelected('Monthly');
+
+  await page.goto('/analytics/sales');
+  await expectSelected('Monthly');
+  await page.goto('/analytics/products');
+  await expectSelected('Yearly');
+
+  // A different signed-in account in this browser gets its own default rather
+  // than inheriting the first account's saved choice.
+  const otherUserPage = await page.context().newPage();
+  await fixtureApi(otherUserPage, 'admin');
+  await otherUserPage.route('**/api/v1/auth/session', route => route.fulfill({ json: { data: { user: {
+    id: 'second-admin', role: 'admin', name: 'Second fixture user', email: 'second@example.test',
+    branchId: 'balayan', canViewAllBranches: true,
+    permissions: ['orders.read', 'orders.update', 'inventory.read', 'customers.read', 'pos.read', 'payments.read', 'settings.read', 'analytics.read', 'dashboard.read', 'audit.read', 'users.manage', 'inventory.manage', 'customers.manage', 'designs.manage', 'orders.create', 'orders.delete', 'orders.cancel', 'payments.create', 'payments.void', 'payments.delete', 'order_payments.delete'],
+  } } } }));
+  await otherUserPage.goto('/analytics/sales');
+  await expect(otherUserPage.getByRole('radio', { name: 'Weekly' })).toBeChecked();
+  await otherUserPage.close();
+});
 
 for (const width of [390, 1280]) {
   test('POS returns to the cart after switching checkout modes at ' + width + 'px', async ({ page }) => {

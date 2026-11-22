@@ -1,9 +1,9 @@
-import { useState } from 'react';
 import { BackToAnalyticsLink } from '../components/BackToAnalyticsLink';
 import { SalesComparisonSection } from '../components/SalesComparisonSection';
-import type { Period } from '../components/analytics-types';
+import { periods } from '../components/analytics-types';
 import { useSalesTimeline } from '../hooks/useAnalyticsData';
 import { useAnalyticsScope } from '../hooks/useAnalyticsScope';
+import { usePersistentView } from '../../../shared/hooks/usePersistentView';
 
 /**
  * Objective 3's first clause: "evaluate historical POS data".
@@ -16,7 +16,7 @@ import { useAnalyticsScope } from '../hooks/useAnalyticsScope';
  * keeps whatever branch the reader had already chosen.
  */
 export default function SalesPerformancePage() {
-  const [period, setPeriod] = useState<Period>('monthly');
+  const [period, setPeriod] = usePersistentView('salesPeriod', 'analytics-sales-period', 'weekly', periods);
   const { branchScope } = useAnalyticsScope();
   const { data, error, isLoading } = useSalesTimeline(period, branchScope);
 

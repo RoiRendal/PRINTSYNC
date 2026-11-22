@@ -1,5 +1,15 @@
 # PRINTSYNC verification inventory
 
+## November 22, 2026 — persist analytics periods with Weekly defaults
+
+- Sales Performance, Product Trends and Inventory Forecast now start on Weekly.
+  Each page saves its own period choice per signed-in user through the shared
+  persistent-view hook, so changing one page does not change the others.
+- Responsive browser coverage verifies weekly charts load on first visit and
+  each page's selection survives reloads and remains isolated between users.
+- `npm run check:full` and all 145 responsive Chromium checks passed. Browser
+  API responses were synthetic; no migration or database writes were needed.
+
 ## November 22, 2026 — prevent signed-in landing-page flash
 
 - The public landing route now stays on an accessible session-check state while
