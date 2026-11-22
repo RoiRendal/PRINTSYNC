@@ -114,6 +114,7 @@ export const insightHistoryRecord: InsightHistoryRecord = {
     confidence: 0.9,
   },
   branchId: null,
+  branchName: null,
   createdBy: 'admin',
   createdAt: '2026-11-05T04:00:00Z',
 };

@@ -2979,6 +2979,27 @@ for (const width of [320, 390]) {
   });
 }
 
+test('All branches insight history lists each branch and combined reports with labels', async ({ page }) => {
+  await fixtureApi(page, 'admin');
+  const records = [
+    { ...insightHistoryRecord, id: 'balayan-insight', branchId: 'balayan', branchName: 'Balayan' },
+    { ...insightHistoryRecord, id: 'nasugbu-insight', branchId: 'nasugbu', branchName: 'Nasugbu' },
+    { ...insightHistoryRecord, id: 'combined-insight', branchId: null, branchName: null },
+  ];
+  await page.route('**/api/v1/analytics/insights?**', route => route.fulfill({
+    json: { data: { items: records, total: records.length, page: 1, pageSize: 20 } },
+  }));
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await page.goto('/analytics/sales/history?branch=all');
+
+  const table = page.getByRole('table');
+  await expect(table.locator('thead th')).toHaveText(['', 'Generated', 'Branch', 'Overview']);
+  await expect(table.locator('tbody tr')).toHaveCount(3);
+  await expect(table.getByText('Balayan', { exact: true })).toBeVisible();
+  await expect(table.getByText('Nasugbu', { exact: true })).toBeVisible();
+  await expect(table.getByText('All branches', { exact: true })).toBeVisible();
+});
+
 for (const [section, feature] of [['forecast', 'forecast'], ['sales', 'sales'], ['products', 'trend']]) {
   test(`Insight History for ${section} renders only Generated and Overview`, async ({ page }) => {
     await fixtureApi(page, 'admin');
@@ -2993,7 +3014,7 @@ for (const [section, feature] of [['forecast', 'forecast'], ['sales', 'sales'], 
       return route.fulfill({ json: { data: { items, total: items.length, page: 1, pageSize: 20 } } });
     });
     await page.setViewportSize({ width: 1280, height: 860 });
-    await page.goto(`/analytics/${section}/history`);
+    await page.goto(`/analytics/${section}/history?branch=balayan`);
     try {
       const skeleton = page.getByRole('status', { name: 'Loading table' });
       await expect(skeleton.getByRole('columnheader')).toHaveCount(3);

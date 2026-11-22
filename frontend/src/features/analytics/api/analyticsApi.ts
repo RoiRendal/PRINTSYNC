@@ -223,8 +223,8 @@ export function createAnalyticsApi(client: ApiClient = apiClient) {
      *
      * Scoped by the server from the caller's session and the head-office
      * `?branch=` selector, like every other analytics read: a manager who
-     * switched to Balayan's numbers gets Balayan's history, and the combined
-     * view gets only the reports generated in it.
+     * switched to Balayan's numbers gets Balayan's history, while the
+     * authorized combined view gets reports from every branch.
      *
      * `search` narrows it server-side, so the page and the total describe the
      * matches rather than one page of them — a report on page 7 is found from
@@ -250,11 +250,14 @@ export function createAnalyticsApi(client: ApiClient = apiClient) {
      * exactly like every other bulk delete in the app (the page loops the ids
      * it ticked).
      *
-     * Scoped by the server from the caller's session, so another branch's id
-     * answers the 404 a missing id gets.
+     * Scoped by the server from the caller's session and the selected branch.
+     * A specific branch keeps its 404 boundary; the authorized All branches
+     * view may remove only the named report id.
      */
-    deleteInsight: (id: string) =>
-      client.delete<{ deleted: boolean }>(`/analytics/insights/${encodeURIComponent(id)}`),
+    deleteInsight: (id: string, branch: BranchScope = undefined) =>
+      client.delete<{ deleted: boolean }>(
+        `/analytics/insights/${encodeURIComponent(id)}${branchParam(branch)}`,
+      ),
   };
 }
 

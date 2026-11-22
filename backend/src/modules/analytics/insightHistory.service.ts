@@ -25,6 +25,7 @@ import { containsPattern } from '../../shared/likePattern.js';
 interface InsightReportRow {
   id: string;
   branch_id: string | null;
+  branches: { name: string } | null;
   feature: string;
   report: InsightReport;
   created_by: string | null;
@@ -66,7 +67,7 @@ export async function saveInsightReport(
       report: input.report,
       created_by: input.createdBy,
     })
-    .select('id, branch_id, feature, report, created_by, created_at')
+    .select('id, branch_id, branches(name), feature, report, created_by, created_at')
     .single();
 
   if (error || !data) {
@@ -79,6 +80,7 @@ export async function saveInsightReport(
     feature: row.feature as InsightFeature,
     report: row.report,
     branchId: row.branch_id,
+    branchName: row.branches?.name ?? null,
     createdBy: row.created_by,
     createdAt: row.created_at,
   };
@@ -87,19 +89,14 @@ export async function saveInsightReport(
 /**
  * One section's history, newest first, scoped to the branch the route resolved.
  *
- * ### The scope is applied as an equality predicate, never dropped
+ * ### The scope is resolved before reaching storage
  *
  * `branchScope` arrives already resolved — the route has run
  * `resolveBranchScope`, which refuses a caller with no branch and no
- * permission, and which answers "all branches" only for head office. So this
- * function's whole job is to apply it: `branch_id = <scope>`, or
- * `branch_id is null` for the combined view. The tempting shortcut when the
- * scope is `null` — omitting the predicate so the combined view shows every
- * branch's rows — is refused here for the same reason `listAuditLogs` refuses
- * the reverse: a page that answers a wider question than the one asked is a
- * page someone screenshots as fact. The combined view shows the reports
- * generated in the combined view, exactly as the screen beside it shows the
- * combined figures.
+ * permission, and which answers "all branches" only for head office. A
+ * non-null scope is pinned to its branch. A null scope is the authorized
+ * all-branches selection, so its history includes reports generated for
+ * individual branches and reports generated from combined figures.
  */
 export async function listInsightHistory(
   supabase: SupabaseClient,
@@ -110,16 +107,13 @@ export async function listInsightHistory(
 
   let query = supabase
     .from('insight_reports')
-    .select('id, branch_id, feature, report, created_by, created_at', { count: 'exact' })
+    .select('id, branch_id, branches(name), feature, report, created_by, created_at', { count: 'exact' })
     .eq('feature', input.feature)
     .order('created_at', { ascending: false })
     .order('id', { ascending: false })
     .range(start, end);
 
-  query =
-    input.branchScope === null
-      ? query.is('branch_id', null)
-      : query.eq('branch_id', input.branchScope);
+  if (input.branchScope !== null) query = query.eq('branch_id', input.branchScope);
 
   /*
    * The search, applied in the database so the pager and the count describe the
@@ -161,6 +155,7 @@ export async function listInsightHistory(
       feature: row.feature as InsightFeature,
       report: row.report,
       branchId: row.branch_id,
+      branchName: row.branches?.name ?? null,
       createdBy: row.created_by,
       createdAt: row.created_at,
     })),
@@ -183,9 +178,9 @@ export async function listInsightHistory(
  * trips — the row could change (or go) between them — and every caller would
  * have to remember to repeat it.
  *
- * `branchScope: null` (the combined view) matches the combined rows
- * (`branch_id is null`), which are the only ones that view's reader can see
- * and therefore the only ones they can delete.
+ * `branchScope: null` is the authorized all-branches selection. The id
+ * predicate then targets the named row across branches; a non-null scope
+ * keeps deletion pinned to that branch.
  *
  * ### The count is the answer, not the rows
  *
@@ -199,10 +194,7 @@ export async function deleteInsightReport(
 ): Promise<void> {
   let query = supabase.from('insight_reports').delete({ count: 'exact' }).eq('id', input.id);
 
-  query =
-    input.branchScope === null
-      ? query.is('branch_id', null)
-      : query.eq('branch_id', input.branchScope);
+  if (input.branchScope !== null) query = query.eq('branch_id', input.branchScope);
 
   const { error, count } = await query;
   if (error) throw new AppError(503, 'INSIGHT_HISTORY_DELETE_FAILED', 'The insight report could not be deleted.');

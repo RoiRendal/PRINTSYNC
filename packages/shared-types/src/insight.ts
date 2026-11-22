@@ -58,6 +58,8 @@ export interface InsightHistoryRecord {
    * so a null here is only ever seen by a head-office reader.
    */
   branchId: string | null;
+  /** Human-readable branch label, or null for a report generated from combined figures. */
+  branchName: string | null;
   /**
    * The account that pressed "Generate Insights", or `null` when the profile is
    * gone.
@@ -78,15 +80,11 @@ export interface ListInsightHistoryParams {
   page: number;
   pageSize: number;
   /**
-   * The branch the history is scoped to — already resolved by the route from
-   * the caller's session and the head-office `?branch=` selector, by the same
-   * `resolveAnalyticsBranchFilter` every other analytics endpoint uses.
-   *
-   * The service applies this value as an equality predicate and nothing more:
-   * it does not re-derive permissions, and it never falls back to "no filter".
-   * `null` is the combined (all-branches) view and matches only the rows that
-   * were generated in it — the same rows the combined analytics screen
-   * produced, which is what a reader beside that screen expects to see.
+   * The branch history is scoped to — already resolved by the route from the
+   * caller's session and the head-office `?branch=` selector. A string is
+   * pinned to that branch. `null` means the authorized all-branches selection
+   * and includes reports with any branch id, including combined reports whose
+   * own `branchId` is null.
    */
   branchScope: string | null;
   /**
@@ -121,10 +119,12 @@ export interface ListInsightHistoryResult {
  * The delete-by-id query — one row at a time, the way every other bulk delete
  * in the app works (the page loops the ids it ticked).
  *
- * `branchScope` is the same resolved scope the list uses, and it goes into the
- * DELETE's own predicate — so a row belonging to another branch matches
- * nothing and gets the same refusal a missing id gets. There is deliberately
- * no "delete everything" shape here: the panel's "Clear Insights" button
+ * `branchScope` is the same resolved scope the list uses. A branch id goes
+ * into the DELETE's own predicate, so a row belonging to another branch
+ * matches nothing and gets the same refusal a missing id gets. A null scope
+ * is the authorized all-branches selection and targets the named id only.
+ * There is deliberately no "delete everything" shape here: the panel's
+ * "Clear Insights" button
  * clears the text on screen and keeps the records, and removing records is a
  * deliberate act on named rows in the history table.
  */

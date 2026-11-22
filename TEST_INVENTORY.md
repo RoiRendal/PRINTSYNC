@@ -1,5 +1,21 @@
 # PRINTSYNC verification inventory
 
+## November 22, 2026 — All branches AI insight history
+
+- The three analytics insight-history pages request all records when the
+  authorized All branches scope is selected and show a Branch column that
+  labels branch reports and reports generated from combined figures.
+- The backend keeps single-branch reads and deletes pinned to that branch.
+  All-branches deletes retain the selected report id predicate. Four backend
+  regressions cover the two list scopes and the two delete scopes.
+- A browser regression checks that Balayan, Nasugbu, and combined reports all
+  appear in the Sales Performance history. The same shared page renders the
+  Product Trends and Inventory Forecast histories.
+- No migration was needed. `npm run check:full` passed, all eight backend tests
+  passed, and all 143 responsive Chromium checks passed. The 143 checks
+  include the All branches history regression and branch scoped history on all
+  three analytics sections; responses were synthetic.
+
 ## November 22, 2026 — refresh Branch Comparison after order payments
 
 - Analytics overview uses the shop calendar for its year-to-date dates. A

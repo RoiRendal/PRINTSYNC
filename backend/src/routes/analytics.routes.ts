@@ -421,12 +421,9 @@ analyticsRouter.post('/insights', authenticate, requirePermission('analytics.rea
  *
  * `effectiveBranch` resolves the scope from the session and the head-office
  * `?branch=` selector, exactly as the summary, timeline, trends and forecast
- * endpoints do, and the service applies it as an equality predicate. There is
- * deliberately no "every branch" mode here: the page sits under the same
- * layout as the section it belongs to, with the same selector, and a reader
- * who switched to Balayan's numbers sees Balayan's history. The combined
- * (`?branch=all`) view shows the reports generated in the combined view —
- * `branch_id is null` — which is the honest set, not a silent widening.
+ * endpoints do. A specific branch shows that branch's reports; the authorized
+ * combined (`?branch=all`) selection shows reports from every branch and
+ * reports generated from combined figures.
  */
 analyticsRouter.get('/insights', authenticate, requirePermission('analytics.read'), async (request, response) => {
   const parsed = insightHistoryQuerySchema.safeParse(request.query);
@@ -463,8 +460,9 @@ analyticsRouter.get('/insights', authenticate, requirePermission('analytics.read
  * way to do one thing; a "delete everything in scope" route, which this
  * endpoint used to be, made one careless press erase the whole history.
  *
- * The branch rides inside the service's predicate, so another branch's id
- * matches nothing and answers the 404 a missing id gets.
+ * A specific branch rides inside the service's predicate, so another branch's
+ * id matches nothing and answers the 404 a missing id gets. The authorized
+ * all-branches selection can remove any named report in its list.
  */
 analyticsRouter.delete('/insights/:id', authenticate, requirePermission('analytics.read'), async (request, response) => {
   const parsed = z.object({ id: z.string().uuid() }).safeParse(request.params);

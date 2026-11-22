@@ -49,7 +49,8 @@ import { withBranchScope } from '../../../shared/lib/branchScope';
  * clipping is undone.
  *
  * The branch comes from the layout's selector, exactly as the section beside
- * it: head office looking at Balayan's numbers gets Balayan's reports.
+ * it. A specific selection shows that branch's reports; All branches includes
+ * each branch and combined report, with a branch label on every row.
  *
  * ### The delete follows the shared table pattern
  *
@@ -68,7 +69,6 @@ import { withBranchScope } from '../../../shared/lib/branchScope';
  * debounce, so the app has one pause rather than several.
  */
 const SEARCH_DEBOUNCE_MS = 400;
-const DATA_COLUMN_COUNT = 2;
 
 export default function InsightHistoryPage({
   feature,
@@ -80,6 +80,8 @@ export default function InsightHistoryPage({
   backLabel: string;
 }) {
   const { branchScope } = useAnalyticsScope();
+  const isAllBranches = branchScope === 'all';
+  const dataColumnCount = isAllBranches ? 3 : 2;
   /*
    * The term is debounced before it reaches the hook, so typing "restock" is
    * one request rather than seven — and the message below uses the DEBOUNCED
@@ -146,7 +148,7 @@ export default function InsightHistoryPage({
     try {
       for (const record of targets) {
         try {
-          await analyticsApi.deleteInsight(record.id);
+          await analyticsApi.deleteInsight(record.id, branchScope);
         } catch {
           failed.push(recordLabel(record));
         }
@@ -175,7 +177,7 @@ export default function InsightHistoryPage({
     return (
       <div className="space-y-3">
         <BackLink to={withBranchScope(backTo, branchScope)} label={backLabel} />
-        <TableSkeleton columns={DATA_COLUMN_COUNT} className="min-h-64" />
+        <TableSkeleton columns={dataColumnCount} className="min-h-64" />
       </div>
     );
   }
@@ -277,6 +279,7 @@ export default function InsightHistoryPage({
                 <colgroup>
                   <col style={{ width: '44px' }} />
                   <col style={{ width: '160px' }} />
+                  {isAllBranches && <col style={{ width: '160px' }} />}
                   <col />
                 </colgroup>
                 <TableHeader>
@@ -298,10 +301,11 @@ export default function InsightHistoryPage({
                     {selection.count === 0 ? (
                       <>
                         <TableHead>Generated</TableHead>
+                        {isAllBranches && <TableHead>Branch</TableHead>}
                         <TableHead>Overview</TableHead>
                       </>
                     ) : (
-                      <TableHead colSpan={DATA_COLUMN_COUNT} className="!font-medium">
+                      <TableHead colSpan={dataColumnCount} className="!font-medium">
                         {formatSelectedCount(selection.count)}
                       </TableHead>
                     )}
@@ -330,6 +334,11 @@ export default function InsightHistoryPage({
                       <TableCell className="text-ink-gray-6" recordLabel="Generated" title={cellTitle('Generated', row.when)}>
                         {row.when}
                       </TableCell>
+                      {isAllBranches && (
+                        <TableCell className="text-ink-gray-6" recordLabel="Branch">
+                          {row.record.branchName ?? 'All branches'}
+                        </TableCell>
+                      )}
                       <TableCell className="text-ink-gray-8" recordLabel="Overview" recordPrimary title={cellTitle('Overview', row.overview)}>
                         <TableRecordButton className="text-ink-gray-8" onClick={() => setSelected(row.record)}>{row.overview}</TableRecordButton>
                       </TableCell>
@@ -344,7 +353,7 @@ export default function InsightHistoryPage({
                   */}
                   {rows.length === 0 && (
                     <TableRow className="hover:bg-transparent">
-                      <TableCell colSpan={DATA_COLUMN_COUNT + 1} className="whitespace-normal py-10 text-center text-sm text-ink-gray-6">
+                      <TableCell colSpan={dataColumnCount + 1} className="whitespace-normal py-10 text-center text-sm text-ink-gray-6">
                         {debouncedSearch.trim()
                           ? 'No generated insights match your search.'
                           : 'No insights have been generated for this section yet.'}
