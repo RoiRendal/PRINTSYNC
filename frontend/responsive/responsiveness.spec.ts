@@ -1499,7 +1499,7 @@ test('a returning staff session does not flash the public landing page while res
   await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
 });
 
-test('audit log deletion requires confirmation, can be retried, and leaves a deletion event', async ({ page }) => {
+test('audit log bulk deletion requires confirmation, can be retried, and reduces the log total', async ({ page }) => {
   await fixtureApi(page, 'admin', 'with-rows');
   const secondAuditRecord = {
     ...auditRecord,
@@ -1519,18 +1519,7 @@ test('audit log deletion requires confirmation, can be retried, and leaves a del
         return route.fulfill({ status: 503, json: { error: { message: 'Temporary deletion failure.' } } });
       }
       const deletedId = new URL(request.url()).pathname.split('/').at(-1)!;
-      const deletedRecord = records.find(record => record.id === deletedId)!;
       records = records.filter(record => record.id !== deletedId);
-      records.push({
-        ...auditRecord,
-        id: `fixture-deletion-event-${deleteAttempts}`,
-        action: 'audit_log.deleted',
-        entityType: 'audit_log',
-        entityId: deletedId,
-        entityName: null,
-        metadata: { deletedAction: deletedRecord.action },
-        createdAt: '2026-11-22T05:00:00Z',
-      });
       return route.fulfill({ json: { data: { deleted: true } } });
     }
     if (request.method() === 'GET') {
@@ -1569,7 +1558,8 @@ test('audit log deletion requires confirmation, can be retried, and leaves a del
   await page.getByRole('dialog', { name: 'Confirm Deletion' }).getByRole('button', { name: 'Confirm' }).click();
   await expect(page.getByRole('dialog', { name: 'Confirm Deletion' })).toBeHidden();
   await expect(page.getByRole('row').filter({ hasText: 'Fixture audit order' })).toHaveCount(0);
-  await expect(page.getByRole('row').filter({ hasText: 'Audit log event deleted' })).toHaveCount(2);
+  await expect(page.getByText('No audit events yet.', { exact: true })).toBeVisible();
+  expect(records).toHaveLength(0);
   expect(deleteAttempts).toBe(3);
 });
 

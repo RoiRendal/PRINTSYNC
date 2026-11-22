@@ -533,7 +533,7 @@ export default function AuditLogPage() {
           setDeleteError(null);
         }}
         onConfirm={() => void confirmDelete()}
-        note="The deletion will be recorded in the audit log. This action cannot be undone."
+        note="The selected audit events will be permanently removed from the log. This action cannot be undone."
       >
       </DeleteConfirmModal>
     </div>

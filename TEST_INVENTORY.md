@@ -1,5 +1,18 @@
 # PRINTSYNC verification inventory
 
+## November 22, 2026 — audit-log deletion lowers the stored count
+
+- The `delete_audit_log` function now removes the selected row without inserting
+  an `audit_log.deleted` replacement. Its branch check and service-role-only
+  execute grant remain in place.
+- Migration `20261122034154` is applied to the connected Supabase project. A
+  rolled-back local database check verified an out-of-branch delete is denied,
+  an in-branch delete removes one fixture row, and no replacement row is added.
+  No production audit rows were deleted during verification.
+- `npm run check:full`, all 11 backend tests, strict replay of all 103
+  migrations, and all 147 responsive browser checks passed. Browser API
+  responses were synthetic.
+
 ## November 22, 2026 — bulk delete audit log entries
 
 - The Audit Log now follows the shared list-table pattern: an optional leftmost
@@ -8,8 +21,9 @@
   select rows; API deletion remains branch-scoped unless the profile permits
   all branches.
 - The confirmation names every selected event. Deletes run through the existing
-  single-event API, successful events are recorded transactionally as
-  `audit_log.deleted`, and failed events are named so they can be retried.
+  single-event API. Deletions remove rows without creating replacement audit
+  entries, so the total log count decreases by the number successfully deleted.
+  Failed events are named so they can be retried.
 - The browser regression covers select-all, cancel, partial failure, retry,
   audit-event creation, read-only visibility, and absence of an Actions column.
   `npm run check:full` and all 147 responsive browser checks passed. Browser API

@@ -316,9 +316,9 @@ export async function listAuditLogs(
 }
 
 /**
- * Removes exactly one log visible to the authenticated caller and records the
- * removal inside the same database transaction. The RPC also enforces the
- * caller's branch scope because this service uses the privileged client.
+ * Removes exactly one log visible to the authenticated caller without writing a
+ * replacement audit event. The RPC enforces the caller's branch scope because
+ * this service uses the privileged client.
  */
 export async function deleteAuditLog(
   supabase: SupabaseClient,
