@@ -4,7 +4,6 @@ import type { AuditLogRecord } from '../types';
 import {
   actionLabel,
   actorLabel,
-  branchLabel,
   detailEntries,
   entityLabel,
   formatWhen,
@@ -31,8 +30,8 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
     <div>
       {/* Form-label role: 13px / 420 / muted. `text-md` is the 13px step. */}
       <div className="text-md text-ink-gray-6">{label}</div>
-      {/* `break-words` matters: a UUID, a user-agent string and a long file name
-          all have no break opportunity, so without it they overflow the panel. */}
+      {/* `break-words` matters for long detail values with no natural break
+          opportunity, so they do not overflow the panel. */}
       <div className="mt-1.5 whitespace-pre-wrap break-words text-ink-gray-8">{children}</div>
     </div>
   );
@@ -42,9 +41,10 @@ function DetailBody({ log }: { log: AuditLogRecord }) {
   const when = formatWhen(log.createdAt);
   const typeLabel = entityLabel(log.entityType);
   const actor = actorLabel(log.actorId, log.actorName);
-  const branch = branchLabel(log.branchId, log.branchName);
   const branchUnknown = isBranchUnknown(log.branchId);
-  const entries = detailEntries(log.metadata);
+  const entries = detailEntries(Object.fromEntries(
+    Object.entries(log.metadata).filter(([key]) => !/id$/i.test(key)),
+  ));
 
   return (
     <div className="space-y-4">
@@ -52,20 +52,11 @@ function DetailBody({ log }: { log: AuditLogRecord }) {
 
       <Field label="What Happened">
         {actionLabel(log.action)}
-        {/*
-          The raw code, because it is what a developer greps for and what the
-          API filters on. It is the one place in the app where showing a machine
-          code is correct — the reader here is trying to match a row to a source.
-        */}
-        <span className="ml-2 text-ink-gray-6">{log.action}</span>
       </Field>
 
       <Field label="Record">
         {typeLabel}
         {log.entityName && <span className="ml-2">{log.entityName}</span>}
-        {log.entityId && (
-          <span className="ml-2 text-ink-gray-6">{log.entityId}</span>
-        )}
         {!log.entityId && !log.entityName && (
           <span className="ml-2 text-ink-gray-6">No specific record</span>
         )}
@@ -73,18 +64,14 @@ function DetailBody({ log }: { log: AuditLogRecord }) {
 
       <Field label="Who">
         {actor}
-        {log.actorId && <span className="ml-2 text-ink-gray-6">{log.actorId}</span>}
       </Field>
 
       {/*
         The branch the row happened in.
 
-        ⚠ An unknown branch is stated in words, and the raw id is shown beside a
-        resolved name for the same reason the actor UUID is: the name is what a
-        person recognises, the id is what survives a rename. Unlike the other
-        fields, a null here must NOT degrade to a blank line — blank reads as
-        "not applicable", and the truthful answer is "we do not know". The modal
-        is also the only place the caveat can be explained in full.
+        ⚠ An unknown branch is stated in words, never shown as a raw database id.
+        A null branch is not the same as "not applicable", so the modal says
+        that no branch was recorded.
       */}
       <Field label="Branch">
         {branchUnknown ? (
@@ -93,12 +80,7 @@ function DetailBody({ log }: { log: AuditLogRecord }) {
             <span className="ml-2">No branch was recorded for this entry.</span>
           </span>
         ) : (
-          <>
-            {branch}
-            {log.branchName && log.branchId && (
-              <span className="ml-2 text-ink-gray-6">{log.branchId}</span>
-            )}
-          </>
+          log.branchName ?? 'Unknown'
         )}
       </Field>
 
@@ -117,7 +99,6 @@ function DetailBody({ log }: { log: AuditLogRecord }) {
           </dl>
         )}
       </div>
-
     </div>
   );
 }

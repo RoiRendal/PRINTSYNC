@@ -1,10 +1,10 @@
 # PRINTSYNC verification inventory
 
-## November 22, 2026 — hide Source in the Audit entry modal
+## November 22, 2026 — hide system details in the Audit entry modal
 
-- The Audit entry modal no longer displays its Source section. A responsive
-  regression supplies an IP address and user-agent string and verifies that
-  neither appears while the rest of the entry details remain visible.
+- The Audit entry modal hides Source values, raw action codes, database IDs and
+  Request Id metadata. A responsive regression supplies each value and verifies
+  they stay hidden while readable event, record, person and branch labels remain.
 - `npm run check:full` and all 148 responsive browser checks passed. Responses
   were synthetic; no database changes were needed.
 

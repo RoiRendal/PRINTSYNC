@@ -1577,15 +1577,24 @@ test('audit log delete controls are hidden when the account only has read permis
   await expect(page.getByRole('button', { name: /Delete .*selected audit events/ })).toHaveCount(0);
 });
 
-test('Audit entry modal hides Source even when IP address and device are available', async ({ page }) => {
+test('Audit entry modal hides system IDs, Request Id and Source details', async ({ page }) => {
   await fixtureApi(page, 'admin', 'with-rows');
-  const sourceValues = {
+  const hiddenValues = {
     ipAddress: '203.0.113.42',
     userAgent: 'Fixture browser source that must stay hidden',
+    action: 'order.created',
+    actorId: 'actor-database-id-123',
+    entityId: 'record-database-id-456',
+    branchId: 'branch-database-id-789',
+    metadata: {
+      requestId: 'request-database-id-123',
+      deletedEntityId: 'metadata-record-id-234',
+      orderId: 'related-order-id-345',
+    },
   };
   await page.route('**/api/v1/audit-logs**', route => {
     if (route.request().method() !== 'GET') return route.fallback();
-    return route.fulfill({ json: { data: { items: [{ ...auditRecord, ...sourceValues }], total: 1, page: 1, pageSize: 20 } } });
+    return route.fulfill({ json: { data: { items: [{ ...auditRecord, ...hiddenValues }], total: 1, page: 1, pageSize: 20 } } });
   });
 
   await page.goto('/audit');
@@ -1593,10 +1602,19 @@ test('Audit entry modal hides Source even when IP address and device are availab
 
   const dialog = page.getByRole('dialog', { name: 'Audit entry' });
   await expect(dialog).toBeVisible();
+  await expect(dialog.getByText('Order created', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('Fixture audit order', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('Fixture Admin', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('Balayan', { exact: true })).toBeVisible();
   await expect(dialog.getByText('Details', { exact: true })).toBeVisible();
   await expect(dialog.getByText('Source', { exact: true })).toHaveCount(0);
-  await expect(dialog.getByText(sourceValues.ipAddress, { exact: true })).toHaveCount(0);
-  await expect(dialog.getByText(sourceValues.userAgent, { exact: true })).toHaveCount(0);
+  await expect(dialog.getByText('Request Id', { exact: true })).toHaveCount(0);
+  for (const value of Object.values(hiddenValues).filter((value): value is string => typeof value === 'string')) {
+    await expect(dialog.getByText(value, { exact: true })).toHaveCount(0);
+  }
+  for (const value of Object.values(hiddenValues.metadata)) {
+    await expect(dialog.getByText(value, { exact: true })).toHaveCount(0);
+  }
 });
 
 test('login page omits the business services description', async ({ page }) => {
