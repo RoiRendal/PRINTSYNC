@@ -1,5 +1,13 @@
 # PRINTSYNC verification inventory
 
+## November 22, 2026 — hide Source in the Audit entry modal
+
+- The Audit entry modal no longer displays its Source section. A responsive
+  regression supplies an IP address and user-agent string and verifies that
+  neither appears while the rest of the entry details remain visible.
+- `npm run check:full` and all 148 responsive browser checks passed. Responses
+  were synthetic; no database changes were needed.
+
 ## November 22, 2026 — audit-log deletion lowers the stored count
 
 - The `delete_audit_log` function now removes the selected row without inserting

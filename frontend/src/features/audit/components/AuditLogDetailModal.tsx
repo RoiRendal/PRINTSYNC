@@ -24,10 +24,6 @@ import {
  * is a row that is not one line. A dialog is a separate surface; the row it
  * belongs to is untouched.
  *
- * Two fields appear here that appear nowhere else in the app: IP address and
- * device. Both are captured on every write and were previously only reachable
- * by querying the table — which for an audit trail is the whole point of
- * recording them.
  */
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
@@ -49,7 +45,6 @@ function DetailBody({ log }: { log: AuditLogRecord }) {
   const branch = branchLabel(log.branchId, log.branchName);
   const branchUnknown = isBranchUnknown(log.branchId);
   const entries = detailEntries(log.metadata);
-  const hasSource = Boolean(log.ipAddress || log.userAgent);
 
   return (
     <div className="space-y-4">
@@ -123,16 +118,6 @@ function DetailBody({ log }: { log: AuditLogRecord }) {
         )}
       </div>
 
-      {hasSource && (
-        <Field label="Source">
-          <div className="space-y-1">
-            {log.ipAddress && <div>{log.ipAddress}</div>}
-            {log.userAgent && (
-              <div className="text-ink-gray-6">{log.userAgent}</div>
-            )}
-          </div>
-        </Field>
-      )}
     </div>
   );
 }

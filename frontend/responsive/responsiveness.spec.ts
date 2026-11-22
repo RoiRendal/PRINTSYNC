@@ -1577,6 +1577,28 @@ test('audit log delete controls are hidden when the account only has read permis
   await expect(page.getByRole('button', { name: /Delete .*selected audit events/ })).toHaveCount(0);
 });
 
+test('Audit entry modal hides Source even when IP address and device are available', async ({ page }) => {
+  await fixtureApi(page, 'admin', 'with-rows');
+  const sourceValues = {
+    ipAddress: '203.0.113.42',
+    userAgent: 'Fixture browser source that must stay hidden',
+  };
+  await page.route('**/api/v1/audit-logs**', route => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    return route.fulfill({ json: { data: { items: [{ ...auditRecord, ...sourceValues }], total: 1, page: 1, pageSize: 20 } } });
+  });
+
+  await page.goto('/audit');
+  await page.getByRole('row').filter({ hasText: 'Fixture audit order' }).click();
+
+  const dialog = page.getByRole('dialog', { name: 'Audit entry' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText('Details', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('Source', { exact: true })).toHaveCount(0);
+  await expect(dialog.getByText(sourceValues.ipAddress, { exact: true })).toHaveCount(0);
+  await expect(dialog.getByText(sourceValues.userAgent, { exact: true })).toHaveCount(0);
+});
+
 test('login page omits the business services description', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 850 });
   await fixtureApi(page, 'signed-out');
