@@ -44,19 +44,16 @@ export function buy12Get1Gross(price: number, quantity: number, enabled = true, 
   return price * (quantity + free);
 }
 
-/** Combined line discount; the percentage discount applies to paid units. */
+/** Legacy line-discount field now carries only the separate Buy X, Get 1 free offer. */
 export function buy12Get1LineDiscount(
   price: number,
   quantity: number,
-  quantityDiscountEnabled: boolean,
+  _quantityDiscountEnabled: boolean,
   buy12Get1Enabled: boolean,
-  customPercent?: number,
-  tiers: QuantityDiscountTier[] = DEFAULT_QUANTITY_DISCOUNT_TIERS,
+  _customPercent?: number,
+  _tiers: QuantityDiscountTier[] = DEFAULT_QUANTITY_DISCOUNT_TIERS,
   threshold = DEFAULT_BUY_X_GET_ONE_THRESHOLD,
 ): number {
-  const tierPercent = quantityDiscountPercent(quantity, tiers);
-  const percent = tierPercent ?? customPercent ?? 0;
-  const percentageDiscount = quantityDiscountEnabled ? discountAmount(price * quantity, percent) : 0;
   const freeDiscount = buy12Get1Enabled ? buy12Get1FreeQuantity(quantity, threshold) * price : 0;
-  return Math.min(buy12Get1Gross(price, quantity, buy12Get1Enabled, threshold), percentageDiscount + freeDiscount);
+  return Math.min(buy12Get1Gross(price, quantity, buy12Get1Enabled, threshold), freeDiscount);
 }

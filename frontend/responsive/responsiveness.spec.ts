@@ -903,7 +903,8 @@ test.describe('touch workflows', () => {
     const dialog = page.getByRole('dialog', { name: item.name });
     await expect(dialog.getByRole('checkbox', { name: `Apply Buy 12, Get 1 free to ${item.name}` })).toHaveCount(0);
     await expect(dialog.getByText('Buy 12, Get 1 free', { exact: true })).toHaveCount(0);
-    await expect(dialog.getByRole('checkbox', { name: `Apply quantity discount to ${item.name}` })).toBeVisible();
+    await expect(dialog.getByRole('checkbox', { name: `Apply quantity discount to ${item.name}` })).toHaveCount(0);
+    await expect(dialog.getByRole('spinbutton', { name: `Discount for ${item.name}` })).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(basket.getByLabel('1 free')).toHaveCount(0);
     await basket.getByRole('button', { name: 'Quick Pay' }).click();
@@ -913,8 +914,9 @@ test.describe('touch workflows', () => {
     await expect(basket).not.toContainText('free');
     await page.locator('#pos-basket').getByRole('button', { name: 'Confirm & Pay' }).click();
     await expect(page.locator('#pos-basket').getByRole('heading', { level: 2, name: 'Transaction Successful' })).toBeVisible();
-    expect(checkoutPayload?.items).toEqual([expect.objectContaining({ quantity: 6, lineDiscount: 75 })]);
+    expect(checkoutPayload?.items).toEqual([expect.objectContaining({ quantity: 6, lineDiscount: 0 })]);
     expect(checkoutPayload?.subtotal).toBe(1500);
+    expect(checkoutPayload?.discount).toBe(75);
   });
 
   test('custom POS keeps Buy X, Get 1 free on custom order lines', async ({ page }) => {
@@ -969,6 +971,13 @@ test.describe('touch workflows', () => {
       await basket.getByRole('button', { name: `Increase ${item.name}` }).click();
       await basket.getByRole('button', { name: `Increase ${secondItem.name}` }).click();
     }
+    const quantityDiscountToggle = basket.getByRole('checkbox', { name: 'Apply cart quantity discount' });
+    await expect(quantityDiscountToggle).toBeChecked();
+    await quantityDiscountToggle.uncheck();
+    await expect(basket).not.toContainText('Cart quantity discount');
+    await expect(basket).toContainText('₱1500.00');
+    await quantityDiscountToggle.check();
+    await expect(basket).toContainText('−₱75.00');
     await basket.getByRole('button', { name: 'Quick Pay' }).click();
     await expect(basket).toContainText('Cart quantity discount');
     await expect(basket).toContainText('−₱75.00');

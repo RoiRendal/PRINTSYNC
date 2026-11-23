@@ -5,7 +5,7 @@ import { Button, Label, NumberField, Select, Stepper } from '../../../../shared/
 import { PRINT_TYPE_OPTIONS } from '../../utils/printType';
 import { DTF_BACK_SIZE_OPTIONS, DTF_FRONT_SIZE_OPTIONS, DTF_FRONT_RATES, DTF_BACK_RATES, SUBLIMATION_RATE_PER_PIECE } from '../../utils/printingPricing';
 import { cartLineTotal as calculateCartLineTotal } from '../../utils/cartLineTotal';
-import { buy12Get1FreeQuantity, buy12Get1Gross, currentDiscountPercent, quantityDiscountPercent } from '../../utils/quantityDiscount';
+import { buy12Get1FreeQuantity } from '../../utils/quantityDiscount';
 import { useBusinessBranding } from '../../../../app/providers/BusinessBrandingProvider';
 
 export interface POSItemDetailsProps {
@@ -20,8 +20,6 @@ export interface POSItemDetailsProps {
   /** Sets one line's quantity outright, for the typed path. */
   onSetQty: (index: number, qty: number) => void;
   onSetLinePrice: (index: number, price: number) => void;
-  onSetLineDiscount: (index: number, amount: number) => void;
-  onSetQuantityDiscountEnabled: (index: number, enabled: boolean) => void;
   onSetBuy12Get1Enabled: (index: number, enabled: boolean) => void;
   /** Sets this line's apparel printing charge, in currency. */
   onSetLinePrintingCost: (index: number, amount: number) => void;
@@ -53,25 +51,18 @@ export function POSItemDetails({
   onUpdateQty,
   onSetQty,
   onSetLinePrice,
-  onSetLineDiscount,
-  onSetQuantityDiscountEnabled,
   onSetBuy12Get1Enabled,
   onSetLinePrintingCost,
   onSetPrintType,
   onRemove,
   onOpenDesignSelector,
 }: POSItemDetailsProps) {
-  const { quantityDiscountTiers, buyXGetOneThreshold } = useBusinessBranding();
+  const { buyXGetOneThreshold } = useBusinessBranding();
   const design = item.designId ? designs.find((d) => d.id === item.designId) : undefined;
   const image = design?.imageUrl ?? item.imageUrl;
   const buy12Enabled = posMode === 'custom' && (item.buy12Get1Enabled ?? true);
   const freeQuantity = buy12Enabled ? buy12Get1FreeQuantity(item.qty, buyXGetOneThreshold) : 0;
-  const lineGross = buy12Get1Gross(item.price, item.qty, buy12Enabled, buyXGetOneThreshold);
-  const lineDiscount = Math.min(item.lineDiscount ?? 0, lineGross);
   const lineTotal = calculateCartLineTotal(item, buyXGetOneThreshold);
-  const tierPercent = quantityDiscountPercent(item.qty, quantityDiscountTiers);
-  const customPercent = currentDiscountPercent(item.price * item.qty, Math.max(0, lineDiscount - freeQuantity * item.price));
-  const discountEnabled = item.quantityDiscountEnabled ?? true;
   const cataloguePrice = item.cataloguePrice ?? item.price;
   const isOverridden = cataloguePrice !== item.price;
 
@@ -190,44 +181,6 @@ export function POSItemDetails({
           </div>
         )}
       </div>}
-
-      {/*
-        The per-line discount. It could not exist before the column did — a
-        discount held only in the browser would print on the receipt and vanish
-        from the record the moment the order was reopened. The server now stores
-        it, so the field is honest.
-      */}
-      {!item.customerSupplied && (
-        <div className="space-y-1.5">
-          <span className="block text-xs font-regular text-ink-gray-6">
-            {tierPercent === null ? 'Custom discount (%)' : tierPercent === 0 ? 'Regular price' : `Discount (${tierPercent}%)`}
-          </span>
-          {tierPercent !== 0 && (
-            <label className="flex items-center gap-2 text-xs text-ink-gray-7">
-              <input
-                type="checkbox"
-                aria-label={`Apply quantity discount to ${item.name}`}
-                checked={discountEnabled}
-                onChange={(event) => onSetQuantityDiscountEnabled(index, event.target.checked)}
-              />
-              Apply quantity discount
-            </label>
-          )}
-          {tierPercent === null && discountEnabled && <NumberField
-            aria-label={`Discount for ${item.name}`}
-            min={0}
-            max={100}
-            className="w-32"
-            inputClassName="text-right tabular-nums text-xs"
-            value={String(tierPercent === null ? customPercent : tierPercent)}
-            onChange={(raw) => {
-              const v = parseFloat(raw);
-              onSetLineDiscount(index, Number.isFinite(v) ? v : 0);
-            }}
-          />}
-          {tierPercent === null && <span className="block text-xs text-ink-gray-6">{currencySymbol}{lineDiscount.toFixed(2)} off</span>}
-        </div>
-      )}
 
       {/*
         The printing process and the printing charge, for THIS line.

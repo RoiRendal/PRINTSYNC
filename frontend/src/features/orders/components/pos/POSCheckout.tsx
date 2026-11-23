@@ -240,9 +240,6 @@ export function POSCheckout({
 
             <div className="space-y-1 border-b border-[var(--color-outline-gray-1)] pb-3 tabular-nums text-sm text-ink-gray-6">
               <div className="flex justify-between"><span>Subtotal</span><span>{currencySymbol}{subtotal.toFixed(2)}</span></div>
-              {totals.lineDiscounts > 0 && (
-                <div className="flex justify-between"><span>Line discounts</span><span>−{currencySymbol}{totals.lineDiscounts.toFixed(2)}</span></div>
-              )}
               {totals.cartDiscount > 0 && <div className="flex justify-between"><span>Cart quantity discount</span><span>−{currencySymbol}{totals.cartDiscount.toFixed(2)}</span></div>}
               {/*
                 The printing charge, when the job carries one. Shown here as well

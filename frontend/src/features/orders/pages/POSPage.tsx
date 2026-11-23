@@ -126,6 +126,7 @@ export default function POS() {
   const recordCommitted = usePaymentStore((state) => state.prependTransaction);
   const [searchTerm, setSearchTerm] = useState('');
   const [allowDuplicateCustomer, setAllowDuplicateCustomer] = useState(false);
+  const [quantityDiscountEnabled, setQuantityDiscountEnabled] = useState(true);
   useEffect(() => { setAllowDuplicateCustomer(false); }, [customerName, customerId]);
   const [activeCategory, setActiveCategory] = useState(ALL_CATEGORIES);
   const [catalogView, setCatalogViewParam] = usePersistentView<ViewShape>('view', 'pos-catalog', 'list', ['list', 'image']);
@@ -183,9 +184,9 @@ export default function POS() {
   // follows, in the order the inventory reports it.
   const categories = [ALL_CATEGORIES, ...new Set(posInventory.map(item => item.category))];
   const filteredProducts = useFilteredProducts(posInventory, searchTerm, activeCategory);
-  const totals = useCartTotals(cart, 0, vatRatePercent);
+  const totals = useCartTotals(cart, 0, vatRatePercent, quantityDiscountEnabled);
   const recoveredDraft = basket.recoveryDraft;
-  const recoveryTotals = useCartTotals(recoveredDraft?.cart ?? [], 0, recoveredDraft?.vatRatePercent ?? activeVatRate);
+  const recoveryTotals = useCartTotals(recoveredDraft?.cart ?? [], 0, recoveredDraft?.vatRatePercent ?? activeVatRate, quantityDiscountEnabled);
 
   /**
    * Identifies what is being sold, so a change in the cart can be told apart from
@@ -595,6 +596,8 @@ export default function POS() {
             dueDate={dueDate}
             vatRatePercent={vatRatePercent}
             totals={totals}
+            quantityDiscountEnabled={quantityDiscountEnabled}
+            onQuantityDiscountEnabledChange={setQuantityDiscountEnabled}
             currencySymbol={activeCurrencySymbol}
             onCustomerNameChange={basket.setCustomerName}
             onCustomerIdChange={basket.setCustomerId}
@@ -606,8 +609,6 @@ export default function POS() {
             onUpdateQty={basket.updateQty}
             onSetQty={basket.setQty}
             onSetLinePrice={basket.setLinePrice}
-            onSetLineDiscount={basket.setLineDiscount}
-            onSetQuantityDiscountEnabled={basket.setQuantityDiscountEnabled}
             onSetBuy12Get1Enabled={basket.setBuy12Get1Enabled}
             onSetLinePrintingCost={basket.setLinePrintingCost}
             onSetPrintType={basket.setPrintType}

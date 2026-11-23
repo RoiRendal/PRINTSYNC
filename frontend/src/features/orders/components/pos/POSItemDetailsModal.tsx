@@ -16,8 +16,6 @@ interface POSItemDetailsModalProps {
   /** Sets one line's quantity outright, for the typed path. */
   onSetQty: (index: number, qty: number) => void;
   onSetLinePrice: (index: number, price: number) => void;
-  onSetLineDiscount: (index: number, amount: number) => void;
-  onSetQuantityDiscountEnabled: (index: number, enabled: boolean) => void;
   onSetBuy12Get1Enabled: (index: number, enabled: boolean) => void;
   /** Sets this line's apparel printing charge, in currency. */
   onSetLinePrintingCost: (index: number, amount: number) => void;
@@ -55,8 +53,6 @@ export function POSItemDetailsModal({
   onUpdateQty,
   onSetQty,
   onSetLinePrice,
-  onSetLineDiscount,
-  onSetQuantityDiscountEnabled,
   onSetBuy12Get1Enabled,
   onSetLinePrintingCost,
   onSetPrintType,
@@ -76,8 +72,6 @@ export function POSItemDetailsModal({
           onUpdateQty={onUpdateQty}
           onSetQty={onSetQty}
           onSetLinePrice={onSetLinePrice}
-          onSetLineDiscount={onSetLineDiscount}
-          onSetQuantityDiscountEnabled={onSetQuantityDiscountEnabled}
           onSetBuy12Get1Enabled={onSetBuy12Get1Enabled}
           onSetLinePrintingCost={onSetLinePrintingCost}
           onSetPrintType={onSetPrintType}

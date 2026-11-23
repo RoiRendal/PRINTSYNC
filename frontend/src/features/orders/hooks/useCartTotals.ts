@@ -77,7 +77,7 @@ export interface CartTotals {
  * of its own: whatever this hook says the order is worth is what the customer is
  * quoted, and the printing charge is inside it.
  */
-export function useCartTotals(cart: CartItem[], cartDiscount: number, vatRatePercent: number): CartTotals {
+export function useCartTotals(cart: CartItem[], cartDiscount: number, vatRatePercent: number, quantityDiscountEnabled = true): CartTotals {
   const { buyXGetOneThreshold, quantityDiscountTiers } = useBusinessBranding();
   return useMemo(() => {
     const subtotal = cart.reduce((acc, item) => acc + buy12Get1Gross(item.price, item.qty, item.buy12Get1Enabled ?? true, buyXGetOneThreshold), 0);
@@ -85,7 +85,7 @@ export function useCartTotals(cart: CartItem[], cartDiscount: number, vatRatePer
     const printingCost = cart.reduce((acc, item) => acc + (item.printingCost ?? 0), 0);
     const cartQuantity = cart.reduce((sum, item) => sum + (item.customerSupplied ? 0 : item.qty), 0);
     const cartQuantityPercent = quantityDiscountPercent(cartQuantity, quantityDiscountTiers);
-    const quantityCartDiscount = cartQuantityPercent === null
+    const quantityCartDiscount = !quantityDiscountEnabled || cartQuantityPercent === null
       ? 0
       : discountAmount(subtotal, cartQuantityPercent);
     const typed = Math.max(0, cartDiscount) + quantityCartDiscount;
@@ -106,5 +106,5 @@ export function useCartTotals(cart: CartItem[], cartDiscount: number, vatRatePer
       total,
       vatRatePercent: rate,
     };
-  }, [cart, cartDiscount, vatRatePercent, buyXGetOneThreshold, quantityDiscountTiers]);
+  }, [cart, cartDiscount, vatRatePercent, quantityDiscountEnabled, buyXGetOneThreshold, quantityDiscountTiers]);
 }

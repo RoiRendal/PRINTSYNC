@@ -37,6 +37,8 @@ interface POSCartProps {
   dueDate: string;
   vatRatePercent: number;
   totals: CartTotals;
+  quantityDiscountEnabled: boolean;
+  onQuantityDiscountEnabledChange: (enabled: boolean) => void;
   currencySymbol: string;
   onCustomerNameChange: (value: string) => void;
   onCustomerIdChange: (id: string | null) => void;
@@ -49,8 +51,6 @@ interface POSCartProps {
   /** Sets one line's quantity outright, for the typed path. */
   onSetQty: (index: number, qty: number) => void;
   onSetLinePrice: (index: number, price: number) => void;
-  onSetLineDiscount: (index: number, amount: number) => void;
-  onSetQuantityDiscountEnabled: (index: number, enabled: boolean) => void;
   onSetBuy12Get1Enabled: (index: number, enabled: boolean) => void;
   /** Sets one line's apparel printing charge, in currency. */
   onSetLinePrintingCost: (index: number, amount: number) => void;
@@ -100,6 +100,8 @@ export function POSCart({
   dueDate,
   vatRatePercent,
   totals,
+  quantityDiscountEnabled,
+  onQuantityDiscountEnabledChange,
   currencySymbol,
   onCustomerNameChange,
   onCustomerIdChange,
@@ -111,8 +113,6 @@ export function POSCart({
   onUpdateQty,
   onSetQty,
   onSetLinePrice,
-  onSetLineDiscount,
-  onSetQuantityDiscountEnabled,
   onSetBuy12Get1Enabled,
   onSetLinePrintingCost,
   onSetPrintType,
@@ -473,6 +473,11 @@ export function POSCart({
           {isBreakdownOpen && (
             <div id="pos-breakdown" className="space-y-1.5">
               <div className="flex justify-between text-sm tabular-nums text-ink-gray-6"><span className="font-regular">Subtotal</span><span className="text-ink-gray-8">{currencySymbol}{subtotal.toFixed(2)}</span></div>
+              <label className="flex items-center gap-2 text-sm text-ink-gray-7">
+                <input type="checkbox" aria-label="Apply cart quantity discount" checked={quantityDiscountEnabled} onChange={(event) => onQuantityDiscountEnabledChange(event.target.checked)} />
+                Apply cart quantity discount
+              </label>
+              {totals.cartDiscount > 0 && <div className="flex justify-between text-sm tabular-nums text-ink-gray-6"><span className="font-regular">Cart quantity discount</span><span className="text-ink-gray-8">−{currencySymbol}{totals.cartDiscount.toFixed(2)}</span></div>}
               {totals.discount > 0 && (
                 <div className="flex justify-between text-sm tabular-nums text-ink-gray-6">
                   <span className="font-regular">Discount</span>
@@ -639,8 +644,6 @@ export function POSCart({
         onUpdateQty={onUpdateQty}
         onSetQty={onSetQty}
         onSetLinePrice={onSetLinePrice}
-        onSetLineDiscount={onSetLineDiscount}
-        onSetQuantityDiscountEnabled={onSetQuantityDiscountEnabled}
         onSetBuy12Get1Enabled={onSetBuy12Get1Enabled}
         onSetLinePrintingCost={onSetLinePrintingCost}
         onSetPrintType={onSetPrintType}
