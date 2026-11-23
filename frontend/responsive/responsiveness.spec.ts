@@ -853,6 +853,8 @@ test.describe('touch workflows', () => {
     await trigger.tap();
 
     const dialog = page.getByRole('dialog', { name: item.name });
+    await expect(dialog.getByRole('heading', { name: item.name, exact: true })).toHaveCount(1);
+    await expect(dialog.getByText('None', { exact: true })).toHaveCount(0);
     const quantity = dialog.getByRole('button', { name: `Quantity for ${item.name}: 1. Click to type a value.` });
     await expect(quantity).toBeFocused();
     await fitsWidth(page);

@@ -1,5 +1,13 @@
 # PRINTSYNC verification inventory
 
+## November 23, 2026 — remove the Retail POS item preview row
+
+- Retail Item Details displays the item name once in the dialog title. The
+  browser regression checks that the placeholder is absent and that quantity
+  control focus and focus restoration still work.
+- `npm run check:full` and all 140 responsive browser checks passed with
+  synthetic API responses.
+
 ## November 22, 2026 — remove Buy X, Get 1 free from retail POS
 
 - Retail POS lines no longer expose the free-unit option or include bonus units

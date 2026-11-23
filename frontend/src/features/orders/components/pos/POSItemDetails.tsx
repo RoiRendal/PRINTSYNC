@@ -84,32 +84,27 @@ export function POSItemDetails({
      * till is a control that gets missed.
      */
     <div className="flex flex-col gap-3">
-      {/*
-        Image and name share a row rather than stacking. Stacked, the picture
-        alone took a third of the pane and pushed the rate and discount fields
-        below the fold — the pane scrolls, so nothing was unreachable, but a
-        control you have to scroll to find is one that gets missed. Side by side
-        it still identifies the line at a glance.
-      */}
-      <div className={item.customerSupplied ? 'flex items-center' : 'flex items-center gap-3'}>
-        {!item.customerSupplied && (
-          <div className="h-16 w-16 shrink-0 overflow-hidden rounded-[var(--radius-card)] border bg-[var(--color-surface-gray-2)]">
-            {image ? (
-              <img src={image} alt={item.name} className="h-full w-full object-contain" />
-            ) : (
-              <div className="flex h-full w-full items-center justify-center text-xs text-ink-gray-6">None</div>
+      {posMode === 'custom' && (!item.customerSupplied || design) && (
+        <div className="flex items-center gap-3">
+          {!item.customerSupplied && (
+            <div className="h-16 w-16 shrink-0 overflow-hidden rounded-[var(--radius-card)] border bg-[var(--color-surface-gray-2)]">
+              {image ? (
+                <img src={image} alt={item.name} className="h-full w-full object-contain" />
+              ) : (
+                <div className="flex h-full w-full items-center justify-center text-xs text-ink-gray-6">None</div>
+              )}
+            </div>
+          )}
+          <div className="min-w-0">
+            {!item.customerSupplied && (
+              <h3 className="truncate text-sm font-semibold text-ink-gray-8">{item.name}</h3>
+            )}
+            {design && (
+              <p className="mt-0.5 truncate text-sm text-ink-gray-6">Design · {design.name}</p>
             )}
           </div>
-        )}
-        <div className="min-w-0">
-          {!item.customerSupplied && (
-            <h3 className="truncate text-sm font-semibold text-ink-gray-8">{item.name}</h3>
-          )}
-          {design && (
-            <p className="mt-0.5 truncate text-sm text-ink-gray-6">Design · {design.name}</p>
-          )}
         </div>
-      </div>
+      )}
 
       {!item.customerSupplied && posMode === 'custom' && (
         <div className="space-y-1.5 rounded-[var(--radius-card)] border p-3">
