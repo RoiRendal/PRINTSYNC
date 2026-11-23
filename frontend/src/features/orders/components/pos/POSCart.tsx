@@ -478,12 +478,6 @@ export function POSCart({
                 Apply cart quantity discount
               </label>
               {totals.cartDiscount > 0 && <div className="flex justify-between text-sm tabular-nums text-ink-gray-6"><span className="font-regular">Cart quantity discount</span><span className="text-ink-gray-8">−{currencySymbol}{totals.cartDiscount.toFixed(2)}</span></div>}
-              {totals.discount > 0 && (
-                <div className="flex justify-between text-sm tabular-nums text-ink-gray-6">
-                  <span className="font-regular">Discount</span>
-                  <span className="text-ink-gray-8">{currencySymbol}{totals.discount.toFixed(2)}</span>
-                </div>
-              )}
               {appliedDiscount > 0 && <div className="flex justify-between text-sm tabular-nums text-ink-gray-6"><span className="font-regular">After discount</span><span className="text-ink-gray-8">{currencySymbol}{totals.afterDiscount.toFixed(2)}</span></div>}
               {/*
                 The printing charge — what the apparel printing service costs on

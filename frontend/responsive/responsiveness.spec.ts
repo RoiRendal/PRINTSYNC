@@ -978,6 +978,8 @@ test.describe('touch workflows', () => {
     await expect(basket).toContainText('₱1500.00');
     await quantityDiscountToggle.check();
     await expect(basket).toContainText('−₱75.00');
+    await expect(basket.getByText('Discount', { exact: true })).toHaveCount(0);
+    await expect(basket.getByText('After discount', { exact: true })).toBeVisible();
     await basket.getByRole('button', { name: 'Quick Pay' }).click();
     await expect(basket).toContainText('Cart quantity discount');
     await expect(basket).toContainText('−₱75.00');
