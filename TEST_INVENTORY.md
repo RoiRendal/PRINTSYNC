@@ -1,5 +1,14 @@
 # PRINTSYNC verification inventory
 
+## November 23, 2026 — quantity discount across POS cart items
+
+- The configured quantity tiers now apply to the combined quantity of priced
+  items in the cart. The resulting cart discount is included in totals and
+  checkout. A responsive test combines two different three-unit lines to qualify
+  for the six-unit tier and checks the discount in the submitted sale.
+- `npm run check:full` and all 141 responsive browser checks passed. Browser
+  API responses were synthetic; no database writes were needed.
+
 ## November 23, 2026 — remove the Retail POS item preview row
 
 - Retail Item Details displays the item name once in the dialog title. The

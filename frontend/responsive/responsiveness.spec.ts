@@ -934,6 +934,51 @@ test.describe('touch workflows', () => {
     await expect(details.getByText('1 free · 13 units supplied')).toBeVisible();
   });
 
+  test('retail POS applies quantity discount across different cart items', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 850 });
+    await fixtureApi(page, 'staff');
+    const secondItem = { ...item, id: 'fixture-stock-second', sku: 'SECOND-SKU', name: 'Second cart item' };
+    await page.route('**/api/v1/inventory*', route => route.fulfill({
+      json: { data: { data: [item, secondItem], total: 2, page: 1, limit: 20 } },
+    }));
+    await page.route('**/api/v1/branding/current', route => route.fulfill({ json: { data: {
+      businessName: 'IC Printing Services - Balayan', address: 'Balayan', logoUrl: null,
+      vatRate: 0, currencySymbol: '$',
+      quantityDiscountTiers: [{ minQuantity: 6, maxQuantity: 10, percent: 5 }],
+      buyXGetOneThreshold: 12,
+    } } }));
+    let checkoutPayload: Record<string, any> | undefined;
+    await page.route('**/api/v1/payments/transactions', async route => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      const payload = route.request().postDataJSON();
+      checkoutPayload = payload;
+      return route.fulfill({ json: { data: {
+        id: 'fixture-cart-quantity-discount', status: 'completed', items: payload.items,
+        subtotal: payload.subtotal, discount: payload.discount,
+        tax: payload.tax, total: payload.total,
+        paymentMethod: payload.paymentMethod, paymentAmount: payload.paymentAmount,
+        customer: '', date: '2026-11-07T04:00:00.000Z',
+      } } });
+    });
+
+    await page.goto('/pos');
+    await page.getByRole('button', { name: new RegExp(item.name) }).click();
+    await page.getByRole('button', { name: new RegExp(secondItem.name) }).click();
+    const basket = page.locator('#pos-basket');
+    for (let quantity = 1; quantity < 3; quantity += 1) {
+      await basket.getByRole('button', { name: `Increase ${item.name}` }).click();
+      await basket.getByRole('button', { name: `Increase ${secondItem.name}` }).click();
+    }
+    await basket.getByRole('button', { name: 'Quick Pay' }).click();
+    await expect(basket).toContainText('Cart quantity discount');
+    await expect(basket).toContainText('−₱75.00');
+    await basket.getByRole('button', { name: 'Confirm & Pay' }).click();
+    await expect(basket.getByRole('heading', { name: 'Transaction Successful' })).toBeVisible();
+    expect(checkoutPayload?.items).toHaveLength(2);
+    expect(checkoutPayload?.subtotal).toBe(1500);
+    expect(checkoutPayload?.discount).toBe(75);
+  });
+
   test('POS date picker keeps its controls touch-sized and within phone viewports', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 844 });
     await fixtureApi(page, 'staff');

@@ -137,7 +137,7 @@ export function POSCheckout({
   onNext,
 }: POSCheckoutProps) {
   const { buyXGetOneThreshold } = useBusinessBranding();
-  const { subtotal, discount: appliedDiscount, tax, total } = totals;
+  const { subtotal, tax, total } = totals;
   const isRetail = posMode === 'retail';
 
   /**
@@ -243,7 +243,7 @@ export function POSCheckout({
               {totals.lineDiscounts > 0 && (
                 <div className="flex justify-between"><span>Line discounts</span><span>−{currencySymbol}{totals.lineDiscounts.toFixed(2)}</span></div>
               )}
-              {appliedDiscount > 0 && <div className="flex justify-between"><span>Discount</span><span>−{currencySymbol}{appliedDiscount.toFixed(2)}</span></div>}
+              {totals.cartDiscount > 0 && <div className="flex justify-between"><span>Cart quantity discount</span><span>−{currencySymbol}{totals.cartDiscount.toFixed(2)}</span></div>}
               {/*
                 The printing charge, when the job carries one. Shown here as well
                 as in the cart's breakdown because this is the panel the cashier

@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import type { CartItem } from '../types';
-import { buy12Get1Gross } from '../utils/quantityDiscount';
+import { buy12Get1Gross, discountAmount, quantityDiscountPercent } from '../utils/quantityDiscount';
 import { useBusinessBranding } from '../../../app/providers/BusinessBrandingProvider';
 
 export interface CartTotals {
@@ -78,12 +78,17 @@ export interface CartTotals {
  * quoted, and the printing charge is inside it.
  */
 export function useCartTotals(cart: CartItem[], cartDiscount: number, vatRatePercent: number): CartTotals {
-  const { buyXGetOneThreshold } = useBusinessBranding();
+  const { buyXGetOneThreshold, quantityDiscountTiers } = useBusinessBranding();
   return useMemo(() => {
     const subtotal = cart.reduce((acc, item) => acc + buy12Get1Gross(item.price, item.qty, item.buy12Get1Enabled ?? true, buyXGetOneThreshold), 0);
     const lineDiscounts = cart.reduce((acc, item) => acc + (item.lineDiscount ?? 0), 0);
     const printingCost = cart.reduce((acc, item) => acc + (item.printingCost ?? 0), 0);
-    const typed = Math.max(0, cartDiscount);
+    const cartQuantity = cart.reduce((sum, item) => sum + (item.customerSupplied ? 0 : item.qty), 0);
+    const cartQuantityPercent = quantityDiscountPercent(cartQuantity, quantityDiscountTiers);
+    const quantityCartDiscount = cartQuantityPercent === null
+      ? 0
+      : discountAmount(subtotal, cartQuantityPercent);
+    const typed = Math.max(0, cartDiscount) + quantityCartDiscount;
     const discount = Math.min(typed + lineDiscounts, subtotal);
     const afterDiscount = Math.max(0, subtotal - discount);
     const net = afterDiscount + printingCost;
@@ -101,5 +106,5 @@ export function useCartTotals(cart: CartItem[], cartDiscount: number, vatRatePer
       total,
       vatRatePercent: rate,
     };
-  }, [cart, cartDiscount, vatRatePercent, buyXGetOneThreshold]);
+  }, [cart, cartDiscount, vatRatePercent, buyXGetOneThreshold, quantityDiscountTiers]);
 }
