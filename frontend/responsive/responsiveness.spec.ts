@@ -377,6 +377,33 @@ test.describe('touch workflows', () => {
     await expect(emptyDayDialog.getByRole('button', { name: 'Close modal' })).toBeFocused();
   });
 
+  test('POS shows the configured VAT rate without allowing cart-level changes', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 850 });
+    await fixtureApi(page, 'staff');
+    await page.route('**/api/v1/branding/current', route => route.fulfill({ json: { data: {
+      businessName: 'IC Printing Services', address: 'Balayan', vatRate: 10,
+      currencySymbol: '₱', logoUrl: null,
+      quantityDiscountTiers: [
+        { minQuantity: 6, maxQuantity: 10, percent: 5 },
+        { minQuantity: 11, maxQuantity: 20, percent: 8 },
+        { minQuantity: 21, maxQuantity: 50, percent: 10 },
+        { minQuantity: 51, maxQuantity: 100, percent: 15 },
+      ],
+      buyXGetOneThreshold: 12,
+    } } }));
+    await page.goto('/pos');
+    const catalogView = page.getByRole('button', { name: 'Catalog view' });
+    await catalogView.click();
+    await page.getByRole('menuitemradio', { name: 'Image View' }).click();
+    await page.getByRole('button', { name: new RegExp(item.name) }).click();
+    const basket = page.locator('#pos-basket');
+    await basket.getByRole('button', { name: 'Details' }).click();
+    await expect(basket.getByText('VAT rate (%)')).toBeVisible();
+    await expect(basket.getByText('10%', { exact: true })).toBeVisible();
+    await expect(basket.getByText('VAT (10%)', { exact: true })).toBeVisible();
+    await expect(basket.getByRole('spinbutton', { name: 'VAT rate' })).toHaveCount(0);
+  });
+
   test('POS keeps its basket across rotation, resize and explicit draft restore', async ({ page }) => {
     await fixtureApi(page, 'staff');
     await page.goto('/pos');
@@ -2638,7 +2665,9 @@ test('shows only receipt address in receipt details and explains branch VAT defa
       await expect(page.getByRole('heading', { name: 'Business logo', exact: true })).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Upload image' })).toHaveCount(0);
       await expect(page.getByLabel('Currency Symbol')).toHaveCount(0);
-      await expect(page.getByText('New POS carts start with this rate. Staff can adjust the rate for an individual cart.')).toBeVisible();
+      await expect(page.getByText('This rate applies to POS carts at this branch and can only be changed here by an administrator.')).toBeVisible();
+      await expect(businessPanel.getByRole('spinbutton', { name: 'Default VAT Rate (%)' })).toBeVisible();
+      await expect(businessPanel.getByRole('button', { name: 'Save VAT rate' })).toBeVisible();
       await fitsWidth(page);
     }
   });

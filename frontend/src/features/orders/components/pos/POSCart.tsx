@@ -3,7 +3,7 @@ import { Trash2 } from '../../../../shared/components/ui/icons';
 import type { Design } from '../../../designs/types';
 import type { CartItem, PrintType } from '../../types';
 import type { CartTotals } from '../../hooks/useCartTotals';
-import { Button, Input, Modal, NumberField, SurfaceCard, Stepper } from '../../../../shared/components/ui';
+import { Button, Input, Modal, SurfaceCard, Stepper } from '../../../../shared/components/ui';
 import { EmptyState } from '../../../../shared/components/feedback/EmptyState';
 import { POSItemDetailsModal } from './POSItemDetailsModal';
 import { cartLineTotal } from '../../utils/cartLineTotal';
@@ -46,7 +46,6 @@ interface POSCartProps {
   onCustomerEmailChange: (value: string) => void;
   onOrderNotesChange: (value: string) => void;
   onDueDateChange: (value: string) => void;
-  onVatRatePercentChange: (value: number) => void;
   onUpdateQty: (index: number, delta: number) => void;
   /** Sets one line's quantity outright, for the typed path. */
   onSetQty: (index: number, qty: number) => void;
@@ -109,7 +108,6 @@ export function POSCart({
   onCustomerEmailChange,
   onOrderNotesChange,
   onDueDateChange,
-  onVatRatePercentChange,
   onUpdateQty,
   onSetQty,
   onSetLinePrice,
@@ -498,15 +496,7 @@ export function POSCart({
               )}
               <div className="flex flex-wrap items-center justify-between gap-2 text-sm tabular-nums text-ink-gray-6">
                 <span className="shrink-0 font-regular">VAT rate (%)</span>
-                <NumberField
-                  aria-label="VAT rate"
-                  min={0}
-                  className="w-28"
-                  inputClassName="pr-2 text-right tabular-nums text-sm"
-                  value={String(vatRatePercent)}
-                  onChange={(raw) => { const v = parseFloat(raw); onVatRatePercentChange(Number.isFinite(v) ? Math.max(0, v) : 0); }}
-                  arrowSide="left"
-                />
+                <span className="text-right text-ink-gray-8">{vatRatePercent}%</span>
               </div>
               <div className="flex justify-between text-sm tabular-nums text-ink-gray-6"><span className="font-regular">VAT ({totals.vatRatePercent}%)</span><span className="text-ink-gray-8">{currencySymbol}{tax.toFixed(2)}</span></div>
             </div>

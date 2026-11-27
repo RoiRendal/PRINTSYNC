@@ -27,7 +27,7 @@ export interface UsePOSCartOptions {
   /** Catalogue, used to clamp a quantity change to what is actually on the shelf. */
   draftKey?: string;
   inventory: InventoryItem[];
-  /** The shop's configured VAT rate. The cart's editable rate starts here and follows it. */
+  /** The branch's configured VAT rate for new carts. */
   vatRate: number;
 }
 
@@ -38,7 +38,7 @@ export interface POSCartController {
   discardDraft: () => void;
   draftStorageError: boolean;
   cart: CartItem[];
-  /** Editable per sale, seeded from the shop's configured rate. */
+  /** The locked rate used by this cart, or the historical rate for an order edit. */
   vatRatePercent: number;
   customerName: string;
   customerId: string | null;
@@ -73,7 +73,6 @@ export interface POSCartController {
   setCustomerEmail: (email: string) => void;
   setOrderNotes: (notes: string) => void;
   setDueDate: (date: string) => void;
-  setVatRatePercent: (rate: number) => void;
   addToCart: (product: InventoryItem, mode: PosMode) => void;
   addCustomerSuppliedApparel: (name: string) => void;
   removeFromCart: (cartIndex: number) => void;
@@ -196,7 +195,7 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
   const [draftStorageError, setDraftStorageError] = useState(false);
   const spent = useRef(false);
   const [cart, setCart] = useState<CartItem[]>(saved?.cart.map((item) => removeRetailFreeUnits(item, buyXGetOneThreshold)) ?? []);
-  const [vatRatePercent, setVatRatePercent] = useState(saved?.vatRatePercent ?? vatRate);
+  const [vatRatePercent, setVatRatePercent] = useState(saved?.editingOrderId ? saved.vatRatePercent : vatRate);
   const [customerName, setCustomerName] = useState(saved?.customerName ?? '');
   const [customerId, setCustomerId] = useState<string | null>(saved?.customerId ?? null);
   const [customerPhone, setCustomerPhone] = useState(saved?.customerPhone ?? '');
@@ -231,7 +230,7 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
         ? recovery.cart.map((item) => removeRetailFreeUnits(item, buyXGetOneThreshold))
         : recovery.cart,
     );
-    setVatRatePercent(recovery.vatRatePercent);
+    setVatRatePercent(recovery.editingOrderId ? recovery.vatRatePercent : vatRate);
     setCustomerName(recovery.customerName); setCustomerId(recovery.customerId); setCustomerPhone(recovery.customerPhone); setCustomerEmail(recovery.customerEmail); setOrderNotes(recovery.orderNotes);
     setDueDate(recovery.dueDate); setEditingOrderId(recovery.editingOrderId); setEditingOrderVersion(recovery.editingOrderVersion);
     setRecovery(undefined);
@@ -239,8 +238,8 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
   };
 
   useEffect(() => {
-    if (!saved) setVatRatePercent(vatRate);
-  }, [vatRate, saved]);
+    if (!editingOrderId) setVatRatePercent(vatRate);
+  }, [vatRate, editingOrderId]);
 
   const addToCart = useCallback((product: InventoryItem, mode: PosMode) => {
     if (product.stock <= 0) return;
@@ -629,10 +628,8 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
      */
     setDueDate(order.dueDate ?? '');
     /*
-     * What the job was rung up at. Without these the cart re-prices it the
-     * moment it opens: the rate falls back to the shop's default and the
-     * discount to nothing, so an 8% job given ₱100 off reopens at 12% and full
-     * price — and saving writes that total over the order.
+     * Keep the original rate when an existing order is opened for editing. This
+     * is read-only historical pricing; new carts always use the branch setting.
      *
      * `?? vatRate` rather than `?? 12`: an order written before the till
      * recorded a rate genuinely does not know one, and the shop's own setting is
@@ -702,7 +699,6 @@ export function usePOSCart({ inventory, vatRate, draftKey }: UsePOSCartOptions):
     setCustomerEmail,
     setOrderNotes,
     setDueDate,
-    setVatRatePercent,
     addToCart,
     addCustomerSuppliedApparel,
     removeFromCart,

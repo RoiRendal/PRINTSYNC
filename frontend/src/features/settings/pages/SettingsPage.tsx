@@ -330,7 +330,7 @@ export default function Settings() {
                 onChange={(raw) => setVatDraft(raw)}
               />
               <p className="text-xs leading-relaxed text-ink-gray-6">
-                New POS carts start with this rate. Staff can adjust the rate for an individual cart.
+                This rate applies to POS carts at this branch and can only be changed here by an administrator.
               </p>
           </div>
           <div className="flex flex-wrap gap-2">

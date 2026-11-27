@@ -186,7 +186,8 @@ export default function POS() {
   const filteredProducts = useFilteredProducts(posInventory, searchTerm, activeCategory);
   const totals = useCartTotals(cart, 0, vatRatePercent, quantityDiscountEnabled);
   const recoveredDraft = basket.recoveryDraft;
-  const recoveryTotals = useCartTotals(recoveredDraft?.cart ?? [], 0, recoveredDraft?.vatRatePercent ?? activeVatRate, quantityDiscountEnabled);
+  const recoveryVatRate = recoveredDraft?.editingOrderId ? recoveredDraft.vatRatePercent : activeVatRate;
+  const recoveryTotals = useCartTotals(recoveredDraft?.cart ?? [], 0, recoveryVatRate ?? activeVatRate, quantityDiscountEnabled);
 
   /**
    * Identifies what is being sold, so a change in the cart can be told apart from
@@ -605,7 +606,6 @@ export default function POS() {
             onCustomerEmailChange={basket.setCustomerEmail}
             onOrderNotesChange={basket.setOrderNotes}
             onDueDateChange={basket.setDueDate}
-            onVatRatePercentChange={basket.setVatRatePercent}
             onUpdateQty={basket.updateQty}
             onSetQty={basket.setQty}
             onSetLinePrice={basket.setLinePrice}

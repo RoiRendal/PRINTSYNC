@@ -1,5 +1,16 @@
 # PRINTSYNC verification inventory
 
+## November 27, 2026 — lock POS VAT to branch settings
+
+- POS carts display the configured VAT rate without a cart-level editor. New
+  carts and restored new-sale drafts use the branch setting; existing order
+  edits keep their recorded rate. Administrators can change the branch rate in
+  Settings, where the help text now describes that restriction.
+- Responsive checks verify the POS rate display and calculation, absence of an
+  editable POS field, and administrator setting controls. `npm run check:full`
+  and all 143 responsive browser checks passed. Browser API responses were
+  synthetic; no database writes were needed.
+
 ## November 27, 2026 — place delivered orders last
 
 - The Orders table keeps the existing order among active work and displays
