@@ -37,10 +37,10 @@ import { useOrderCalendar } from '../../hooks/useOrderCalendar';
 import { useOrderReschedule } from '../../hooks/useOrderReschedule';
 import type { OrderStatus } from '../../types';
 import { OrderListSwitch, type OrderListView } from '../orders/OrderListSwitch';
+import { OrderStatusSwitch } from '../orders/OrderStatusSwitch';
 import { ORDER_VIEW_SHAPES } from '../orders/ordersView';
 import {
   SCHEDULE_FILTER_OPTIONS,
-  STATUS_FILTER_OPTIONS,
   UNPAID_FILTER_OPTIONS,
   type ScheduleFilter,
 } from '../orders/orderFilterOptions';
@@ -322,6 +322,7 @@ export function OrdersCalendar({
     <Card padding="none" className="overflow-hidden">
       <CardHeader className="mb-0 flex-col gap-3 border-b p-4">
         <OrderListSwitch value={listView} onChange={onListViewChange} />
+        <OrderStatusSwitch value={statusFilter} onChange={onStatusFilterChange} />
 
         <div className={TOOLBAR_ROW_CLASS}>
           <ViewSelect
@@ -331,18 +332,6 @@ export function OrdersCalendar({
             ariaLabel="Orders view"
             className="shrink-0"
           />
-          <Select
-            aria-label="Filter by status"
-            className="w-full sm:w-44"
-            value={statusFilter}
-            onChange={(event) => onStatusFilterChange(event.target.value as OrderStatus | 'All')}
-          >
-            {STATUS_FILTER_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </Select>
           <Select
             aria-label="Filter by payment"
             className="w-full sm:w-36"

@@ -1,5 +1,16 @@
 # PRINTSYNC verification inventory
 
+## November 27, 2026 — replace the Orders phase dropdown with tabs
+
+- Replaced the status dropdown in the Orders list and calendar with a six-tab
+  work-phase switcher directly below the Custom Orders / Retail Sales / Archived
+  switcher. Tabs are All, Pending, In Production, In Transit, Delivered and
+  Cancelled. Selection remains in the URL and filters both views.
+- Responsive checks verify all six tabs, their position, filtering in list and
+  calendar views, absence of the old dropdown, and touch sizing at phone widths.
+  `npm run check:full` and all 144 responsive browser checks passed. Browser API
+  responses were synthetic; no database writes were needed.
+
 ## November 27, 2026 — lock POS VAT to branch settings
 
 - POS carts display the configured VAT rate without a cart-level editor. New

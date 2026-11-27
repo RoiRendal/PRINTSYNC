@@ -14,7 +14,7 @@ import { PHASE_LIFECYCLE, phaseDotClass } from '../../utils/phaseTone';
  * buried in a tooltip or in the source.
  *
  * It is not a filter and not a control: nothing here is clickable, because the
- * status dropdown in the toolbar above is already the way to narrow by phase, and
+ * status switch in the toolbar above is already the way to narrow by phase, and
  * a second control that looked like it filtered but did not would be worse than no
  * legend at all.
  *

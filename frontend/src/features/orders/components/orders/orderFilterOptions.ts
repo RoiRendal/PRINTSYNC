@@ -1,13 +1,12 @@
 import type { OrderStatus } from '../../types';
 
 /**
- * The status filter's options, in the order the dropdown shows them.
+ * The status filter's options, in the order the switcher shows them.
  *
  * The work phases in job order rather than alphabetically — the list is read as
  * "where can this order be", and an alphabetical one scatters the flow.
- * "All statuses" leads and clears the filter, the same first-option idiom the
- * Audit Log's dropdowns use ("All Actions" / "All Records"), so a dropdown with
- * no visible label still names what it is filtering.
+ * "All" leads and clears the filter. The switcher is named "Filter by work
+ * phase", so each tab can use the concise phase label.
  *
  * Shared by the table and the calendar. They are two drawings of one list, so a
  * second copy of this array would be a second thing to keep in step — and the
@@ -15,7 +14,7 @@ import type { OrderStatus } from '../../types';
  * screen's.
  */
 export const STATUS_FILTER_OPTIONS: ReadonlyArray<{ label: string; value: OrderStatus | 'All' }> = [
-  { label: 'All statuses', value: 'All' },
+  { label: 'All', value: 'All' },
   { label: 'Pending', value: 'Pending' },
   { label: 'In Production', value: 'In Production' },
   { label: 'In Transit', value: 'In Transit' },

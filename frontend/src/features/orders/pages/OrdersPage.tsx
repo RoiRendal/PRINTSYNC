@@ -37,8 +37,8 @@ export default function Orders() {
   const [listView, setListView] = useUrlFilter('view', 'custom');
   const [layout, setLayout] = usePersistentView('layout', 'orders-layout', 'list', ORDER_VIEW_SHAPES);
   // The URL is the one source of truth for the status filter. The param is read
-  // here and written by the filter dropdown in the table's toolbar; "All statuses"
-  // deletes the param so the URL stays clean (`/orders`, not `/orders?status=All`).
+  // here and written by the phase switch in the table's toolbar; "All" deletes
+  // the param so the URL stays clean (`/orders`, not `/orders?status=All`).
   const [statusParam, setStatusParam] = useUrlFilter('status', 'All');
   const statusFilter = (statusParam ?? 'All') as OrderStatus | 'All';
   /*
@@ -306,7 +306,7 @@ export default function Orders() {
    * Which list this page is showing.
    *
    * The same control the Boss asked for by name — a SegmentedControl — kept in
-   * the URL rather than in component state, matching the status filter directly
+   * the URL rather than in component state, matching the status switch directly
    * below it: the browser's back button then walks back through the tabs, and a
    * link to "the retail sales" is a link that works.
    *
@@ -384,11 +384,9 @@ export default function Orders() {
       )}
       {/*
         Every way of narrowing and of choosing a list now lives in the table's
-        own toolbar: the list switch in a row of its own above the toolbar row,
-        the status and payment filters as its two dropdowns, the date range its
-        two date fields (page state rendered by the table beside the search
-        box), and the search box itself. None of it sits up here any more — the
-        page's only own controls are the dialogs.
+        own toolbar: the list switch and status switch each have their own row,
+        followed by payment, schedule, date, search and action controls. None of
+        it sits up here any more — the page's only own controls are the dialogs.
       */}
       {/*
         Retail sales need none of this page's own state — the status filter, the
@@ -478,11 +476,10 @@ export default function Orders() {
               <TableSearchStatus {...searchResults} />
               {/*
                 Every way of narrowing this list now lives in the table's
-                toolbar: the status and payment filters are its two dropdowns,
-                the date range its two date fields (page state rendered by the
-                table beside the search box), and the search box itself. None of
-                it sits up here any more — the page's only own controls are the
-                dialogs.
+                toolbar: the status switch and list switch each have their own
+                row, followed by payment, schedule, date, search and action
+                controls. None of it sits up here any more — the page's only own
+                controls are the dialogs.
               */}
               <OrdersTable
                 readOnly={readOnlyScope}

@@ -3031,9 +3031,9 @@ for (const width of [320, 390]) {
 
     const targets = [
       ...await page.getByRole('radiogroup', { name: 'Order list' }).getByRole('radio').all(),
+      ...await page.getByRole('radiogroup', { name: 'Filter by work phase' }).getByRole('radio').all(),
       page.getByRole('button', { name: 'Orders view' }),
       page.getByRole('textbox', { name: 'Search orders' }),
-      page.getByRole('combobox', { name: 'Filter by status' }),
       page.getByRole('button', { name: /More filters/ }),
       page.getByRole('button', { name: 'Refresh' }),
       page.getByRole('button', { name: 'New POS Order' }),
@@ -3047,6 +3047,51 @@ for (const width of [320, 390]) {
     await fitsWidth(page);
   });
 }
+
+test('Orders work phase switch has six tabs and filters both list and calendar views', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 850 });
+  await fixtureApi(page, 'admin', 'with-rows');
+  await page.goto('/orders');
+
+  const listSwitch = page.getByRole('radiogroup', { name: 'Order list' });
+  const phaseSwitch = page.getByRole('radiogroup', { name: 'Filter by work phase' });
+  const phaseNames = ['All', 'Pending', 'In Production', 'In Transit', 'Delivered', 'Cancelled'];
+  await expect(phaseSwitch.getByRole('radio')).toHaveCount(phaseNames.length);
+  for (const name of phaseNames) await expect(phaseSwitch.getByRole('radio', { name, exact: true })).toBeVisible();
+  const listBounds = await listSwitch.boundingBox();
+  const phaseBounds = await phaseSwitch.boundingBox();
+  expect(listBounds).not.toBeNull();
+  expect(phaseBounds).not.toBeNull();
+  expect(phaseBounds!.y).toBeGreaterThanOrEqual(listBounds!.y + listBounds!.height);
+  await expect(page.getByRole('combobox', { name: 'Filter by status' })).toHaveCount(0);
+
+  const pendingRequest = page.waitForRequest(request => {
+    const url = new URL(request.url());
+    return url.pathname === '/api/v1/orders' && url.searchParams.get('status') === 'Pending';
+  });
+  await phaseSwitch.getByRole('radio', { name: 'Pending', exact: true }).click();
+  await pendingRequest;
+  await expect(phaseSwitch.getByRole('radio', { name: 'Pending', exact: true })).toHaveAttribute('aria-checked', 'true');
+
+  await page.goto('/orders?layout=month&cursor=2026-11-06');
+  const calendarListSwitch = page.getByRole('radiogroup', { name: 'Order list' });
+  const calendarPhaseSwitch = page.getByRole('radiogroup', { name: 'Filter by work phase' });
+  const calendarListBounds = await calendarListSwitch.boundingBox();
+  const calendarPhaseBounds = await calendarPhaseSwitch.boundingBox();
+  expect(calendarListBounds).not.toBeNull();
+  expect(calendarPhaseBounds).not.toBeNull();
+  expect(calendarPhaseBounds!.y).toBeGreaterThanOrEqual(calendarListBounds!.y + calendarListBounds!.height);
+  await expect(calendarPhaseSwitch.getByRole('radio')).toHaveCount(phaseNames.length);
+  await expect(page.getByRole('combobox', { name: 'Filter by status' })).toHaveCount(0);
+
+  const cancelledRequest = page.waitForRequest(request => {
+    const url = new URL(request.url());
+    return url.pathname === '/api/v1/orders/calendar' && url.searchParams.get('status') === 'Cancelled';
+  });
+  await calendarPhaseSwitch.getByRole('radio', { name: 'Cancelled', exact: true }).click();
+  await cancelledRequest;
+  await expect(calendarPhaseSwitch.getByRole('radio', { name: 'Cancelled', exact: true })).toHaveAttribute('aria-checked', 'true');
+});
 
 test('Orders table places Delivered work after active orders', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 850 });

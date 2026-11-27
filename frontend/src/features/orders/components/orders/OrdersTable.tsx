@@ -36,17 +36,17 @@ import { formatOrderRef } from '../../../../shared/lib/orderRef';
 import type { Order, OrderStatus } from '../../types';
 import { isCustomOrder } from '../../utils/orderType';
 import { OrderListSwitch, type OrderListView } from './OrderListSwitch';
+import { OrderStatusSwitch } from './OrderStatusSwitch';
 import {
   SCHEDULE_FILTER_OPTIONS,
-  STATUS_FILTER_OPTIONS,
   UNPAID_FILTER_OPTIONS,
   type ScheduleFilter,
 } from './orderFilterOptions';
 
 /**
  * The status and payment options live in `orderFilterOptions.ts`, because the
- * calendar renders the same two dropdowns: two drawings of one list must not
- * offer different choices.
+ * calendar renders the same phase switch and payment dropdown: two drawings of
+ * one list must not offer different choices.
  */
 
 interface OrdersTableProps {
@@ -78,7 +78,7 @@ interface OrdersTableProps {
   searchTerm: string;
   onSearchTermChange: (value: string) => void;
   /**
-   * The status filter the page is applying, and the way to change it.
+   * The status filter the page is applying, and the phase switch that changes it.
    *
    * The URL is the source of truth for the value (see `useUrlFilter` in
    * `OrdersPage`); this table only renders the control for it, exactly as it
@@ -97,7 +97,7 @@ interface OrdersTableProps {
    * The Workspace's three tiles are links that carry one of those parameters, so
    * this control exists to show WHY the list is shorter than the board and to give
    * a way out. Without it, a reader who arrives from "Overdue 6" sees six rows, a
-   * toolbar reading "All statuses / All payments", and no explanation — which
+   * toolbar reading "All / All payments", and no explanation — which
    * reads as a broken list rather than a filtered one.
    *
    * One dropdown for three parameters rather than three controls, because the
@@ -212,19 +212,10 @@ export function OrdersTable({
     <Card padding="none" className="orders-workspace overflow-hidden">
       <CardHeader className="mb-0 flex-col gap-3 border-b p-4">
         <OrderListSwitch value={listView} onChange={onListViewChange} />
+        <OrderStatusSwitch value={statusFilter} onChange={onStatusFilterChange} />
         <div className="flex w-full flex-wrap items-center gap-2">
           <ViewSelect value={layout} onChange={onLayoutChange} shapes={ORDER_VIEW_SHAPES} ariaLabel="Orders view" className="shrink-0 max-sm:min-h-11 max-sm:h-11" />
           <SearchInput className="min-w-0 flex-1 basis-48 max-sm:h-11" value={searchTerm} onChange={(event) => onSearchTermChange(event.target.value)} aria-label="Search orders" />
-          <Select
-            aria-label="Filter by status"
-            className="w-full sm:w-44 max-sm:h-11"
-            value={statusFilter}
-            onChange={(e) => onStatusFilterChange(e.target.value as OrderStatus | 'All')}
-          >
-            {STATUS_FILTER_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>{option.label}</option>
-            ))}
-          </Select>
           <Button className="max-sm:h-11" aria-expanded={filtersOpen} aria-controls={filtersId} onClick={() => setFiltersOpen(open => !open)}>
             More filters{hasFilters ? ` (${criteria.length})` : ''}
           </Button>
