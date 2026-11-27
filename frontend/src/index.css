@@ -956,6 +956,10 @@ html {
   text-underline-offset: 0.15em;
 }
 
+.record-value .record-action {
+  text-decoration: none;
+}
+
 .table-select-target {
   display: inline-grid;
   place-items: center;

@@ -1,5 +1,14 @@
 # PRINTSYNC verification inventory
 
+## November 27, 2026 — remove underlines from table values
+
+- Table record actions no longer show an underline inside any labeled table
+  value cell. Other uses of the shared action style remain unchanged.
+- `npm run check:full` passed. All 141 responsive browser checks passed after
+  rerunning one case that initially hit a transient `ERR_NO_BUFFER_SPACE` on
+  navigation to `/pos`. Browser API responses were synthetic; no database
+  writes were needed.
+
 ## November 23, 2026 — quantity discount across POS cart items
 
 - The configured quantity tiers now apply to the combined quantity of priced
