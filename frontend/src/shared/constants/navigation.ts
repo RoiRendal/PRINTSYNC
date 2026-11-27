@@ -41,7 +41,6 @@ export const ADMIN_PAGE_ACCESS: PageAccessKey[] = [
 export const STAFF_PAGE_ACCESS: PageAccessKey[] = [
   'orders',
   'pos',
-  'inventory',
   'customers',
 ];
 

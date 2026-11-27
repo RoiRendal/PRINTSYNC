@@ -314,24 +314,15 @@ test('calendar month jump focuses the current month and restores its title trigg
 test.describe('touch workflows', () => {
   test.use({ isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } });
 
-  test('staff can read stock and open an order without hover', async ({ page }) => {
+  test('staff cannot access Inventory and can open an order without hover', async ({ page }) => {
     await fixtureApi(page, 'staff');
     await page.goto('/inventory');
-    await expect(page.getByRole('columnheader', { name: 'Item Name' })).toBeVisible();
-    const stock = page.getByRole('button', { name: item.name, exact: true });
-    const sku = page.getByText(item.sku, { exact: true });
-    await expect(sku).toBeVisible();
-    expect(await sku.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-    await expect(page.getByRole('button', { name: 'Add Stock' })).toHaveCount(0);
-    await stock.focus();
-    await page.keyboard.press('Enter');
-    const details = page.getByRole('dialog', { name: item.name });
-    await expect(details.getByText(item.sku, { exact: true })).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(stock).toBeFocused();
+    await expect(page).toHaveURL(/\/orders$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Orders', exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: 'Open navigation' }).tap();
     const navigation = page.getByRole('dialog', { name: 'Navigation' });
+    await expect(navigation.getByRole('link', { name: 'Inventory', exact: true })).toHaveCount(0);
     await expect(navigation.getByRole('link', { name: 'Settings' })).toHaveCount(0);
     await navigation.getByRole('link', { name: 'Orders', exact: true }).tap();
     await expect(navigation).toBeHidden();
@@ -2164,11 +2155,10 @@ test('staff routes remain usable across devices and admin-only deep links return
   const allowedRoutes = [
     { path: '/orders', title: 'Orders' },
     { path: '/orders/fixture-order', title: 'Order Production Detail' },
-    { path: '/inventory', title: 'Inventory' },
     { path: '/pos', title: 'Point of Sale' },
     { path: '/customers', title: 'Customers' },
   ];
-  const adminOnlyRoutes = ['/dashboard', '/analytics', '/users', '/audit', '/settings'];
+  const deniedRoutes = ['/dashboard', '/inventory', '/analytics', '/users', '/audit', '/settings'];
   const runtimeErrors: string[] = [];
   const summaryRequests: string[] = [];
   page.on('pageerror', error => runtimeErrors.push(error.message));
@@ -2184,12 +2174,13 @@ test('staff routes remain usable across devices and admin-only deep links return
       await expect(page.getByRole('heading', { level: 1, name: route.title, exact: true })).toBeVisible();
       await fitsWidth(page);
       await expect(page.locator('a[href^="/dashboard"]')).toHaveCount(0);
+      await expect(page.getByRole('link', { name: 'Inventory', exact: true })).toHaveCount(0);
       await expect(page.getByRole('link', { name: 'Analytics', exact: true })).toHaveCount(0);
       await expect(page.getByRole('link', { name: 'Users', exact: true })).toHaveCount(0);
       await expect(page.getByRole('link', { name: 'Audit Log', exact: true })).toHaveCount(0);
       await expect(page.getByRole('link', { name: 'Settings', exact: true })).toHaveCount(0);
     }
-    for (const path of adminOnlyRoutes) {
+    for (const path of deniedRoutes) {
       await page.goto(path);
       await expect(page).toHaveURL(/\/orders$/);
       await expect(page.getByRole('heading', { level: 1, name: 'Orders', exact: true })).toBeVisible();

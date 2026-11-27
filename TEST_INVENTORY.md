@@ -1,5 +1,15 @@
 # PRINTSYNC verification inventory
 
+## November 27, 2026 — remove Inventory access for staff
+
+- Inventory is no longer part of staff page access. Staff sessions are redirected
+  from `/inventory`, the Inventory navigation link is absent, and the staff role
+  loses the backend `inventory.read` grant through a forward migration. Admin
+  Inventory access remains available.
+- `npm run check:full`, the strict migration replay, and all 144 Chromium
+  responsive checks passed. Browser API responses were synthetic; no database
+  writes were made.
+
 ## November 27, 2026 — replace the Orders phase dropdown with tabs
 
 - Replaced the status dropdown in the Orders list and calendar with a six-tab
@@ -1025,7 +1035,7 @@ Run the suite from the repository root with `npm --prefix frontend run test:resp
 For a local WebKit run, install `webkit` the same way and append `-- --browser=webkit`.
 CI runs the Chromium suite in the frontend job.
 
-The 139 checks use two loopback servers for the production build and the static
+The 144 checks use two loopback servers for the production build and the static
 welcome page. The browser supplies synthetic admin, staff, and signed-out
 sessions, intercepts API requests, and blocks traffic outside the test origins.
 No backend credentials or database are required.
@@ -1037,7 +1047,7 @@ No backend credentials or database are required.
 | 1 | Inventory category quick-create selection, catalog navigation, row-click rename, multi-select deletion, and protection for categories assigned to inventory. API responses are synthetic. |
 | 1 | Staff can read the inventory category catalog but cannot see management actions or select rows for deletion. API responses are synthetic. |
 | 2 | Dashboard intake chart date labels at 320px and 390px. |
-| 1 | Staff navigation and read-only stock details, full record values, and order selection and activation. |
+| 1 | Staff are redirected from Inventory, cannot see its navigation link, and can open an order through touch navigation. |
 | 1 | Phone calendar day counts, focus on the first job in a populated day dialog, keyboard focus inside the date picker, and rescheduling through the existing confirmation. |
 | 1 | Calendar month jump focuses the displayed month, fits at 320, 768, and 1280px, avoids overflow, and restores focus to its title trigger after Escape. |
 | 1 | POS basket and checkout action through rotation, the 1279/1280px transition, and explicit draft restore. |
@@ -1071,7 +1081,7 @@ No backend credentials or database are required.
 | 2 | Legacy Retail Sales Month and Week links open the sales table at 320px and 1280px. A historical Card receipt reprints with Amount Paid and no method label. Switching to Custom Orders shows its calendar. API responses are synthetic. |
 | 1 | Custom Orders highlights today's date with a filled circle in both themes and in Month and Week views at 320px and 1280px. |
 | 1 | Custom Orders month cells show nine event chips before +N more; the overflow dialog retains the full day list. API responses are synthetic. |
-| 1 | Staff routes retain page identity and avoid horizontal overflow at 320, 390, 768, and 1280px. Admin-only deep links, including alternate Dashboard URLs, redirect to Orders. Dashboard stays out of staff navigation and sends no summary request. |
+| 1 | Staff routes retain page identity and avoid horizontal overflow at 320, 390, 768, and 1280px. Inventory and admin-only deep links, including alternate Dashboard URLs, redirect to Orders. Inventory and Dashboard stay out of staff navigation, and no summary request is sent. |
 | 3 | Staff sign-in from the login page or a Dashboard bookmark lands on Orders even with an old Dashboard grant. Admin sign-in opens Dashboard and loads the summary. |
 | 1 | Customer create save remains open during the pending request, rejects Escape dismissal, announces saving and refusal states, and preserves entered values. |
 | 1 | Customer edit refusal announces the server error and preserves edited values for correction. |
