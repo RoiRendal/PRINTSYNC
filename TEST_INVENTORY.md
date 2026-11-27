@@ -1,5 +1,14 @@
 # PRINTSYNC verification inventory
 
+## November 27, 2026 — restore Fit in Inventory Reorder Recommendations
+
+- Restored the Fit column to the Inventory Forecast recommendations table. It
+  shows the trend-line R² percentage, adds a `thin` marker when fewer than three
+  selling periods support the fit, and explains the score in the cell tooltip.
+- `npm run check:full` and all 145 Chromium responsive checks passed. The new
+  browser regression verifies scored, thin, unscored, and thin-without-score
+  values at 320px, 390px, and 1280px using synthetic API data.
+
 ## November 27, 2026 — remove Inventory access for staff
 
 - Inventory is no longer part of staff page access. Staff sessions are redirected
@@ -1035,7 +1044,7 @@ Run the suite from the repository root with `npm --prefix frontend run test:resp
 For a local WebKit run, install `webkit` the same way and append `-- --browser=webkit`.
 CI runs the Chromium suite in the frontend job.
 
-The 144 checks use two loopback servers for the production build and the static
+The 145 checks use two loopback servers for the production build and the static
 welcome page. The browser supplies synthetic admin, staff, and signed-out
 sessions, intercepts API requests, and blocks traffic outside the test origins.
 No backend credentials or database are required.
@@ -1064,6 +1073,7 @@ No backend credentials or database are required.
 | 1 | Customers, Users (table and image views), and Audit Log empty states with and without a search query. |
 | 9 | Table search across API pages for stock, design repository, users, custom orders with Unpaid enabled, audit log, customers, retail sales, archived records, and Insight History. Cases cover active branch and low-stock filters, multiple result pages, clearing the query, and recovery after a failed search-page request. |
 | 3 | Inventory Forecast, Sales Performance, and Product Trends Insight History show Generated and Overview at phone and desktop widths. Covers loading, empty results, selection, and an opened saved report without Confidence. |
+| 1 | Inventory Reorder Recommendations shows R², thin-history, and no-score Fit values with explanatory tooltips at 320px, 390px, and 1280px. |
 | 3 | Inventory Forecast, Sales Performance, and Product Trends show prior and newly generated insights without Confidence, including selection from the history picker. |
 | 1 | Inventory branch scope request, read-only controls for combined/other-branch stock, row ownership detail, and own-branch management action. |
 | 1 | Refused restock adjustment displays an assertive error toast and retains the inline recovery message in the open modal. API response is synthetic. |

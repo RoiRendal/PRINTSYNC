@@ -11,7 +11,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import type { InventoryForecast } from '../api/analyticsApi';
+import type { InventoryForecast, InventoryForecastItem } from '../api/analyticsApi';
 import { ErrorState } from '../../../shared/components/feedback/ErrorState';
 import { AnalyticsSectionSkeleton } from './AnalyticsSectionSkeleton';
 import {
@@ -77,6 +77,27 @@ const STATUS_TONES: Record<ForecastStatus, 'red' | 'orange' | 'green'> = {
   warning: 'orange',
   healthy: 'green',
 };
+
+/** Keep the score and its thin-history warning together in the same cell. */
+function fitLabel(item: InventoryForecastItem): string {
+  if (item.r2 === null) return item.thinHistory ? 'thin' : '—';
+  const percent = `${Math.round(item.r2 * 100)}%`;
+  return item.thinHistory ? `${percent} · thin` : percent;
+}
+
+function fitTitle(item: InventoryForecastItem): string {
+  const percent = item.r2 === null ? null : Math.round(item.r2 * 100);
+  if (item.thinHistory && percent !== null) {
+    return `${percent}% of the movement explained by the trend line, but fitted on fewer than three selling periods — treat the projection with care.`;
+  }
+  if (item.thinHistory) {
+    return 'Thin history — sold in fewer periods than the fit needs for a reliable line, so treat the projection with care.';
+  }
+  if (percent === null) {
+    return 'No variance in the history — every period sold the same amount, so there is no fit to score.';
+  }
+  return `${percent}% — how much of the period-to-period movement the trend line explains over the fitting window.`;
+}
 
 /**
  * Objective 3's third clause: "forecast future inventory requirements".
@@ -330,6 +351,7 @@ export function ForecastSection({
                 rows, so a reader can check one count against the other.
               */}
               <p className="mt-0.5 text-2xs font-regular text-ink-gray-6">All {inventoryForecast.items.length} items, most urgent first.</p>
+              <p className="mt-0.5 text-2xs font-regular text-ink-gray-6">Fit = how well each item's trend line follows its history; "thin" means fewer than three periods with sales.</p>
             </div>
             <Table compact>
               <colgroup>
@@ -340,8 +362,9 @@ export function ForecastSection({
                 <col style={{ width: 'min(98px, 10.04%)' }} />
                 <col style={{ width: 'min(140px, 14.34%)' }} />
                 <col style={{ width: 'min(140px, 14.34%)' }} />
+                <col style={{ width: 'min(80px, 8.19%)' }} />
               </colgroup>
-              <TableHeader><TableRow className="hover:bg-transparent"><TableHead>Status</TableHead><TableHead>Item</TableHead><TableHead className="text-right">Stock</TableHead><TableHead className="text-right">Reorder Lvl</TableHead><TableHead className="text-right">Days of Cover</TableHead><TableHead className="text-right">Forecast</TableHead><TableHead className="text-right">Reorder Qty</TableHead></TableRow></TableHeader>
+              <TableHeader><TableRow className="hover:bg-transparent"><TableHead>Status</TableHead><TableHead>Item</TableHead><TableHead className="text-right">Stock</TableHead><TableHead className="text-right">Reorder Lvl</TableHead><TableHead className="text-right">Days of Cover</TableHead><TableHead className="text-right">Forecast</TableHead><TableHead className="text-right">Reorder Qty</TableHead><TableHead className="text-right">Fit</TableHead></TableRow></TableHeader>
               {/*
                 Written out one cell per line: with a tooltip on each, the row
                 was a single line of source long enough that a wrong column
@@ -388,6 +411,12 @@ export function ForecastSection({
                         recordLabel="Reorder Qty" title={cellTitle('Reorder Qty', item.recommendedReorder > 0 ? item.recommendedReorder.toLocaleString() : undefined)}
                       >
                         {item.recommendedReorder > 0 ? item.recommendedReorder.toLocaleString() : '—'}
+                      </TableCell>
+                      <TableCell
+                        className="text-right tabular-nums"
+                        recordLabel="Fit" title={cellTitle('Fit', fitTitle(item))}
+                      >
+                        {fitLabel(item)}
                       </TableCell>
                     </TableRow>
                   );

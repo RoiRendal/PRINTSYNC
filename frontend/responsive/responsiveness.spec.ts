@@ -3235,6 +3235,50 @@ test('All branches insight history lists each branch and combined reports with l
   await expect(table.getByText('All branches', { exact: true })).toBeVisible();
 });
 
+test('Inventory Reorder Recommendations restores Fit scores and thin-history labels', async ({ page }) => {
+  await fixtureApi(page, 'admin');
+  const forecastItems = [
+    {
+      name: 'Stable trend paper', sku: 'PAPER-STABLE', currentStock: 50, reorderLevel: 5,
+      avgDailyDemand: 1, forecastDemand: 30, recommendedReorder: 0,
+      unitPrice: 10, status: 'healthy' as const, r2: 0.82, thinHistory: false,
+    },
+    {
+      name: 'Thin trend ink', sku: 'INK-THIN', currentStock: 2, reorderLevel: 5,
+      avgDailyDemand: 1, forecastDemand: 30, recommendedReorder: 28,
+      unitPrice: 10, status: 'critical' as const, r2: 0.62, thinHistory: true,
+    },
+    {
+      name: 'Unscored trend fabric', sku: 'FABRIC-UNSCORED', currentStock: 20, reorderLevel: 5,
+      avgDailyDemand: 0, forecastDemand: 0, recommendedReorder: 0,
+      unitPrice: 10, status: 'healthy' as const, r2: null, thinHistory: false,
+    },
+    {
+      name: 'Thin trend vinyl', sku: 'VINYL-THIN', currentStock: 1, reorderLevel: 5,
+      avgDailyDemand: 0.2, forecastDemand: 6, recommendedReorder: 5,
+      unitPrice: 10, status: 'critical' as const, r2: null, thinHistory: true,
+    },
+  ];
+  await page.route('**/api/v1/analytics/inventory-forecast?**', route => route.fulfill({
+    json: { data: { horizonDays: 30, items: forecastItems } },
+  }));
+
+  await page.goto('/analytics/forecast');
+  const table = page.getByRole('table').filter({ has: page.getByRole('columnheader', { name: 'Fit', exact: true }) });
+  await expect(table.getByRole('columnheader', { name: 'Fit', exact: true })).toBeAttached();
+
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 860 });
+    await expect(table.getByRole('columnheader', { name: 'Fit', exact: true })).toBeAttached();
+    await expect(table.getByRole('row').filter({ hasText: 'Stable trend paper' }).locator('td').last()).toContainText('82%');
+    await expect(table.getByRole('row').filter({ hasText: 'Thin trend ink' }).locator('td').last()).toContainText('62% · thin');
+    await expect(table.getByRole('row').filter({ hasText: 'Unscored trend fabric' }).locator('td').last()).toContainText('—');
+    await expect(table.getByRole('row').filter({ hasText: 'Thin trend vinyl' }).locator('td').last()).toContainText('thin');
+    await expect(table.getByRole('row').filter({ hasText: 'Thin trend ink' }).locator('td').last()).toHaveAttribute('title', /fewer than three selling periods/);
+    await fitsWidth(page);
+  }
+});
+
 for (const [section, feature] of [['forecast', 'forecast'], ['sales', 'sales'], ['products', 'trend']]) {
   test(`Insight History for ${section} renders only Generated and Overview`, async ({ page }) => {
     await fixtureApi(page, 'admin');
