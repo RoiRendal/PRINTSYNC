@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useMemo, useState, type ReactNode } from 'react';
 import { Archive, Plus, RefreshCw, Trash2 } from '../../../../shared/components/ui/icons';
 import {
   Badge,
@@ -190,6 +190,10 @@ export function OrdersTable({
   const { currencySymbol } = useBusinessBranding();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filtersId = useId();
+  const orderedOrders = useMemo(
+    () => [...orders].sort((left, right) => Number(left.status === 'Delivered') - Number(right.status === 'Delivered')),
+    [orders],
+  );
   const criteria = [
     statusFilter !== 'All' ? `Status: ${statusFilter}` : '',
     unpaidOnly ? 'Payment: unpaid' : '',
@@ -353,7 +357,7 @@ export function OrdersTable({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {orders.map((order) => {
+                {orderedOrders.map((order) => {
                   const isCustom = isCustomOrder(order);
                   /*
                     The display strings are built once and handed to BOTH the cell

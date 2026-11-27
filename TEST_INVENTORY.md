@@ -1,5 +1,13 @@
 # PRINTSYNC verification inventory
 
+## November 27, 2026 — place delivered orders last
+
+- The Orders table keeps the existing order among active work and displays
+  Delivered rows after it. A responsive regression feeds the table a Delivered
+  order before an active order and verifies the rendered row order.
+- `npm run check:full` and all 142 responsive browser checks passed. Browser API
+  responses were synthetic; no database writes were needed.
+
 ## November 27, 2026 — remove underlines from table values
 
 - Table record actions no longer show an underline inside any labeled table

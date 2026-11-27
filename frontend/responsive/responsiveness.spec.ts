@@ -3019,6 +3019,28 @@ for (const width of [320, 390]) {
   });
 }
 
+test('Orders table places Delivered work after active orders', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 850 });
+  await fixtureApi(page, 'admin');
+  const deliveredOrder = { ...order, id: 'delivered-order', customer: 'Delivered Client', status: 'Delivered' as const };
+  const activeOrder = { ...order, id: 'active-order', customer: 'Open Client', status: 'Pending' as const };
+  await page.route('**/api/v1/orders*', async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (request.method() !== 'GET' || url.pathname !== '/api/v1/orders') return route.fallback();
+    return route.fulfill({ json: { data: { data: [deliveredOrder, activeOrder], page: 1, limit: 20, total: 2 } } });
+  });
+
+  await page.goto('/orders');
+
+  const rows = page.locator('tbody tr');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0)).toContainText('Open Client');
+  await expect(rows.nth(0)).toContainText('Pending');
+  await expect(rows.nth(1)).toContainText('Delivered Client');
+  await expect(rows.nth(1)).toContainText('Delivered');
+});
+
 for (const width of [320, 390]) {
   test('Customer and Inventory controls stay touch-sized at ' + width + 'px', async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
