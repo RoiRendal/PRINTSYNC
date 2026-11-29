@@ -54,11 +54,11 @@ interface ProductTrendSectionProps {
 }
 
 /**
- * The six series colours, in draw order — the palette's neutral → quinary
- * ramp from `getChartColors()`. Index modulo length, so a seventh pick (the
- * cap is six) would reuse the first colour rather than crash.
+ * The six product series colours, in draw order. Start with teal instead of
+ * neutral grey so every selected product has a distinct hue. Index modulo
+ * length, so a seventh pick (the cap is six) would reuse the first colour.
  */
-const SERIES_COLOR_KEYS = ['neutral', 'positive', 'secondary', 'tertiary', 'quaternary', 'quinary'] as const;
+const SERIES_COLOR_KEYS = ['senary', 'positive', 'secondary', 'tertiary', 'quaternary', 'quinary'] as const;
 
 function seriesColor(colors: ChartColors, index: number): string {
   return colors[SERIES_COLOR_KEYS[index % SERIES_COLOR_KEYS.length]];

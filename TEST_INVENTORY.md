@@ -1,5 +1,13 @@
 # PRINTSYNC verification inventory
 
+## November 29, 2026 — adjust Product Trends and Sales Performance chart colors
+
+- Product Trends no longer uses neutral grey for its first product series; it
+  uses teal. Sales Performance uses one blue fill for bars from both timelines.
+- Responsive checks assert both chart color behaviors at 390px and 1280px.
+  `npm run check:full` and all 145 Chromium responsive checks passed using
+  synthetic API responses; no database writes were made.
+
 ## November 29, 2026 — clarify Inventory Forecast series colors
 
 - The Inventory Forecast chart uses blue for In stock, amber for Reorder level,

@@ -166,6 +166,8 @@ export interface ChartColors {
   tertiary: string;
   quaternary: string;
   quinary: string;
+  /** Sixth product-trend series — teal, replacing neutral grey. */
+  senary: string;
   /** Axis tick labels. */
   axis: string;
 }
@@ -173,18 +175,16 @@ export interface ChartColors {
 export function getChartColors(): ChartColors {
   return {
     /*
-     * Final values, settled by the live census on 2026-10-13 (phase 5):
-     * every series stroke is >= 3:1 against the measured canvases — white
-     * (255,255,255) in light, #171717 (23,23,23) in dark — and the six stay
-     * distinguishable by hue family (grey / green / violet / blue / amber /
-     * rose, the closest hue pair 56-70 degrees apart) with neutral vs any
-     * saturated colour separated by saturation alone.
+     * Original values, settled by the live census on 2026-10-13 (phase 5):
+     * every original series stroke was >= 3:1 against the measured canvases —
+     * white (255,255,255) in light, #171717 (23,23,23) in dark. Teal was
+     * added later to replace neutral grey as the first product-trend series.
      *
      * The phase-1 candidates failed that census: the old green (2.22:1) and
      * amber (2.06:1) washed out on white, the old grey (2.41:1) sank into
-     * the dark canvas, and blue-violet sat at 1.04:1. Green darkened, grey
-     * lightened, amber became bronze, rose replaced pink. The families are
-     * unchanged — only the legibility moved.
+     * the dark canvas, and blue-violet sat at 1.04:1. Green darkened, amber
+     * became bronze, rose replaced pink, and teal replaced grey for the
+     * product-trend series.
      */
     neutral: '#6e6e73',
     positive: '#248a3d',
@@ -192,6 +192,7 @@ export function getChartColors(): ChartColors {
     tertiary: '#0a84ff',
     quaternary: '#b8860b',
     quinary: '#db2777',
+    senary: '#008f87',
     axis: '#86868B',
   };
 }

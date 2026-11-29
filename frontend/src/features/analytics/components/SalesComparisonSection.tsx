@@ -5,7 +5,6 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  Cell,
   ResponsiveContainer,
   Tooltip as RechartsTooltip,
   XAxis,
@@ -190,11 +189,7 @@ export function SalesComparisonSection({
                   contentStyle={chartTooltipStyle}
                   cursor={false}
                 />
-                <Bar dataKey="revenue" name="Revenue" maxBarSize={96} radius={[8, 8, 0, 0]} isAnimationActive={false}>
-                  {comparisonData.map((entry) => (
-                    <Cell key={entry.period} fill={entry.timeline === 'Timeline A' ? colors.neutral : colors.secondary} />
-                  ))}
-                </Bar>
+                <Bar dataKey="revenue" name="Revenue" fill={colors.tertiary} maxBarSize={96} radius={[8, 8, 0, 0]} isAnimationActive={false} />
               </BarChart>
             </ResponsiveContainer>
           </div>

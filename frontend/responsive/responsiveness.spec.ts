@@ -1188,12 +1188,19 @@ for (const width of [390, 1280]) {
     await expect(salesData.getByText(weeks[0].label, { exact: true })).toBeVisible();
     await expect(salesData.getByText(weeks[2].label, { exact: true })).toBeVisible();
     await expect(salesData.getByText(/300/)).toBeVisible();
+    const salesBars = page.locator('.recharts-bar-rectangle path');
+    await expect(salesBars).not.toHaveCount(0);
+    expect(await salesBars.evaluateAll(nodes => [...new Set(nodes.map(node => node.getAttribute('fill')))])).toEqual(['#0a84ff']);
     await fitsWidth(page);
 
     await page.goto('/analytics/products');
     await expect(page.getByRole('radio', { name: 'Weekly' })).toBeChecked();
     await expect(page.getByText('In progress — sales so far, not the full period.')).toBeVisible();
     await expect(page.getByRole('application').locator('text').filter({ hasText: weeks[2].label })).toBeVisible();
+    const productTrendLines = page.locator('.recharts-line-curve');
+    await expect(productTrendLines).not.toHaveCount(0);
+    expect(await productTrendLines.first().getAttribute('stroke')).toBe('#008f87');
+    expect(await productTrendLines.evaluateAll(nodes => nodes.map(node => node.getAttribute('stroke')))).not.toContain('#6e6e73');
     await page.getByText('View chart data', { exact: true }).click();
     const productData = page.getByRole('table', { name: 'Product trend chart data' });
     for (const { label } of weeks) {
