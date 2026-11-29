@@ -31,7 +31,7 @@ import {
   chartTooltipItemStyle,
   chartTooltipStyle,
   getChartColors,
-  statusChartColors,
+  forecastChartColors,
   type Period,
 } from './analytics-types';
 import { InsightPanel } from './InsightPanel';
@@ -311,23 +311,13 @@ export function ForecastSection({
                   The key in the order the bars are drawn. Recharts 3.8 sorts
                   legend entries by `itemSorter: 'value'` (alphabetically) and
                   ignores a supplied `payload`, so the sort is switched off
-                  rather than the entries re-listed. The In stock swatch is the
-                  neutral grey because that bar is coloured per row by status —
-                  the caption under the chart says so.
+                  rather than the entries re-listed. The three swatches identify
+                  stock, the reorder reference, and projected need.
                 */}
                 <Legend itemSorter={null} />
-                {/*
-                  One grey for stock, whichever the item's status (the Boss's
-                  correction, 2026-10-19). The bar was coloured per row to make
-                  criticality visible on the chart, but the reader reads a
-                  colour-coded stock bar as a claim about the stock itself —
-                  red looked like a negative quantity. Status keeps its own
-                  words in the table and its legend under the tiles; the chart
-                  stays three quantities, one colour each.
-                */}
-                <Bar dataKey="inStock" name="In stock" fill={statusChartColors.healthy} radius={[0, 8, 8, 0]} maxBarSize={14} isAnimationActive={false} />
-                <Bar dataKey="reorderLevel" name="Reorder level" fill={colors.secondary} radius={[0, 8, 8, 0]} maxBarSize={14} isAnimationActive={false} />
-                <Bar dataKey="forecast" name="Projected need" fill={colors.positive} radius={[0, 8, 8, 0]} maxBarSize={14} isAnimationActive={false} />
+                <Bar dataKey="inStock" name="In stock" fill={forecastChartColors.inStock} radius={[0, 8, 8, 0]} maxBarSize={14} isAnimationActive={false} />
+                <Bar dataKey="reorderLevel" name="Reorder level" fill={forecastChartColors.reorderLevel} radius={[0, 8, 8, 0]} maxBarSize={14} isAnimationActive={false} />
+                <Bar dataKey="forecast" name="Projected need" fill={forecastChartColors.projectedNeed} radius={[0, 8, 8, 0]} maxBarSize={14} isAnimationActive={false} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -340,7 +330,7 @@ export function ForecastSection({
             {selection === null
               ? `The ${chartData.length} most urgent of ${inventoryForecast.items.length} items, in the table's order below.`
               : `The ${selection.length === 1 ? 'item' : `${selection.length} items`} you picked, in the table's order below.`}{' '}
-            Grey is stock on hand; the two coloured bars are the reorder level and the projected need. Status is in the table below.
+            Blue is stock on hand, amber is the reorder reference, and green is projected need. Status is in the table below.
           </p>
           <TableContainer className="mt-4">
             <div className="border-b p-3">

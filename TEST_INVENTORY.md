@@ -1,5 +1,13 @@
 # PRINTSYNC verification inventory
 
+## November 29, 2026 — clarify Inventory Forecast series colors
+
+- The Inventory Forecast chart uses blue for In stock, amber for Reorder level,
+  and green for Projected need. These colors identify each quantity consistently
+  across the chart and its legend.
+- `npm run check:full` passed. All 145 Chromium responsive checks passed using
+  synthetic API responses; no database writes were made.
+
 ## November 27, 2026 — restore Fit in Inventory Reorder Recommendations
 
 - Restored the Fit column to the Inventory Forecast recommendations table. It

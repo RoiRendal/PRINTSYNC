@@ -197,23 +197,14 @@ export function getChartColors(): ChartColors {
 }
 
 /**
- * The status hues the forecast chart paints its stock bars with — the same
- * red/orange/green mapping the app's StatusLabel pills use (`ink-red-8` /
- * `ink-orange-8` / `ink-green-8`), as literals for the same reason the
- * palette above is literal: Recharts paints SVG `fill` as an ATTRIBUTE,
- * and an attribute cannot read a CSS variable.
- *
- * A healthy item draws the neutral grey, not the green: colour on the
- * chart means "flagged", and the green bar would otherwise collide with
- * the "Projected need" green in the same row. The red and orange are the
- * app's status hues at a lightness that reads on the dark canvas the way
- * the census settled the palette's own values; a census pass over the
- * forecast chart re-confirms them like the 2026-10-13 pass did.
+ * Forecast series colors are SVG fill literals because Recharts writes them
+ * as attributes, which cannot read CSS variables. The blue / amber / green
+ * sequence keeps stock, threshold, and projected demand easy to distinguish.
  */
-export const statusChartColors: Record<'critical' | 'warning' | 'healthy', string> = {
-  critical: '#d93025',
-  warning: '#e8590c',
-  healthy: '#6e6e73',
+export const forecastChartColors = {
+  inStock: '#0a84ff',
+  reorderLevel: '#b8860b',
+  projectedNeed: '#248a3d',
 };
 
 // ⚠ Type-only. The report and the history record are the PUBLISHED CONTRACT —
