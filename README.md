@@ -12,7 +12,6 @@ Orders · Production Tracking · Inventory · Point of Sale · Analytics · Mult
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind-4-06B6D4?logo=tailwindcss&logoColor=white)
 ![Express](https://img.shields.io/badge/Express-5-000000?logo=express&logoColor=white)
 ![Supabase](https://img.shields.io/badge/Supabase-Postgres%20%2B%20Auth-3FCF8E?logo=supabase&logoColor=white)
-![License](https://img.shields.io/badge/License-MIT-yellow.svg)
 
 </div>
 
@@ -122,7 +121,6 @@ PRINTSYNC/
 ├── supabase/migrations/     # Timestamped SQL migrations
 ├── landing/                 # Public front-door page served at /welcome (no build)
 ├── scripts/                 # Deployment output preparation
-├── LICENSE                  # MIT license
 ├── Dockerfile               # Optional self-hosted container build
 └── vercel.json              # Vercel Functions, build and SPA routing
 ```
@@ -399,9 +397,3 @@ was rebuilt; it says nothing about a backend-only deploy.
 5. Keep money and stock paths pessimistic. Optimistic UI is fine for cheap-to-
    correct state; it is not allowed anywhere a customer can be charged or stock
    can be misstated.
-
-## License
-
-Released under the **MIT License** — see [`LICENSE`](LICENSE).
-
-Copyright (c) 2026 Roi Rendal.
