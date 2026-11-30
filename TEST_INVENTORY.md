@@ -4,9 +4,9 @@
 
 - Removed the duplicate backend copy of the brand logo; the frontend-bundled
   logo remains the source used by the app. The image-format gate now scans the
-  frontend's committed image directories. Removed an empty `tmp/` directory,
-  corrected the repository map and Node version in the README, and restored the
-  MIT license referenced by the README.
+  frontend's committed image directories. Removed empty `tmp/` and
+  `supabase/snippets/` directories, corrected the repository map and Node version
+  in the README, and restored the MIT license referenced by the README.
 - `npm run check:full`, `npm run build:vercel`, all 11 backend tests, strict
   replay of all 104 migrations, and all 145 Chromium responsive checks passed.
   Browser API responses were synthetic; no database writes were made.

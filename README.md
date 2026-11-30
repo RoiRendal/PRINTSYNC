@@ -106,6 +106,7 @@ configurable at runtime from **Settings**.
 
 ```
 PRINTSYNC/
+├── api/router.ts             # Vercel Express entry point
 ├── backend/                 # Express 5 REST API (:4000, /api/v1)
 │   ├── src/routes/          # HTTP layer, one file per resource
 │   ├── src/modules/         # Business logic per domain
@@ -120,9 +121,9 @@ PRINTSYNC/
 ├── packages/shared-types/   # @printsync/shared-types contracts
 ├── supabase/migrations/     # Timestamped SQL migrations
 ├── landing/                 # Public front-door page served at /welcome (no build)
+├── scripts/                 # Deployment output preparation
 ├── LICENSE                  # MIT license
 ├── Dockerfile               # Optional self-hosted container build
-├── api/router.ts             # Vercel Express entry point
 └── vercel.json              # Vercel Functions, build and SPA routing
 ```
 
