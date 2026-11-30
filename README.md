@@ -118,10 +118,11 @@ PRINTSYNC/
 │       │                    # designs, analytics, users, audit, settings, dashboard
 │       └── shared/          # api client, UI kit, createListStore, realtime
 ├── packages/shared-types/   # @printsync/shared-types contracts
-├── supabase/migrations/     # 83 timestamped SQL migrations
+├── supabase/migrations/     # Timestamped SQL migrations
 ├── landing/                 # Public front-door page served at /welcome (no build)
+├── LICENSE                  # MIT license
 ├── Dockerfile               # Optional self-hosted container build
-├── index.ts                 # Vercel Express entry point
+├── api/router.ts             # Vercel Express entry point
 └── vercel.json              # Vercel Functions, build and SPA routing
 ```
 
@@ -129,7 +130,7 @@ PRINTSYNC/
 
 ### Prerequisites
 
-- Node.js 20+ (developed on 22 LTS) and npm
+- Node.js 22.x and npm
 - A Supabase project (free tier is fine)
 - Supabase CLI (optional, for pushing migrations)
 

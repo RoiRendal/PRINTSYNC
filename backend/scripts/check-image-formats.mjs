@@ -23,10 +23,9 @@
  *
  * ### What it scans
  *
- * Directories that hold **shipped, committed assets**: anything under a `public/`
- * folder, and the backend's `assets/`. Generated output (`dist/`, `build/`) is
- * skipped — re-checking a copy of a checked file adds nothing but noise, and a
- * stale `dist/` should not be able to fail a build.
+ * Directories that hold **shipped, committed frontend assets**. Generated output
+ * (`dist/`, `build/`) is skipped — re-checking a copy of a checked file adds
+ * nothing but noise, and a stale `dist/` should not be able to fail a build.
  *
  * ### What it cannot catch
  *
@@ -53,7 +52,11 @@ const REPO_ROOT = resolve(HERE, '..', '..');
  * Listed explicitly rather than walked from `/` so a new `node_modules` deep in
  * the tree can never be scanned by accident.
  */
-const SCAN_ROOTS = ['frontend/public', 'backend/assets'];
+const SCAN_ROOTS = [
+  'frontend/public',
+  'frontend/src/assets',
+  'frontend/src/features/landing/assets',
+];
 
 /** Directories that hold build output, not source, and are skipped wherever they appear. */
 const SKIP_DIRECTORIES = new Set(['node_modules', 'dist', 'build', 'coverage', '.git']);
