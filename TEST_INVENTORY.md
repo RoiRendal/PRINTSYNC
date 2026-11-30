@@ -1,5 +1,16 @@
 # PRINTSYNC verification inventory
 
+## November 30, 2026 — dependency maintenance
+
+- Updated workspace lockfiles to the latest versions allowed by the declared
+  ranges, advanced Playwright to 1.65.1, and overrode ExcelJS's vulnerable
+  `uuid` 8 dependency with `uuid` 11.1.1. The remaining `@types/node` 26 releases
+  are outside the repository's Node 22 runtime; Node 22 typings are current.
+- `npm run check:full`, all 11 backend tests, strict replay of all 104
+  migrations, and all 145 Chromium responsive checks passed. npm audit reports
+  no vulnerabilities in the frontend or backend. Browser API responses were
+  synthetic; no database writes were made.
+
 ## November 29, 2026 — adjust Product Trends and Sales Performance chart colors
 
 - Product Trends no longer uses neutral grey for its first product series; it
