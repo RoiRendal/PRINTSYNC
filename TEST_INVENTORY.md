@@ -1,5 +1,17 @@
 # PRINTSYNC verification inventory
 
+## December 4, 2026 — restore administrator Audit Log access
+
+- The Audit Log is an admin-only navigation item again. The existing page is
+  mounted behind the shared page-access guard, and the `audit` permission key is
+  granted only to the admin page list. Staff still have no link, are redirected
+  from `/audit`, and never read the audit API.
+- Responsive coverage checks the admin link and direct route, continued staff
+  denial, and the page's identity and fit at phone, tablet and desktop widths.
+  `npm run check:full`, all 11 backend tests, strict replay of all 104
+  migrations, and all 146 Chromium responsive checks passed. Browser API
+  responses were synthetic; no database writes were made.
+
 ## November 30, 2026 — repository cleanup
 
 - Removed the duplicate backend copy of the brand logo; the frontend-bundled

@@ -19,6 +19,7 @@ const ProductTrends = lazy(() => import('../features/analytics/pages/ProductTren
 const AnalyticsForecast = lazy(() => import('../features/analytics/pages/ForecastPage'));
 const InsightHistory = lazy(() => import('../features/analytics/pages/InsightHistoryPage'));
 const UserManagement = lazy(() => import('../features/users/pages/UserManagementPage'));
+const AuditLog = lazy(() => import('../features/audit/pages/AuditLogPage'));
 const Orders = lazy(() => import('../features/orders/pages/OrdersPage'));
 const OrderDetail = lazy(() => import('../features/orders/pages/OrderDetailPage'));
 const Settings = lazy(() => import('../features/settings/pages/SettingsPage'));
@@ -177,8 +178,13 @@ export default function App() {
               </Route>
               <Route path="/customers" element={<RequirePageAccess><Customers /></RequirePageAccess>} />
               <Route path="/users" element={<RequirePageAccess><UserManagement /></RequirePageAccess>} />
-              {/* Temporarily disabled for every signed-in role, including administrators. */}
-              <Route path="/audit" element={<NavigateToFirstAllowedPage />} />
+              {/*
+                The audit log is admin-only by the same vocabulary as the rest of
+                the shell: its `audit` key is in `ADMIN_PAGE_ACCESS` only, so the
+                sidebar link and this route guard cannot drift apart. The API
+                independently enforces `audit.read` on every request.
+              */}
+              <Route path="/audit" element={<RequirePageAccess><AuditLog /></RequirePageAccess>} />
               <Route path="/settings" element={<RequirePageAccess><Settings /></RequirePageAccess>} />
             </Route>
             <Route path="*" element={<NavigateToFirstAllowedPage />} />

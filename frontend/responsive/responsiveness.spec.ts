@@ -1609,22 +1609,41 @@ test('a returning staff session does not flash the public landing page while res
   await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
 });
 
-test('Audit Log is absent from navigation and blocked for administrators and staff', async ({ page }) => {
+test('administrators can open the Audit Log from navigation and by direct link', async ({ page }) => {
   const auditReads: string[] = [];
   page.on('request', request => {
     if (new URL(request.url()).pathname.startsWith('/api/v1/audit-logs')) auditReads.push(request.url());
   });
 
-  for (const role of ['admin', 'staff'] as const) {
-    await fixtureApi(page, role);
-    await page.goto('/');
-    await expect(page.getByRole('link', { name: 'Audit Log', exact: true })).toHaveCount(0);
-    const expectedPath = role === 'admin' ? '/dashboard' : '/orders';
-    await page.goto('/audit');
-    await expect(page).toHaveURL(new RegExp(`${expectedPath}$`));
-    await expect(page.getByRole('heading', { name: role === 'admin' ? 'Dashboard' : 'Orders', level: 1 })).toBeVisible();
-  }
+  await fixtureApi(page, 'admin', 'with-rows');
+  await page.goto('/');
 
+  const auditLink = page.getByRole('link', { name: 'Audit Log', exact: true });
+  await expect(auditLink).toBeVisible();
+  await auditLink.click();
+  await expect(page).toHaveURL(/\/audit$/);
+  await expect(page.getByRole('heading', { name: 'Audit Log', exact: true, level: 1 })).toBeVisible();
+  await expect(page.getByText('Fixture audit order', { exact: true })).toBeVisible();
+
+  await page.goto('/audit');
+  await expect(page).toHaveURL(/\/audit$/);
+  await expect(page.getByRole('heading', { name: 'Audit Log', exact: true, level: 1 })).toBeVisible();
+  expect(auditReads.length).toBeGreaterThan(0);
+});
+
+test('staff cannot see or open the admin-only Audit Log', async ({ page }) => {
+  const auditReads: string[] = [];
+  page.on('request', request => {
+    if (new URL(request.url()).pathname.startsWith('/api/v1/audit-logs')) auditReads.push(request.url());
+  });
+
+  await fixtureApi(page, 'staff', 'with-rows');
+  await page.goto('/');
+  await expect(page.getByRole('link', { name: 'Audit Log', exact: true })).toHaveCount(0);
+
+  await page.goto('/audit');
+  await expect(page).toHaveURL(/\/orders$/);
+  await expect(page.getByRole('heading', { name: 'Orders', exact: true, level: 1 })).toBeVisible();
   expect(auditReads).toEqual([]);
 });
 
@@ -1951,7 +1970,7 @@ for (const [group, widths] of [
   ['desktop', [1280, 1440]],
 ] as const) {
 test('admin routes retain page identity and fit at ' + group + ' widths', async ({ page }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(120_000);
   const routes = [
     { path: '/dashboard', title: 'Dashboard' },
     { path: '/orders', title: 'Orders' },
@@ -1980,6 +1999,7 @@ test('admin routes retain page identity and fit at ' + group + ' widths', async 
     { path: '/analytics/forecast/history', title: 'Inventory Forecast History' },
     { path: '/customers', title: 'Customers' },
     { path: '/users', title: 'Users' },
+    { path: '/audit', title: 'Audit Log' },
     { path: '/settings', title: 'Settings' },
   ];
   const runtimeErrors: string[] = [];

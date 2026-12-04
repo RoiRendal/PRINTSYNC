@@ -6,6 +6,7 @@ import {
   Users,
   UserCircle,
   ClipboardList,
+  ScrollText,
   Settings as SettingsIcon,
 } from '../components/ui/icons';
 import type { ComponentType } from 'react';
@@ -16,6 +17,7 @@ export type PageAccessKey =
   | 'inventory'
   | 'pos'
   | 'analytics'
+  | 'audit'
   | 'customers'
   | 'users'
   | 'settings';
@@ -33,6 +35,7 @@ export const ADMIN_PAGE_ACCESS: PageAccessKey[] = [
   'inventory',
   'pos',
   'analytics',
+  'audit',
   'customers',
   'users',
   'settings',
@@ -54,6 +57,7 @@ export const NAV_ITEMS: NavItem[] = [
   { key: 'inventory', label: 'Inventory', path: '/inventory', icon: Box },
   { key: 'pos', label: 'Point of Sale', path: '/pos', icon: ShoppingCart },
   { key: 'analytics', label: 'Analytics', path: '/analytics', icon: BarChart3 },
+  { key: 'audit', label: 'Audit Log', path: '/audit', icon: ScrollText },
   { key: 'customers', label: 'Customers', path: '/customers', icon: UserCircle },
   { key: 'users', label: 'Users', path: '/users', icon: Users },
   { key: 'settings', label: 'Settings', path: '/settings', icon: SettingsIcon },
