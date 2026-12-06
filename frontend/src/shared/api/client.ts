@@ -42,7 +42,7 @@ function buildQueryString(query: Record<string, string | number | undefined>): s
 function withPageBranch(path: string): string {
   if (typeof window === 'undefined') return path;
   const branch = new URLSearchParams(window.location.search).get('branch');
-  if (!branch || !/^\/(inventory|designs|customers|expenses|settings|orders|order-payments|payments|audit-logs)(\/|\?|$)/.test(path)) return path;
+  if (!branch || !/^\/(inventory|designs|customers|settings|orders|order-payments|payments|audit-logs)(\/|\?|$)/.test(path)) return path;
   const [pathname, query = ''] = path.split('?');
   const params = new URLSearchParams(query);
   if (!params.has('branch')) params.set('branch', branch);

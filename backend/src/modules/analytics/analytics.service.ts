@@ -98,9 +98,9 @@ export interface InventoryForecastItem {
  *
  * `projectedRevenue` and `projectedCogs` used to ride along. Both were financial
  * projections, which is not what Objective 3 asks for ("forecast future inventory
- * requirements"), and the panel that showed them derived its "expenses" series
- * from a hardcoded `0.63` cost ratio rather than from any real cost. Units are
- * what the trend line actually produces.
+ * requirements"), and the figures behind them came from a hardcoded `0.63` cost
+ * ratio rather than from any real cost. Units are what the trend line actually
+ * produces.
  */
 export interface InventoryForecast {
   range: AnalyticsRange;

@@ -43,9 +43,6 @@ currency are editable at runtime from **Settings**.
 | **Analytics** | Server-computed KPIs, sales timeline, product trends, inventory forecast, branch comparison, and optional Gemini insight reports. |
 | **Admin** | Dashboard, user and role management, audit log, branding settings, XLSX export of orders, inventory, and transactions. |
 
-> `suppliers` and `expenses` are implemented in the API and database but have no
-> UI screens yet.
-
 ## Tech stack
 
 | Layer | Technology |
@@ -207,7 +204,7 @@ structured context such as which item ran short and how many remain.
 | **Customers** | CRUD on `/customers`, `GET /customers/:id/order-count` |
 | **Analytics** | `GET /analytics/{summary,sales-timeline,product-trends,inventory-forecast,branch-comparison}`; `POST/GET/DELETE /analytics/insights` |
 | **Admin** | `/users`, `/audit-logs`, `/settings` (+ logo upload), `/export/{orders,inventory,transactions}` |
-| **Backend-only** | `/suppliers`, `/expenses`, `/branches` |
+| **Branches** | `GET /branches` — head-office selectors |
 
 **Authentication.** Login validates against Supabase Auth and sets
 `printsync_access_token` (1 h) and `printsync_refresh_token` (30 d) as

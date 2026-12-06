@@ -113,13 +113,9 @@ const ENTITY_NAME_SOURCES: Record<string, EntityNameSource> = {
   design: { table: 'designs', column: 'name' },
   inventory_item: { table: 'inventory_items', column: 'name' },
   inventory_category: { table: 'inventory_categories', column: 'name' },
-  supplier: { table: 'suppliers', column: 'name' },
   // `auth.login_succeeded` / `auth.logout` are `entityType: 'user'`, so a
   // sign-in row names the person who signed in.
   user: { table: 'profiles', column: 'name' },
-  // The table is `operating_expenses`; `category` is its only identifying text
-  // (`description` is optional and routinely empty).
-  expense: { table: 'operating_expenses', column: 'category' },
   // `entityId` for a business-settings row is the BRANCH id, not a settings row.
   business_settings: { table: 'branches', column: 'name' },
   order_payment: { table: 'order_payments', column: 'amount', format: 'money' },

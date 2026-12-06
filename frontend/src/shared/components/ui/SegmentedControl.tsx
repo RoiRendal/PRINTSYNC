@@ -9,9 +9,8 @@ export interface SegmentedControlOption<T extends string> {
   icon?: ReactNode;
   /**
    * Override the selected fill. The default is the app accent, but a control
-   * whose options carry meaning of their own can pass one per option — the
-   * forecast switch is green for Income and amber for Expenses, and flattening
-   * that to the accent would lose the distinction it is drawing.
+   * whose options carry meaning of their own can pass one per option — a
+   * colour-coded switch would lose its distinction if flattened to the accent.
    */
   selectedClassName?: string;
 }
@@ -63,7 +62,7 @@ const sizeClasses: Record<'sm' | 'md', string> = {
   The accent was the wrong tool here. It is the app's single loudest value, and
   spending it on "which tab am I on" left nothing to say "this is the one action
   to press". Hue still wins where it carries meaning of its own — see the
-  `selectedClassName` escape hatch the forecast switch uses for Income/Expenses.
+  `selectedClassName` escape hatch for meaning-carrying options.
 */
 const defaultSelected = 'bg-[var(--color-surface-elevation-3)] text-ink-gray-8 shadow-elevation-base';
 

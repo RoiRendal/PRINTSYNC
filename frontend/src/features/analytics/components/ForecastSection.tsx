@@ -104,12 +104,12 @@ function fitTitle(item: InventoryForecastItem): string {
  *
  * ### What this panel used to be, and why it is not that any more
  *
- * It was titled "Financial Forecasting" and opened on an Income/Expenses toggle
- * that switched between two money series. Neither series was real:
+ * It was titled "Financial Forecasting" and opened on a toggle between two money
+ * series. Neither series was real:
  *
- *   - **"Actual expenses"** was `avgDailyDemand × unitPrice × 0.63 × 30`. The
+ *   - **"Actual costs"** was `avgDailyDemand × unitPrice × 0.63 × 30`. The
  *     `0.63` was a hardcoded cost ratio. Nothing in the system produced it, and it
- *     disagreed with the *forecast* expenses beside it, which used the inventory
+ *     disagreed with the *forecast* figures beside it, which used the inventory
  *     row's real `cost_price`. Two numbers from one panel, computed two different
  *     ways, presented as a comparison.
  *   - **"Forecast Confidence"** was `100 - |delta| / forecast × 100` — a measure of
