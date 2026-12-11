@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { completeStorageImageUpload, prepareStorageImageUpload, type ImageUploadInput, type ImageUploadIntent, type UploadedImage } from './imageAssetService.js';
+import { AppError } from '../shared/errors.js';
+import { completeStorageImageUpload, objectPathFromPublicUrl, prepareStorageImageUpload, type ImageUploadInput, type ImageUploadIntent, type UploadedImage } from './imageAssetService.js';
 
 /**
  * Design artwork uploads. The bucket, ceiling and error codes are the only
@@ -35,4 +36,26 @@ export async function prepareDesignAssetUpload(
 
 export async function completeDesignAssetUpload(supabase: SupabaseClient, ticket: string, actorId: string) {
   return completeStorageImageUpload(supabase, ticket, actorId, TARGET);
+}
+
+/** Signed URL lifetime for private artwork. A page reload gets a fresh token. */
+const READ_URL_TTL_SECONDS = 60 * 60;
+
+/**
+ * Turn a stored public-object URL into a short-lived signed read URL.
+ *
+ * The stored value stays canonical and is never sent to the browser by the
+ * design API. Legacy rooted paths are returned unchanged.
+ */
+export async function signDesignAssetUrl(supabase: SupabaseClient, url: string): Promise<string> {
+  const path = objectPathFromPublicUrl(DESIGN_ASSET_BUCKET, url);
+  if (!path) return url;
+
+  const { data, error } = await supabase.storage
+    .from(DESIGN_ASSET_BUCKET)
+    .createSignedUrl(path, READ_URL_TTL_SECONDS);
+  if (error || !data) {
+    throw new AppError(503, 'DESIGN_ASSET_READ_FAILED', 'The design artwork could not be opened.');
+  }
+  return data.signedUrl;
 }
