@@ -15,7 +15,7 @@
     "lint": "tsc --noEmit -p tsconfig.json",
     "check:image-formats": "node scripts/check-image-formats.mjs",
     "check:branch-source": "node scripts/check-branch-source.mjs",
-    "test": "tsx --test src/routes/orderTrackingUuidRange.test.ts src/routes/publicOrderReceipt.test.ts src/modules/analytics/analytics.service.test.ts src/modules/analytics/insightHistory.service.test.ts src/modules/audit/audit.service.test.ts src/services/designAssetService.test.ts src/modules/analytics/forecastEvaluation.test.ts src/modules/analytics/forecastMetrics.test.ts",
+    "test": "tsx --test src/routes/orderTrackingUuidRange.test.ts src/routes/publicOrderReceipt.test.ts src/modules/analytics/analytics.service.test.ts src/modules/analytics/insightHistory.service.test.ts src/modules/audit/audit.service.test.ts src/services/designAssetService.test.ts src/modules/analytics/forecastEvaluation.test.ts src/modules/analytics/forecastMetrics.test.ts src/modules/analytics/forecastBaselines.test.ts",
     "verify:ai": "tsx src/scripts/verifyAiInsights.ts",
     "verify:forecast": "tsx src/scripts/evaluateForecastAccuracy.ts"
   },
