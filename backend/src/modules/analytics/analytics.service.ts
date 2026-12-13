@@ -796,7 +796,7 @@ export async function getProductTrends(
  * smooths this shop's day-to-day noise — a Tuesday with one walk-in sitting
  * beside a Saturday with twenty.
  */
-const FORECAST_PERIOD_DAYS = 7;
+export const FORECAST_PERIOD_DAYS = 7;
 
 /**
  * The fewest periods a line is fitted over.
@@ -805,7 +805,7 @@ const FORECAST_PERIOD_DAYS = 7;
  * confident answer built on almost nothing: one busy week reads as "growing fast".
  * Three is the smallest sample in which a single outlier cannot be the trend.
  */
-const MIN_FORECAST_PERIODS = 3;
+export const MIN_FORECAST_PERIODS = 3;
 
 /**
  * Least-squares fit of `y = slope · x + intercept` over `x = 0 … n-1`.
@@ -823,7 +823,7 @@ const MIN_FORECAST_PERIODS = 3;
  * explain. A flat series has `ssTot = 0` and therefore no meaningful R² — the
  * caller reports `null`, never 1 or 0, because neither is true.
  */
-function fitLinearTrend(values: readonly number[]): {
+export function fitLinearTrend(values: readonly number[]): {
   slope: number;
   intercept: number;
   ssRes: number;
@@ -873,7 +873,7 @@ function fitLinearTrend(values: readonly number[]): {
  * is expressed in days and rarely lands exactly on a period boundary, so 4.3
  * periods contributes 0.3 of the fifth rather than a whole one.
  */
-function projectDemand(
+export function projectDemand(
   line: { slope: number; intercept: number },
   startPeriod: number,
   periods: number,
@@ -900,7 +900,7 @@ function projectDemand(
  * so an index outside `0 … periodCount-1` can only be a rounding artefact at an
  * edge — and dropping such a sale would understate that item's demand.
  */
-function periodIndexFor(
+export function periodIndexFor(
   createdAt: string | undefined,
   from: Date,
   periodDays: number,

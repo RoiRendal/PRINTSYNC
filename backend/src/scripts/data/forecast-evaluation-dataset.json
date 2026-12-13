@@ -1,0 +1,3318 @@
+{
+  "metadata": {
+    "name": "PRINTSYNC authorised historical demand snapshot",
+    "source": "deployed PRINTSYNC Supabase database",
+    "extractionDate": "2026-12-13",
+    "timeZone": "Asia/Manila",
+    "scope": "Balayan and Nasugbu; client-authorised records only",
+    "inclusionRules": [
+      "Retail sale lines from completed sales transactions with a linked inventory item",
+      "Custom-order lines from orders whose status is not Cancelled with a linked inventory item",
+      "Customer names, contact details, and direct identifiers excluded"
+    ],
+    "fullObservationWindow": {
+      "from": "2026-11-04",
+      "to": "2026-11-23"
+    },
+    "trainingWindow": {
+      "from": "2026-11-04",
+      "to": "2026-11-16"
+    },
+    "testWindow": {
+      "from": "2026-11-17",
+      "to": "2026-11-23"
+    },
+    "forecastHorizonDays": 7,
+    "periodDays": 7,
+    "minimumPeriods": 3,
+    "note": "Dates are shop-local calendar dates. Branch plus SKU is the product key."
+  },
+  "inventory": [
+    {
+      "branch": "BAL",
+      "sku": "APP-CCS-001-BLK-L"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-CCS-001-BLK-M"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-CCS-001-BLK-S"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-CCS-001-BLK-XL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-CCS-001-BLK-XS"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-CCS-001-BLK-XXL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-CCS-001-NVY-L"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-CCS-001-NVY-M"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-CCS-001-NVY-S"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-CCS-001-NVY-XL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-CCS-001-NVY-XS"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-CCS-001-NVY-XXL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-CCS-001-WHT-L"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-CCS-001-WHT-M"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-CCS-001-WHT-S"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-CCS-001-WHT-XL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-CCS-001-WHT-XS"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-CCS-001-WHT-XXL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-001-BLK-L"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-001-BLK-M"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-001-BLK-S"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-001-BLK-XL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-001-BLK-XS"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-001-BLK-XXL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-001-NVY-L"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-001-NVY-M"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-001-NVY-S"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-001-NVY-XL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-001-NVY-XS"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-001-NVY-XXL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-001-PNK-L"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-001-RED-L"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-001-RED-M"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-001-RED-S"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-001-RED-XL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-001-RED-XS"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-001-RED-XXL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-001-RYL-L"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-001-RYL-M"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-001-RYL-S"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-001-RYL-XL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-001-RYL-XS"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-001-RYL-XXL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-001-WHT-L"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-001-WHT-M"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-001-WHT-S"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-001-WHT-XL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-001-WHT-XS"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-001-WHT-XXL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-002-BLK-L"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-002-BLK-M"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-002-BLK-S"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-002-BLK-XL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-002-BLK-XS"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-002-BLK-XXL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-002-NVY-L"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-002-NVY-M"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-002-NVY-S"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-002-NVY-XL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-002-NVY-XS"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-002-NVY-XXL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-002-RED-L"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-002-RED-M"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-002-RED-S"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-002-RED-XL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-002-RED-XS"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-002-RED-XXL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-002-RYL-L"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-002-RYL-M"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-002-RYL-S"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-002-RYL-XL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-002-RYL-XS"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-002-RYL-XXL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-002-WHT-L"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-002-WHT-M"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-002-WHT-S"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-002-WHT-XL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-002-WHT-XS"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-JSY-002-WHT-XXL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-LST-001-BLK-L"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-LST-001-BLK-M"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-LST-001-BLK-S"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-LST-001-BLK-XL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-LST-001-BLK-XS"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-LST-001-BLK-XXL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-LST-001-GRY-L"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-LST-001-GRY-M"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-LST-001-GRY-S"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-LST-001-GRY-XL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-LST-001-GRY-XS"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-LST-001-GRY-XXL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-LST-001-NVY-L"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-LST-001-NVY-M"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-LST-001-NVY-S"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-LST-001-NVY-XL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-LST-001-NVY-XS"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-LST-001-NVY-XXL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-LST-001-RYL-L"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-LST-001-RYL-M"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-LST-001-RYL-S"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-LST-001-RYL-XL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-LST-001-RYL-XS"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-LST-001-RYL-XXL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-LST-001-WHT-L"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-LST-001-WHT-M"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-LST-001-WHT-S"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-LST-001-WHT-XL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-LST-001-WHT-XS"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-LST-001-WHT-XXL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-POLO-001-BLK-L"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-POLO-001-BLK-M"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-POLO-001-BLK-S"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-POLO-001-BLK-XL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-POLO-001-BLK-XS"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-POLO-001-BLK-XXL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-POLO-001-MRN-L"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-POLO-001-MRN-M"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-POLO-001-MRN-S"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-POLO-001-MRN-XL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-POLO-001-MRN-XS"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-POLO-001-MRN-XXL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-POLO-001-NVY-L"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-POLO-001-NVY-M"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-POLO-001-NVY-S"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-POLO-001-NVY-XL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-POLO-001-NVY-XS"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-POLO-001-NVY-XXL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-POLO-001-RED-L"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-POLO-001-RED-M"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-POLO-001-RED-S"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-POLO-001-RED-XL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-POLO-001-RED-XS"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-POLO-001-RED-XXL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-POLO-001-RYL-L"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-POLO-001-RYL-M"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-POLO-001-RYL-S"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-POLO-001-RYL-XL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-POLO-001-RYL-XS"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-POLO-001-RYL-XXL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-POLO-001-WHT-L"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-POLO-001-WHT-M"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-POLO-001-WHT-S"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-POLO-001-WHT-XL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-POLO-001-WHT-XS"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-POLO-001-WHT-XXL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-001-BLK-L"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-001-BLK-M"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-001-BLK-S"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-001-BLK-XL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-001-BLK-XS"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-001-BLK-XXL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-001-GRY-L"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-001-GRY-M"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-001-GRY-S"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-001-GRY-XL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-001-GRY-XS"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-001-GRY-XXL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-001-NVY-L"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-001-NVY-M"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-001-NVY-S"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-001-NVY-XL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-001-NVY-XS"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-001-NVY-XXL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-001-RED-L"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-001-RED-M"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-001-RED-S"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-001-RED-XL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-001-RED-XS"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-001-RED-XXL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-001-WHT-L"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-001-WHT-M"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-001-WHT-S"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-001-WHT-XL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-001-WHT-XS"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-001-WHT-XXL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-002-WHT-L"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-002-WHT-M"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-002-WHT-S"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-002-WHT-XL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-002-WHT-XS"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-002-WHT-XXL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-003-BLK-L"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-003-BLK-M"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-003-BLK-S"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-003-BLK-XL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-003-BLK-XS"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-003-BLK-XXL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-003-GRY-L"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-003-GRY-M"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-003-GRY-S"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-003-GRY-XL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-003-GRY-XS"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-003-GRY-XXL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-003-NVY-L"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-003-NVY-M"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-003-NVY-S"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-003-NVY-XL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-003-NVY-XS"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-003-NVY-XXL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-003-RED-L"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-003-RED-M"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-003-RED-S"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-003-RED-XL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-003-RED-XS"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-003-RED-XXL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-003-RYL-L"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-003-RYL-M"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-003-RYL-S"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-003-RYL-XL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-003-RYL-XS"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-003-RYL-XXL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-003-WHT-L"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-003-WHT-M"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-003-WHT-S"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-003-WHT-XL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-003-WHT-XS"
+    },
+    {
+      "branch": "BAL",
+      "sku": "APP-TEE-003-WHT-XXL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "DTF-FILM-001"
+    },
+    {
+      "branch": "BAL",
+      "sku": "DTF-INK-001-C"
+    },
+    {
+      "branch": "BAL",
+      "sku": "DTF-INK-001-K"
+    },
+    {
+      "branch": "BAL",
+      "sku": "DTF-INK-001-M"
+    },
+    {
+      "branch": "BAL",
+      "sku": "DTF-INK-001-W"
+    },
+    {
+      "branch": "BAL",
+      "sku": "DTF-INK-001-Y"
+    },
+    {
+      "branch": "BAL",
+      "sku": "DTF-POWDER-001"
+    },
+    {
+      "branch": "BAL",
+      "sku": "HTP-PAPER-001"
+    },
+    {
+      "branch": "BAL",
+      "sku": "SEW-THR-001-BLK"
+    },
+    {
+      "branch": "BAL",
+      "sku": "SEW-THR-001-GRY"
+    },
+    {
+      "branch": "BAL",
+      "sku": "SEW-THR-001-NVY"
+    },
+    {
+      "branch": "BAL",
+      "sku": "SEW-THR-001-RED"
+    },
+    {
+      "branch": "BAL",
+      "sku": "SEW-THR-001-WHT"
+    },
+    {
+      "branch": "BAL",
+      "sku": "SEW-THR-001-YEL"
+    },
+    {
+      "branch": "BAL",
+      "sku": "SUB-INK-001-C"
+    },
+    {
+      "branch": "BAL",
+      "sku": "SUB-INK-001-K"
+    },
+    {
+      "branch": "BAL",
+      "sku": "SUB-INK-001-M"
+    },
+    {
+      "branch": "BAL",
+      "sku": "SUB-INK-001-Y"
+    },
+    {
+      "branch": "BAL",
+      "sku": "SUB-PAPER-001"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-CCS-001-BLK-L"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-CCS-001-BLK-M"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-CCS-001-BLK-S"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-CCS-001-BLK-XL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-CCS-001-BLK-XS"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-CCS-001-BLK-XXL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-CCS-001-NVY-L"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-CCS-001-NVY-M"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-CCS-001-NVY-S"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-CCS-001-NVY-XL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-CCS-001-NVY-XS"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-CCS-001-NVY-XXL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-CCS-001-WHT-L"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-CCS-001-WHT-M"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-CCS-001-WHT-S"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-CCS-001-WHT-XL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-CCS-001-WHT-XS"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-CCS-001-WHT-XXL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-001-BLK-L"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-001-BLK-M"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-001-BLK-S"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-001-BLK-XL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-001-BLK-XS"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-001-BLK-XXL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-001-NVY-L"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-001-NVY-M"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-001-NVY-S"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-001-NVY-XL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-001-NVY-XS"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-001-NVY-XXL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-001-RED-L"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-001-RED-M"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-001-RED-S"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-001-RED-XL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-001-RED-XS"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-001-RED-XXL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-001-RYL-L"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-001-RYL-M"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-001-RYL-S"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-001-RYL-XL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-001-RYL-XS"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-001-RYL-XXL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-001-WHT-L"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-001-WHT-M"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-001-WHT-S"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-001-WHT-XL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-001-WHT-XS"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-001-WHT-XXL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-002-BLK-L"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-002-BLK-M"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-002-BLK-S"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-002-BLK-XL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-002-BLK-XS"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-002-BLK-XXL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-002-NVY-L"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-002-NVY-M"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-002-NVY-S"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-002-NVY-XL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-002-NVY-XS"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-002-NVY-XXL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-002-RED-L"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-002-RED-M"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-002-RED-S"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-002-RED-XL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-002-RED-XS"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-002-RED-XXL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-002-RYL-L"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-002-RYL-M"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-002-RYL-S"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-002-RYL-XL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-002-RYL-XS"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-002-RYL-XXL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-002-WHT-L"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-002-WHT-M"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-002-WHT-S"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-002-WHT-XL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-002-WHT-XS"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-JSY-002-WHT-XXL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-LST-001-BLK-L"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-LST-001-BLK-M"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-LST-001-BLK-S"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-LST-001-BLK-XL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-LST-001-BLK-XS"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-LST-001-BLK-XXL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-LST-001-GRY-L"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-LST-001-GRY-M"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-LST-001-GRY-S"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-LST-001-GRY-XL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-LST-001-GRY-XS"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-LST-001-GRY-XXL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-LST-001-NVY-L"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-LST-001-NVY-M"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-LST-001-NVY-S"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-LST-001-NVY-XL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-LST-001-NVY-XS"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-LST-001-NVY-XXL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-LST-001-RYL-L"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-LST-001-RYL-M"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-LST-001-RYL-S"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-LST-001-RYL-XL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-LST-001-RYL-XS"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-LST-001-RYL-XXL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-LST-001-WHT-L"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-LST-001-WHT-M"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-LST-001-WHT-S"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-LST-001-WHT-XL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-LST-001-WHT-XS"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-LST-001-WHT-XXL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-POLO-001-BLK-L"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-POLO-001-BLK-M"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-POLO-001-BLK-S"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-POLO-001-BLK-XL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-POLO-001-BLK-XS"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-POLO-001-BLK-XXL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-POLO-001-MRN-L"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-POLO-001-MRN-M"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-POLO-001-MRN-S"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-POLO-001-MRN-XL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-POLO-001-MRN-XS"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-POLO-001-MRN-XXL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-POLO-001-NVY-L"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-POLO-001-NVY-M"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-POLO-001-NVY-S"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-POLO-001-NVY-XL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-POLO-001-NVY-XS"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-POLO-001-NVY-XXL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-POLO-001-RED-L"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-POLO-001-RED-M"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-POLO-001-RED-S"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-POLO-001-RED-XL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-POLO-001-RED-XS"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-POLO-001-RED-XXL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-POLO-001-RYL-L"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-POLO-001-RYL-M"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-POLO-001-RYL-S"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-POLO-001-RYL-XL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-POLO-001-RYL-XS"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-POLO-001-RYL-XXL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-POLO-001-WHT-L"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-POLO-001-WHT-M"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-POLO-001-WHT-S"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-POLO-001-WHT-XL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-POLO-001-WHT-XS"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-POLO-001-WHT-XXL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-001-BLK-L"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-001-BLK-M"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-001-BLK-S"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-001-BLK-XL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-001-BLK-XS"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-001-BLK-XXL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-001-GRY-L"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-001-GRY-M"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-001-GRY-S"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-001-GRY-XL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-001-GRY-XS"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-001-GRY-XXL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-001-NVY-L"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-001-NVY-M"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-001-NVY-S"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-001-NVY-XL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-001-NVY-XS"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-001-NVY-XXL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-001-RED-L"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-001-RED-M"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-001-RED-S"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-001-RED-XL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-001-RED-XS"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-001-RED-XXL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-001-WHT-L"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-001-WHT-M"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-001-WHT-S"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-001-WHT-XL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-001-WHT-XS"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-001-WHT-XXL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-002-WHT-L"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-002-WHT-M"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-002-WHT-S"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-002-WHT-XL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-002-WHT-XS"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-002-WHT-XXL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-003-BLK-L"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-003-BLK-M"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-003-BLK-S"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-003-BLK-XL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-003-BLK-XS"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-003-BLK-XXL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-003-GRY-L"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-003-GRY-M"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-003-GRY-S"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-003-GRY-XL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-003-GRY-XS"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-003-GRY-XXL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-003-NVY-L"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-003-NVY-M"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-003-NVY-S"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-003-NVY-XL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-003-NVY-XS"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-003-NVY-XXL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-003-RED-L"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-003-RED-M"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-003-RED-S"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-003-RED-XL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-003-RED-XS"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-003-RED-XXL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-003-RYL-L"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-003-RYL-M"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-003-RYL-S"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-003-RYL-XL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-003-RYL-XS"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-003-RYL-XXL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-003-WHT-L"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-003-WHT-M"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-003-WHT-S"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-003-WHT-XL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-003-WHT-XS"
+    },
+    {
+      "branch": "NAS",
+      "sku": "APP-TEE-003-WHT-XXL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "DTF-FILM-001"
+    },
+    {
+      "branch": "NAS",
+      "sku": "DTF-INK-001-C"
+    },
+    {
+      "branch": "NAS",
+      "sku": "DTF-INK-001-K"
+    },
+    {
+      "branch": "NAS",
+      "sku": "DTF-INK-001-M"
+    },
+    {
+      "branch": "NAS",
+      "sku": "DTF-INK-001-W"
+    },
+    {
+      "branch": "NAS",
+      "sku": "DTF-INK-001-Y"
+    },
+    {
+      "branch": "NAS",
+      "sku": "DTF-POWDER-001"
+    },
+    {
+      "branch": "NAS",
+      "sku": "HTP-PAPER-001"
+    },
+    {
+      "branch": "NAS",
+      "sku": "SEW-THR-001-BLK"
+    },
+    {
+      "branch": "NAS",
+      "sku": "SEW-THR-001-GRY"
+    },
+    {
+      "branch": "NAS",
+      "sku": "SEW-THR-001-NVY"
+    },
+    {
+      "branch": "NAS",
+      "sku": "SEW-THR-001-RED"
+    },
+    {
+      "branch": "NAS",
+      "sku": "SEW-THR-001-WHT"
+    },
+    {
+      "branch": "NAS",
+      "sku": "SEW-THR-001-YEL"
+    },
+    {
+      "branch": "NAS",
+      "sku": "SUB-INK-001-C"
+    },
+    {
+      "branch": "NAS",
+      "sku": "SUB-INK-001-K"
+    },
+    {
+      "branch": "NAS",
+      "sku": "SUB-INK-001-M"
+    },
+    {
+      "branch": "NAS",
+      "sku": "SUB-INK-001-Y"
+    },
+    {
+      "branch": "NAS",
+      "sku": "SUB-PAPER-001"
+    }
+  ],
+  "demand": [
+    {
+      "date": "2026-11-04",
+      "branch": "BAL",
+      "sku": "APP-JSY-002-WHT-M",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "BAL-0087"
+    },
+    {
+      "date": "2026-11-04",
+      "branch": "BAL",
+      "sku": "APP-LST-001-BLK-XL",
+      "quantity": 2,
+      "source": "retail_sale",
+      "reference": "BAL-0104"
+    },
+    {
+      "date": "2026-11-04",
+      "branch": "BAL",
+      "sku": "APP-TEE-001-BLK-L",
+      "quantity": 3,
+      "source": "custom_order",
+      "reference": "BAL-0060"
+    },
+    {
+      "date": "2026-11-04",
+      "branch": "BAL",
+      "sku": "APP-TEE-001-BLK-M",
+      "quantity": 3,
+      "source": "custom_order",
+      "reference": "BAL-0060"
+    },
+    {
+      "date": "2026-11-04",
+      "branch": "BAL",
+      "sku": "APP-TEE-001-BLK-S",
+      "quantity": 2,
+      "source": "custom_order",
+      "reference": "BAL-0060"
+    },
+    {
+      "date": "2026-11-04",
+      "branch": "BAL",
+      "sku": "APP-TEE-001-BLK-XL",
+      "quantity": 2,
+      "source": "custom_order",
+      "reference": "BAL-0060"
+    },
+    {
+      "date": "2026-11-04",
+      "branch": "NAS",
+      "sku": "APP-CCS-001-WHT-S",
+      "quantity": 2,
+      "source": "retail_sale",
+      "reference": "NAS-0575"
+    },
+    {
+      "date": "2026-11-04",
+      "branch": "NAS",
+      "sku": "APP-TEE-001-GRY-S",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "NAS-0548"
+    },
+    {
+      "date": "2026-11-04",
+      "branch": "NAS",
+      "sku": "APP-TEE-001-WHT-M",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "NAS-0547"
+    },
+    {
+      "date": "2026-11-05",
+      "branch": "BAL",
+      "sku": "APP-TEE-001-GRY-S",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "BAL-0088"
+    },
+    {
+      "date": "2026-11-05",
+      "branch": "NAS",
+      "sku": "APP-TEE-001-RED-L",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "NAS-0549"
+    },
+    {
+      "date": "2026-11-05",
+      "branch": "NAS",
+      "sku": "APP-TEE-001-WHT-L",
+      "quantity": 4,
+      "source": "custom_order",
+      "reference": "NAS-0074"
+    },
+    {
+      "date": "2026-11-05",
+      "branch": "NAS",
+      "sku": "APP-TEE-001-WHT-M",
+      "quantity": 3,
+      "source": "custom_order",
+      "reference": "NAS-0074"
+    },
+    {
+      "date": "2026-11-05",
+      "branch": "NAS",
+      "sku": "APP-TEE-001-WHT-S",
+      "quantity": 2,
+      "source": "custom_order",
+      "reference": "NAS-0074"
+    },
+    {
+      "date": "2026-11-05",
+      "branch": "NAS",
+      "sku": "APP-TEE-001-WHT-XL",
+      "quantity": 2,
+      "source": "custom_order",
+      "reference": "NAS-0074"
+    },
+    {
+      "date": "2026-11-05",
+      "branch": "NAS",
+      "sku": "APP-TEE-003-RED-S",
+      "quantity": 4,
+      "source": "retail_sale",
+      "reference": "NAS-0576"
+    },
+    {
+      "date": "2026-11-06",
+      "branch": "BAL",
+      "sku": "APP-POLO-001-MRN-L",
+      "quantity": 4,
+      "source": "retail_sale",
+      "reference": "BAL-0105"
+    },
+    {
+      "date": "2026-11-06",
+      "branch": "BAL",
+      "sku": "APP-TEE-001-BLK-L",
+      "quantity": 12,
+      "source": "custom_order",
+      "reference": "BAL-0061"
+    },
+    {
+      "date": "2026-11-06",
+      "branch": "BAL",
+      "sku": "APP-TEE-001-BLK-M",
+      "quantity": 12,
+      "source": "custom_order",
+      "reference": "BAL-0061"
+    },
+    {
+      "date": "2026-11-06",
+      "branch": "BAL",
+      "sku": "APP-TEE-001-BLK-S",
+      "quantity": 6,
+      "source": "custom_order",
+      "reference": "BAL-0061"
+    },
+    {
+      "date": "2026-11-06",
+      "branch": "BAL",
+      "sku": "APP-TEE-001-BLK-XL",
+      "quantity": 6,
+      "source": "custom_order",
+      "reference": "BAL-0061"
+    },
+    {
+      "date": "2026-11-06",
+      "branch": "BAL",
+      "sku": "APP-TEE-001-WHT-M",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "BAL-0105"
+    },
+    {
+      "date": "2026-11-06",
+      "branch": "BAL",
+      "sku": "APP-TEE-003-BLK-XXL",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "BAL-0105"
+    },
+    {
+      "date": "2026-11-06",
+      "branch": "BAL",
+      "sku": "APP-TEE-003-WHT-L",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "BAL-0089"
+    },
+    {
+      "date": "2026-11-06",
+      "branch": "NAS",
+      "sku": "APP-POLO-001-NVY-S",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "NAS-0551"
+    },
+    {
+      "date": "2026-11-06",
+      "branch": "NAS",
+      "sku": "APP-TEE-001-BLK-S",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "NAS-0577"
+    },
+    {
+      "date": "2026-11-06",
+      "branch": "NAS",
+      "sku": "APP-TEE-001-WHT-L",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "NAS-0550"
+    },
+    {
+      "date": "2026-11-06",
+      "branch": "NAS",
+      "sku": "APP-TEE-003-NVY-XS",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "NAS-0577"
+    },
+    {
+      "date": "2026-11-07",
+      "branch": "BAL",
+      "sku": "APP-POLO-001-WHT-XL",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "BAL-0090"
+    },
+    {
+      "date": "2026-11-07",
+      "branch": "BAL",
+      "sku": "APP-TEE-001-NVY-XL",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "BAL-0090"
+    },
+    {
+      "date": "2026-11-07",
+      "branch": "BAL",
+      "sku": "APP-TEE-003-RED-S",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "BAL-0106"
+    },
+    {
+      "date": "2026-11-07",
+      "branch": "BAL",
+      "sku": "APP-TEE-003-RYL-XS",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "BAL-0090"
+    },
+    {
+      "date": "2026-11-07",
+      "branch": "NAS",
+      "sku": "APP-JSY-002-NVY-XS",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "NAS-0552"
+    },
+    {
+      "date": "2026-11-07",
+      "branch": "NAS",
+      "sku": "APP-TEE-003-RYL-L",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "NAS-0578"
+    },
+    {
+      "date": "2026-11-07",
+      "branch": "NAS",
+      "sku": "APP-TEE-003-WHT-L",
+      "quantity": 5,
+      "source": "custom_order",
+      "reference": "NAS-0075"
+    },
+    {
+      "date": "2026-11-07",
+      "branch": "NAS",
+      "sku": "APP-TEE-003-WHT-M",
+      "quantity": 5,
+      "source": "custom_order",
+      "reference": "NAS-0075"
+    },
+    {
+      "date": "2026-11-07",
+      "branch": "NAS",
+      "sku": "APP-TEE-003-WHT-M",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "NAS-0552"
+    },
+    {
+      "date": "2026-11-07",
+      "branch": "NAS",
+      "sku": "APP-TEE-003-WHT-S",
+      "quantity": 2,
+      "source": "custom_order",
+      "reference": "NAS-0075"
+    },
+    {
+      "date": "2026-11-07",
+      "branch": "NAS",
+      "sku": "APP-TEE-003-WHT-XL",
+      "quantity": 3,
+      "source": "custom_order",
+      "reference": "NAS-0075"
+    },
+    {
+      "date": "2026-11-09",
+      "branch": "BAL",
+      "sku": "APP-JSY-001-WHT-L",
+      "quantity": 5,
+      "source": "custom_order",
+      "reference": "BAL-0062"
+    },
+    {
+      "date": "2026-11-09",
+      "branch": "BAL",
+      "sku": "APP-JSY-001-WHT-M",
+      "quantity": 4,
+      "source": "custom_order",
+      "reference": "BAL-0062"
+    },
+    {
+      "date": "2026-11-09",
+      "branch": "BAL",
+      "sku": "APP-JSY-001-WHT-S",
+      "quantity": 2,
+      "source": "custom_order",
+      "reference": "BAL-0062"
+    },
+    {
+      "date": "2026-11-09",
+      "branch": "BAL",
+      "sku": "APP-JSY-001-WHT-XL",
+      "quantity": 3,
+      "source": "custom_order",
+      "reference": "BAL-0062"
+    },
+    {
+      "date": "2026-11-09",
+      "branch": "BAL",
+      "sku": "APP-JSY-002-RED-S",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "BAL-0091"
+    },
+    {
+      "date": "2026-11-09",
+      "branch": "BAL",
+      "sku": "APP-TEE-001-GRY-L",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "BAL-0107"
+    },
+    {
+      "date": "2026-11-09",
+      "branch": "BAL",
+      "sku": "APP-TEE-001-WHT-L",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "BAL-0091"
+    },
+    {
+      "date": "2026-11-09",
+      "branch": "BAL",
+      "sku": "APP-TEE-001-WHT-M",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "BAL-0091"
+    },
+    {
+      "date": "2026-11-09",
+      "branch": "BAL",
+      "sku": "APP-TEE-003-BLK-S",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "BAL-0091"
+    },
+    {
+      "date": "2026-11-09",
+      "branch": "NAS",
+      "sku": "APP-POLO-001-RED-XL",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "NAS-0553"
+    },
+    {
+      "date": "2026-11-09",
+      "branch": "NAS",
+      "sku": "APP-TEE-001-WHT-M",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "NAS-0553"
+    },
+    {
+      "date": "2026-11-09",
+      "branch": "NAS",
+      "sku": "APP-TEE-001-WHT-S",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "NAS-0553"
+    },
+    {
+      "date": "2026-11-09",
+      "branch": "NAS",
+      "sku": "APP-TEE-003-GRY-M",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "NAS-0553"
+    },
+    {
+      "date": "2026-11-09",
+      "branch": "NAS",
+      "sku": "APP-TEE-003-NVY-L",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "NAS-0554"
+    },
+    {
+      "date": "2026-11-09",
+      "branch": "NAS",
+      "sku": "DTF-INK-001-Y",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "NAS-0579"
+    },
+    {
+      "date": "2026-11-10",
+      "branch": "BAL",
+      "sku": "APP-JSY-002-RYL-XL",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "BAL-0108"
+    },
+    {
+      "date": "2026-11-10",
+      "branch": "BAL",
+      "sku": "APP-POLO-001-MRN-XXL",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "BAL-0092"
+    },
+    {
+      "date": "2026-11-10",
+      "branch": "BAL",
+      "sku": "APP-TEE-001-GRY-L",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "BAL-0108"
+    },
+    {
+      "date": "2026-11-10",
+      "branch": "BAL",
+      "sku": "APP-TEE-001-NVY-XL",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "BAL-0092"
+    },
+    {
+      "date": "2026-11-10",
+      "branch": "BAL",
+      "sku": "APP-TEE-001-RED-L",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "BAL-0109"
+    },
+    {
+      "date": "2026-11-10",
+      "branch": "BAL",
+      "sku": "APP-TEE-001-RED-XXL",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "BAL-0108"
+    },
+    {
+      "date": "2026-11-10",
+      "branch": "NAS",
+      "sku": "APP-TEE-001-NVY-S",
+      "quantity": 3,
+      "source": "retail_sale",
+      "reference": "NAS-0555"
+    },
+    {
+      "date": "2026-11-10",
+      "branch": "NAS",
+      "sku": "APP-TEE-001-WHT-L",
+      "quantity": 4,
+      "source": "custom_order",
+      "reference": "NAS-0076"
+    },
+    {
+      "date": "2026-11-10",
+      "branch": "NAS",
+      "sku": "APP-TEE-001-WHT-M",
+      "quantity": 4,
+      "source": "custom_order",
+      "reference": "NAS-0076"
+    },
+    {
+      "date": "2026-11-10",
+      "branch": "NAS",
+      "sku": "APP-TEE-001-WHT-S",
+      "quantity": 2,
+      "source": "custom_order",
+      "reference": "NAS-0076"
+    },
+    {
+      "date": "2026-11-10",
+      "branch": "NAS",
+      "sku": "APP-TEE-001-WHT-XL",
+      "quantity": 2,
+      "source": "custom_order",
+      "reference": "NAS-0076"
+    },
+    {
+      "date": "2026-11-10",
+      "branch": "NAS",
+      "sku": "APP-TEE-003-GRY-XL",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "NAS-0555"
+    },
+    {
+      "date": "2026-11-10",
+      "branch": "NAS",
+      "sku": "APP-TEE-003-NVY-XS",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "NAS-0581"
+    },
+    {
+      "date": "2026-11-10",
+      "branch": "NAS",
+      "sku": "APP-TEE-003-RED-XS",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "NAS-0555"
+    },
+    {
+      "date": "2026-11-10",
+      "branch": "NAS",
+      "sku": "APP-TEE-003-RYL-S",
+      "quantity": 3,
+      "source": "retail_sale",
+      "reference": "NAS-0580"
+    },
+    {
+      "date": "2026-11-10",
+      "branch": "NAS",
+      "sku": "APP-TEE-003-WHT-M",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "NAS-0580"
+    },
+    {
+      "date": "2026-11-11",
+      "branch": "BAL",
+      "sku": "APP-TEE-003-BLK-XL",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "BAL-0110"
+    },
+    {
+      "date": "2026-11-11",
+      "branch": "BAL",
+      "sku": "APP-TEE-003-GRY-XS",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "BAL-0093"
+    },
+    {
+      "date": "2026-11-11",
+      "branch": "NAS",
+      "sku": "APP-TEE-001-BLK-XXL",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "NAS-0556"
+    },
+    {
+      "date": "2026-11-11",
+      "branch": "NAS",
+      "sku": "APP-TEE-003-BLK-S",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "NAS-0557"
+    },
+    {
+      "date": "2026-11-12",
+      "branch": "BAL",
+      "sku": "APP-POLO-001-NVY-L",
+      "quantity": 3,
+      "source": "custom_order",
+      "reference": "BAL-0063"
+    },
+    {
+      "date": "2026-11-12",
+      "branch": "BAL",
+      "sku": "APP-POLO-001-NVY-M",
+      "quantity": 2,
+      "source": "custom_order",
+      "reference": "BAL-0063"
+    },
+    {
+      "date": "2026-11-12",
+      "branch": "BAL",
+      "sku": "APP-POLO-001-NVY-S",
+      "quantity": 1,
+      "source": "custom_order",
+      "reference": "BAL-0063"
+    },
+    {
+      "date": "2026-11-12",
+      "branch": "BAL",
+      "sku": "APP-POLO-001-NVY-XL",
+      "quantity": 2,
+      "source": "custom_order",
+      "reference": "BAL-0063"
+    },
+    {
+      "date": "2026-11-12",
+      "branch": "BAL",
+      "sku": "APP-POLO-001-RYL-XXL",
+      "quantity": 4,
+      "source": "retail_sale",
+      "reference": "BAL-0094"
+    },
+    {
+      "date": "2026-11-12",
+      "branch": "BAL",
+      "sku": "APP-POLO-001-WHT-XS",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "BAL-0094"
+    },
+    {
+      "date": "2026-11-12",
+      "branch": "BAL",
+      "sku": "APP-TEE-001-RED-S",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "BAL-0111"
+    },
+    {
+      "date": "2026-11-12",
+      "branch": "NAS",
+      "sku": "APP-JSY-002-NVY-XXL",
+      "quantity": 4,
+      "source": "retail_sale",
+      "reference": "NAS-0582"
+    },
+    {
+      "date": "2026-11-12",
+      "branch": "NAS",
+      "sku": "APP-POLO-001-BLK-XXL",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "NAS-0558"
+    },
+    {
+      "date": "2026-11-12",
+      "branch": "NAS",
+      "sku": "APP-TEE-001-WHT-XL",
+      "quantity": 3,
+      "source": "retail_sale",
+      "reference": "NAS-0582"
+    },
+    {
+      "date": "2026-11-13",
+      "branch": "BAL",
+      "sku": "APP-CCS-001-NVY-XL",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "BAL-0095"
+    },
+    {
+      "date": "2026-11-13",
+      "branch": "BAL",
+      "sku": "APP-JSY-002-RED-XXL",
+      "quantity": 3,
+      "source": "retail_sale",
+      "reference": "BAL-0095"
+    },
+    {
+      "date": "2026-11-13",
+      "branch": "BAL",
+      "sku": "APP-TEE-003-WHT-XL",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "BAL-0112"
+    },
+    {
+      "date": "2026-11-13",
+      "branch": "NAS",
+      "sku": "APP-JSY-002-NVY-S",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "NAS-0559"
+    },
+    {
+      "date": "2026-11-13",
+      "branch": "NAS",
+      "sku": "APP-TEE-003-BLK-M",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "NAS-0560"
+    },
+    {
+      "date": "2026-11-13",
+      "branch": "NAS",
+      "sku": "APP-TEE-003-GRY-M",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "NAS-0559"
+    },
+    {
+      "date": "2026-11-13",
+      "branch": "NAS",
+      "sku": "APP-TEE-003-WHT-L",
+      "quantity": 5,
+      "source": "custom_order",
+      "reference": "NAS-0077"
+    },
+    {
+      "date": "2026-11-13",
+      "branch": "NAS",
+      "sku": "APP-TEE-003-WHT-M",
+      "quantity": 4,
+      "source": "custom_order",
+      "reference": "NAS-0077"
+    },
+    {
+      "date": "2026-11-13",
+      "branch": "NAS",
+      "sku": "APP-TEE-003-WHT-S",
+      "quantity": 2,
+      "source": "custom_order",
+      "reference": "NAS-0077"
+    },
+    {
+      "date": "2026-11-13",
+      "branch": "NAS",
+      "sku": "APP-TEE-003-WHT-XL",
+      "quantity": 3,
+      "source": "custom_order",
+      "reference": "NAS-0077"
+    },
+    {
+      "date": "2026-11-14",
+      "branch": "BAL",
+      "sku": "APP-POLO-001-BLK-XS",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "BAL-0113"
+    },
+    {
+      "date": "2026-11-14",
+      "branch": "BAL",
+      "sku": "APP-TEE-003-BLK-S",
+      "quantity": 4,
+      "source": "retail_sale",
+      "reference": "BAL-0096"
+    },
+    {
+      "date": "2026-11-14",
+      "branch": "BAL",
+      "sku": "APP-TEE-003-GRY-S",
+      "quantity": 4,
+      "source": "retail_sale",
+      "reference": "BAL-0096"
+    },
+    {
+      "date": "2026-11-14",
+      "branch": "BAL",
+      "sku": "APP-TEE-003-NVY-S",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "BAL-0113"
+    },
+    {
+      "date": "2026-11-14",
+      "branch": "BAL",
+      "sku": "SEW-THR-001-NVY",
+      "quantity": 4,
+      "source": "retail_sale",
+      "reference": "BAL-0113"
+    },
+    {
+      "date": "2026-11-14",
+      "branch": "NAS",
+      "sku": "APP-JSY-002-BLK-XL",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "NAS-0583"
+    },
+    {
+      "date": "2026-11-14",
+      "branch": "NAS",
+      "sku": "APP-TEE-001-BLK-XS",
+      "quantity": 4,
+      "source": "retail_sale",
+      "reference": "NAS-0561"
+    },
+    {
+      "date": "2026-11-14",
+      "branch": "NAS",
+      "sku": "APP-TEE-003-GRY-L",
+      "quantity": 3,
+      "source": "retail_sale",
+      "reference": "NAS-0561"
+    },
+    {
+      "date": "2026-11-14",
+      "branch": "NAS",
+      "sku": "APP-TEE-003-RYL-XL",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "NAS-0562"
+    },
+    {
+      "date": "2026-11-16",
+      "branch": "BAL",
+      "sku": "APP-TEE-001-RED-XS",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "BAL-0097"
+    },
+    {
+      "date": "2026-11-16",
+      "branch": "NAS",
+      "sku": "APP-TEE-001-GRY-L",
+      "quantity": 4,
+      "source": "retail_sale",
+      "reference": "NAS-0564"
+    },
+    {
+      "date": "2026-11-16",
+      "branch": "NAS",
+      "sku": "APP-TEE-003-GRY-L",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "NAS-0563"
+    },
+    {
+      "date": "2026-11-16",
+      "branch": "NAS",
+      "sku": "APP-TEE-003-RED-XL",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "NAS-0564"
+    },
+    {
+      "date": "2026-11-17",
+      "branch": "BAL",
+      "sku": "APP-POLO-001-NVY-L",
+      "quantity": 4,
+      "source": "custom_order",
+      "reference": "BAL-0064"
+    },
+    {
+      "date": "2026-11-17",
+      "branch": "BAL",
+      "sku": "APP-POLO-001-NVY-M",
+      "quantity": 3,
+      "source": "custom_order",
+      "reference": "BAL-0064"
+    },
+    {
+      "date": "2026-11-17",
+      "branch": "BAL",
+      "sku": "APP-POLO-001-NVY-S",
+      "quantity": 1,
+      "source": "custom_order",
+      "reference": "BAL-0064"
+    },
+    {
+      "date": "2026-11-17",
+      "branch": "BAL",
+      "sku": "APP-POLO-001-NVY-XL",
+      "quantity": 2,
+      "source": "custom_order",
+      "reference": "BAL-0064"
+    },
+    {
+      "date": "2026-11-17",
+      "branch": "BAL",
+      "sku": "APP-POLO-001-WHT-L",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "BAL-0098"
+    },
+    {
+      "date": "2026-11-17",
+      "branch": "BAL",
+      "sku": "APP-TEE-001-BLK-XL",
+      "quantity": 4,
+      "source": "retail_sale",
+      "reference": "BAL-0114"
+    },
+    {
+      "date": "2026-11-17",
+      "branch": "BAL",
+      "sku": "APP-TEE-001-NVY-L",
+      "quantity": 2,
+      "source": "retail_sale",
+      "reference": "BAL-0098"
+    },
+    {
+      "date": "2026-11-17",
+      "branch": "BAL",
+      "sku": "APP-TEE-003-RYL-L",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "BAL-0098"
+    },
+    {
+      "date": "2026-11-17",
+      "branch": "NAS",
+      "sku": "APP-JSY-002-WHT-L",
+      "quantity": 10,
+      "source": "custom_order",
+      "reference": "NAS-0078"
+    },
+    {
+      "date": "2026-11-17",
+      "branch": "NAS",
+      "sku": "APP-JSY-002-WHT-M",
+      "quantity": 10,
+      "source": "custom_order",
+      "reference": "NAS-0078"
+    },
+    {
+      "date": "2026-11-17",
+      "branch": "NAS",
+      "sku": "APP-JSY-002-WHT-S",
+      "quantity": 6,
+      "source": "custom_order",
+      "reference": "NAS-0078"
+    },
+    {
+      "date": "2026-11-17",
+      "branch": "NAS",
+      "sku": "APP-JSY-002-WHT-XL",
+      "quantity": 6,
+      "source": "custom_order",
+      "reference": "NAS-0078"
+    },
+    {
+      "date": "2026-11-17",
+      "branch": "NAS",
+      "sku": "APP-TEE-001-BLK-M",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "NAS-0565"
+    },
+    {
+      "date": "2026-11-17",
+      "branch": "NAS",
+      "sku": "APP-TEE-001-NVY-XS",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "NAS-0565"
+    },
+    {
+      "date": "2026-11-17",
+      "branch": "NAS",
+      "sku": "APP-TEE-001-WHT-S",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "NAS-0586"
+    },
+    {
+      "date": "2026-11-17",
+      "branch": "NAS",
+      "sku": "APP-TEE-001-WHT-XL",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "NAS-0586"
+    },
+    {
+      "date": "2026-11-17",
+      "branch": "NAS",
+      "sku": "APP-TEE-003-GRY-L",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "NAS-0585"
+    },
+    {
+      "date": "2026-11-17",
+      "branch": "NAS",
+      "sku": "APP-TEE-003-RYL-XL",
+      "quantity": 4,
+      "source": "retail_sale",
+      "reference": "NAS-0584"
+    },
+    {
+      "date": "2026-11-18",
+      "branch": "BAL",
+      "sku": "APP-TEE-001-RED-M",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "BAL-0099"
+    },
+    {
+      "date": "2026-11-18",
+      "branch": "BAL",
+      "sku": "APP-TEE-003-RYL-XS",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "BAL-0116"
+    },
+    {
+      "date": "2026-11-18",
+      "branch": "BAL",
+      "sku": "APP-TEE-003-WHT-M",
+      "quantity": 4,
+      "source": "retail_sale",
+      "reference": "BAL-0115"
+    },
+    {
+      "date": "2026-11-18",
+      "branch": "NAS",
+      "sku": "APP-LST-001-NVY-XS",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "NAS-0566"
+    },
+    {
+      "date": "2026-11-18",
+      "branch": "NAS",
+      "sku": "APP-TEE-002-WHT-XXL",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "NAS-0567"
+    },
+    {
+      "date": "2026-11-18",
+      "branch": "NAS",
+      "sku": "APP-TEE-003-GRY-S",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "NAS-0566"
+    },
+    {
+      "date": "2026-11-19",
+      "branch": "BAL",
+      "sku": "APP-TEE-001-WHT-S",
+      "quantity": 3,
+      "source": "retail_sale",
+      "reference": "BAL-0100"
+    },
+    {
+      "date": "2026-11-19",
+      "branch": "BAL",
+      "sku": "APP-TEE-003-BLK-L",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "BAL-0117"
+    },
+    {
+      "date": "2026-11-19",
+      "branch": "BAL",
+      "sku": "APP-TEE-003-BLK-XXL",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "BAL-0100"
+    },
+    {
+      "date": "2026-11-19",
+      "branch": "BAL",
+      "sku": "APP-TEE-003-RED-M",
+      "quantity": 4,
+      "source": "retail_sale",
+      "reference": "BAL-0100"
+    },
+    {
+      "date": "2026-11-19",
+      "branch": "NAS",
+      "sku": "APP-TEE-001-NVY-S",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "NAS-0568"
+    },
+    {
+      "date": "2026-11-19",
+      "branch": "NAS",
+      "sku": "APP-TEE-001-RED-S",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "NAS-0568"
+    },
+    {
+      "date": "2026-11-19",
+      "branch": "NAS",
+      "sku": "APP-TEE-003-BLK-L",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "NAS-0569"
+    },
+    {
+      "date": "2026-11-19",
+      "branch": "NAS",
+      "sku": "APP-TEE-003-NVY-XS",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "NAS-0569"
+    },
+    {
+      "date": "2026-11-20",
+      "branch": "BAL",
+      "sku": "APP-JSY-002-NVY-XL",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "BAL-0118"
+    },
+    {
+      "date": "2026-11-20",
+      "branch": "BAL",
+      "sku": "APP-POLO-001-BLK-L",
+      "quantity": 10,
+      "source": "custom_order",
+      "reference": "BAL-0066"
+    },
+    {
+      "date": "2026-11-20",
+      "branch": "BAL",
+      "sku": "APP-POLO-001-BLK-M",
+      "quantity": 11,
+      "source": "custom_order",
+      "reference": "BAL-0066"
+    },
+    {
+      "date": "2026-11-20",
+      "branch": "BAL",
+      "sku": "APP-POLO-001-BLK-XL",
+      "quantity": 2,
+      "source": "custom_order",
+      "reference": "BAL-0066"
+    },
+    {
+      "date": "2026-11-20",
+      "branch": "BAL",
+      "sku": "APP-TEE-001-BLK-XXL",
+      "quantity": 2,
+      "source": "retail_sale",
+      "reference": "BAL-0119"
+    },
+    {
+      "date": "2026-11-20",
+      "branch": "BAL",
+      "sku": "APP-TEE-001-NVY-S",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "BAL-0118"
+    },
+    {
+      "date": "2026-11-20",
+      "branch": "BAL",
+      "sku": "APP-TEE-003-BLK-L",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "BAL-0101"
+    },
+    {
+      "date": "2026-11-20",
+      "branch": "BAL",
+      "sku": "APP-TEE-003-WHT-XXL",
+      "quantity": 2,
+      "source": "retail_sale",
+      "reference": "BAL-0118"
+    },
+    {
+      "date": "2026-11-20",
+      "branch": "NAS",
+      "sku": "APP-JSY-001-RED-L",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "NAS-0570"
+    },
+    {
+      "date": "2026-11-20",
+      "branch": "NAS",
+      "sku": "APP-JSY-002-WHT-L",
+      "quantity": 4,
+      "source": "custom_order",
+      "reference": "NAS-0079"
+    },
+    {
+      "date": "2026-11-20",
+      "branch": "NAS",
+      "sku": "APP-JSY-002-WHT-M",
+      "quantity": 3,
+      "source": "custom_order",
+      "reference": "NAS-0079"
+    },
+    {
+      "date": "2026-11-20",
+      "branch": "NAS",
+      "sku": "APP-JSY-002-WHT-S",
+      "quantity": 1,
+      "source": "custom_order",
+      "reference": "NAS-0079"
+    },
+    {
+      "date": "2026-11-20",
+      "branch": "NAS",
+      "sku": "APP-JSY-002-WHT-XL",
+      "quantity": 2,
+      "source": "custom_order",
+      "reference": "NAS-0079"
+    },
+    {
+      "date": "2026-11-20",
+      "branch": "NAS",
+      "sku": "APP-TEE-003-BLK-S",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "NAS-0570"
+    },
+    {
+      "date": "2026-11-20",
+      "branch": "NAS",
+      "sku": "APP-TEE-003-NVY-M",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "NAS-0588"
+    },
+    {
+      "date": "2026-11-20",
+      "branch": "NAS",
+      "sku": "APP-TEE-003-RYL-S",
+      "quantity": 3,
+      "source": "retail_sale",
+      "reference": "NAS-0587"
+    },
+    {
+      "date": "2026-11-21",
+      "branch": "BAL",
+      "sku": "APP-JSY-001-WHT-L",
+      "quantity": 4,
+      "source": "custom_order",
+      "reference": "BAL-0065"
+    },
+    {
+      "date": "2026-11-21",
+      "branch": "BAL",
+      "sku": "APP-JSY-001-WHT-M",
+      "quantity": 4,
+      "source": "custom_order",
+      "reference": "BAL-0065"
+    },
+    {
+      "date": "2026-11-21",
+      "branch": "BAL",
+      "sku": "APP-JSY-001-WHT-S",
+      "quantity": 2,
+      "source": "custom_order",
+      "reference": "BAL-0065"
+    },
+    {
+      "date": "2026-11-21",
+      "branch": "BAL",
+      "sku": "APP-JSY-001-WHT-XL",
+      "quantity": 2,
+      "source": "custom_order",
+      "reference": "BAL-0065"
+    },
+    {
+      "date": "2026-11-21",
+      "branch": "BAL",
+      "sku": "APP-TEE-001-WHT-XS",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "BAL-0120"
+    },
+    {
+      "date": "2026-11-21",
+      "branch": "BAL",
+      "sku": "APP-TEE-003-GRY-L",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "BAL-0120"
+    },
+    {
+      "date": "2026-11-21",
+      "branch": "BAL",
+      "sku": "APP-TEE-003-NVY-XL",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "BAL-0120"
+    },
+    {
+      "date": "2026-11-21",
+      "branch": "BAL",
+      "sku": "APP-TEE-003-RYL-L",
+      "quantity": 3,
+      "source": "retail_sale",
+      "reference": "BAL-0102"
+    },
+    {
+      "date": "2026-11-21",
+      "branch": "BAL",
+      "sku": "APP-TEE-003-RYL-M",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "BAL-0102"
+    },
+    {
+      "date": "2026-11-21",
+      "branch": "NAS",
+      "sku": "APP-LST-001-WHT-S",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "NAS-0571"
+    },
+    {
+      "date": "2026-11-21",
+      "branch": "NAS",
+      "sku": "APP-TEE-001-RED-XL",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "NAS-0572"
+    },
+    {
+      "date": "2026-11-21",
+      "branch": "NAS",
+      "sku": "APP-TEE-002-WHT-XXL",
+      "quantity": 4,
+      "source": "retail_sale",
+      "reference": "NAS-0589"
+    },
+    {
+      "date": "2026-11-21",
+      "branch": "NAS",
+      "sku": "APP-TEE-003-RED-L",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "NAS-0571"
+    },
+    {
+      "date": "2026-11-23",
+      "branch": "BAL",
+      "sku": "APP-JSY-001-BLK-L",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "BAL-0122"
+    },
+    {
+      "date": "2026-11-23",
+      "branch": "BAL",
+      "sku": "APP-TEE-001-GRY-XS",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "BAL-0121"
+    },
+    {
+      "date": "2026-11-23",
+      "branch": "BAL",
+      "sku": "APP-TEE-003-RED-L",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "BAL-0103"
+    },
+    {
+      "date": "2026-11-23",
+      "branch": "NAS",
+      "sku": "APP-TEE-001-NVY-M",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "NAS-0573"
+    },
+    {
+      "date": "2026-11-23",
+      "branch": "NAS",
+      "sku": "APP-TEE-001-WHT-S",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "NAS-0590"
+    },
+    {
+      "date": "2026-11-23",
+      "branch": "NAS",
+      "sku": "APP-TEE-003-GRY-M",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "NAS-0590"
+    },
+    {
+      "date": "2026-11-23",
+      "branch": "NAS",
+      "sku": "APP-TEE-003-RYL-XXL",
+      "quantity": 1,
+      "source": "retail_sale",
+      "reference": "NAS-0574"
+    }
+  ]
+}
