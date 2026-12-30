@@ -6,7 +6,6 @@ import { useTheme } from '../providers/ThemeProvider';
 import { useNotifications } from '../providers/NotificationProvider';
 import { NotificationPanel } from '../components/NotificationPanel';
 import { ConnectionStatus } from '../components/ConnectionStatus';
-import { HeaderClock } from '../components/HeaderClock';
 import { cn } from '../../shared/lib/cn';
 import { getNavItem, getPageLabel } from '../../shared/constants/navigation';
 import { useAuth } from '../../app/stores/useAuthStore';
@@ -337,11 +336,6 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
               <ConnectionStatus className="shrink-0 text-[11px] sm:text-2xs" />
             </div>
             <div className="flex shrink-0 items-center gap-0 sm:gap-2">
-            {/* The clock leads the cluster so it sits beside the page's own
-                name, not lost among the buttons to its right. It is the one
-                item here that is information rather than a control, so it
-                takes the ordinary text colour and no hover treatment. */}
-            <div className="hidden sm:block"><HeaderClock /></div>
             {/*
               The native `title` is the only hover text here, deliberately.
               This button used to carry both it and a `Tooltip` wrapper, so
@@ -432,7 +426,6 @@ export const Layout = ({ children, navLoading = false }: { children: React.React
                   onClick={(e) => e.stopPropagation()}
                 >
                     <div className="border-b px-4 py-3">
-                      <div className="mb-2 sm:hidden"><HeaderClock /></div>
                       <p className="text-sm font-regular leading-tight text-ink-gray-8">
                         {currentUser?.name ?? 'Admin'}
                       </p>
